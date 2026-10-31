@@ -38,19 +38,22 @@ type endpoint struct {
 // The method is pinned per path rather than "GET only" because Binance serves
 // some reads over POST (the Funding wallet). None of these place, change or
 // cancel orders, move funds or change account settings: the order endpoints
-// below only list orders that are already open.
+// below only list orders that are already open, and the trade endpoints only
+// list trades that have already filled.
 var allowedEndpoints = map[string]endpoint{
 	"/api/v3/time":                     {http.MethodGet, false, false},
 	"/api/v3/exchangeInfo":             {http.MethodGet, false, false},
 	"/api/v3/ticker/price":             {http.MethodGet, false, false},
 	"/api/v3/account":                  {http.MethodGet, true, false},
 	"/api/v3/openOrders":               {http.MethodGet, true, false},
+	"/api/v3/myTrades":                 {http.MethodGet, true, false},
 	"/sapi/v1/account/apiRestrictions": {http.MethodGet, true, false},
 	"/sapi/v1/asset/get-funding-asset": {http.MethodPost, true, false},
 	"/fapi/v3/account":                 {http.MethodGet, true, true},
 	"/fapi/v3/positionRisk":            {http.MethodGet, true, true},
 	"/fapi/v1/openOrders":              {http.MethodGet, true, true},
 	"/fapi/v1/openAlgoOrders":          {http.MethodGet, true, true},
+	"/fapi/v1/userTrades":              {http.MethodGet, true, true},
 }
 
 // ErrNoCredentials is returned by signed calls on a client built without Auth.
@@ -115,6 +118,7 @@ type APIError struct {
 var errorHints = map[int]string{
 	-1021: "request timestamp outside recvWindow; check the system clock",
 	-1022: "signature rejected; the secret or private key does not match this API key",
+	-1121: "unknown trading pair; use the pair symbol, for example BTCUSDT",
 	-2008: "API key not found; check it was copied completely and has not been deleted",
 	-2014: "API key format is invalid",
 	-2015: "invalid API key, this IP is not on the key's allowlist, or the key lacks Reading permission",

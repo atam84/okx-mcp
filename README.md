@@ -2,12 +2,12 @@
 
 A local [MCP](https://modelcontextprotocol.io) server that lets AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) **read** your Binance portfolio. It runs on your computer as a single binary for Linux, Windows or macOS, and talks only to `api.binance.com` and `fapi.binance.com`.
 
-It can read the **Spot** and **Funding** wallets and value them in USDT, list your **open Spot orders**, and show your **USDⓈ-M Futures** account, positions and open orders (including stop-loss and take-profit orders). It cannot trade, place or cancel orders, transfer, withdraw, or change anything on your account, and it refuses to read anything unless Binance confirms the API key itself is read-only.
+It can read the **Spot** and **Funding** wallets and value them in USDT, list your **open Spot orders**, show your **USDⓈ-M Futures** account, positions and open orders (including stop-loss and take-profit orders), and read your **trade history** for one Spot or Futures pair at a time. It cannot trade, place or cancel orders, transfer, withdraw, or change anything on your account, and it refuses to read anything unless Binance confirms the API key itself is read-only.
 
 ## Security model
 
 - **Read-only, verified rather than assumed.** Before reading account data, the server calls `GET /sapi/v1/account/apiRestrictions` and refuses the key if *any* permission other than Reading is on: trading, transfers, withdrawals, margin, futures, options, and any permission flag Binance adds in future. A passing check is cached for 10 minutes; a failing one is re-checked on every call, so fixing the key on Binance takes effect without a restart.
-- **Fixed endpoint allowlist.** The client can send exactly eleven (method, path) pairs, each pinned to one host. On `api.binance.com`: `time`, `exchangeInfo`, `ticker/price`, `account`, `openOrders`, `apiRestrictions` and `get-funding-asset`. On `fapi.binance.com`: `v3/account`, `v3/positionRisk`, `v1/openOrders` and `v1/openAlgoOrders`. The order endpoints are pinned to `GET`, which only lists open orders (the same paths with `DELETE` would cancel them). There is no code path for placing, changing or cancelling orders, transfers or withdrawals, and a test fails if the list changes.
+- **Fixed endpoint allowlist.** The client can send exactly thirteen (method, path) pairs, each pinned to one host. On `api.binance.com`: `time`, `exchangeInfo`, `ticker/price`, `account`, `openOrders`, `myTrades`, `apiRestrictions` and `get-funding-asset`. On `fapi.binance.com`: `v3/account`, `v3/positionRisk`, `v1/openOrders`, `v1/openAlgoOrders` and `v1/userTrades`. The order endpoints are pinned to `GET`, which only lists open orders (the same paths with `DELETE` would cancel them), and the trade endpoints only list trades that have already filled. There is no code path for placing, changing or cancelling orders, transfers or withdrawals, and a test fails if the list changes.
 - **Ed25519 keys preferred.** With an Ed25519 key, the private key is generated on your machine and Binance only ever sees the public key. Binance has deprecated HMAC keys; they still work here for existing setups.
 - **Secrets stay local.** Keys live in the OS keychain (Windows Credential Manager, macOS Keychain, Linux Secret Service), or in environment variables set by your MCP client's config. They are never written to config files, logs or tool output. Error messages keep only the HTTP status and Binance's numeric code.
 - **No proxies, no redirects, production hosts pinned.** `HTTPS_PROXY` is ignored, so credentials can't be routed through a proxy you didn't intend, and redirects are not followed.
@@ -102,6 +102,7 @@ Any client that launches local stdio servers works with:
 | `get_funding_balances` | Funding wallet, split into free, locked, freeze and withdrawing |
 | `get_open_orders` | Open Spot orders across all pairs: side, type, limit/stop price, quantity, % filled, USDT value still unfilled, and distance from the current market price |
 | `get_futures_positions` | USDⓈ-M Futures wallet and margin balance, margin ratio, open positions (direction, size, entry/mark/liquidation price, distance to liquidation, effective leverage, unrealized P&L and ROE) and open orders, including stop-loss, take-profit and trailing orders |
+| `get_trade_history` | Filled trades of one pair (Spot or USDⓈ-M Futures), newest first: time, side, price, quantity, quote amount, fee and, for Futures, realized P&L. Includes a summary: buys and sells, quantities, volume-weighted average buy and sell prices, total fees and Futures realized P&L |
 | `get_asset_price` | Current USDT price of one asset (public data; works even without a key) |
 | `check_key_permissions` | What the configured key may do, and whether it is accepted |
 
@@ -111,9 +112,11 @@ How values are computed:
 - Assets with no price route are listed in `unpriced_assets` and left out of the total, and `partial_valuation` is set.
 - The maths uses exact rational arithmetic.
 
-**Not read yet:** Margin, COIN-M Futures, Options, Simple Earn, Staking, Trading Bots, Copy Trading and sub-accounts. USDⓈ-M Futures are read by `get_futures_positions` but are not part of `get_portfolio`'s total. Cost basis and realized P&L are also not available. Every result says so, so the model doesn't present a partial view as your net worth.
+**Not read yet:** Margin, COIN-M Futures, Options, Simple Earn, Staking, Trading Bots, Copy Trading and sub-accounts. USDⓈ-M Futures are read by `get_futures_positions` but are not part of `get_portfolio`'s total. Spot cost basis and realized P&L are not computed; Futures realized P&L comes from Binance, per trade. Every result says so, so the model doesn't present a partial view as your net worth.
 
 Since 2025-12-09 Binance keeps Futures stop-loss, take-profit and trailing orders in a separate Algo service, so `get_futures_positions` reads both `openOrders` and `openAlgoOrders`. If one of them fails, the result still includes positions and lists the problem under `warnings`.
+
+**Trade history limits come from Binance.** Trades can only be read one pair at a time (pass `BTCUSDT`, not `BTC`); there is no "all my trades" endpoint. Without `start_date` you get the most recent trades (for Futures, Binance's default of the last 7 days). Binance serves a Spot period one day per request, so a Spot period can span at most 31 days (about 620 request weight). Futures periods are read in 7-day windows, and Binance keeps Futures trades for 3 months only: an older start date is moved forward, with a note in the result. Binance returns at most 1000 trades per request; if that limit is hit, the result is marked `incomplete`, so ask for a shorter period. The list shows at most `limit` trades (default 100, max 500), but the summary covers every trade found.
 
 ## Commands
 

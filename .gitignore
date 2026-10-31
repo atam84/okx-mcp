@@ -1,4 +1,5 @@
-# build output
+# build output and Claude Code worktrees
+/.claude/worktrees/
 /dist/
 /build/
 /ro-binance-mcp

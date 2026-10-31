@@ -23,12 +23,13 @@ const (
 )
 
 const instructions = `Read-only access to the user's own Binance account: the Spot and Funding wallets valued in USDT,
-open Spot orders, and USDⓈ-M Futures positions and open orders (including stop-loss and take-profit orders).
+open Spot orders, USDⓈ-M Futures positions and open orders (including stop-loss and take-profit orders),
+and the trade history of one Spot or USDⓈ-M Futures pair at a time.
 The server verifies that the API key has no trading, transfer or withdrawal permission before reading any account data,
 and it cannot place, change or cancel orders.
 Values are estimates from last-traded prices, not executable quotes, and USDT is not USD.
 get_portfolio: ` + portfolio.NotIncluded + `.
-Holdings, orders and positions are sensitive financial data: fetch them only when the user asks, and do not repeat them in full unless asked.`
+Holdings, orders, positions and trades are sensitive financial data: fetch them only when the user asks, and do not repeat them in full unless asked.`
 
 // Exchange is the subset of the Binance client the tools use.
 type Exchange interface {
@@ -40,6 +41,8 @@ type Exchange interface {
 	FuturesPositions(ctx context.Context) ([]binance.FuturesPosition, error)
 	FuturesOpenOrders(ctx context.Context) ([]binance.FuturesOrder, error)
 	FuturesOpenAlgoOrders(ctx context.Context) ([]binance.FuturesAlgoOrder, error)
+	SpotTrades(ctx context.Context, q binance.TradeQuery) ([]binance.SpotTrade, error)
+	FuturesTrades(ctx context.Context, q binance.TradeQuery) ([]binance.FuturesTrade, error)
 	Symbols(ctx context.Context) (binance.ExchangeInfo, error)
 	Prices(ctx context.Context) ([]binance.Ticker, error)
 }
@@ -129,6 +132,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Annotations: annotations("Binance API key permissions"),
 	}, s.checkKeyPermissions)
 	registerTradingTools(server, s, annotations)
+	registerTradeHistoryTool(server, s, annotations)
 	return server
 }
 

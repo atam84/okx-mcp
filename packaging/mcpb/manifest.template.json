@@ -3,7 +3,7 @@
   "name": "ro-binance-mcp",
   "display_name": "Binance (read-only)",
   "version": "__VERSION__",
-  "description": "Read-only access to your Binance Spot and Funding balances, valued in USDT.",
+  "description": "Read-only access to your Binance balances, open orders, Futures positions and trade history.",
   "long_description": "Runs locally and talks only to api.binance.com. Before reading any account data it checks with Binance that your API key has no trading, transfer or withdrawal permission, and refuses otherwise. Use an Ed25519 key (recommended; create one with `ro-binance-mcp keygen`) or a legacy HMAC key, created with only \"Enable Reading\".",
   "author": {
     "name": "amine tamdy"
@@ -26,6 +26,9 @@
     { "name": "get_portfolio", "description": "Holdings across Spot and Funding, valued in USDT with allocation percentages" },
     { "name": "get_spot_balances", "description": "Spot wallet balances (free and locked), valued in USDT" },
     { "name": "get_funding_balances", "description": "Funding wallet balances, valued in USDT" },
+    { "name": "get_open_orders", "description": "Open Spot orders with fill status and distance from the market price" },
+    { "name": "get_futures_positions", "description": "USDⓈ-M Futures account, positions and open orders, including stop-loss and take-profit" },
+    { "name": "get_trade_history", "description": "Filled trades of one Spot or USDⓈ-M Futures pair, with a summary" },
     { "name": "get_asset_price", "description": "Current USDT price of one asset (public market data)" },
     { "name": "check_key_permissions", "description": "Check that the configured API key is read-only" }
   ],

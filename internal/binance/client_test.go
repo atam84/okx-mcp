@@ -35,12 +35,14 @@ func TestAllowlistIsExactlyTheReadOnlySet(t *testing.T) {
 		"/api/v3/ticker/price":             {http.MethodGet, false, false},
 		"/api/v3/account":                  {http.MethodGet, true, false},
 		"/api/v3/openOrders":               {http.MethodGet, true, false},
+		"/api/v3/myTrades":                 {http.MethodGet, true, false},
 		"/sapi/v1/account/apiRestrictions": {http.MethodGet, true, false},
 		"/sapi/v1/asset/get-funding-asset": {http.MethodPost, true, false},
 		"/fapi/v3/account":                 {http.MethodGet, true, true},
 		"/fapi/v3/positionRisk":            {http.MethodGet, true, true},
 		"/fapi/v1/openOrders":              {http.MethodGet, true, true},
 		"/fapi/v1/openAlgoOrders":          {http.MethodGet, true, true},
+		"/fapi/v1/userTrades":              {http.MethodGet, true, true},
 	}
 	if !maps.Equal(allowedEndpoints, want) {
 		t.Fatalf("allowlist changed: %v", allowedEndpoints)
@@ -115,6 +117,14 @@ func (m *mockBinance) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/v3/openOrders":
 		_, _ = fmt.Fprint(w, `[{"symbol":"BTCUSDT","orderId":7,"orderListId":-1,"price":"60000.00","origQty":"0.001",
 			"executedQty":"0","status":"NEW","type":"LIMIT","side":"BUY","stopPrice":"0.00","time":1761955200000}]`)
+	case "GET /api/v3/myTrades":
+		q := r.URL.Query()
+		if q.Get("symbol") != "BTCUSDT" || q.Get("startTime") != "1761868800000" || q.Get("endTime") != "1761955199999" || q.Get("limit") != "1000" {
+			m.t.Errorf("myTrades query %s", r.URL.RawQuery)
+		}
+		_, _ = fmt.Fprint(w, `[{"symbol":"BTCUSDT","id":28457,"orderId":100234,"orderListId":-1,"price":"4.00000100",
+			"qty":"12.00000000","quoteQty":"48.000012","commission":"10.10000000","commissionAsset":"BNB",
+			"time":1499865549590,"isBuyer":true,"isMaker":false,"isBestMatch":true}]`)
 	case "POST /sapi/v1/asset/get-funding-asset":
 		_, _ = fmt.Fprint(w, `[{"asset":"USDT","free":"1","locked":"0","freeze":"2","withdrawing":"0","btcValuation":"0"}]`)
 	case "GET /sapi/v1/account/apiRestrictions":
@@ -258,6 +268,58 @@ func TestFuturesRequestsGoOnlyToFuturesHost(t *testing.T) {
 	want := "GET /fapi/v3/account,GET /fapi/v3/positionRisk,GET /fapi/v1/openOrders,GET /fapi/v1/openAlgoOrders"
 	if got := strings.Join(futuresCalls, ","); got != want {
 		t.Fatalf("futures calls %s, want %s", got, want)
+	}
+}
+
+func TestTradeHistoryRequests(t *testing.T) {
+	spot := &mockBinance{t: t, verify: func(payload, sig string) bool { return sig == hmacSignature("testsecret", payload) }}
+	spotServer := httptest.NewTLSServer(spot)
+	defer spotServer.Close()
+	var futuresQueries []string
+	futuresServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw := r.URL.RawQuery
+		i := strings.LastIndex(raw, "&signature=")
+		if r.Method != http.MethodGet || r.URL.Path != "/fapi/v1/userTrades" || i < 0 {
+			t.Errorf("unexpected futures request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		futuresQueries = append(futuresQueries, raw[:i])
+		// Binance's documented sample response.
+		_, _ = fmt.Fprint(w, `[{"buyer":false,"commission":"0.07819010","commissionAsset":"USDT","id":698759,"maker":false,
+			"orderId":25851813,"price":"7819.01","qty":"0.002","quoteQty":"15.63802","baseQty":"0","marginAsset":"USDT",
+			"realizedPnl":"-0.91539999","side":"SELL","positionSide":"SHORT","symbol":"BTCUSDT","pair":"BTCUSDT","time":1569514978020}]`)
+	}))
+	defer futuresServer.Close()
+
+	c := newClient(spotServer.URL, spotServer.Client(), hmacAuth(t))
+	c.futuresURL = futuresServer.URL
+	ctx := context.Background()
+
+	day := time.Date(2025, 10, 31, 0, 0, 0, 0, time.UTC)
+	spotTrades, err := c.SpotTrades(ctx, TradeQuery{Symbol: "BTCUSDT", Start: day, End: day.Add(24*time.Hour - time.Millisecond), Limit: 1000})
+	if err != nil || len(spotTrades) != 1 {
+		t.Fatalf("spot trades %+v, %v", spotTrades, err)
+	}
+	if st := spotTrades[0]; st.ID != "28457" || st.QuoteQty != "48.000012" || st.IsBuyer != "true" || st.CommissionAsset != "BNB" {
+		t.Fatalf("spot trade decoded as %+v", st)
+	}
+
+	futuresTrades, err := c.FuturesTrades(ctx, TradeQuery{Symbol: "BTCUSDT", Limit: 50})
+	if err != nil || len(futuresTrades) != 1 {
+		t.Fatalf("futures trades %+v, %v", futuresTrades, err)
+	}
+	if ft := futuresTrades[0]; ft.RealizedPnl != "-0.91539999" || ft.Side != "SELL" || ft.PositionSide != "SHORT" || ft.Maker != "false" {
+		t.Fatalf("futures trade decoded as %+v", ft)
+	}
+	// No period: Binance's default (last 7 days) applies, so no time bounds are sent.
+	if len(futuresQueries) != 1 || strings.Contains(futuresQueries[0], "startTime") || !strings.Contains(futuresQueries[0], "symbol=BTCUSDT") {
+		t.Fatalf("futures query %v", futuresQueries)
+	}
+	for _, call := range spot.calls {
+		if strings.Contains(call, "/fapi/") {
+			t.Errorf("futures request sent to the spot host: %s", call)
+		}
 	}
 }
 
