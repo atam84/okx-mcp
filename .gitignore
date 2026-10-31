@@ -1,0 +1,14 @@
+# build output
+/dist/
+/build/
+/ro-binance-mcp
+*.exe
+*.mcpb
+
+# never commit keys or exported holdings
+/private-exports/
+*.pem
+*.key
+.env
+.env.*
+secrets.json

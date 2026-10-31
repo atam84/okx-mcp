@@ -1,0 +1,14 @@
+{
+  "name": "ro-binance-marketplace",
+  "description": "Read-only Binance portfolio access for Claude Code through a local MCP server",
+  "owner": {
+    "name": "amine tamdy"
+  },
+  "plugins": [
+    {
+      "name": "ro-binance",
+      "source": "./packaging/claude-code-plugin",
+      "description": "Read-only Binance portfolio tools for Claude Code"
+    }
+  ]
+}

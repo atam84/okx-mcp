@@ -1,0 +1,8 @@
+{
+  "name": "ro-binance",
+  "version": "0.1.0",
+  "description": "Read-only Binance portfolio tools (Spot and Funding, valued in USDT) through the local ro-binance-mcp server. Requires ro-binance-mcp on PATH and a key stored with `ro-binance-mcp setup`.",
+  "author": {
+    "name": "amine tamdy"
+  }
+}
