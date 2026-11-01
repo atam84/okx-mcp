@@ -43,6 +43,10 @@ Usage:
         BINANCE_PRIVATE_KEY_FILE instead of the keychain.
   ro-binance-mcp snapshot [-format json|csv|both] [-out DIR]
         Export Spot balances to private local files.
+  ro-binance-mcp buckets show
+  ro-binance-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
+        Split the portfolio into long-term (core) and trading buckets; the
+        get_buckets tool reports the trading bucket's weekly P&L.
   ro-binance-mcp forget
         Delete the stored key from the OS keychain.
   ro-binance-mcp version
@@ -52,6 +56,7 @@ Environment (takes precedence over the keychain when set):
   BINANCE_PRIVATE_KEY_FILE   Ed25519 private key file (PKCS#8 PEM, chmod 600)
   BINANCE_API_SECRET         HMAC secret key (legacy keys)
   RO_BINANCE_HIDE_AMOUNTS    "true" to hide quantities and values from the model
+  RO_BINANCE_BUCKETS_FILE    where the core/trading split is kept
 `
 
 func main() {
@@ -61,7 +66,7 @@ func main() {
 	}
 	commands := map[string]func([]string) error{
 		"serve": runServe, "setup": runSetup, "status": runStatus, "keygen": runKeygen,
-		"snapshot": runSnapshot, "forget": runForget,
+		"snapshot": runSnapshot, "forget": runForget, "buckets": runBuckets,
 	}
 	switch name := os.Args[1]; name {
 	case "version", "-version", "--version":

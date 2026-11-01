@@ -177,7 +177,7 @@ func TestToolsAreReadOnlyAndComplete(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	want := []string{"check_key_permissions", "get_asset_price", "get_funding_balances", "get_futures_positions",
+	want := []string{"check_key_permissions", "get_asset_price", "get_buckets", "get_funding_balances", "get_futures_positions",
 		"get_open_orders", "get_portfolio", "get_spot_balances", "get_trade_history"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools %v, want %v", names, want)

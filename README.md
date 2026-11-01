@@ -2,7 +2,7 @@
 
 A local [MCP](https://modelcontextprotocol.io) server that lets AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) **read** your Binance portfolio. It runs on your computer as a single binary for Linux, Windows or macOS, and talks only to `api.binance.com` and `fapi.binance.com`.
 
-It can read the **Spot** and **Funding** wallets and value them in USDT, list your **open Spot orders**, show your **USDⓈ-M Futures** account, positions and open orders (including stop-loss and take-profit orders), and read your **trade history** for one Spot or Futures pair at a time. It cannot trade, place or cancel orders, transfer, withdraw, or change anything on your account, and it refuses to read anything unless Binance confirms the API key itself is read-only.
+It can read the **Spot**, **Funding** and **Simple Earn Flexible** balances and value them in USDT, split them into a long-term **core** and a **trading** bucket with weekly trading P&L, list your **open Spot orders**, show your **USDⓈ-M Futures** account, positions and open orders (including stop-loss and take-profit orders), and read your **trade history** for one Spot or Futures pair at a time. It cannot trade, place or cancel orders, transfer, withdraw, or change anything on your account, and it refuses to read anything unless Binance confirms the API key itself is read-only.
 
 ## Security model
 
@@ -97,7 +97,8 @@ Any client that launches local stdio servers works with:
 
 | Tool | What it returns |
 |---|---|
-| `get_portfolio` | Every asset across Spot and Funding: quantity per wallet, USDT price, USDT value, allocation %, sorted by value |
+| `get_portfolio` | Every asset across Spot, Funding and Simple Earn Flexible: quantity per wallet, USDT price, USDT value, allocation %, sorted by value |
+| `get_buckets` | The portfolio split into core (long-term), trading and unassigned buckets, and the trading bucket's realized P&L per week against your weekly target, wins and losses, fees, cash share, and per-asset average cost and unrealized P&L. See [Core and trading buckets](#core-and-trading-buckets) |
 | `get_spot_balances` | Spot wallet, split into free and locked (in open orders) |
 | `get_funding_balances` | Funding wallet, split into free, locked, freeze and withdrawing |
 | `get_open_orders` | Open Spot orders across all pairs: side, type, limit/stop price, quantity, % filled, USDT value still unfilled, and distance from the current market price |
@@ -110,9 +111,10 @@ How values are computed:
 
 - Values are **estimates in USDT** (not USD) from Binance's last-traded prices, routed through at most three Spot markets. Stablecoins are never assumed to be worth exactly 1 USDT.
 - Assets with no price route are listed in `unpriced_assets` and left out of the total, and `partial_valuation` is set.
+- **Simple Earn Flexible** positions appear in Binance's Spot account as the asset prefixed with `LD` (`LDBTC` holds BTC one for one). They are priced as the underlying asset; `get_portfolio` adds them to that asset under the `simple_earn_flexible` wallet. An `LD…` asset with its own market, such as `LDO`, keeps its own price.
 - The maths uses exact rational arithmetic.
 
-**Not read yet:** Margin, COIN-M Futures, Options, Simple Earn, Staking, Trading Bots, Copy Trading and sub-accounts. USDⓈ-M Futures are read by `get_futures_positions` but are not part of `get_portfolio`'s total. Spot cost basis and realized P&L are not computed; Futures realized P&L comes from Binance, per trade. Every result says so, so the model doesn't present a partial view as your net worth.
+**Not read yet:** Margin, COIN-M Futures, Options, Simple Earn Locked, Staking, Trading Bots, Copy Trading and sub-accounts. USDⓈ-M Futures are read by `get_futures_positions` but are not part of `get_portfolio`'s total. Spot cost basis and realized P&L are not computed, except for the trading bucket in `get_buckets`; Futures realized P&L comes from Binance, per trade. Every result says so, so the model doesn't present a partial view as your net worth.
 
 Since 2025-12-09 Binance keeps Futures stop-loss, take-profit and trailing orders in a separate Algo service, so `get_futures_positions` reads both `openOrders` and `openAlgoOrders`. If one of them fails, the result still includes positions and lists the problem under `warnings`.
 
@@ -126,11 +128,31 @@ ro-binance-mcp status
 ro-binance-mcp serve [-hide-amounts]
 ro-binance-mcp keygen [-out DIR]
 ro-binance-mcp snapshot [-format json|csv|both] [-out DIR]   # Spot balances to private files
+ro-binance-mcp buckets show
+ro-binance-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
 ro-binance-mcp forget
 ro-binance-mcp version
 ```
 
 `snapshot` writes timestamped files that never overwrite earlier ones: the directory must be `0700` and each file is created `0600`.
+
+## Core and trading buckets
+
+Split your holdings into assets you keep for the long term and assets you trade, then follow the trading part week by week:
+
+```bash
+ro-binance-mcp buckets set -core BTC,ETH,BNB,SOL -trading SUI,ADA,DOT,FET,USDT -weekly-target 100
+ro-binance-mcp buckets show
+```
+
+Then ask your AI client things like *"how is my trading bucket doing this week?"*; it calls `get_buckets`.
+
+- An asset belongs to one bucket. A list you pass replaces that bucket, and assets you put in it leave the other one. Held assets in neither list are reported as `unassigned`.
+- Put stablecoins (USDT, USDC, FDUSD) in the trading list to count them as the trading cash; the report gives their share of the bucket.
+- **P&L starts when an asset joins the trading bucket.** `buckets set` records its quantity (Spot, Funding and Simple Earn Flexible) and its USDT price at that moment as the opening position, so an old cost basis doesn't count against new trading. `-restart` records new openings for every trading asset.
+- Realized P&L uses average cost from the opening, includes fees, and is grouped by sell order into weeks starting Monday 00:00 UTC (the last 12 are shown). A sale below the average cost counts as a loss. Fees paid in BNB or another asset are valued at today's price.
+- Only trades against USDT, USDC and FDUSD are read, one request per pair (Binance's 1000 most recent trades). Coins that arrive or leave without a trade (Convert, deposits, withdrawals, Earn interest) are shown as `untracked_quantity` and left out of P&L.
+- The split is a local file, `buckets.json` in your user config directory (on Linux `~/.config/ro-binance-mcp/`), or `$RO_BINANCE_BUCKETS_FILE`. It holds position sizes, so it is created `0600` in a `0700` directory. The MCP server only reads it: no tool can change it.
 
 ## Configuration without the keychain
 
@@ -142,6 +164,7 @@ When these environment variables are set, they take precedence over the keychain
 | `BINANCE_PRIVATE_KEY_FILE` | Ed25519 private key, PKCS#8 PEM. On Linux and macOS it must not be readable by other users (`chmod 600`) |
 | `BINANCE_API_SECRET` | HMAC secret key (legacy). Set this *or* the key file, not both |
 | `RO_BINANCE_HIDE_AMOUNTS` | `true` to hide quantities and values from the model |
+| `RO_BINANCE_BUCKETS_FILE` | Where the core/trading split is kept (default: `buckets.json` in the user config directory) |
 
 Set them in the MCP client's server config (`env` block), not in your shell profile.
 
@@ -175,9 +198,10 @@ The tests cover:
 Layout:
 
 ```
-cmd/ro-binance-mcp/    CLI: serve, setup, status, keygen, snapshot, forget
+cmd/ro-binance-mcp/    CLI: serve, setup, status, keygen, snapshot, buckets, forget
 internal/binance/      HTTP client, endpoint allowlist, signers, permission evaluation
 internal/portfolio/    price graph and USDT valuation (exact rationals)
+internal/buckets/      core/trading split file and the trading ledger (average cost, weekly P&L)
 internal/credentials/  environment and OS-keychain storage
 internal/mcpserver/    MCP tools, permission gate, caching
 internal/export/       private JSON/CSV snapshot files
@@ -189,5 +213,5 @@ scripts/               cross-compilation and MCPB packaging
 
 ## Roadmap
 
-- Simple Earn and Staking positions (endpoints not yet verified against Binance's docs)
+- Simple Earn Locked and Staking positions (endpoints not yet verified against Binance's docs)
 - Mobile app, and a remote server so the ChatGPT apps and Claude mobile can connect

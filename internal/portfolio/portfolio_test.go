@@ -137,3 +137,55 @@ func TestHideAmountsRemovesQuantitiesAndValues(t *testing.T) {
 		}
 	}
 }
+
+func TestSimpleEarnFlexibleIsPricedAsItsUnderlying(t *testing.T) {
+	symbols := []binance.Symbol{
+		{Symbol: "BTCUSDT", BaseAsset: "BTC", QuoteAsset: "USDT", Status: "TRADING"},
+		{Symbol: "LDOUSDT", BaseAsset: "LDO", QuoteAsset: "USDT", Status: "TRADING"},
+	}
+	tickers := []binance.Ticker{{Symbol: "BTCUSDT", Price: "100000"}, {Symbol: "LDOUSDT", Price: "2"}}
+	g := MakeGraph(symbols, tickers)
+	spot := []binance.Balance{
+		{Asset: "BTC", Free: "0.1", Locked: "0"},
+		{Asset: "LDBTC", Free: "0.2", Locked: "0"}, // Simple Earn Flexible BTC
+		{Asset: "LDO", Free: "10", Locked: "0"},    // Lido DAO: a listed asset, not Earn
+		{Asset: "LDXYZ", Free: "5", Locked: "0"},   // no price for XYZ either
+	}
+	now := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+
+	snap, err := Build("spot", spot, g, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.TotalEstimatedUSDT != "30020" || len(snap.UnpricedAssets) != 1 || snap.UnpricedAssets[0] != "LDXYZ" {
+		t.Fatalf("unexpected spot snapshot %+v", snap)
+	}
+	for _, pos := range snap.Positions {
+		switch pos.Asset {
+		case "LDBTC":
+			if pos.EarnUnderlying != "BTC" || *pos.PriceUSDT != "100000" || strings.Join(pos.ConversionPath, ">") != "LDBTC>BTC>USDT" {
+				t.Fatalf("LDBTC not priced as BTC: %+v", pos)
+			}
+		case "LDO":
+			if pos.EarnUnderlying != "" || *pos.PriceUSDT != "2" {
+				t.Fatalf("LDO must keep its own price: %+v", pos)
+			}
+		}
+	}
+
+	p, err := BuildPortfolio([]Wallet{{Name: "spot", Balances: spot}}, g, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.TotalEstimatedUSDT != "30020" || strings.Join(p.WalletsIncluded, ",") != "spot,"+EarnWallet {
+		t.Fatalf("unexpected portfolio %+v", p)
+	}
+	btc := p.Holdings[0]
+	if btc.Asset != "BTC" || btc.Quantity != "0.3" || len(btc.Wallets) != 2 ||
+		btc.Wallets[1] != (WalletQuantity{Wallet: EarnWallet, Quantity: "0.2"}) {
+		t.Fatalf("Earn BTC not merged into BTC: %+v", btc)
+	}
+	if strings.Contains(p.NotIncluded, "Simple Earn,") || !strings.Contains(p.NotIncluded, "Simple Earn Locked") {
+		t.Fatalf("not_included must say only Locked Earn is missing: %q", p.NotIncluded)
+	}
+}

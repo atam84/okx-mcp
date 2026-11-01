@@ -16,8 +16,11 @@ const (
 	priceSource = "Binance Spot last-traded ticker price; market estimates, not execution quotes"
 	// NotIncluded is shown with every combined portfolio so the model does not
 	// present a partial view as the user's whole net worth.
-	NotIncluded = "Margin, Futures (USDⓈ-M Futures are read separately by get_futures_positions), Options, Simple Earn, Staking, " +
+	NotIncluded = "Margin, Futures (USDⓈ-M Futures are read separately by get_futures_positions), Options, Simple Earn Locked, Staking, " +
 		"Trading Bots, Copy Trading and sub-accounts are not in this total; cost basis and P&L are not available"
+	// EarnWallet names Simple Earn Flexible balances. Binance lists them in the
+	// Spot account as the underlying asset prefixed with "LD": LDBTC holds BTC.
+	EarnWallet = "simple_earn_flexible"
 )
 
 func parsePositiveDecimal(s string) (*big.Rat, error) {
@@ -138,6 +141,24 @@ func (g Graph) QuoteRate(asset string) (*big.Rat, []string, bool) {
 	return nil, nil, false
 }
 
+// EarnUnderlying reports the asset that a Simple Earn Flexible balance holds,
+// one for one. A balance counts as one only when its name starts with "LD",
+// it has no price of its own and the rest of its name has one, so a listed
+// asset such as LDO keeps its own price.
+func (g Graph) EarnUnderlying(asset string) (string, bool) {
+	if len(asset) <= 2 || !strings.HasPrefix(asset, "LD") {
+		return "", false
+	}
+	if _, _, ok := g.QuoteRate(asset); ok {
+		return "", false
+	}
+	underlying := asset[2:]
+	if _, _, ok := g.QuoteRate(underlying); !ok {
+		return "", false
+	}
+	return underlying, true
+}
+
 // balanceTotal sums every part of a balance. Freeze and Withdrawing are
 // optional because only the Funding wallet reports them.
 func balanceTotal(b binance.Balance) (*big.Rat, error) {
@@ -190,6 +211,7 @@ type Position struct {
 	ValueUSDT      *string  `json:"value_usdt"`
 	AllocationPct  *string  `json:"allocation_pct" jsonschema:"share of this wallet's valued total, in percent"`
 	ConversionPath []string `json:"conversion_path,omitempty"`
+	EarnUnderlying string   `json:"simple_earn_underlying,omitempty" jsonschema:"set when the balance is a Simple Earn Flexible position (an LD-prefixed asset): the asset it holds one for one, which prices it"`
 	Valued         bool     `json:"valued"`
 }
 
@@ -232,6 +254,11 @@ func Build(scope string, balances []binance.Balance, graph Graph, now time.Time)
 		}
 		pos := Position{Asset: b.Asset, Free: b.Free, Locked: b.Locked, Freeze: b.Freeze, Withdrawing: b.Withdrawing, Quantity: format(amount, 24)}
 		rate, path, ok := graph.QuoteRate(b.Asset)
+		if underlying, earn := graph.EarnUnderlying(b.Asset); earn {
+			rate, path, ok = graph.QuoteRate(underlying)
+			pos.EarnUnderlying = underlying
+			path = append([]string{b.Asset}, path...)
+		}
 		row := intermediate{Position: pos}
 		if ok {
 			value := new(big.Rat).Mul(amount, rate)
@@ -307,7 +334,9 @@ type Portfolio struct {
 	Holdings           []Holding `json:"holdings"`
 }
 
-// BuildPortfolio sums each asset across wallets and values it once.
+// BuildPortfolio sums each asset across wallets and values it once. Simple
+// Earn Flexible balances in the Spot account are counted as their underlying
+// asset, in the EarnWallet wallet.
 func BuildPortfolio(wallets []Wallet, graph Graph, now time.Time) (Portfolio, error) {
 	p := Portfolio{
 		GeneratedAt: now.UTC(), QuoteCurrency: quote, PriceSource: priceSource, NotIncluded: NotIncluded,
@@ -318,6 +347,7 @@ func BuildPortfolio(wallets []Wallet, graph Graph, now time.Time) (Portfolio, er
 		wallets []WalletQuantity
 	}
 	assets := map[string]*accumulator{}
+	earn := false
 	for _, w := range wallets {
 		p.WalletsIncluded = append(p.WalletsIncluded, w.Name)
 		for _, b := range w.Balances {
@@ -331,14 +361,21 @@ func BuildPortfolio(wallets []Wallet, graph Graph, now time.Time) (Portfolio, er
 			if b.Asset == "" {
 				return Portfolio{}, fmt.Errorf("%s wallet: empty asset name", w.Name)
 			}
-			acc, ok := assets[b.Asset]
+			asset, wallet := b.Asset, w.Name
+			if underlying, ok := graph.EarnUnderlying(asset); ok && w.Name == "spot" {
+				asset, wallet, earn = underlying, EarnWallet, true
+			}
+			acc, ok := assets[asset]
 			if !ok {
 				acc = &accumulator{total: new(big.Rat)}
-				assets[b.Asset] = acc
+				assets[asset] = acc
 			}
 			acc.total.Add(acc.total, amount)
-			acc.wallets = append(acc.wallets, WalletQuantity{Wallet: w.Name, Quantity: format(amount, 24)})
+			acc.wallets = append(acc.wallets, WalletQuantity{Wallet: wallet, Quantity: format(amount, 24)})
 		}
+	}
+	if earn {
+		p.WalletsIncluded = append(p.WalletsIncluded, EarnWallet)
 	}
 
 	type row struct {

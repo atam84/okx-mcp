@@ -24,11 +24,13 @@ const (
 
 const instructions = `Read-only access to the user's own Binance account: the Spot and Funding wallets valued in USDT,
 open Spot orders, USDⓈ-M Futures positions and open orders (including stop-loss and take-profit orders),
-and the trade history of one Spot or USDⓈ-M Futures pair at a time.
+the trade history of one Spot or USDⓈ-M Futures pair at a time, and the user's core (long-term) and trading buckets
+with the trading bucket's weekly P&L.
 The server verifies that the API key has no trading, transfer or withdrawal permission before reading any account data,
 and it cannot place, change or cancel orders.
 Values are estimates from last-traded prices, not executable quotes, and USDT is not USD.
 get_portfolio: ` + portfolio.NotIncluded + `.
+get_buckets: the user sets the split in a terminal with ` + "`ro-binance-mcp buckets set`" + `; this server cannot change it.
 Holdings, orders, positions and trades are sensitive financial data: fetch them only when the user asks, and do not repeat them in full unless asked.`
 
 // Exchange is the subset of the Binance client the tools use.
@@ -54,7 +56,9 @@ type Options struct {
 	// CredentialsErr, when set, is why account tools are unavailable (for
 	// example, setup has not been run). Price lookups still work.
 	CredentialsErr error
-	Now            func() time.Time
+	// BucketsFile is the core/trading split; empty means buckets.DefaultPath.
+	BucketsFile string
+	Now         func() time.Time
 }
 
 type service struct {
@@ -133,6 +137,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	}, s.checkKeyPermissions)
 	registerTradingTools(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)
+	registerBucketsTool(server, s, annotations)
 	return server
 }
 
@@ -215,22 +220,7 @@ func (s *service) getPortfolio(ctx context.Context, _ *mcp.CallToolRequest, _ no
 	if err := s.requireReadOnlyKey(ctx); err != nil {
 		return nil, zero, err
 	}
-	account, err := s.ex.SpotAccount(ctx)
-	if err != nil {
-		return nil, zero, fmt.Errorf("spot balances: %w", err)
-	}
-	funding, err := s.ex.FundingAssets(ctx)
-	if err != nil {
-		return nil, zero, fmt.Errorf("funding balances: %w", err)
-	}
-	graph, err := s.priceGraph(ctx)
-	if err != nil {
-		return nil, zero, err
-	}
-	p, err := portfolio.BuildPortfolio([]portfolio.Wallet{
-		{Name: "spot", Balances: account.Balances},
-		{Name: "funding", Balances: funding},
-	}, graph, s.opts.Now())
+	p, _, err := s.loadPortfolio(ctx)
 	if err != nil {
 		return nil, zero, err
 	}
