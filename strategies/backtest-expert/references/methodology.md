@@ -9,6 +9,7 @@
 5. Sample Size Guidelines
 6. Market Regime Analysis
 7. Common Pitfalls and Biases
+8. Crypto Markets (okx-mcp)
 
 ## 1. Core Testing Techniques
 
@@ -235,3 +236,64 @@ Use 1.5-2x typical slippage estimates for stress testing:
 - Require economic logic for the edge
 - Use Bonferroni correction for multiple comparisons
 - Demand higher significance thresholds (p < 0.01 instead of p < 0.05)
+
+## 8. Crypto Markets (okx-mcp)
+
+The method above applies unchanged; these are the points where crypto differs.
+
+### Friction is per trade and runs while you hold
+
+- **Fees**: OKX regular-tier taker fees are 0.10% per side on Spot and 0.05% on
+  perpetual swaps (maker fees are lower; VIP tiers lower still). Model the tier you
+  actually trade at, and taker fees for any stop or market exit.
+- **Slippage**: depth varies a lot between BTC/ETH and smaller coins, and thins out at
+  weekends and around the 00:00 UTC candle close and the funding times.
+- **Funding**: perpetuals exchange funding every 8 hours (every 4 hours on many OKX
+  contracts). The sign depends on which side is crowded, and it climbs in strong trends
+  (0.05% to 0.1% per 8 hours or more), which is when a trend strategy is in the crowded
+  side. Count funding as paid in a stress test; booking it as income assumes the crowd
+  stays on the other side.
+- The evaluation script models all three with `--market crypto-spot|crypto-perp`,
+  deducts them from gross results and re-tests at 1.5x and 2x: see the SKILL.md.
+
+### Leverage and liquidation
+
+A backtest on unlevered returns says nothing about whether a leveraged position would
+have survived. For each trade, check that the maximum adverse excursion, measured on the
+mark price, never reached the liquidation price at the leverage you intend to use. A
+wick that liquidates the position turns a stop-loss trade into a total loss of margin.
+The crypto position sizer gives the highest leverage at which liquidation stays beyond
+the stop.
+
+### Data
+
+- **Use the venue you trade.** Wicks and volume differ between exchanges; an OKX
+  strategy should be tested on OKX candles, or on an index with OKX's own wicks
+  checked.
+- **Daily candle boundaries**: OKX's `1D` bar opens at Hong Kong midnight (UTC+8);
+  `1Dutc` opens at UTC midnight. Mixing them shifts every daily signal by 8 hours, a
+  silent look-ahead.
+- **Mark, index and last price**: stops and liquidations can trigger on different
+  prices; test against the one your orders use.
+- **Funding timestamps**: a funding rate is final only at its settlement time. Using the
+  settled rate to decide a trade before that time is look-ahead.
+
+### Survivorship and universe
+
+Crypto has much higher attrition than stocks: many coins are delisted, migrate or go to
+zero. Build the universe at each date (for example the top N by volume on that date,
+including instruments since delisted), never from today's listing. A universe of
+"today's top 20" contains only survivors.
+
+### Regimes and history
+
+The crypto cycle has run about four years, with bear markets in 2018 and 2022. The
+five-year minimum still applies; it is meant to include at least one bear market. OKX
+perpetual history is short for many smaller coins, so the evaluator returns
+`VALIDATION_REQUIRED` for them, as intended. Most altcoin returns are largely a BTC bet:
+check how much of the edge remains after removing BTC's move (residual-edge-analyzer).
+
+### Settlement currency
+
+USDT and USDC are not USD, and they can depeg (USDC traded near 0.88 USD on
+11 March 2023). Results in USDT carry that risk.

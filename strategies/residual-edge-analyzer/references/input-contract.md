@@ -76,6 +76,27 @@ observation series; strings such as `"false"` are rejected.
 Defaults are 252 for daily, 52 for weekly, and 12 for monthly data. Override with a
 positive integer `annualization_factor` only when the return calendar justifies it.
 
+### Market (crypto)
+
+`market` is `stock` (default) or `crypto`. A crypto market trades every day, so `crypto`
+annualizes daily returns on 365 periods and sets the default daily `rolling_window` to
+91 (a quarter), against 252 and 63 for stocks. Weekly and monthly defaults are the same.
+
+The calendar is checked against the market:
+
+- `crypto` with daily data needs a return for every calendar day between the first and
+  last date. Missing days raise `CRYPTO_CALENDAR_GAPS` (high), so the report is not
+  decision-grade: a series that skips weekends folds them into Monday and is annualized
+  on rows it does not have.
+- `stock` with daily data where 20% or more of the rows fall on a weekend raises
+  `WEEKEND_OBSERVATIONS` (medium): it is probably a crypto series on the 252-day calendar.
+
+Crypto daily returns should be UTC days (close to close at 00:00 UTC), the boundary of
+OKX's `1Dutc` candles, for the strategy and the baselines alike.
+
+`scripts/build_crypto_baselines.py` adds BTC/ETH (or any OKX instrument) daily returns
+to a strategy CSV and can write a starting config; see SKILL.md.
+
 ### Optional thresholds
 
 ```json

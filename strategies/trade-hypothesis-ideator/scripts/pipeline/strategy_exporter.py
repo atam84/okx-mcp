@@ -20,6 +20,14 @@ ENTRY_FAMILY_KEYWORDS = {
     "gap_up_continuation": ["gap", "earnings gap", "continuation", "gap-up", "vwap hold"],
 }
 
+# Crypto (okx-mcp adaptation): edge-finder-candidate/v1 describes the upstream US-equity
+# pipeline (S&P 500 universe, per-share costs, sector caps, opening-gap entries). A crypto
+# hypothesis exported there would be tested on the wrong market, so it is never exported.
+CRYPTO_EXPORT_REFUSAL = (
+    "crypto hypotheses are not exported: edge-finder-candidate/v1 describes the US-equity "
+    "pipeline (S&P 500 universe, per-share costs, sector caps, opening-gap entries)"
+)
+
 # Vendored copy of edge-candidate-agent's contract module (see its docstring).
 CANDIDATE_CONTRACT_PATH = Path(__file__).resolve().parent / "candidate_contract.py"
 
@@ -149,9 +157,9 @@ def infer_entry_family(hypothesis: dict) -> str | None:
     return sorted(contenders)[0]
 
 
-def can_export(hypothesis: dict) -> bool:
+def can_export(hypothesis: dict, market: str = "stock") -> bool:
     """Return True if hypothesis can be exported under v1 contract constraints."""
-    if not isinstance(hypothesis, dict):
+    if not isinstance(hypothesis, dict) or market != "stock":
         return False
     return (
         hypothesis.get("recommendation") == "pursue" and infer_entry_family(hypothesis) is not None
@@ -231,9 +239,11 @@ def build_metadata_json(hypothesis: dict, candidate_id: str) -> dict:
     }
 
 
-def export_candidate(hypothesis: dict, output_dir: Path, dry_run: bool = False) -> Path | None:
+def export_candidate(
+    hypothesis: dict, output_dir: Path, dry_run: bool = False, market: str = "stock"
+) -> Path | None:
     """Build, validate, and write candidate artifacts from one hypothesis card."""
-    if not can_export(hypothesis):
+    if not can_export(hypothesis, market):
         return None
 
     candidate_id = _to_candidate_id(hypothesis)

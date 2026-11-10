@@ -36,6 +36,8 @@ RAW_HYPOTHESIS_REQUIRED_FIELDS = (
 )
 
 _ALLOWED_RECOMMENDATIONS = {"pursue", "park", "reject"}
+# Crypto (okx-mcp adaptation): an input bundle may say which market it describes.
+MARKETS = ("stock", "crypto")
 _SCORE_KEYS = (
     "evidence_strength",
     "mechanism_clarity",
@@ -52,6 +54,9 @@ def validate_input(data: dict) -> list[str]:
 
     if not isinstance(data, dict):
         return ["input must be a JSON object"]
+
+    if data.get("market", "stock") not in MARKETS:
+        errors.append(f"market must be one of: {', '.join(MARKETS)}")
 
     objective = data.get("objective")
     if not isinstance(objective, dict):
@@ -97,6 +102,12 @@ def fill_defaults(data: dict) -> dict:
         if key not in normalized:
             normalized[key] = deepcopy(default_value)
     return normalized
+
+
+def market_of(data: dict) -> str:
+    """The bundle's market: stock unless it says crypto."""
+    market = data.get("market", "stock") if isinstance(data, dict) else "stock"
+    return market if market in MARKETS else "stock"
 
 
 def normalize(data: dict) -> tuple[dict, list[str]]:

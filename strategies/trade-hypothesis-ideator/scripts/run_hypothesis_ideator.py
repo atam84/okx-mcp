@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -16,12 +17,23 @@ from pipeline.format_output import (
     build_markdown_report,
     validate_output_bundle,
 )
-from pipeline.normalize import normalize, validate_raw_hypotheses
+from pipeline.normalize import market_of, normalize, validate_raw_hypotheses
 from pipeline.ranking import rank_hypotheses
-from pipeline.strategy_exporter import can_export, export_candidate
+from pipeline.strategy_exporter import CRYPTO_EXPORT_REFUSAL, can_export, export_candidate
+
+# Crypto (okx-mcp adaptation): an entry that waits for an opening gap has no trigger on a
+# 24/7 market. "CME gap" hypotheses are left alone.
+_OPENING_GAP_RE = re.compile(
+    r"\b(opening gap|overnight gap|earnings gap|gap[- _]?(up|down)|gap at the open)\b", re.I
+)
+CRYPTO_VALIDATION_ACTION = (
+    "Before any order, validate crypto pursue cards with backtest-expert "
+    "(--market crypto-spot or crypto-perp, which charges OKX fees, slippage and funding) "
+    "and residual-edge-analyzer against a BTC baseline (build_crypto_baselines.py)."
+)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "trade-hypothesis-ideator: pass1 (evidence summary) or pass2 "
@@ -40,11 +52,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Export pursue hypotheses into strategy.yaml + metadata.json",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
 
     input_path = Path(args.input).resolve()
     output_dir = Path(args.output_dir).resolve()
@@ -118,14 +130,17 @@ def _run_pass2(
         _print_err(str(exc))
         return 1
 
+    market = market_of(normalized)
     bundle = {
         "generated_at_utc": _utc_now(),
         "summary": _build_summary(ranked_hypotheses),
         "state_assessment": "Ranked hypotheses validated against guardrails.",
         "hypotheses": ranked_hypotheses,
-        "selected_next_actions": _build_next_actions(ranked_hypotheses),
-        "warnings": [],
+        "selected_next_actions": _build_next_actions(ranked_hypotheses, market),
+        "warnings": _crypto_warnings(ranked_hypotheses) if market == "crypto" else [],
     }
+    if market == "crypto":
+        bundle["market"] = market
 
     output_errors = validate_output_bundle(bundle, constraints=normalized.get("constraints"))
     if output_errors:
@@ -143,20 +158,24 @@ def _run_pass2(
     print(f"[OK] pass2 report: {report_path}")
 
     if export_strategies:
-        exported = _export_strategies(ranked_hypotheses, output_dir)
+        exported = _export_strategies(ranked_hypotheses, output_dir, market)
         print(f"[OK] exported strategies: {len(exported)}")
+        if market == "crypto":
+            print(f"[INFO] {CRYPTO_EXPORT_REFUSAL}")
 
     return 0
 
 
-def _export_strategies(hypotheses: list[dict], output_dir: Path) -> list[str]:
+def _export_strategies(
+    hypotheses: list[dict], output_dir: Path, market: str = "stock"
+) -> list[str]:
     strategies_dir = output_dir / "strategies"
     exported_ids: list[str] = []
 
     for card in hypotheses:
-        if not can_export(card):
+        if not can_export(card, market):
             continue
-        candidate_dir = export_candidate(card, strategies_dir, dry_run=False)
+        candidate_dir = export_candidate(card, strategies_dir, dry_run=False, market=market)
         if candidate_dir is not None:
             exported_ids.append(candidate_dir.name)
 
@@ -165,6 +184,8 @@ def _export_strategies(hypotheses: list[dict], output_dir: Path) -> list[str]:
         "count": len(exported_ids),
         "candidate_ids": exported_ids,
     }
+    if market == "crypto":
+        manifest["skipped_reason"] = CRYPTO_EXPORT_REFUSAL
     manifest_path = output_dir / "strategy_exports.json"
     manifest_path.write_text(
         json.dumps(manifest, indent=2, ensure_ascii=True) + "\n", encoding="utf-8"
@@ -184,7 +205,23 @@ def _build_summary(hypotheses: list[dict]) -> str:
     )
 
 
-def _build_next_actions(hypotheses: list[dict]) -> list[str]:
+def _crypto_warnings(hypotheses: list[dict]) -> list[str]:
+    """Cards whose entry waits for an opening gap, which a 24/7 market does not have."""
+    warnings = []
+    for card in hypotheses:
+        texts = [str(card.get("title", "")), str(card.get("thesis", ""))]
+        for row in card.get("proposed_rule_changes") or []:
+            if isinstance(row, dict):
+                texts.append(str(row.get("change", "")))
+        if any(_OPENING_GAP_RE.search(text) for text in texts):
+            warnings.append(
+                f"{card.get('hypothesis_id', 'unknown')}: relies on an opening gap, which a "
+                "24/7 crypto market does not have (CME futures gaps and outages excepted)."
+            )
+    return warnings
+
+
+def _build_next_actions(hypotheses: list[dict], market: str = "stock") -> list[str]:
     actions: list[str] = []
     for card in hypotheses:
         if card.get("recommendation") != "pursue":
@@ -194,6 +231,8 @@ def _build_next_actions(hypotheses: list[dict]) -> list[str]:
             goal = str(mve.get("goal", "")).strip()
             if goal:
                 actions.append(f"Run MVE: {goal}")
+    if market == "crypto" and actions:
+        actions.append(CRYPTO_VALIDATION_ACTION)
     if not actions:
         actions.append("Review ranked hypotheses and define one testable MVE.")
     return actions

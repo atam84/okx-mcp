@@ -156,12 +156,22 @@ def detect_cost_defeat(eval_data: dict[str, Any]) -> dict | None:
 
     Fires when ``expectancy < 0.3``, ``profit_factor < 1.3``, and
     ``slippage_tested`` is ``True``.
+
+    Crypto (okx-mcp adaptation): an evaluation made with backtest-expert's
+    ``--market crypto-spot|crypto-perp`` models fees, slippage and funding itself
+    (``crypto_friction``), which counts as the slippage test, and its
+    ``friction_sensitive`` blocker (the edge dies at 1.5x friction) is cost defeat on
+    its own.
     """
     expectancy = eval_data.get("expectancy", 999)
     profit_factor = eval_data.get("profit_factor", 999)
     profit_factor_status = eval_data.get("profit_factor_status")
     inputs = eval_data.get("inputs", {})
     slippage_tested = inputs.get("slippage_tested", False)
+    crypto_friction = eval_data.get("crypto_friction")
+    if isinstance(crypto_friction, dict):
+        slippage_tested = True
+    friction_sensitive = "friction_sensitive" in (eval_data.get("blocking_reasons") or [])
 
     if (
         profit_factor is None
@@ -177,6 +187,24 @@ def detect_cost_defeat(eval_data: dict[str, Any]) -> dict | None:
             "message": "Profit factor is undefined or overflowed; cost resilience cannot be assessed",
         }
 
+    if slippage_tested and friction_sensitive and isinstance(crypto_friction, dict):
+        stressed = (crypto_friction.get("stressed_expectancy") or {}).get("1.5x")
+        return {
+            "trigger": "cost_defeat",
+            "severity": "high",
+            "evidence": {
+                "expectancy": expectancy,
+                "profit_factor": profit_factor,
+                "slippage_tested": slippage_tested,
+                "friction_sensitive": True,
+                "round_trip_cost_pct": crypto_friction.get("round_trip_cost_pct"),
+                "stressed_expectancy_1_5x": stressed,
+            },
+            "message": (
+                "Edge does not survive 1.5x the modelled crypto friction "
+                f"(expectancy={expectancy:.3f}, at 1.5x={stressed})"
+            ),
+        }
     if expectancy < 0.3 and profit_factor < 1.3 and slippage_tested:
         return {
             "trigger": "cost_defeat",
@@ -327,6 +355,8 @@ def run_all_triggers(
             "blocking_reasons": latest_eval.get("blocking_reasons", []),
             "max_drawdown_pct": latest_inputs.get("max_drawdown_pct"),
             "slippage_tested": latest_inputs.get("slippage_tested"),
+            # Crypto (okx-mcp): backtest-expert's market, so pivots stay crypto.
+            **({"market": latest_eval["market"]} if latest_eval.get("market") else {}),
         },
         "recommendation": recommendation,
         "diagnosed_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),

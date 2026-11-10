@@ -55,6 +55,34 @@ python3 strategies/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
   --export-strategies
 ```
 
+## Crypto (OKX)
+
+Add `"market": "crypto"` to the input bundle (example:
+`examples/crypto_example_input.json`, a funding-extreme fade on OKX perpetuals, with two
+cards in `examples/crypto_raw_hypotheses.json`).
+
+- **Pass 1** adds a "Market structure (crypto)" section to the evidence text for the
+  prompt. It lists facts the hypotheses must respect, not evidence of an edge:
+  - 24/7 trading with no opening gap, UTC daily bars;
+  - funding every 8 or 4 hours;
+  - open interest and liquidations as OKX public data;
+  - BTC beta;
+  - OKX costs;
+  - no Spot shorts;
+  - weekend liquidity.
+- **Pass 2** warns on cards whose entry relies on an opening gap. For pursue cards, the
+  next actions point to `backtest-expert --market crypto-perp` (fees, slippage,
+  funding) and to `residual-edge-analyzer` against a BTC baseline.
+- **Export**: `--export-strategies` exports nothing for a crypto bundle.
+  `edge-finder-candidate/v1` describes the US-equity pipeline (S&P 500 universe,
+  per-share costs, sector caps, opening-gap entries). The manifest records why
+  (`skipped_reason`).
+
+Crypto hypothesis families (funding extremes, liquidation cascades, open-interest
+divergence, 24/7 range breakouts, session liquidity, BTC-relative strength, regime
+filters, basis carry) are listed in `references/hypothesis_types.md`. The scripts read
+local files only and place no orders.
+
 ## Output
 
 - `hypothesis_cards_<date>.json` — Ranked hypothesis cards with verdicts (`pursue`, `revise`, `discard`)
@@ -64,5 +92,5 @@ python3 strategies/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
 
 ## Resources
 
-- `references/hypothesis_types.md` — Taxonomy of hypothesis patterns (mean-reversion, momentum, event-driven, etc.)
+- `references/hypothesis_types.md` — Taxonomy of hypothesis patterns (mean-reversion, momentum, event-driven, etc.), with crypto families
 - `references/evidence_quality_guide.md` — Criteria for rating evidence strength and sample size requirements

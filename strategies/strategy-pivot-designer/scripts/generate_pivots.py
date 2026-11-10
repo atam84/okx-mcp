@@ -191,6 +191,258 @@ ARCHETYPE_CATALOG = {
     },
 }
 
+# --- Crypto (okx-mcp adaptation) ---
+#
+# A source draft with ``market: crypto`` pivots within this catalog only. Every crypto
+# archetype is research_only: the exportable families feed the upstream US-equity
+# candidate pipeline (S&P 500 universe, per-share costs, sector caps), which would test a
+# crypto idea on the wrong market. Defaults are wider than for stocks (crypto moves about
+# three times as much) and conditions use UTC bars and OKX public data.
+CRYPTO_ARCHETYPE_CATALOG = {
+    "crypto_trend_breakout": {
+        "hypothesis_type": "breakout",
+        "mechanism_tag": "behavior",
+        "entry_family": "research_only",
+        "default_horizon_days": 30,
+        "default_stop_loss_pct": 0.12,
+        "default_take_profit_rr": 3.0,
+        "default_time_stop_days": 20,
+        "default_conditions": [
+            "close_1dutc > high20_prev",
+            "volume >= 1.5 * avg_volume_20",
+            "crypto_regime_zone in (RISK_ON, NEUTRAL)",
+        ],
+        "default_trend_filter": ["btc_close > btc_sma_200"],
+        "compatible_pivots_from": [
+            "funding_extreme_fade",
+            "range_mean_reversion",
+            "btc_relative_rotation",
+        ],
+        "typical_failure_modes": [
+            "False breakouts on thin weekend liquidity",
+            "Long liquidation cascades running through the stop",
+        ],
+    },
+    "range_mean_reversion": {
+        "hypothesis_type": "mean_reversion",
+        "mechanism_tag": "statistical",
+        "entry_family": "research_only",
+        "default_horizon_days": 5,
+        "default_stop_loss_pct": 0.06,
+        "default_take_profit_rr": 2.0,
+        "default_time_stop_days": 5,
+        "default_conditions": [
+            "rsi_14_4h < 25",
+            "close inside the 30-day range",
+            "funding_rate_8h <= 0.01%",
+        ],
+        "default_trend_filter": ["crypto_regime_zone != RISK_OFF"],
+        "compatible_pivots_from": [
+            "crypto_trend_breakout",
+            "liquidation_cascade_reversal",
+            "funding_extreme_fade",
+        ],
+        "typical_failure_modes": [
+            "A range break that becomes a trend",
+            "Buying the start of a liquidation cascade",
+        ],
+    },
+    "funding_extreme_fade": {
+        "hypothesis_type": "mean_reversion",
+        "mechanism_tag": "behavior",
+        "entry_family": "research_only",
+        "default_horizon_days": 3,
+        "default_stop_loss_pct": 0.08,
+        "default_take_profit_rr": 2.0,
+        "default_time_stop_days": 3,
+        "default_conditions": [
+            "funding_percentile_90d >= 95",
+            "open_interest_change_24h < 0",
+            "close at a 7-day extreme in the funding direction",
+        ],
+        "default_trend_filter": ["btc_high_30d not set in the last 3 days"],
+        "compatible_pivots_from": [
+            "range_mean_reversion",
+            "liquidation_cascade_reversal",
+            "basis_carry",
+        ],
+        "typical_failure_modes": [
+            "Funding staying extreme for weeks in a strong trend",
+            "Short squeezes against the fade",
+        ],
+    },
+    "liquidation_cascade_reversal": {
+        "hypothesis_type": "mean_reversion",
+        "mechanism_tag": "structural",
+        "entry_family": "research_only",
+        "default_horizon_days": 2,
+        "default_stop_loss_pct": 0.05,
+        "default_take_profit_rr": 2.5,
+        "default_time_stop_days": 2,
+        "default_conditions": [
+            "liquidation_volume_1h > 3 * avg_liquidation_volume_1h_30d",
+            "open_interest_drop_1h > 5%",
+            "wick beyond the 7-day range",
+        ],
+        "default_trend_filter": ["crypto_regime_zone != RISK_OFF"],
+        "compatible_pivots_from": [
+            "range_mean_reversion",
+            "funding_extreme_fade",
+            "crypto_trend_breakout",
+        ],
+        "typical_failure_modes": [
+            "Cascades that continue for days",
+            "Venue-specific wicks that other exchanges never printed",
+        ],
+    },
+    "btc_relative_rotation": {
+        "hypothesis_type": "momentum",
+        "mechanism_tag": "behavior",
+        "entry_family": "research_only",
+        "default_horizon_days": 40,
+        "default_stop_loss_pct": 0.15,
+        "default_take_profit_rr": 2.5,
+        "default_time_stop_days": 30,
+        "default_conditions": [
+            "return_vs_btc_30d in the top 5 of a point-in-time universe",
+            "relative_strength_vs_btc > 1.0",
+        ],
+        "default_trend_filter": ["crypto_regime_zone != RISK_OFF"],
+        "compatible_pivots_from": [
+            "crypto_trend_breakout",
+            "regime_conditional_crypto",
+            "range_mean_reversion",
+        ],
+        "typical_failure_modes": [
+            "Altcoins reversing together when BTC falls",
+            "Survivorship in a universe built from today's listings",
+        ],
+    },
+    "basis_carry": {
+        "hypothesis_type": "regime",
+        "mechanism_tag": "structural",
+        "entry_family": "research_only",
+        "default_horizon_days": 30,
+        "default_stop_loss_pct": 0.03,
+        "default_take_profit_rr": 1.5,
+        "default_time_stop_days": 30,
+        "default_conditions": [
+            "annualised perpetual premium over Spot > 10%",
+            "long Spot and short perpetual in equal size (delta neutral)",
+        ],
+        "default_trend_filter": ["funding_rate_8h > 0 for the last 3 settlements"],
+        "compatible_pivots_from": [
+            "funding_extreme_fade",
+            "regime_conditional_crypto",
+        ],
+        "typical_failure_modes": [
+            "Funding turning negative",
+            "Margin calls on the short leg in a spike, and venue risk",
+        ],
+    },
+    "regime_conditional_crypto": {
+        "hypothesis_type": "regime",
+        "mechanism_tag": "macro",
+        "entry_family": "research_only",
+        "default_horizon_days": 60,
+        "default_stop_loss_pct": 0.10,
+        "default_take_profit_rr": 2.5,
+        "default_time_stop_days": 45,
+        "default_conditions": [
+            "crypto_regime_zone == RISK_ON",
+            "btc_close > btc_sma_200",
+        ],
+        "default_trend_filter": ["crypto_regime_zone confirmed on two consecutive reports"],
+        "compatible_pivots_from": [
+            "btc_relative_rotation",
+            "crypto_trend_breakout",
+            "basis_carry",
+        ],
+        "typical_failure_modes": ["Regime detection lag", "Whipsaws at regime transitions"],
+    },
+}
+
+# Quality potential of each crypto archetype against each trigger. Cost defeat favours
+# fewer, larger trades (fees, slippage and funding are paid per trade and per period
+# held); tail risk favours hedged or regime-gated exposure; a plateau favours a new data
+# source (funding, open interest, liquidations).
+CRYPTO_QUALITY_TABLE = {
+    ("cost_defeat", "crypto_trend_breakout"): 0.7,
+    ("cost_defeat", "regime_conditional_crypto"): 0.65,
+    ("cost_defeat", "btc_relative_rotation"): 0.6,
+    ("cost_defeat", "funding_extreme_fade"): 0.5,
+    ("cost_defeat", "liquidation_cascade_reversal"): 0.45,
+    ("cost_defeat", "range_mean_reversion"): 0.4,
+    ("cost_defeat", "basis_carry"): 0.3,
+    ("tail_risk", "basis_carry"): 0.6,
+    ("tail_risk", "regime_conditional_crypto"): 0.6,
+    ("tail_risk", "range_mean_reversion"): 0.5,
+    ("tail_risk", "funding_extreme_fade"): 0.45,
+    ("tail_risk", "crypto_trend_breakout"): 0.4,
+    ("tail_risk", "btc_relative_rotation"): 0.35,
+    ("tail_risk", "liquidation_cascade_reversal"): 0.3,
+    ("improvement_plateau", "funding_extreme_fade"): 0.7,
+    ("improvement_plateau", "liquidation_cascade_reversal"): 0.7,
+    ("improvement_plateau", "basis_carry"): 0.6,
+    ("improvement_plateau", "btc_relative_rotation"): 0.6,
+    ("improvement_plateau", "regime_conditional_crypto"): 0.55,
+    ("improvement_plateau", "crypto_trend_breakout"): 0.5,
+    ("improvement_plateau", "range_mean_reversion"): 0.5,
+    ("overfitting_proxy", "regime_conditional_crypto"): 0.65,
+    ("overfitting_proxy", "crypto_trend_breakout"): 0.6,
+    ("overfitting_proxy", "basis_carry"): 0.55,
+    ("overfitting_proxy", "btc_relative_rotation"): 0.5,
+    ("overfitting_proxy", "range_mean_reversion"): 0.5,
+    ("overfitting_proxy", "funding_extreme_fade"): 0.5,
+    ("overfitting_proxy", "liquidation_cascade_reversal"): 0.4,
+}
+
+# Extra inversion for crypto cost defeat: the costs that only crypto adds.
+CRYPTO_COST_INVERSION = {
+    "module": "execution",
+    "change": "maker_entries_fewer_funding_periods",
+    "new_time_stop_days": 3,
+    "reason": "Cut taker fees and the funding paid while the position is held",
+}
+
+# Checks every crypto pivot must pass, on top of the archetype's own criteria.
+CRYPTO_VALIDATION_CRITERIA = [
+    "positive at 1.5x friction (backtest-expert --market crypto-perp)",
+    "residual alpha beyond BTC (residual-edge-analyzer, BTC baseline)",
+]
+
+# OKX costs, as backtest-expert's crypto-perp defaults.
+CRYPTO_COST_MODEL = {
+    "fee_pct_per_side": 0.05,
+    "slippage_pct_per_side": 0.05,
+    "funding_rate_8h_pct": 0.01,
+}
+
+
+def market_of(draft: dict[str, Any]) -> str:
+    """crypto when the draft says so, stock otherwise."""
+    return "crypto" if str(draft.get("market", "")).strip().lower() == "crypto" else "stock"
+
+
+def catalog_for(draft: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The archetypes a draft can pivot to: crypto drafts stay within crypto."""
+    return CRYPTO_ARCHETYPE_CATALOG if market_of(draft) == "crypto" else ARCHETYPE_CATALOG
+
+
+def _inversions_for(trigger: str, draft: dict[str, Any]) -> list[dict[str, Any]]:
+    inversions = list(INVERSION_MAP.get(trigger, []))
+    if trigger == "cost_defeat" and market_of(draft) == "crypto":
+        inversions.append(CRYPTO_COST_INVERSION)
+    return inversions
+
+
+def _is_exportable(draft: dict[str, Any]) -> bool:
+    return (
+        draft.get("entry_family", "") in DEFAULT_EXPORTABLE_FAMILIES
+        and market_of(draft) != "crypto"
+    )
+
+
 # Inversion rules: (trigger) -> list of module changes
 INVERSION_MAP = {
     "cost_defeat": [
@@ -318,13 +570,15 @@ def sanitize_identifier(value: str) -> str:
 
 
 def identify_current_archetype(draft: dict[str, Any]) -> str | None:
-    """Identify current strategy's archetype from its fields."""
+    """Identify current strategy's archetype from its fields (in the crypto catalog for a
+    crypto draft)."""
     h_type = draft.get("hypothesis_type", "")
     m_tag = draft.get("mechanism_tag", "")
     e_family = draft.get("entry_family", "")
+    catalog = catalog_for(draft)
 
     # Exact match attempts
-    for arch_id, arch in ARCHETYPE_CATALOG.items():
+    for arch_id, arch in catalog.items():
         if (
             arch["hypothesis_type"] == h_type
             and arch["mechanism_tag"] == m_tag
@@ -333,12 +587,12 @@ def identify_current_archetype(draft: dict[str, Any]) -> str | None:
             return arch_id
 
     # Partial match: hypothesis_type + mechanism_tag
-    for arch_id, arch in ARCHETYPE_CATALOG.items():
+    for arch_id, arch in catalog.items():
         if arch["hypothesis_type"] == h_type and arch["mechanism_tag"] == m_tag:
             return arch_id
 
     # Partial match: hypothesis_type only
-    for arch_id, arch in ARCHETYPE_CATALOG.items():
+    for arch_id, arch in catalog.items():
         if arch["hypothesis_type"] == h_type:
             return arch_id
 
@@ -396,8 +650,9 @@ def score_novelty(source_set: set, target_set: set) -> float:
 
 
 def score_quality_potential(trigger: str, archetype: str) -> float:
-    """Look up quality potential from QUALITY_TABLE."""
-    return QUALITY_TABLE.get((trigger, archetype), DEFAULT_QUALITY)
+    """Look up quality potential from QUALITY_TABLE (or CRYPTO_QUALITY_TABLE)."""
+    key = (trigger, archetype)
+    return QUALITY_TABLE.get(key, CRYPTO_QUALITY_TABLE.get(key, DEFAULT_QUALITY))
 
 
 def compute_combined_score(quality: float, novelty: float) -> float:
@@ -417,13 +672,15 @@ def generate_inversions(
     proposals: list[dict[str, Any]] = []
     source_id = draft.get("id", "unknown")
 
+    catalog = catalog_for(draft)
+
     for trigger_info in triggers_fired:
         trigger = trigger_info["trigger"]
-        inversions = INVERSION_MAP.get(trigger, [])
+        inversions = _inversions_for(trigger, draft)
 
         for inv in inversions:
             # For each archetype in the catalog (excluding current)
-            for arch_id, arch in ARCHETYPE_CATALOG.items():
+            for arch_id, arch in catalog.items():
                 if arch_id == source_archetype:
                     continue
 
@@ -465,20 +722,21 @@ def generate_archetype_switches(
     triggers_fired: list[dict],
 ) -> list[dict[str, Any]]:
     """Generate archetype switch proposals."""
-    if source_archetype is None or source_archetype not in ARCHETYPE_CATALOG:
+    catalog = catalog_for(draft)
+    if source_archetype is None or source_archetype not in catalog:
         return []
 
-    source_arch = ARCHETYPE_CATALOG[source_archetype]
+    source_arch = catalog[source_archetype]
     compatible = source_arch.get("compatible_pivots_from", [])
     source_id = draft.get("id", "unknown")
     trigger_ids = [t["trigger"] for t in triggers_fired]
 
     proposals: list[dict[str, Any]] = []
     for target_id in compatible:
-        if target_id not in ARCHETYPE_CATALOG:
+        if target_id not in catalog:
             continue
 
-        target_arch = ARCHETYPE_CATALOG[target_id]
+        target_arch = catalog[target_id]
         proposal_id = sanitize_identifier(f"pivot_{source_id}_switch_{target_id}")
 
         new_draft = _build_base_draft(draft, target_id, target_arch, proposal_id)
@@ -510,6 +768,7 @@ def generate_objective_reframes(
     """Generate objective reframe proposals."""
     proposals: list[dict[str, Any]] = []
     source_id = draft.get("id", "unknown")
+    catalog = catalog_for(draft)
 
     for trigger_info in triggers_fired:
         trigger = trigger_info["trigger"]
@@ -520,21 +779,19 @@ def generate_objective_reframes(
         # Apply reframe to each compatible archetype
         current_arch = source_archetype or "unknown"
         compatible_archetypes: list[str] = []
-        if current_arch in ARCHETYPE_CATALOG:
-            compatible_archetypes = ARCHETYPE_CATALOG[current_arch].get(
-                "compatible_pivots_from", []
-            )
+        if current_arch in catalog:
+            compatible_archetypes = catalog[current_arch].get("compatible_pivots_from", [])
 
         # Also reframe the current archetype
-        if current_arch in ARCHETYPE_CATALOG:
+        if current_arch in catalog:
             target_archetypes = [current_arch] + compatible_archetypes
         else:
-            target_archetypes = list(ARCHETYPE_CATALOG.keys())[:3]
+            target_archetypes = list(catalog.keys())[:3]
 
         for arch_id in target_archetypes:
-            if arch_id not in ARCHETYPE_CATALOG:
+            if arch_id not in catalog:
                 continue
-            arch = ARCHETYPE_CATALOG[arch_id]
+            arch = catalog[arch_id]
 
             proposal_id = sanitize_identifier(f"pivot_{source_id}_reframe_{trigger}_{arch_id}")
             new_draft = _build_base_draft(draft, arch_id, arch, proposal_id)
@@ -545,7 +802,10 @@ def generate_objective_reframes(
                     new_draft["exit"][k] = v
 
             if reframe.get("new_criteria"):
-                new_draft["validation_plan"]["success_criteria"] = reframe["new_criteria"]
+                criteria = list(reframe["new_criteria"])
+                if market_of(draft) == "crypto":
+                    criteria += [c for c in CRYPTO_VALIDATION_CRITERIA if c not in criteria]
+                new_draft["validation_plan"]["success_criteria"] = criteria
 
             new_draft["pivot_metadata"] = {
                 "pivot_technique": "objective_reframe",
@@ -576,6 +836,9 @@ def _build_base_draft(
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     entry_family = arch["entry_family"]
     export_ready = entry_family in DEFAULT_EXPORTABLE_FAMILIES
+
+    if market_of(source_draft) == "crypto":
+        return _build_crypto_draft(source_draft, arch_id, arch, proposal_id, today)
 
     return {
         "id": proposal_id,
@@ -614,6 +877,65 @@ def _build_base_draft(
             "success_criteria": [
                 "expected_value_after_costs > 0",
                 "max_drawdown_pct < 25",
+            ],
+        },
+        "thesis": source_draft.get("thesis", ""),
+        "invalidation_signals": source_draft.get("invalidation_signals", []),
+    }
+
+
+def _build_crypto_draft(
+    source_draft: dict[str, Any],
+    arch_id: str,
+    arch: dict[str, Any],
+    proposal_id: str,
+    today: str,
+) -> dict[str, Any]:
+    """A crypto pivot draft: research-only, no sector caps, OKX costs, and a validation
+    plan on the crypto tools (friction stress and residual edge against BTC)."""
+    time_stop = arch.get("default_time_stop_days", 20)
+    return {
+        "id": proposal_id,
+        "as_of": today,
+        "market": "crypto",
+        "concept_id": source_draft.get("concept_id", ""),
+        "variant": "research_probe",
+        "name": f"{arch_id.replace('_', ' ').title()} (pivoted from {source_draft.get('id', 'unknown')})",
+        "hypothesis_type": arch["hypothesis_type"],
+        "mechanism_tag": arch["mechanism_tag"],
+        "regime": source_draft.get("regime", "Neutral"),
+        "export_ready_v1": False,
+        "entry_family": arch["entry_family"],
+        "entry": {
+            "conditions": arch.get("default_conditions", []),
+            "trend_filter": arch.get("default_trend_filter", []),
+            "note": "Probe setup with small size for hypothesis validation; UTC bars.",
+        },
+        "exit": {
+            "stop_loss_pct": arch.get("default_stop_loss_pct", 0.10),
+            "take_profit_rr": arch.get("default_take_profit_rr", 3.0),
+            "time_stop_days": time_stop,
+        },
+        "risk": {
+            "position_sizing": "fixed_risk",
+            "risk_per_trade": 0.005,
+            "max_positions": 3,
+            "max_leverage": 3.0,
+        },
+        "cost_model": dict(CRYPTO_COST_MODEL),
+        "validation_plan": {
+            # OKX USDT perpetual history; includes the 2022 bear market.
+            "period": "2020-01-01 to latest",
+            "entry_timing": "next_bar_open_utc",
+            "hold_days": [1, 3, 7]
+            if time_stop <= 7
+            else [3, 7, 14]
+            if time_stop <= 14
+            else [5, 20, 60],
+            "success_criteria": [
+                "expected_value_after_costs > 0",
+                "max_drawdown_pct < 25",
+                *CRYPTO_VALIDATION_CRITERIA,
             ],
         },
         "thesis": source_draft.get("thesis", ""),
@@ -679,9 +1001,10 @@ def rank_and_select(
 
 
 def build_export_ticket_if_eligible(draft: dict[str, Any]) -> dict[str, Any] | None:
-    """Build export ticket if entry_family is exportable. Returns None otherwise."""
+    """Build export ticket if entry_family is exportable. Returns None otherwise (always
+    for a crypto draft: the ticket feeds the US-equity candidate pipeline)."""
     entry_family = draft.get("entry_family", "")
-    if entry_family not in DEFAULT_EXPORTABLE_FAMILIES:
+    if not _is_exportable(draft):
         return None
 
     ticket_id = sanitize_identifier(draft["id"].replace("pivot_", "edge_"))
@@ -781,8 +1104,7 @@ def write_outputs(
     errors: list[str] = []
 
     for draft in selected:
-        entry_family = draft.get("entry_family", "")
-        is_exportable = entry_family in DEFAULT_EXPORTABLE_FAMILIES
+        is_exportable = _is_exportable(draft)
 
         # Remove pivot_metadata from the YAML file (store separately)
         pivot_meta = draft.pop("pivot_metadata", {})
@@ -841,6 +1163,8 @@ def write_outputs(
         "drafts": manifest_drafts,
         "errors": errors,
     }
+    if market_of(source_draft) == "crypto":
+        manifest["market"] = "crypto"
 
     manifest_path = output_dir / f"pivot_manifest_{strategy_id}_{timestamp_str}.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
@@ -866,6 +1190,15 @@ def _build_report(
         f"**Generated**: {manifest['generated_at_utc']}",
         f"**Source Strategy**: {source_draft.get('id', 'unknown')}",
         f"**Recommendation**: {diagnosis.get('recommendation', 'unknown')}",
+        *(
+            [
+                "**Market**: crypto. Pivots stay within crypto archetypes and are "
+                "research-only; validate them with backtest-expert --market crypto-perp "
+                "and residual-edge-analyzer against BTC."
+            ]
+            if market_of(source_draft) == "crypto"
+            else []
+        ),
         "",
         "---",
         "",
@@ -921,11 +1254,7 @@ def _build_report(
     for i, draft in enumerate(selected, 1):
         meta = draft.get("pivot_metadata", {})
         scores = meta.get("scores", {})
-        category = (
-            "exportable"
-            if draft.get("entry_family", "") in DEFAULT_EXPORTABLE_FAMILIES
-            else "research_only"
-        )
+        category = "exportable" if _is_exportable(draft) else "research_only"
         lines.append(
             f"| {i} | {draft['id']} | {meta.get('target_archetype', '')} | {scores.get('combined', 0):.2f} | {category} |"
         )
@@ -937,7 +1266,18 @@ def _build_report(
 # --- CLI ---
 
 
-def parse_args() -> argparse.Namespace:
+def resolve_market(requested: str, source_draft: dict[str, Any], diagnosis: dict[str, Any]) -> str:
+    """crypto or stock: --market when given, else the draft's market, else crypto when the
+    latest backtest-expert evaluation was a crypto one (crypto-spot / crypto-perp)."""
+    if requested in ("stock", "crypto"):
+        return requested
+    if market_of(source_draft) == "crypto":
+        return "crypto"
+    evaluated = str((diagnosis.get("latest_eval_summary") or {}).get("market", ""))
+    return "crypto" if evaluated.startswith("crypto") else "stock"
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate strategy pivot proposals from stagnation diagnosis."
     )
@@ -945,11 +1285,21 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--strategy", required=True, help="Path to source strategy draft YAML")
     parser.add_argument("--max-pivots", type=int, default=3, help="Maximum pivot proposals")
     parser.add_argument("--output-dir", default="reports/", help="Output directory")
-    return parser.parse_args()
+    parser.add_argument(
+        "--market",
+        choices=("auto", "stock", "crypto"),
+        default="auto",
+        help=(
+            "auto (default): crypto when the draft says market: crypto or the latest "
+            "evaluation used backtest-expert --market crypto-*; crypto pivots stay within "
+            "crypto archetypes and are never exported"
+        ),
+    )
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
 
     diagnosis_path = Path(args.diagnosis).resolve()
     strategy_path = Path(args.strategy).resolve()
@@ -979,6 +1329,11 @@ def main() -> int:
     if not triggers_fired:
         print("[INFO] No triggers fired -- no pivots to generate")
         return 0
+
+    if resolve_market(args.market, source_draft, diagnosis) == "crypto":
+        source_draft["market"] = "crypto"
+    elif args.market == "stock":
+        source_draft.pop("market", None)
 
     source_archetype = identify_current_archetype(source_draft)
 

@@ -131,6 +131,42 @@ python3 strategies/backtest-expert/scripts/evaluate_backtest.py \
 
 The script scores across 5 dimensions (Sample Size, Expectancy, Risk Management, Robustness, Execution Realism). Treat the machine-readable `decision` and `blocking_reasons` as authoritative. The 0–100 `quality_score` is diagnostic: even a high score cannot override non-positive expectancy (except that fewer than 30 trades yields `NOT_EVALUABLE` first), a 50% or greater drawdown, a stricter user-supplied drawdown limit, insufficient trades, missing slippage/friction validation, a test period shorter than five years, or results that look too good (win rate above 90% with max drawdown below 5%, reason `too_good`, which needs a look-ahead and data audit before adoption). `verdict` remains a conservative Deploy/Refine/Abandon compatibility field that is never better than the score-based verdict. Use `--max-acceptable-drawdown-pct` to set a personal limit below the hard 50% ceiling; equality with the personal limit is allowed. Invalid inputs exit with status 1 and no report.
 
+### Crypto (OKX): fees, slippage and funding
+
+For an OKX strategy, pass `--market crypto-spot` or `--market crypto-perp`. The
+evaluator then models the friction of each round trip itself:
+
+- **Fees**: OKX taker fee per side, 0.10% Spot and 0.05% perpetual by default
+  (`--fee-pct`).
+- **Slippage**: 0.05% per side by default (`--slippage-pct`). That fits BTC/ETH at
+  modest size; raise it for smaller coins.
+- **Funding** (perpetuals): `--funding-rate-8h-pct` (default 0.01%, OKX's base rate),
+  counted as paid for `--avg-holding-hours` (required).
+
+The averages are treated as gross, and the cost is taken off every trade: winners shrink
+and losers grow by the cost, so the expectancy is exactly gross minus cost. Pass
+`--costs-included` if the backtest already charged these costs. The friction model counts
+as the slippage test. The edge is then re-tested at 1.5x and 2x the friction:
+
+- below zero at 1.5x: `friction_sensitive`, decision `REJECT`;
+- below zero at 2x only: red flag `thin_friction_margin`.
+
+```bash
+python3 strategies/backtest-expert/scripts/evaluate_backtest.py \
+  --total-trades 150 --win-rate 55 --avg-win-pct 2.4 --avg-loss-pct 1.6 \
+  --max-drawdown-pct 18 --years-tested 6 --num-parameters 3 \
+  --market crypto-perp --avg-holding-hours 36 --output-dir reports/
+```
+
+Here the cost is 0.245% per trade (0.20% fees and slippage, 0.045% funding over 36
+hours), the expectancy falls from 0.60% to 0.355%, and it stays positive at 2x friction.
+A scalper with +0.10% gross per trade held 2 hours ends at −0.10% and is rejected.
+
+The JSON adds `market` and `crypto_friction` (costs, net averages, `net_expectancy`,
+`stressed_expectancy`). Crypto-specific pitfalls (liquidation, delisted coins, OKX's
+`1D` versus `1Dutc` candles, stablecoin risk) are in `references/methodology.md`,
+section 8. The evaluator reads only its arguments: no data download, no order.
+
 ## Key Testing Principles
 
 ### Punish the Strategy
@@ -187,8 +223,8 @@ See `references/failed_tests.md` for detailed examples and diagnostic framework.
 
 Key JSON fields:
 
-- `decision`: authoritative result, one of `DEPLOY`, `REFINE`, `ABANDON`, `REJECT`, `RISK_LIMIT_EXCEEDED`, `VALIDATION_REQUIRED`, `NOT_EVALUABLE`. Gate precedence: `NOT_EVALUABLE` (fewer than 30 trades or profit-factor overflow), then `REJECT`, then `RISK_LIMIT_EXCEEDED`, then `VALIDATION_REQUIRED` (no slippage test, under 5 years, or `too_good`). Only when no gate blocks does the score yield `DEPLOY`/`REFINE`/`ABANDON`.
-- `blocking_reasons`: IDs of every gate that fired (`profit_factor_overflow`, `small_sample`, `negative_expectancy`, `zero_expectancy`, `excessive_drawdown`, `risk_limit_exceeded`, `no_slippage_test`, `short_test_period`, `too_good`); all are preserved even when a higher-precedence gate sets the decision.
+- `decision`: authoritative result, one of `DEPLOY`, `REFINE`, `ABANDON`, `REJECT`, `RISK_LIMIT_EXCEEDED`, `VALIDATION_REQUIRED`, `NOT_EVALUABLE`. Gate precedence: `NOT_EVALUABLE` (fewer than 30 trades or profit-factor overflow), then `REJECT` (also `friction_sensitive` in crypto mode), then `RISK_LIMIT_EXCEEDED`, then `VALIDATION_REQUIRED` (no slippage test, under 5 years, or `too_good`). Only when no gate blocks does the score yield `DEPLOY`/`REFINE`/`ABANDON`.
+- `blocking_reasons`: IDs of every gate that fired (`profit_factor_overflow`, `small_sample`, `negative_expectancy`, `zero_expectancy`, `excessive_drawdown`, `risk_limit_exceeded`, `no_slippage_test`, `short_test_period`, `too_good`, and in crypto mode `friction_sensitive`); all are preserved even when a higher-precedence gate sets the decision.
 - `profit_factor`: may be `null`. `profit_factor_status` explains why: `FINITE` (numeric value), `NO_LOSSES` (positive gross profit, no gross loss), `UNDEFINED_ZERO_GROSS` (no gross profit and no gross loss), or `OVERFLOW` (ratio overflow despite nonzero losses).
 
 ## Resources

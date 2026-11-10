@@ -70,6 +70,13 @@ Five deterministic triggers detect when a strategy's backtest iteration loop has
 
 **Minimum iterations**: 2 (requires slippage to have been tested, which implies at least one refinement cycle).
 
+**Crypto (okx-mcp)**: an evaluation made with `backtest-expert --market crypto-spot` or
+`crypto-perp` carries `crypto_friction` (OKX fees, slippage and funding modelled by the
+evaluator), which counts as the slippage test even though `inputs.slippage_tested` is the
+user's flag. When it also carries the `friction_sensitive` blocker (the edge is gone at
+1.5x friction), `cost_defeat` fires with **high** severity whatever the expectancy and
+profit factor, with the round-trip cost and the stressed expectancy as evidence.
+
 If `profit_factor` is null with `NO_LOSSES`, this trigger does not fire: positive gross profit with no gross losses is not evidence of cost defeat. Other null, non-finite, or unknown profit-factor values cannot support the ratio comparison and instead fire `insufficient_profit_factor` (high severity). This includes zero gross wins/losses and ratio overflow. Older evaluations without `profit_factor_status` are treated as unknown when their ratio is null.
 
 ---

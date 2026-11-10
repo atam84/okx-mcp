@@ -2,8 +2,30 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
+
+from pipeline.normalize import market_of
+
+# Crypto (okx-mcp adaptation): structural facts of the market, given to the prompt next
+# to the evidence. They are constraints on what a hypothesis can assume, not evidence
+# that an edge exists.
+CRYPTO_MARKET_STRUCTURE = [
+    "OKX trades 24/7: there is no session open and no opening gap (CME futures gaps and "
+    "exchange outages excepted); daily bars are UTC days (OKX 1Dutc).",
+    "Perpetual swaps exchange funding every 8 hours, every 4 hours on many contracts; "
+    "extreme funding marks crowded positioning and is a cost for the crowded side.",
+    "OKX publishes open interest, funding history and liquidation orders as public data; "
+    "a hypothesis that uses them needs them in the feature inventory.",
+    "Most altcoin moves are largely BTC's move: an edge must hold beyond BTC beta "
+    "(residual-edge-analyzer with a BTC baseline).",
+    "Costs per round trip: OKX taker fees (0.10% Spot, 0.05% perpetual per side), "
+    "slippage, and funding while a perpetual is held (backtest-expert --market "
+    "crypto-spot or crypto-perp).",
+    "Spot cannot be shorted; shorts use perpetual swaps. Leverage adds liquidation risk "
+    "that can come before the stop.",
+    "Liquidity thins at weekends and varies across the Asia, Europe and US sessions.",
+]
 
 
 @dataclass
@@ -17,6 +39,8 @@ class EvidenceSummary:
     available_features: list[str]
     rejected_directions: list[str]
     execution_constraints: list[str]
+    market: str = "stock"
+    market_structure: list[str] = field(default_factory=list)
 
 
 def extract_evidence(normalized: dict) -> EvidenceSummary:
@@ -65,6 +89,10 @@ def extract_evidence(normalized: dict) -> EvidenceSummary:
         available_features=available_features,
         rejected_directions=rejected_directions,
         execution_constraints=execution_constraints,
+        market=market_of(normalized),
+        market_structure=(
+            list(CRYPTO_MARKET_STRUCTURE) if market_of(normalized) == "crypto" else []
+        ),
     )
 
 
@@ -79,6 +107,8 @@ def format_evidence_for_prompt(summary: EvidenceSummary) -> str:
         ("Rejected directions", summary.rejected_directions),
         ("Execution constraints", summary.execution_constraints),
     ]
+    if summary.market_structure:
+        sections.append(("Market structure (crypto)", summary.market_structure))
 
     lines: list[str] = []
     for title, items in sections:

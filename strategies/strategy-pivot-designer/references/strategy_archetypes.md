@@ -164,6 +164,32 @@ Eight canonical strategy archetypes cover the primary systematic trading approac
 
 ---
 
+## Crypto Archetypes (okx-mcp)
+
+A source draft with `market: crypto` (or a diagnosis from a `backtest-expert --market
+crypto-*` evaluation, or `--market crypto`) pivots only among these. All are
+`research_only`, because the exportable families feed the US-equity candidate pipeline.
+Drafts carry no sector caps. They use OKX's cost model (`fee_pct_per_side` 0.05,
+`slippage_pct_per_side` 0.05, `funding_rate_8h_pct` 0.01), a 2020-to-latest test period
+(OKX USDT perpetuals, including the 2022 bear market) and two extra success criteria:
+positive at 1.5x friction, and residual alpha beyond BTC.
+
+| Archetype | Type / mechanism | Stop / horizon | Pivots to | Typical failure |
+|---|---|---|---|---|
+| `crypto_trend_breakout` | breakout / behavior | 12% / 20d | funding fade, range reversion, BTC-relative | False weekend breakouts, liquidation cascades through the stop |
+| `range_mean_reversion` | mean_reversion / statistical | 6% / 5d | trend breakout, liquidation reversal, funding fade | Range breaks that trend |
+| `funding_extreme_fade` | mean_reversion / behavior | 8% / 3d | range reversion, liquidation reversal, basis carry | Funding extreme for weeks, short squeezes |
+| `liquidation_cascade_reversal` | mean_reversion / structural | 5% / 2d | range reversion, funding fade, trend breakout | Cascades that last days, venue-specific wicks |
+| `btc_relative_rotation` | momentum / behavior | 15% / 30d | trend breakout, regime, range reversion | Altcoins falling together with BTC, survivorship |
+| `basis_carry` | regime / structural | 3% / 30d | funding fade, regime | Funding turning negative, margin calls, venue risk |
+| `regime_conditional_crypto` | regime / macro | 10% / 45d | BTC-relative, trend breakout, basis carry | Regime lag, whipsaws at transitions |
+
+Quality potential per trigger is in `CRYPTO_QUALITY_TABLE`. Cost defeat favours
+fewer, larger trades, since fees, slippage and funding are paid per trade and per period
+held. Tail risk favours hedged or regime-gated exposure. A plateau favours a new data
+source: funding, open interest or liquidations. A crypto `cost_defeat` adds one inversion:
+maker entries and fewer funding settlements held.
+
 ## Archetype Compatibility Matrix
 
 | Source Archetype | Compatible Pivot Targets |

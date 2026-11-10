@@ -24,6 +24,20 @@ from typing import Any
 SCHEMA_VERSION = "1.0"
 EPSILON = 1e-12
 ANNUALIZATION_FACTORS = {"daily": 252, "weekly": 52, "monthly": 12}
+# Crypto (okx-mcp adaptation): a 24/7 market has a return every calendar day, so a
+# daily series has 365 observations a year, and the default rolling window is a
+# quarter of them (91 days, against 63 trading days for stocks).
+MARKET_ANNUALIZATION_FACTORS = {
+    "stock": ANNUALIZATION_FACTORS,
+    "crypto": {"daily": 365, "weekly": 52, "monthly": 12},
+}
+MARKET_ROLLING_WINDOWS = {
+    "stock": {"daily": 63, "weekly": 52, "monthly": 24},
+    "crypto": {"daily": 91, "weekly": 52, "monthly": 24},
+}
+# A stock series has no weekend rows; this share of them suggests a crypto series
+# annualized on the stock calendar.
+WEEKEND_SHARE_HINT = 0.20
 DEFAULT_THRESHOLDS = {
     "baseline_explained_r2_min": 0.75,
     "weak_edge_ratio_max": 0.50,
@@ -41,6 +55,7 @@ ALLOWED_CONFIG_KEYS = {
     "date_column",
     "strategy_column",
     "return_unit",
+    "market",
     "frequency",
     "annualization_factor",
     "primary_model",
@@ -461,10 +476,15 @@ def load_config(path: Path) -> dict[str, Any]:
     return_unit = raw.get("return_unit", "decimal")
     if return_unit not in {"decimal", "percent"}:
         raise AnalysisError("return_unit must be decimal or percent.")
+    market = raw.get("market", "stock")
+    if market not in MARKET_ANNUALIZATION_FACTORS:
+        raise AnalysisError("market must be stock or crypto.")
     frequency = raw.get("frequency", "daily")
     if frequency not in ANNUALIZATION_FACTORS:
         raise AnalysisError("frequency must be daily, weekly, or monthly.")
-    annualization_factor = raw.get("annualization_factor", ANNUALIZATION_FACTORS[frequency])
+    annualization_factor = raw.get(
+        "annualization_factor", MARKET_ANNUALIZATION_FACTORS[market][frequency]
+    )
     if (
         not isinstance(annualization_factor, int)
         or isinstance(annualization_factor, bool)
@@ -513,9 +533,7 @@ def load_config(path: Path) -> dict[str, Any]:
     minimum_observations = raw.get("minimum_observations", 60)
     minimum_regime_observations = raw.get("minimum_regime_observations", 20)
     minimum_rolling_windows = raw.get("minimum_rolling_windows", DEFAULT_MINIMUM_ROLLING_WINDOWS)
-    rolling_window = raw.get(
-        "rolling_window", {"daily": 63, "weekly": 52, "monthly": 24}[frequency]
-    )
+    rolling_window = raw.get("rolling_window", MARKET_ROLLING_WINDOWS[market][frequency])
     for name, value, minimum in (
         ("minimum_observations", minimum_observations, 10),
         ("minimum_regime_observations", minimum_regime_observations, 2),
@@ -582,6 +600,7 @@ def load_config(path: Path) -> dict[str, Any]:
         "date_column": date_column,
         "strategy_column": strategy_column,
         "return_unit": return_unit,
+        "market": market,
         "frequency": frequency,
         "annualization_factor": annualization_factor,
         "primary_model": primary_model,
@@ -745,6 +764,48 @@ def _declaration_warnings(config: dict[str, Any]) -> list[dict[str, str]]:
             }
         )
     return warnings
+
+
+def _calendar_warnings(rows: list[dict[str, Any]], config: dict[str, Any]) -> list[dict[str, str]]:
+    """The return calendar must match the market's annualization.
+
+    A daily crypto series needs every calendar day: one that skips weekends folds them
+    into Monday and is annualized on 365 rows it does not have. A daily stock series
+    with many weekend rows is probably a crypto series left on the 252-day calendar.
+    """
+    if config["frequency"] != "daily" or not rows:
+        return []
+    dates = [row["date"] for row in rows]
+    if config["market"] == "crypto":
+        missing = (dates[-1] - dates[0]).days + 1 - len(dates)
+        if missing > 0:
+            return [
+                {
+                    "id": "CRYPTO_CALENDAR_GAPS",
+                    "severity": "high",
+                    "message": (
+                        f"{missing} calendar days are missing between {dates[0].isoformat()} "
+                        f"and {dates[-1].isoformat()}: crypto trades every day, and "
+                        f"annualizing on {config['annualization_factor']} periods assumes "
+                        "a return for each one."
+                    ),
+                }
+            ]
+        return []
+    weekend = sum(1 for day in dates if day.weekday() >= 5)
+    if weekend / len(dates) >= WEEKEND_SHARE_HINT:
+        return [
+            {
+                "id": "WEEKEND_OBSERVATIONS",
+                "severity": "medium",
+                "message": (
+                    f"{weekend} of {len(dates)} daily returns fall on a weekend. For a crypto "
+                    'series set "market": "crypto", which annualizes on 365 days instead of '
+                    f"{config['annualization_factor']}."
+                ),
+            }
+        ]
+    return []
 
 
 def _rolling_analysis(
@@ -978,6 +1039,7 @@ def analyze(csv_path: Path, config_path: Path) -> dict[str, Any]:
     dataset = load_dataset(csv_path, config)
     rows = dataset["rows"]
     warnings = _declaration_warnings(config)
+    warnings.extend(_calendar_warnings(rows, config))
     if not dataset["was_sorted"]:
         warnings.append(
             {
@@ -1103,6 +1165,7 @@ def analyze(csv_path: Path, config_path: Path) -> dict[str, Any]:
             "start_date": rows[0]["date"].isoformat(),
             "end_date": rows[-1]["date"].isoformat(),
             "observation_count": len(rows),
+            "market": config["market"],
             "frequency": config["frequency"],
             "annualization_factor": config["annualization_factor"],
             "configured_minimum_observations": config["minimum_observations"],
@@ -1159,6 +1222,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"**Status:** {verdict['status']}",
         f"**Decision eligibility:** {verdict['decision_eligibility']}",
         f"**Period:** {data['start_date']} to {data['end_date']} ({data['observation_count']} observations)",
+        f"**Market:** {data.get('market', 'stock')} ({data['frequency']}, "
+        f"{data['annualization_factor']} periods a year)",
         f"**Primary model:** {primary['name']}",
         "",
         "## Primary Model",

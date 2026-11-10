@@ -26,7 +26,7 @@ trade-performance-coach   <── fichiers produits par trader-memory-core et si
 
 ```bash
 uv venv .venv && uv pip install -r requirements-skills.txt
-.venv/bin/python -m pytest -q          # skills/ et strategies/ : 1 653 tests
+.venv/bin/python -m pytest -q          # skills/ et strategies/ : 1 712 tests
 ```
 
 Le `conftest.py` racine isole les modules homonymes entre skills et bloque toute connexion
@@ -193,7 +193,7 @@ Champs optionnels ajoutés à l'enregistrement ; sans eux, la revue est identiqu
 | ✓ | `signal-postmortem` | — | Fait : voir ci-dessus |
 | — | `technical-analyst` | Analyse de graphiques ; la crypto est déjà prise en charge | Utilisable telle quelle |
 
-Toutes les skills sélectionnées sont adaptées. Suite : les stratégies (`../strategies/`).
+Toutes les skills sélectionnées sont adaptées, ainsi que les stratégies (`../strategies/`).
 
 Aucune de ces skills ne passe d'ordre : le code de `skills/` et `strategies/` ne contient aucune
 requête d'écriture HTTP ni aucun endpoint d'ordre. Les seuls appels réseau sont des lectures de

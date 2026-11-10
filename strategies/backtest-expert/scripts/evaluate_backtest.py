@@ -10,6 +10,12 @@ Dimensions (each 20 points, total 100):
 
 Based on methodology from strategies/backtest-expert/references/methodology.md
 and red-flag checklist from strategies/backtest-expert/references/failed_tests.md.
+
+Crypto (okx-mcp adaptation): with --market crypto-spot or crypto-perp the evaluator
+models the friction itself (OKX fees and slippage on both sides, plus funding on a
+perpetual held across funding times), deducts it from gross results, and stress-tests
+the edge at 1.5x and 2x that friction, the range the methodology asks for. An edge that
+does not survive 1.5x friction is rejected (friction_sensitive).
 """
 
 from __future__ import annotations
@@ -21,6 +27,107 @@ import sys
 from datetime import datetime
 from decimal import Decimal, localcontext
 from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Crypto friction (okx-mcp)
+# ---------------------------------------------------------------------------
+
+MARKETS = ("stock", "crypto-spot", "crypto-perp")
+CRYPTO_MARKETS = ("crypto-spot", "crypto-perp")
+# OKX regular-tier taker fees per side, as in position-sizer's crypto sizer.
+DEFAULT_FEE_PCT = {"crypto-spot": 0.10, "crypto-perp": 0.05}
+# Per side, for BTC/ETH at modest size; altcoins and size need more.
+DEFAULT_SLIPPAGE_PCT = 0.05
+# OKX's base funding rate per 8 hours. Counted as paid on every position: a backtest
+# that books funding received relies on the crowd staying on the other side.
+DEFAULT_FUNDING_RATE_8H_PCT = 0.01
+FUNDING_PERIOD_HOURS = 8
+# The methodology stresses slippage at 1.5 to 2x: an edge that dies at 1.5x is rejected,
+# one that dies at 2x is flagged.
+FRICTION_STRESS_GATE = Decimal("1.5")
+FRICTION_STRESS_FLAG = Decimal("2")
+
+
+def _finite_number(name: str, value: object, low: float, high: float) -> float:
+    try:
+        finite = math.isfinite(value)  # type: ignore[arg-type]
+    except (TypeError, OverflowError):
+        finite = False
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not finite:
+        raise ValueError(f"{name} must be a finite number")
+    if not (low <= value <= high):
+        raise ValueError(f"{name} must be between {low:g} and {high:g}")
+    return float(value)
+
+
+def crypto_friction(
+    market: str,
+    fee_pct: float | None = None,
+    slippage_pct: float | None = None,
+    funding_rate_8h_pct: float | None = None,
+    avg_holding_hours: float | None = None,
+    costs_included: bool = False,
+) -> dict:
+    """Cost of one round trip, in percent of the position's notional.
+
+    trading = 2 x (fee + slippage), one entry and one exit
+    funding = funding rate per 8h x holding hours / 8 (perpetual swaps only)
+
+    OKX settles funding every 8 hours on most perpetuals and every 4 hours on some;
+    a rate normalised to 8 hours covers both.
+    """
+    if market not in CRYPTO_MARKETS:
+        raise ValueError(f"market must be one of {', '.join(CRYPTO_MARKETS)} for crypto friction")
+    if not isinstance(costs_included, bool):
+        raise ValueError("costs_included must be boolean")
+    perp = market == "crypto-perp"
+    fee = _finite_number("fee_pct", DEFAULT_FEE_PCT[market] if fee_pct is None else fee_pct, 0, 1)
+    slippage = _finite_number(
+        "slippage_pct", DEFAULT_SLIPPAGE_PCT if slippage_pct is None else slippage_pct, 0, 5
+    )
+    if perp:
+        if avg_holding_hours is None:
+            raise ValueError(
+                "avg_holding_hours is required for crypto-perp: funding is paid while the "
+                "position is held"
+            )
+        hours = _finite_number("avg_holding_hours", avg_holding_hours, 0, 100_000)
+        funding_rate = _finite_number(
+            "funding_rate_8h_pct",
+            DEFAULT_FUNDING_RATE_8H_PCT if funding_rate_8h_pct is None else funding_rate_8h_pct,
+            0,
+            1,
+        )
+    else:
+        if funding_rate_8h_pct is not None:
+            raise ValueError("funding_rate_8h_pct applies to crypto-perp only")
+        hours = (
+            None
+            if avg_holding_hours is None
+            else _finite_number("avg_holding_hours", avg_holding_hours, 0, 100_000)
+        )
+        funding_rate = None
+
+    with localcontext() as ctx:
+        ctx.prec = 100
+        trading = 2 * (_exact(fee) + _exact(slippage))
+        funding = (
+            _exact(funding_rate) * _exact(hours) / FUNDING_PERIOD_HOURS if perp else Decimal(0)
+        )
+        cost = trading + funding
+    return {
+        "market": market,
+        "fee_pct_per_side": fee,
+        "slippage_pct_per_side": slippage,
+        "funding_rate_8h_pct": funding_rate,
+        "avg_holding_hours": hours,
+        "trading_cost_pct": float(trading),
+        "funding_cost_pct": float(funding),
+        "round_trip_cost_pct": float(cost),
+        "costs_included": costs_included,
+        "_cost": cost,
+    }
+
 
 # ---------------------------------------------------------------------------
 # Scoring functions (each returns 0-20)
@@ -372,8 +479,21 @@ def evaluate(
     num_parameters: int,
     slippage_tested: bool,
     max_acceptable_drawdown_pct: float = 50,
+    *,
+    market: str = "stock",
+    fee_pct: float | None = None,
+    slippage_pct: float | None = None,
+    funding_rate_8h_pct: float | None = None,
+    avg_holding_hours: float | None = None,
+    costs_included: bool = False,
 ) -> dict:
-    """Run full 5-dimension evaluation and return structured result."""
+    """Run full 5-dimension evaluation and return structured result.
+
+    With a crypto ``market`` the win/loss averages are gross of costs unless
+    ``costs_included``; the modelled round-trip cost is then taken off each trade
+    (winners shrink, losers grow by it), which leaves the expectancy exactly
+    ``gross - cost``. The friction model counts as the slippage test.
+    """
     validate_inputs(
         total_trades,
         win_rate,
@@ -385,6 +505,35 @@ def evaluate(
         slippage_tested,
         max_acceptable_drawdown_pct,
     )
+    friction = None
+    if market == "stock":
+        crypto_options = (fee_pct, slippage_pct, funding_rate_8h_pct, avg_holding_hours)
+        if any(option is not None for option in crypto_options) or costs_included:
+            raise ValueError(
+                "fee, slippage, funding, holding-time and costs-included options need "
+                "a crypto market (crypto-spot or crypto-perp)"
+            )
+    elif market in CRYPTO_MARKETS:
+        friction = crypto_friction(
+            market, fee_pct, slippage_pct, funding_rate_8h_pct, avg_holding_hours, costs_included
+        )
+    else:
+        raise ValueError(f"market must be one of {', '.join(MARKETS)}")
+
+    # Results the scores are computed on: net of the modelled costs for crypto.
+    user_avg_win_pct, user_avg_loss_pct = avg_win_pct, avg_loss_pct
+    net_expectancy_exact = None
+    if friction is not None:
+        cost = friction["_cost"]
+        profit, loss = _exact_components(win_rate, avg_win_pct, avg_loss_pct)
+        with localcontext() as ctx:
+            ctx.prec = 100
+            gross = (profit - loss) / 100
+            net_expectancy_exact = gross if costs_included else gross - cost
+            if not costs_included:
+                avg_win_pct = max(0.0, float(_exact(avg_win_pct) - cost))
+                avg_loss_pct = float(_exact(avg_loss_pct) + cost)
+        slippage_tested = True
     d1 = score_sample_size(total_trades)
     d2 = score_expectancy(win_rate, avg_win_pct, avg_loss_pct)
     d3 = score_risk_management(max_drawdown_pct, win_rate, avg_win_pct, avg_loss_pct)
@@ -395,6 +544,8 @@ def evaluate(
     total = max(0, min(100, total))
 
     expectancy = calc_expectancy(win_rate, avg_win_pct, avg_loss_pct)
+    if net_expectancy_exact is not None:
+        expectancy = float(net_expectancy_exact)
     profit_factor = calc_profit_factor(win_rate, avg_win_pct, avg_loss_pct)
     gross_profit = (win_rate / 100.0) * avg_win_pct
     gross_loss = (1 - win_rate / 100.0) * avg_loss_pct
@@ -414,6 +565,8 @@ def evaluate(
     if total_trades < 30:
         blocking_reasons.append("small_sample")
     sign = expectancy_sign(win_rate, avg_win_pct, avg_loss_pct)
+    if net_expectancy_exact is not None:
+        sign = (net_expectancy_exact > 0) - (net_expectancy_exact < 0)
     if sign < 0:
         blocking_reasons.append("negative_expectancy")
     elif sign == 0:
@@ -429,11 +582,25 @@ def evaluate(
     if any(flag["id"] == "too_good" for flag in red_flags):
         blocking_reasons.append("too_good")
 
+    friction_report = None
+    if friction is not None:
+        friction_report, friction_flags = _stress_friction(
+            friction, net_expectancy_exact, user_avg_win_pct, avg_win_pct, avg_loss_pct
+        )
+        red_flags.extend(friction_flags)
+        if any(flag["id"] == "friction_sensitive" for flag in friction_flags):
+            blocking_reasons.append("friction_sensitive")
+
     if "small_sample" in blocking_reasons or "profit_factor_overflow" in blocking_reasons:
         decision = "NOT_EVALUABLE"
     elif any(
         reason in blocking_reasons
-        for reason in ("negative_expectancy", "zero_expectancy", "excessive_drawdown")
+        for reason in (
+            "negative_expectancy",
+            "zero_expectancy",
+            "excessive_drawdown",
+            "friction_sensitive",
+        )
     ):
         decision = "REJECT"
     elif "risk_limit_exceeded" in blocking_reasons:
@@ -468,7 +635,12 @@ def evaluate(
         reported_profit_factor = profit_factor
         profit_factor_status = "FINITE"
 
+    crypto_fields = {}
+    if friction_report is not None:
+        crypto_fields = {"market": market, "crypto_friction": friction_report}
+
     return {
+        **crypto_fields,
         "total_score": total,
         "quality_score": total,
         "decision": decision,
@@ -488,8 +660,8 @@ def evaluate(
         "inputs": {
             "total_trades": total_trades,
             "win_rate": win_rate,
-            "avg_win_pct": avg_win_pct,
-            "avg_loss_pct": avg_loss_pct,
+            "avg_win_pct": user_avg_win_pct,
+            "avg_loss_pct": user_avg_loss_pct,
             "max_drawdown_pct": max_drawdown_pct,
             "years_tested": years_tested,
             "num_parameters": num_parameters,
@@ -497,6 +669,72 @@ def evaluate(
             "max_acceptable_drawdown_pct": max_acceptable_drawdown_pct,
         },
     }
+
+
+def _stress_friction(
+    friction: dict,
+    net_expectancy: Decimal,
+    gross_avg_win_pct: float,
+    net_avg_win_pct: float,
+    net_avg_loss_pct: float,
+) -> tuple[dict, list[dict]]:
+    """Expectancy with the friction raised to 1.5x and 2x, and the flags it raises."""
+    cost = friction["_cost"]
+    with localcontext() as ctx:
+        ctx.prec = 100
+        stressed = {
+            multiplier: net_expectancy - (multiplier - 1) * cost
+            for multiplier in (FRICTION_STRESS_GATE, FRICTION_STRESS_FLAG)
+        }
+    flags: list[dict] = []
+    if not friction["costs_included"] and gross_avg_win_pct <= float(cost):
+        flags.append(
+            {
+                "id": "cost_exceeds_avg_win",
+                "severity": "high",
+                "message": (
+                    f"The average winner ({gross_avg_win_pct:g}%) does not cover the round-trip "
+                    f"cost ({float(cost):.3f}%)."
+                ),
+            }
+        )
+    gate, flag = stressed[FRICTION_STRESS_GATE], stressed[FRICTION_STRESS_FLAG]
+    if gate <= 0:
+        flags.append(
+            {
+                "id": "friction_sensitive",
+                "severity": "high",
+                "message": (
+                    f"Expectancy is {float(gate):.3f}% per trade at 1.5x the modelled friction "
+                    f"({float(cost):.3f}% per round trip): the edge does not survive realistic "
+                    "costs."
+                ),
+            }
+        )
+    elif flag <= 0:
+        flags.append(
+            {
+                "id": "thin_friction_margin",
+                "severity": "medium",
+                "message": (
+                    f"Expectancy turns to {float(flag):.3f}% per trade at 2x the modelled "
+                    "friction: little room for worse fills or higher funding."
+                ),
+            }
+        )
+    report = {key: value for key, value in friction.items() if not key.startswith("_")}
+    report.update(
+        {
+            "net_avg_win_pct": net_avg_win_pct,
+            "net_avg_loss_pct": net_avg_loss_pct,
+            "net_expectancy": float(net_expectancy),
+            "stressed_expectancy": {
+                "1.5x": float(stressed[FRICTION_STRESS_GATE]),
+                "2x": float(stressed[FRICTION_STRESS_FLAG]),
+            },
+        }
+    )
+    return report, flags
 
 
 # ---------------------------------------------------------------------------
@@ -546,6 +784,37 @@ def to_markdown(result: dict) -> str:
         ]
     )
 
+    friction = result.get("crypto_friction")
+    if friction:
+        funding = (
+            f", funding {friction['funding_cost_pct']:.3f}% over "
+            f"{friction['avg_holding_hours']:g}h at {friction['funding_rate_8h_pct']:g}%/8h"
+            if friction["market"] == "crypto-perp"
+            else ""
+        )
+        basis = (
+            "results already net of costs"
+            if friction["costs_included"]
+            else (
+                f"costs deducted from gross results: avg win {friction['net_avg_win_pct']:.3f}%, "
+                f"avg loss {friction['net_avg_loss_pct']:.3f}%"
+            )
+        )
+        stressed = friction["stressed_expectancy"]
+        lines.extend(
+            [
+                "",
+                f"## Crypto Friction ({friction['market']})",
+                "",
+                f"- **Cost per round trip**: {friction['round_trip_cost_pct']:.3f}% "
+                f"(fees and slippage {friction['trading_cost_pct']:.3f}%{funding})",
+                f"- **Basis**: {basis}",
+                f"- **Expectancy net of costs**: {friction['net_expectancy']:.3f}% per trade",
+                f"- **Stressed expectancy**: {stressed['1.5x']:.3f}% at 1.5x friction, "
+                f"{stressed['2x']:.3f}% at 2x",
+            ]
+        )
+
     if result["red_flags"]:
         lines.extend(["", "## Red Flags", ""])
         for flag in result["red_flags"]:
@@ -591,7 +860,7 @@ def write_outputs(result: dict, output_dir: Path) -> tuple[Path, Path]:
 # ---------------------------------------------------------------------------
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluate backtest quality using a 5-dimension scoring framework."
     )
@@ -629,13 +898,50 @@ def parse_args() -> argparse.Namespace:
         help="Personal maximum drawdown in percent (hard ceiling remains 50%%)",
     )
     parser.add_argument(
+        "--market",
+        choices=MARKETS,
+        default="stock",
+        help=(
+            "stock (default) or crypto-spot / crypto-perp: model OKX fees, slippage and "
+            "funding, and stress-test the edge at 1.5x and 2x that friction"
+        ),
+    )
+    parser.add_argument(
+        "--fee-pct",
+        type=float,
+        help="Crypto: fee per side in percent (default: OKX taker, 0.10 Spot, 0.05 perp)",
+    )
+    parser.add_argument(
+        "--slippage-pct",
+        type=float,
+        help=f"Crypto: slippage per side in percent (default {DEFAULT_SLIPPAGE_PCT})",
+    )
+    parser.add_argument(
+        "--funding-rate-8h-pct",
+        type=float,
+        help=(
+            "crypto-perp: funding paid per 8 hours in percent "
+            f"(default {DEFAULT_FUNDING_RATE_8H_PCT})"
+        ),
+    )
+    parser.add_argument(
+        "--avg-holding-hours",
+        type=float,
+        help="Crypto: average time a trade is held, in hours (required for crypto-perp)",
+    )
+    parser.add_argument(
+        "--costs-included",
+        action="store_true",
+        help="Crypto: the averages are already net of fees, slippage and funding",
+    )
+    parser.add_argument(
         "--output-dir", default="reports/", help="Output directory (default: reports/)"
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
 
     try:
         result = evaluate(
@@ -648,6 +954,12 @@ def main() -> int:
             num_parameters=args.num_parameters,
             slippage_tested=args.slippage_tested,
             max_acceptable_drawdown_pct=args.max_acceptable_drawdown_pct,
+            market=args.market,
+            fee_pct=args.fee_pct,
+            slippage_pct=args.slippage_pct,
+            funding_rate_8h_pct=args.funding_rate_8h_pct,
+            avg_holding_hours=args.avg_holding_hours,
+            costs_included=args.costs_included,
         )
     except ValueError as exc:
         print(f"NOT_EVALUABLE: {exc}", file=sys.stderr)

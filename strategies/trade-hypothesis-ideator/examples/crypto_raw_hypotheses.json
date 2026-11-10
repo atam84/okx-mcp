@@ -1,0 +1,115 @@
+{
+  "hypotheses": [
+    {
+      "hypothesis_id": "C-001",
+      "title": "Fade funding extremes only after open interest rolls over",
+      "thesis": "A funding extreme whose open interest has started to fall marks crowded longs leaving; fading it then avoids shorting into fresh buying.",
+      "problem_target": "Stop-outs from fades entered while positioning was still building",
+      "mechanism": "Falling open interest at peak funding means forced or voluntary long exits, which removes the buyers that push a crowded move further.",
+      "evidence_basis": [
+        "Winners: funding above 0.08%/8h with open interest already falling",
+        "Journal 2026-10-20: waiting for open interest to roll over worked better"
+      ],
+      "proposed_rule_changes": [
+        {
+          "component": "entry_logic",
+          "change": "Require open_interest_change_24h < 0 when funding_percentile_90d >= 95 before the short entry."
+        },
+        {
+          "component": "exit_logic",
+          "change": "Exit after at most 2 funding settlements if the stop or target is not hit."
+        }
+      ],
+      "expected_impact": "Fewer entries into building positioning and less funding paid per trade.",
+      "key_risks": [
+        "Open interest can fall in a short squeeze, when shorts are the crowded side",
+        "Fewer trades: the filter may leave too small a sample per quarter"
+      ],
+      "kill_criteria": [
+        "Expectancy <= 0 after OKX fees, slippage and funding over 60 trades",
+        "No improvement in stop-out rate versus the unfiltered fade"
+      ],
+      "minimum_viable_experiment": {
+        "goal": "Test whether an open-interest roll-over filter improves the fade's net expectancy.",
+        "setup": "Backtest OKX USDT perpetuals 2021-01 to latest, filtered versus unfiltered, with backtest-expert --market crypto-perp.",
+        "metrics": [
+          "expectancy_after_costs",
+          "stop_out_rate",
+          "residual_alpha_vs_btc"
+        ],
+        "sample_size": ">= 60 trades",
+        "duration": "3 weeks"
+      },
+      "score_components": {
+        "evidence_strength": 4,
+        "mechanism_clarity": 4,
+        "feasibility": 5,
+        "expected_payoff": 3,
+        "novelty": 3,
+        "test_efficiency": 4
+      },
+      "priority_score": 3.95,
+      "recommendation": "pursue",
+      "rationale": "Directly targets the main loser trait with features already available.",
+      "confidence": "medium",
+      "assumptions": [
+        "OKX open-interest history is complete for the instruments tested"
+      ],
+      "dependencies": [
+        "OKX funding and open-interest history"
+      ]
+    },
+    {
+      "hypothesis_id": "C-002",
+      "title": "Skip fades while BTC is at a 30-day high",
+      "thesis": "Mid-cap funding spikes during BTC breakouts reflect a market-wide move, not a coin-specific excess, so the fade fights BTC beta.",
+      "problem_target": "Repeated stop-outs during strong BTC uptrends",
+      "mechanism": "During BTC breakouts mid caps follow BTC; their elevated funding prices the move rather than a reversal.",
+      "evidence_basis": [
+        "Losers: entry while BTC made a new 30-day high",
+        "Journal 2026-10-12: faded SOL into a BTC breakout and was stopped twice"
+      ],
+      "proposed_rule_changes": [
+        {
+          "component": "entry_logic",
+          "change": "Skip the short when btc_high_30d was set within the last 3 days."
+        }
+      ],
+      "expected_impact": "Removes the losing cluster at the cost of fewer trades in trending months.",
+      "key_risks": [
+        "The filter may simply remove the strategy's exposure to BTC instead of improving it"
+      ],
+      "kill_criteria": [
+        "Residual alpha versus BTC does not improve with the filter"
+      ],
+      "minimum_viable_experiment": {
+        "goal": "Check whether the BTC filter improves residual alpha, not only raw returns.",
+        "setup": "Compare filtered and unfiltered daily returns with residual-edge-analyzer against a BTC baseline.",
+        "metrics": [
+          "residual_alpha_vs_btc",
+          "expectancy_after_costs"
+        ],
+        "sample_size": ">= 365 daily returns",
+        "duration": "2 weeks"
+      },
+      "score_components": {
+        "evidence_strength": 3,
+        "mechanism_clarity": 4,
+        "feasibility": 5,
+        "expected_payoff": 3,
+        "novelty": 2,
+        "test_efficiency": 4
+      },
+      "priority_score": 3.6,
+      "recommendation": "park",
+      "rationale": "Plausible but overlaps with C-001; test after it.",
+      "confidence": "medium-low",
+      "assumptions": [
+        "BTC 30-day highs are a stable proxy for market-wide breakouts"
+      ],
+      "dependencies": [
+        "BTC daily closes from OKX"
+      ]
+    }
+  ]
+}

@@ -105,6 +105,41 @@ Inspect:
 - Pass only evidence and operating constraints to `trade-performance-coach`.
 - Never change position size, exposure, or orders automatically.
 
+## Crypto (OKX)
+
+Most of a crypto strategy's return is usually BTC's. Test the edge against BTC before
+calling it one.
+
+1. Write the strategy's daily returns, one row per UTC day, to a CSV (`date`,
+   `strategy_return`). Every calendar day is needed.
+2. Add the baselines from OKX's public daily closes (no API key; the only step that
+   uses the network):
+
+   ```bash
+   python3 strategies/residual-edge-analyzer/scripts/build_crypto_baselines.py \
+     --strategy-csv reports/strategy_returns.csv \
+     --output-csv reports/residual_input.csv \
+     --config-template reports/residual_edge_config.json
+   ```
+
+   This adds `btc_return` and `eth_return` (BTC-USDT and ETH-USDT close-to-close UTC
+   returns; `--instruments` takes any OKX instruments, e.g. `BTC-USDT-SWAP` for
+   `btc_swap_return`). The template sets `market: crypto`, BTC as the primary model
+   and BTC+ETH as the sensitivity model. It leaves the data declarations `unknown`
+   except `universe_data: not_applicable`. Fill them in before reading the results:
+   until then the report stays `REVIEW_REQUIRED`.
+3. Run the analyzer as above.
+
+`market: crypto` annualizes on 365 days with a 91-day rolling window, and checks that
+the series has no missing day (`CRYPTO_CALENDAR_GAPS`). A daily series with weekend
+rows under the stock calendar gets a `WEEKEND_OBSERVATIONS` hint.
+
+Read the result as for stocks: a strategy that is mostly leveraged BTC comes out
+`BASELINE_EXPLAINED`, not as an edge. Spot baselines carry no funding; for a perpetual
+strategy, a `-SWAP` baseline is the price of the contract, also without funding. Declare
+the return bases accordingly. An equal-weight altcoin baseline needs a point-in-time
+universe that includes delisted coins.
+
 ## Boundaries
 
 - Do not call this holdings-based contribution analysis. Brinson allocation, selection,
@@ -122,5 +157,7 @@ Inspect:
 ## Resources
 
 - `scripts/analyze_residual_edge.py` — deterministic CSV-to-JSON/Markdown analyzer.
+- `scripts/build_crypto_baselines.py` — adds OKX BTC/ETH baseline returns to a strategy
+  CSV (public market data, GET only).
 - `references/input-contract.md` — CSV/config contract and runnable example.
 - `references/methodology.md` — statistical definitions, interpretation, and limitations.

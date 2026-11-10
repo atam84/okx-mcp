@@ -72,6 +72,36 @@ python3 strategies/strategy-pivot-designer/scripts/generate_pivots.py \
   --output-dir reports/
 ```
 
+## Crypto (OKX)
+
+Pivots for an OKX strategy stay crypto. The crypto mode applies when the source draft
+has `market: crypto`, when the latest evaluation came from `backtest-expert --market
+crypto-spot|crypto-perp`, or with `--market crypto` (`--market stock` forces the stock
+catalog):
+
+- The current strategy is matched in a crypto archetype catalog. The archetypes are:
+  - trend breakout and range mean reversion;
+  - funding-extreme fade and liquidation-cascade reversal;
+  - BTC-relative rotation;
+  - basis carry and crypto regime.
+
+  Pivots are drawn only from this catalog; see `references/strategy_archetypes.md`.
+- Every crypto pivot is `research_only`. No ticket is written: the exportable families
+  feed the US-equity candidate pipeline. The manifest and report say `market: crypto`.
+- Drafts carry the OKX cost model and no sector caps. Their validation plan adds
+  "positive at 1.5x friction" and "residual alpha beyond BTC".
+- **Cost defeat** reads the crypto evaluation. Its friction model counts as the slippage
+  test, and a `friction_sensitive` evaluation fires `cost_defeat` (high). A crypto cost
+  defeat adds an inversion: maker entries and fewer funding settlements held.
+
+```bash
+python3 strategies/strategy-pivot-designer/scripts/generate_pivots.py \
+  --diagnosis reports/pivot_diagnosis_*.json \
+  --strategy reports/perp_funding_fade.yaml --market crypto --output-dir reports/
+```
+
+The scripts read and write local files only.
+
 ## Resources
 
 - `strategies/strategy-pivot-designer/scripts/detect_stagnation.py`

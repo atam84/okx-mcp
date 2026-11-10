@@ -8,3 +8,6 @@ Hard requirements:
 - Define explicit kill criteria and minimum viable experiment.
 - Keep recommendation strictly in {pursue, park, reject}.
 - Keep score_components each in [1, 5].
+- When the evidence has a "Market structure (crypto)" section, respect it: no
+  opening-gap entries, costs include fees, slippage and funding, and the edge must be
+  shown beyond BTC beta.
