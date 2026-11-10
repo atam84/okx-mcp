@@ -84,7 +84,7 @@
       "type": "object",
       "required": ["topic", "finding", "severity", "evidence"],
       "properties": {
-        "topic": {"enum": ["position_size", "portfolio_heat", "drawdown", "correlation", "stop_discipline", "loss_limit", "regime_gate"]},
+        "topic": {"enum": ["position_size", "portfolio_heat", "drawdown", "correlation", "stop_discipline", "loss_limit", "regime_gate", "leverage"]},
         "finding": {"type": "string"},
         "severity": {"enum": ["info", "warning", "critical"]},
         "evidence": {"type": "string"}
@@ -106,7 +106,7 @@
       "type": "object",
       "required": ["tag", "confidence", "evidence", "reflection_question"],
       "properties": {
-        "tag": {"enum": ["fomo_entry", "revenge_trade", "premature_exit", "overconfidence_after_winner", "loss_aversion", "rule_drift", "stop_moved", "size_creep", "unknown_size_discipline", "hesitation", "no_pattern_detected"]},
+        "tag": {"enum": ["fomo_entry", "revenge_trade", "premature_exit", "overconfidence_after_winner", "loss_aversion", "rule_drift", "stop_moved", "size_creep", "unknown_size_discipline", "hesitation", "overleverage", "no_pattern_detected"]},
         "confidence": {"enum": ["low", "medium", "high"]},
         "evidence": {"type": "string"},
         "reflection_question": {"type": "string"}

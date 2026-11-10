@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "thesis.schema.json",
   "title": "Trader Memory Core Thesis",
-  "description": "Schema for a single-ticker investment thesis tracked by Trader Memory Core.",
+  "description": "Schema for a single-instrument thesis tracked by Trader Memory Core (stocks, futures, crypto Spot and perpetual swaps).",
   "type": "object",
   "required": [
     "thesis_id",
@@ -74,7 +74,7 @@
             "type": "string"
           },
           "shares_sold": {"type": "number", "exclusiveMinimum": 0},
-          "quantity_sold": {"type": "integer", "exclusiveMinimum": 0},
+          "quantity_sold": {"type": "number", "exclusiveMinimum": 0},
           "price": {"type": "number"},
           "proceeds": {"type": "number"},
           "realized_pnl": {"type": "number"}
@@ -157,9 +157,9 @@
             "fields": {"type": "object"}
           }
         },
-        "asset_type": {"type": ["string", "null"], "enum": ["equity", "futures", null]},
-        "quantity": {"type": "integer", "exclusiveMinimum": 0},
-        "quantity_remaining": {"type": "integer", "minimum": 0},
+        "asset_type": {"type": ["string", "null"], "enum": ["equity", "futures", "perpetual", null]},
+        "quantity": {"type": "number", "exclusiveMinimum": 0},
+        "quantity_remaining": {"type": "number", "minimum": 0},
         "quantity_unit": {"type": ["string", "null"], "enum": ["contracts", null]},
         "multiplier": {"type": "number", "exclusiveMinimum": 0},
         "contract_symbol": {"type": ["string", "null"]},
@@ -254,9 +254,42 @@
         "mae_pct": {"type": ["number", "null"]},
         "mfe_pct": {"type": ["number", "null"]},
         "mae_mfe_source": {"type": ["string", "null"]},
+        "pnl_currency": {
+          "type": ["string", "null"],
+          "description": "Settlement currency of pnl_dollars for a crypto perpetual (USDT, USDC or USD)"
+        },
         "lessons_learned": {"type": ["string", "null"]}
       }
     }
   },
+  "allOf": [
+    {
+      "description": "Contract counts are whole numbers, except for crypto perpetuals (asset_type 'perpetual'), whose lot sizes are fractional.",
+      "if": {
+        "required": ["position"],
+        "properties": {
+          "position": {
+            "type": "object",
+            "required": ["asset_type"],
+            "properties": {"asset_type": {"const": "perpetual"}}
+          }
+        }
+      },
+      "then": {},
+      "else": {
+        "properties": {
+          "position": {
+            "properties": {
+              "quantity": {"type": "integer"},
+              "quantity_remaining": {"type": "integer"}
+            }
+          },
+          "status_history": {
+            "items": {"properties": {"quantity_sold": {"type": "integer"}}}
+          }
+        }
+      }
+    }
+  ],
   "additionalProperties": false
 }

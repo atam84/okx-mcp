@@ -53,7 +53,7 @@ Risk notes use:
 
 ```json
 {
-  "topic": "position_size | portfolio_heat | drawdown | correlation | stop_discipline | loss_limit | regime_gate",
+  "topic": "position_size | portfolio_heat | drawdown | correlation | stop_discipline | loss_limit | regime_gate | leverage",
   "finding": "string",
   "severity": "info | warning | critical",
   "evidence": "string"
@@ -64,12 +64,17 @@ Behavior tags use:
 
 ```json
 {
-  "tag": "fomo_entry | revenge_trade | premature_exit | overconfidence_after_winner | loss_aversion | rule_drift | stop_moved | size_creep | unknown_size_discipline | hesitation | no_pattern_detected",
+  "tag": "fomo_entry | revenge_trade | premature_exit | overconfidence_after_winner | loss_aversion | rule_drift | stop_moved | size_creep | unknown_size_discipline | hesitation | overleverage | no_pattern_detected",
   "confidence": "low | medium | high",
   "evidence": "string",
   "reflection_question": "string"
 }
 ```
+
+Crypto records (okx-mcp) add two process-finding rules, `pre_trade_gate` and
+`circuit_breaker`, and `summary.direction` (`LONG`, `SHORT` or `unknown`) when the record
+gives a direction or trades a perpetual swap. Both appear only when the record carries
+the matching field.
 
 ## Markdown Report
 

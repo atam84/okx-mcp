@@ -1,6 +1,6 @@
 ---
 name: drawdown-circuit-breaker
-description: Evaluate account-level drawdown circuit breaker rules from trader-memory-core state and decide whether new trade risk is allowed today. Uses realized P&L, losing-streak cooldowns, and weekly/monthly drawdown limits without any external API.
+description: Evaluate account-level drawdown circuit breaker rules from trader-memory-core state and decide whether new trade risk is allowed today. Uses realized P&L, losing-streak cooldowns, and weekly/monthly drawdown limits without any external API. Days, weeks and months are 24/7 UTC by default (crypto); US cash-equity sessions are available with --calendar xnys.
 ---
 
 # Drawdown Circuit Breaker
@@ -13,7 +13,7 @@ The circuit breaker is a recommendation and recordkeeping tool. It does not repl
 
 ## When to Use
 
-- Before screening or sizing any new swing trade candidate
+- Before screening or sizing any new trade candidate, and before placing a crypto order through okx-mcp
 - After a losing trade or partial trim to check whether a cooldown is active
 - During daily planning when trader-memory-core contains recent closed or partially closed positions
 - As a workflow gate before swing-opportunity-daily proceeds to candidate generation
@@ -23,8 +23,9 @@ The circuit breaker is a recommendation and recordkeeping tool. It does not repl
 
 - Python 3.9+
 - Local trader-memory-core thesis YAML files, usually under `state/theses/`
-- Account size in dollars
+- Account size in the currency of the recorded P&L: USDT for OKX crypto theses (okx-mcp's `get_portfolio` gives `total_estimated_usdt`)
 - No API keys or network access required
+- `pandas-market-calendars` only for `--calendar xnys`
 
 ## Workflow
 
@@ -53,23 +54,32 @@ The default rules are:
 
 | Rule | Default | Triggered State | Release |
 |------|---------|-----------------|---------|
-| Max daily loss | 2.0% of account | HALTED | Next ET weekday |
+| Max daily loss | 2.0% of account | HALTED | Next 00:00 UTC (xnys: next ET session) |
 | Losing streak cooldown | 2 terminal losing theses | COOLDOWN | 24 hours after latest loss exit |
-| Weekly drawdown halt | 5.0% of account | HALTED | Next Monday ET |
-| Monthly drawdown halt | 8.0% of account | HALTED | First day of next month ET |
+| Weekly drawdown halt | 5.0% of account | HALTED | Next Monday 00:00 UTC (xnys: first ET session of next week) |
+| Monthly drawdown halt | 8.0% of account | HALTED | 1st of next month 00:00 UTC (xnys: first ET session of next month) |
 
-Day, week, and month boundaries use `America/New_York`. Date-only producer
-timestamps from `trader-memory-core` are counted on the named ET date. Set
-`--as-of` for deterministic evaluation; date-only `--as-of` values cover the
-full ET day, while timestamp values exclude future events after that time:
+Crypto trades 24/7, so by default (`--calendar crypto`) days are UTC days,
+weeks run from Monday 00:00 UTC (like OKX's daily candles and okx-mcp's
+buckets) and months from the 1st at 00:00 UTC; a halt lifts at the next such
+boundary, weekends included. Date-only producer timestamps from
+`trader-memory-core` count on the named UTC day. `--calendar xnys` restores the
+original US cash-equity rules: `America/New_York` days, and halts that lift on
+the next XNYS session. Set `--as-of` for deterministic evaluation; date-only
+`--as-of` values cover the full day in the calendar's timezone, while
+timestamp values exclude future events after that time:
 
 ```bash
 python3 skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py \
   --state-dir state/theses \
-  --account-size 100000 \
-  --as-of 2026-07-02T12:00:00-04:00 \
+  --account-size 10000 \
+  --as-of 2026-11-10T12:00:00Z \
   --output-dir reports/
 ```
+
+The limits are percentages of the account, not of price moves, so the
+defaults suit crypto too; lower them (for example `--max-daily-loss-pct 1`)
+when trading with leverage.
 
 ### Step 3: Override Thresholds When Needed
 
@@ -122,6 +132,7 @@ The script writes `circuit_breaker_decision_YYYY-MM-DD_HHMMSS.json` and, unless 
   "schema_version": "1.0",
   "generated_at": "2026-07-02T16:00:00+00:00",
   "as_of_date": "2026-07-02",
+  "calendar": "xnys",
   "recommendation": "COOLDOWN",
   "triggered_rules": [
     {
@@ -154,12 +165,14 @@ The script writes `circuit_breaker_decision_YYYY-MM-DD_HHMMSS.json` and, unless 
 }
 ```
 
-## Exchange Calendar Contract
+## Calendars
 
-Install `requirements.txt` before running the checker. Daily, weekly, and
-monthly halt dates use actual XNYS sessions. `active_until` remains compatible:
-the halt ends at 00:00 America/New_York on the next eligible session date, not
-at that session's opening bell. Use `--as-of` for deterministic evaluation.
+The decision records its `calendar`. With `crypto` (default), `active_until`
+is 00:00 UTC of the release day and no exchange calendar is needed. With
+`xnys`, install `requirements.txt`: daily, weekly, and monthly halt dates use
+actual XNYS sessions, and the halt ends at 00:00 America/New_York on the next
+eligible session date, not at that session's opening bell. Use `--as-of` for
+deterministic evaluation.
 
 ## Resources
 

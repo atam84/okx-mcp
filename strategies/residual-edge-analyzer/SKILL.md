@@ -19,7 +19,7 @@ Treat this as a falsification gate after `backtest-expert`, not as trade authori
 - Prepare one CSV containing an ISO date, strategy return, and every baseline return on
   the same row.
 - Prepare a JSON specification following the
-  [input contract](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/residual-edge-analyzer/references/input-contract.md).
+  [input contract](references/input-contract.md).
 - Supply actual period returns. Do not substitute CAGR, Sharpe, cumulative P&L, or other
   summary metrics.
 
@@ -60,7 +60,7 @@ insufficient rather than inventing observations.
 ### 3. Run the analyzer
 
 ```bash
-python3 skills/residual-edge-analyzer/scripts/analyze_residual_edge.py \
+python3 strategies/residual-edge-analyzer/scripts/analyze_residual_edge.py \
   --input reports/strategy_returns.csv \
   --config reports/residual_edge_config.json \
   --output-json reports/residual_edge_report.json \

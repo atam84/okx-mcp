@@ -67,12 +67,20 @@ def compute_mae_mfe(thesis: dict, price_adapter: Any | None = None) -> dict[str,
     min_close = min(closes)
     max_close = max(closes)
 
-    mae_pct = ((min_close - entry_price) / entry_price) * 100
-    mfe_pct = ((max_close - entry_price) / entry_price) * 100
+    position = thesis.get("position") or {}
+    if thesis_store._is_futures(thesis) and position.get("direction") == "SHORT":
+        # A short gains when the price falls: its adverse excursion is the
+        # highest close and its favorable one the lowest.
+        mae_pct = ((entry_price - max_close) / entry_price) * 100
+        mfe_pct = ((entry_price - min_close) / entry_price) * 100
+    else:
+        mae_pct = ((min_close - entry_price) / entry_price) * 100
+        mfe_pct = ((max_close - entry_price) / entry_price) * 100
 
     result["mae_pct"] = round(mae_pct, 2)
     result["mfe_pct"] = round(mfe_pct, 2)
-    result["mae_mfe_source"] = "fmp_eod"
+    source = getattr(price_adapter, "source", None)
+    result["mae_mfe_source"] = source if isinstance(source, str) else "fmp_eod"
 
     return result
 
@@ -174,7 +182,17 @@ def _render_postmortem(thesis: dict) -> str:
     # equity-only fields, just like "shares" — a futures thesis shows its
     # own audit fields (Contracts/Multiplier/Risk-per-contract/Total risk)
     # instead of three blank "—" rows.
-    if thesis_store._is_futures(thesis):
+    pnl_label = "$"
+    if thesis_store._is_perpetual(thesis):
+        currency = (position.get("contract_spec") or {}).get("currency") or "—"
+        pnl_label = outcome.get("pnl_currency") or currency
+        position_rows = (
+            f"| Contracts | {_fmt(position.get('quantity'))} |\n"
+            f"| Contract Value | {_fmt(position.get('multiplier'))} |\n"
+            f"| Direction | {_fmt(position.get('direction'))} |\n"
+            f"| Settlement Currency | {currency} |"
+        )
+    elif thesis_store._is_futures(thesis):
         position_rows = (
             f"| Contracts | {_fmt(position.get('quantity'))} |\n"
             f"| Multiplier | {_fmt(position.get('multiplier'))} |\n"
@@ -210,7 +228,7 @@ def _render_postmortem(thesis: dict) -> str:
 
 {accounting_note}| Metric | Value |
 |--------|-------|
-| P&L ($) | {_fmt(outcome.get("pnl_dollars"))} |
+| P&L ({pnl_label}) | {_fmt(outcome.get("pnl_dollars"))} |
 | P&L (%) | {_fmt(outcome.get("pnl_pct"), "%")} |
 | Holding Days | {_fmt(outcome.get("holding_days"))} |
 | Exit Reason | {_fmt(exit_data.get("exit_reason"))} |
@@ -527,6 +545,13 @@ def main(argv: list[str] | None = None) -> int:
     pm_p = sub.add_parser("postmortem", help="Generate postmortem for a thesis")
     pm_p.add_argument("thesis_id")
     pm_p.add_argument("--journal-dir", default=None)
+    pm_p.add_argument(
+        "--price-source",
+        choices=["none", "okx", "fmp"],
+        default="none",
+        help="Daily prices for MAE/MFE: okx (public OKX candles, no key; crypto tickers such "
+        "as BTC-USDT or BTC-USDT-SWAP), fmp (needs FMP_API_KEY; stocks), or none",
+    )
 
     # summary
     summary_p = sub.add_parser("summary", help="Show summary statistics")
@@ -549,7 +574,18 @@ def main(argv: list[str] | None = None) -> int:
         results = thesis_store.list_review_due(Path(args.state_dir), as_of)
         print(json.dumps(results, indent=2))
     elif args.command == "postmortem":
-        path = generate_postmortem(args.thesis_id, args.state_dir, journal_dir=args.journal_dir)
+        adapter = None
+        if args.price_source == "okx":
+            from okx_price_adapter import OKXPriceAdapter
+
+            adapter = OKXPriceAdapter()
+        elif args.price_source == "fmp":
+            from fmp_price_adapter import FMPPriceAdapter
+
+            adapter = FMPPriceAdapter()
+        path = generate_postmortem(
+            args.thesis_id, args.state_dir, price_adapter=adapter, journal_dir=args.journal_dir
+        )
         print(f"Postmortem generated: {path}")
     elif args.command == "summary":
         if not any([args.ticker, args.status, args.since, args.as_of, args.by, args.compact]):

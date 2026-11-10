@@ -47,7 +47,7 @@ Detect when a strategy's backtest iteration loop has stalled and propose structu
 Append a backtest evaluation to history (creates history if new):
 
 ```bash
-python3 skills/strategy-pivot-designer/scripts/detect_stagnation.py \
+python3 strategies/strategy-pivot-designer/scripts/detect_stagnation.py \
   --append-eval reports/backtest_eval_2026-02-10_120000.json \
   --history reports/iteration_history.json \
   --strategy-id draft_edge_concept_breakout_behavior_riskon_core \
@@ -57,7 +57,7 @@ python3 skills/strategy-pivot-designer/scripts/detect_stagnation.py \
 Detect stagnation:
 
 ```bash
-python3 skills/strategy-pivot-designer/scripts/detect_stagnation.py \
+python3 strategies/strategy-pivot-designer/scripts/detect_stagnation.py \
   --history reports/iteration_history.json \
   --output-dir reports/
 ```
@@ -65,7 +65,7 @@ python3 skills/strategy-pivot-designer/scripts/detect_stagnation.py \
 Generate pivot proposals:
 
 ```bash
-python3 skills/strategy-pivot-designer/scripts/generate_pivots.py \
+python3 strategies/strategy-pivot-designer/scripts/generate_pivots.py \
   --diagnosis reports/pivot_diagnosis_*.json \
   --strategy reports/edge_strategy_drafts/draft_*.yaml \
   --max-pivots 3 \
@@ -74,11 +74,11 @@ python3 skills/strategy-pivot-designer/scripts/generate_pivots.py \
 
 ## Resources
 
-- `skills/strategy-pivot-designer/scripts/detect_stagnation.py`
-- `skills/strategy-pivot-designer/scripts/generate_pivots.py`
+- `strategies/strategy-pivot-designer/scripts/detect_stagnation.py`
+- `strategies/strategy-pivot-designer/scripts/generate_pivots.py`
 - `references/stagnation_triggers.md`
 - `references/strategy_archetypes.md`
 - `references/pivot_techniques.md`
 - `references/pivot_proposal_schema.md`
-- `skills/backtest-expert/scripts/evaluate_backtest.py`
+- `strategies/backtest-expert/scripts/evaluate_backtest.py`
 - `skills/edge-strategy-designer/scripts/design_strategy_drafts.py`

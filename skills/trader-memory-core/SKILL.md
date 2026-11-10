@@ -1,6 +1,6 @@
 ---
 name: trader-memory-core
-description: Track investment theses across their lifecycle — from screening idea to closed position with postmortem. Register theses from screener outputs, manage state transitions, attach position sizing, review due dates, and generate postmortem reports with P&L and MAE/MFE analysis. Trigger when user says "register thesis", "track this idea", "thesis status", "review due", "close position", "postmortem", or "trading journal".
+description: Track trading and investment theses across their lifecycle — from idea to closed position with postmortem — for stocks, futures and crypto (OKX Spot pairs and perpetual swaps, long or short). Register theses, manage state transitions, record entries, partial exits and closes, review due dates, and generate postmortem reports with P&L and MAE/MFE analysis. Trigger when user says "register thesis", "track this idea", "journal this trade", "thesis status", "review due", "close position", "postmortem", or "trading journal".
 ---
 
 # Trader Memory Core
@@ -9,11 +9,12 @@ description: Track investment theses across their lifecycle — from screening i
 
 Persistent state layer that bundles screening → analysis → position sizing → portfolio management outputs into a single "thesis object" per investment idea. Tracks what you thought, what happened, and what you learned — across conversations.
 
-Phase 1 supports single-ticker theses: dividend_income, growth_momentum, mean_reversion, earnings_drift, pivot_breakout.
+Phase 1 supports single-instrument theses: dividend_income, growth_momentum, mean_reversion, earnings_drift, pivot_breakout. For crypto, growth_momentum (trend), mean_reversion and pivot_breakout apply. Instruments are stocks, futures, and OKX crypto Spot pairs and perpetual swaps (see "Crypto (OKX)" below).
 
 ## When to Use
 
 - After a screener (kanchi, earnings-trade-analyzer, vcp, pead, canslim, edge-candidate-agent) produces candidates
+- Before and after a crypto trade on OKX (placed by hand or through the okx-mcp server): register the idea, record the fill, the partial exits and the close
 - When transitioning a thesis from IDEA → ENTRY_READY → ACTIVE → CLOSED
 - When attaching position-sizer output to a thesis
 - When checking which theses are due for review
@@ -24,7 +25,7 @@ Phase 1 supports single-ticker theses: dividend_income, growth_momentum, mean_re
 - Python 3.10+
 - `pyyaml` (already in project dependencies)
 - `jsonschema` (already in `pyproject.toml`; required by `thesis_store.py` and every command that imports it, including `thesis_ingest.py` and `thesis_review.py`)
-- FMP API key (optional, only for MAE/MFE calculation in postmortem)
+- MAE/MFE in a postmortem (optional): crypto prices come from OKX's public market data (no key, `--price-source okx`); stock prices need an FMP API key (`--price-source fmp`)
 
 ### How to invoke the CLI
 
@@ -35,7 +36,8 @@ Use the stdlib-only launcher `trader_memory_cli.py` for all CLI work. It transpa
 python3 skills/trader-memory-core/scripts/trader_memory_cli.py store --state-dir state/theses list
 
 # From any other cwd (cron, profile, distribution runner) — point the launcher at the repo
-export CLAUDE_TRADING_SKILLS_REPO=/path/to/claude-trading-skills
+# (the okx-mcp repository root, which holds skills/trader-memory-core)
+export CLAUDE_TRADING_SKILLS_REPO=/path/to/okx-mcp
 python3 "$CLAUDE_TRADING_SKILLS_REPO/skills/trader-memory-core/scripts/trader_memory_cli.py" \
   store --state-dir /path/to/state/theses list
 ```
@@ -87,6 +89,7 @@ labels retain legacy long accounting. New direction inputs remain strictly LONG.
 Read-only inspection remains available; no old outcomes are migrated or re-signed.
 Ambiguous legacy records cannot be classified from a trailing stop alone.
 Keep short-equity journals external; never relabel one as a futures contract.
+Crypto shorts are supported through perpetual swaps (see "Crypto (OKX)").
 
 ## Workflow
 
@@ -101,7 +104,7 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py ingest \
   --state-dir state/theses/
 ```
 
-Supported sources: `kanchi-dividend-sop`, `earnings-trade-analyzer`, `vcp-screener`, `pead-screener`, `canslim-screener`, `edge-candidate-agent`, `manual`.
+Supported sources: `kanchi-dividend-sop`, `earnings-trade-analyzer`, `vcp-screener`, `pead-screener`, `canslim-screener`, `edge-candidate-agent`, `manual`, `crypto` (OKX instruments, see "Crypto (OKX)").
 
 Each thesis starts in `IDEA` status.
 
@@ -315,6 +318,74 @@ python3 .../trader_memory_cli.py store --state-dir state/theses/ close <id> \
 Python: `thesis_store.attach_futures_position(state_dir, thesis_id, report_path)`,
 `thesis_store.open_position(state_dir, thesis_id, actual_price, actual_date, contracts=..., multiplier=..., direction=...)`.
 
+#### Crypto (OKX): Spot pairs and perpetual swaps
+
+Crypto theses use OKX instrument IDs as the ticker: `BTC-USDT` for a Spot
+pair, `BTC-USDT-SWAP` for a linear (USDT- or USDC-margined) perpetual swap.
+Thesis IDs keep only the letters and digits (`th_btcusdtswap_rev_...`).
+
+**Register** with the `crypto` source (one object or a list):
+
+```json
+{
+  "instrument": "BTC-USDT-SWAP",
+  "direction": "SHORT",
+  "thesis_type": "mean_reversion",
+  "thesis_statement": "BTC rejected 80k with funding overheated; fade the move",
+  "entry_price": 78300,
+  "stop_loss": 81000,
+  "take_profit": 72000,
+  "entry_date": "2026-11-01"
+}
+```
+
+```bash
+python3 .../trader_memory_cli.py ingest --source crypto --input idea.json --state-dir state/theses/
+```
+
+`direction` is `LONG` (default) or `SHORT`; a Spot pair cannot be shorted.
+When `entry_price` is given, the stop must sit on the losing side (below the
+entry for a long, above it for a short) and the target on the winning side.
+The instrument, its kind (`spot` or `perpetual`) and the direction are
+recorded as the thesis's intent, and the opening is held to it: a perpetual
+idea cannot be opened as shares, a Spot idea cannot be opened as contracts,
+and the direction must match.
+
+**Open a Spot position** like any fractional-share position:
+`open-position <id> --actual-price 78000 --actual-date 2026-11-01 --shares 0.0125`.
+P&L is in the quote currency (USDT for BTC-USDT).
+
+**Open a perpetual swap** with `--perp-contracts` (fractional counts allowed):
+
+```bash
+python3 .../trader_memory_cli.py store --state-dir state/theses/ open-position <id> \
+  --actual-price 78308.7 --actual-date 2026-11-01 \
+  --perp-contracts 1.5 --contract-value 0.01 --direction SHORT \
+  --contract-currency USDT --contract-symbol BTC-USDT-SWAP
+```
+
+- `--contract-value` (alias of `--multiplier`) is the size of one contract in
+  the base asset: OKX's `ctVal`, the `contract_value` of okx-mcp's
+  `get_instrument` (0.01 BTC for BTC-USDT-SWAP).
+- `--contract-currency` is the settlement currency: `USDT`, `USDC` or `USD`.
+- P&L uses the futures formula `(exit - entry) × contract value × contracts ×
+  sign`, in the settlement currency: `outcome.pnl_dollars` holds that amount
+  and `outcome.pnl_currency` names it (USDT is not USD; nothing is converted).
+  `pnl_pct` is the return on the entry notional, not on margin.
+
+**Partial exits and close:** `trim <id> --perp-contracts-sold 0.5 --price 76000
+--date 2026-11-05`, then `close` or `terminate` as for any position.
+
+Funding payments and trading fees are not part of this P&L; OKX reports them
+per position (okx-mcp's `get_positions` shows `funding_fees` and
+`realized_pnl` including fees).
+
+**From okx-mcp:** `get_positions` gives the open position (`instrument`,
+`direction`, `contracts`, `entry_price`, `margin_mode`); `get_instrument`
+gives `contract_value`; `get_trade_history` gives the fills (time, price and
+contracts) to record partial exits and the close with backdated
+`--event-date`.
+
 **Link related reports:**
 
 Use `thesis_store.link_report(state_dir, thesis_id, skill, file, date)` to cross-reference analysis documents.
@@ -335,7 +406,7 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
   --state-dir state/theses/ postmortem th_aapl_div_20260314_a3f1
 ```
 
-Generate a structured postmortem in `state/journal/`. If FMP API key is available, includes MAE/MFE (Maximum Adverse/Favorable Excursion) metrics.
+Generate a structured postmortem in `state/journal/`. Add `--price-source okx` (crypto, no key) or `--price-source fmp` (stocks, needs `FMP_API_KEY`) to include MAE/MFE (Maximum Adverse/Favorable Excursion) from daily closes; without it MAE/MFE stay empty. MAE/MFE follow the position's direction: for a short, the highest close is the adverse excursion.
 
 **Summary statistics:**
 
@@ -396,7 +467,7 @@ thesis_store.validate_thesis(thesis)
 - **Forward-only transitions**: IDEA → ENTRY_READY → ACTIVE → CLOSED (no backtracking)
 - **Raw provenance**: All original screener data preserved in `origin.raw_provenance`
 - **Atomic writes**: All file operations use tempfile + os.replace
-- **Git-tracked state**: `state/` directory is committed, providing audit trail
+- **Private state**: in okx-mcp, `state/` (theses and journal) is git-ignored, because it holds your trades
 - **Phase 1 scope**: Single-ticker theses only (pair trades and options in Phase 2)
 
 ## Resources
@@ -404,4 +475,4 @@ thesis_store.validate_thesis(thesis)
 - `references/thesis_lifecycle.md` — Status states and valid transitions
 - `references/field_mapping.md` — Source skill → canonical field mapping
 - `schemas/thesis.schema.json` — JSON Schema for thesis validation
-- `../../examples/workflows/trade-memory-loop/sample-run-full-path/` — Worked end-to-end Plan → Trade → Record → Postmortem → Backtest → Journal example
+- `scripts/okx_price_adapter.py` — OKX daily closes for crypto MAE/MFE (public, no key)

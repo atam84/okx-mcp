@@ -9,8 +9,14 @@ Fetches all required inputs from free, keyless public endpoints:
     /coins/markets             -> top-N universe by market cap
     /coins/{id}/market_chart   -> daily close history per coin
 
-  Binance USDT-M futures public API (no key):
-    /fapi/v1/premiumIndex      -> latest funding rate per perp
+  OKX public market data (no key; okx-mcp adaptation, replacing Binance):
+    /api/v5/public/funding-rate?instId=ANY -> predicted funding rate of every
+                                              perpetual swap, with its settlement
+                                              times (expressed per 8h here)
+
+Every live request is an unauthenticated GET to one of PUBLIC_ENDPOINTS:
+no API key, no account data, no order. Any other URL is refused before a
+request is made.
 
 Dominance history note: CoinGecko's free tier only exposes *current*
 dominance, so this client maintains its own dominance history in the
@@ -32,9 +38,11 @@ runs with zero network access.
 import json
 import math
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from typing import Optional
 
 from numeric_utils import MAX_ABS_FUNDING_RATE
 
@@ -44,7 +52,20 @@ except ImportError:  # pragma: no cover - exercised only without requests
     requests = None
 
 COINGECKO_BASE = "https://api.coingecko.com/api/v3"
-BINANCE_FAPI_BASE = "https://fapi.binance.com"
+OKX_BASE = "https://openapi.okx.com"
+OKX_FUNDING_PATH = "/api/v5/public/funding-rate"
+# The funding thresholds are calibrated per 8h settlement period; OKX
+# perpetuals settle every 8h, 4h, 2h or 1h, so each rate is scaled to 8h.
+FUNDING_PERIOD_MS = 8 * 60 * 60 * 1000
+MAX_FUNDING_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+# The only URLs this client may request: public market data, read with GET.
+PUBLIC_ENDPOINTS = (
+    re.compile(re.escape(f"{COINGECKO_BASE}/global") + r"$"),
+    re.compile(re.escape(f"{COINGECKO_BASE}/coins/markets") + r"$"),
+    re.compile(re.escape(f"{COINGECKO_BASE}/coins/") + r"[a-z0-9-]{1,100}/market_chart$"),
+    re.compile(re.escape(f"{OKX_BASE}{OKX_FUNDING_PATH}") + r"$"),
+)
 REQUEST_DELAY_S = 8.0
 MAX_RETRIES = 4
 BACKOFF_BASE_S = 15
@@ -108,6 +129,8 @@ class DataClient:
 
     def _get(self, url: str, params: dict = None):
         """GET with 429-aware exponential backoff (respects Retry-After)."""
+        if not any(pattern.match(url) for pattern in PUBLIC_ENDPOINTS):
+            raise ValueError(f"{url} is not an allowed public market-data endpoint")
         if requests is None:
             raise RuntimeError("The 'requests' library is required for live fetches")
         resp = None
@@ -216,22 +239,35 @@ class DataClient:
     def _funding_cache_key(symbols: list) -> str:
         cohort = ",".join(sorted(set(symbols)))
         digest = sha256(cohort.encode()).hexdigest()[:16]
-        return f"funding_{digest}"
+        # "okx_" keeps a same-day cache written by the Binance version apart.
+        return f"okx_funding_{digest}"
 
     def fetch_funding(self, symbols: list) -> dict:
-        """Latest 8h funding rate per USDT perp symbol."""
+        """Predicted funding rate of each symbol's OKX USDT perpetual, per 8h.
+
+        Keys are OKX instrument IDs such as "BTC-USDT-SWAP". A symbol with no
+        such perpetual, or a row without a usable rate and settlement interval,
+        is left out.
+        """
         cache_key = self._funding_cache_key(symbols)
         cached = self._cached(cache_key)
         if cached:
             return cached
         funding = {}
         try:
-            raw = self._get(f"{BINANCE_FAPI_BASE}/fapi/v1/premiumIndex")
-            by_symbol = {r["symbol"]: r for r in raw}
+            raw = self._get(f"{OKX_BASE}{OKX_FUNDING_PATH}", {"instId": "ANY"})
+            if not isinstance(raw, dict) or str(raw.get("code")) != "0":
+                code = raw.get("code") if isinstance(raw, dict) else None
+                raise ValueError(f"OKX error code {code!r}")
+            rows = raw.get("data")
+            if not isinstance(rows, list):
+                raise ValueError("unexpected OKX response")
+            by_inst = {row.get("instId"): row for row in rows if isinstance(row, dict)}
             for sym in symbols:
-                perp = f"{sym}USDT"
-                if perp in by_symbol:
-                    funding[perp] = float(by_symbol[perp]["lastFundingRate"])
+                inst_id = f"{sym}-USDT-SWAP"
+                rate = _funding_per_8h(by_inst.get(inst_id))
+                if rate is not None:
+                    funding[inst_id] = rate
         except Exception as exc:  # funding is best-effort
             self._log(f"  WARN: funding fetch failed ({exc}); component will be skipped")
         self._store(cache_key, funding)
@@ -264,7 +300,7 @@ class DataClient:
             self._log(f"  WARN: dominance fetch failed ({exc}); component will be skipped")
             dominance_series = []
 
-        self._log("Fetching Binance funding rates...")
+        self._log("Fetching OKX funding rates...")
         raw_funding = self.fetch_funding([c["symbol"] for c in universe[:10]])
         funding = {}
         if not isinstance(raw_funding, dict):
@@ -285,6 +321,24 @@ class DataClient:
                 "funding": funding,
             }
         )
+
+
+def _funding_per_8h(row) -> Optional[float]:
+    """An OKX funding row's predicted rate scaled to an 8h period, or None.
+
+    The settlement interval is nextFundingTime - fundingTime (OKX documents
+    it this way); a 4h rate of 0.01% is 0.02% per 8h.
+    """
+    if not isinstance(row, dict):
+        return None
+    try:
+        rate = float(row["fundingRate"])
+        interval = int(row["nextFundingTime"]) - int(row["fundingTime"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not math.isfinite(rate) or not 0 < interval <= MAX_FUNDING_INTERVAL_MS:
+        return None
+    return rate * FUNDING_PERIOD_MS / interval
 
 
 def _require_finite_number(value, path: str, *, positive: bool = False) -> None:

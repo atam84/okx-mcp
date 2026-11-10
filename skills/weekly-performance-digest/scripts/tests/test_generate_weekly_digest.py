@@ -261,6 +261,9 @@ class TestAnalyzePatterns:
             "by_sector",
             "by_mechanism_tag",
             "by_screening_grade",
+            # okx-mcp adaptation: crypto breakdowns.
+            "by_market",
+            "by_direction",
         }
         assert out["by_source_skill"]["vcp-screener"]["losses"] == 1
         assert out["by_exit_reason"]["target_hit"]["wins"] == 1

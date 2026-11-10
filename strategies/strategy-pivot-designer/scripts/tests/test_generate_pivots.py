@@ -446,15 +446,17 @@ class TestCrossValidation:
         project_root = os.path.abspath(
             os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
         )
+        # edge-candidate-agent is not part of this tree: its contract module is
+        # vendored into trade-hypothesis-ideator, which exports the same tickets.
         contract_path = os.path.join(
             project_root,
-            "skills",
-            "edge-candidate-agent",
+            "strategies",
+            "trade-hypothesis-ideator",
             "scripts",
+            "pipeline",
             "candidate_contract.py",
         )
-        if not os.path.exists(contract_path):
-            pytest.skip(f"candidate_contract.py not found at {contract_path}")
+        assert os.path.exists(contract_path), f"candidate_contract.py not found at {contract_path}"
 
         spec = importlib.util.spec_from_file_location("candidate_contract", contract_path)
         self.contract_mod = importlib.util.module_from_spec(spec)

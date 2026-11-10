@@ -20,12 +20,8 @@ ENTRY_FAMILY_KEYWORDS = {
     "gap_up_continuation": ["gap", "earnings gap", "continuation", "gap-up", "vwap hold"],
 }
 
-CANDIDATE_CONTRACT_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "edge-candidate-agent"
-    / "scripts"
-    / "candidate_contract.py"
-)
+# Vendored copy of edge-candidate-agent's contract module (see its docstring).
+CANDIDATE_CONTRACT_PATH = Path(__file__).resolve().parent / "candidate_contract.py"
 
 DEFAULT_UNIVERSE = {
     "type": "us_equities",

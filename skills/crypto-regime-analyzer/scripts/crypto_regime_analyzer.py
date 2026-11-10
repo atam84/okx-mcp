@@ -6,7 +6,7 @@ Computes a 6-component crypto market regime composite (0-100, 100 = risk-on)
 from free, keyless public data, and writes JSON + Markdown reports.
 
 Usage:
-  # Live fetch (CoinGecko + Binance public endpoints, no API keys)
+  # Live fetch (CoinGecko + OKX public endpoints, no API keys)
   python3 crypto_regime_analyzer.py --output-dir reports/2026-07-01
 
   # Offline mode from a snapshot file (schema in references/)

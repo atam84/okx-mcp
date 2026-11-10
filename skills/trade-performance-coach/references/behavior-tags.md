@@ -17,6 +17,7 @@ about trading behavior that may explain process drift. Always use language like
 | `stop_moved` | Stop was moved after entry without a pre-defined plan. | `actual.stop_moved = true` and not planned | stop changes must be pre-written; unplanned move triggers review |
 | `size_creep` | Actual risk or size exceeded risk plan. | actual R > planned max R (explicit comparison) | reduce next trade size; require position-size screenshot |
 | `unknown_size_discipline` | Risk discipline could not be assessed because actual.risk_r or the risk plan reference is missing. | position_size warning emitted because actual or reference risk is None | record planned and actual risk on the next trade so size discipline becomes verifiable |
+| `overleverage` | Leverage exceeded the plan, or put the liquidation price at or before the stop (crypto perpetual swaps). | `actual.leverage` > `risk_plan.max_leverage`; `actual.liquidation_price` not beyond the stop (high); journal says "50x", "max leverage", "all-in" (medium) | size from the stop with the crypto position sizer; keep leverage within plan; drop an order whose liquidation precedes the stop |
 | `hesitation` | Valid plan was not executed due to hesitation. | missed planned entry; journal says "hesitated" | use if/then trigger checklist; define no-entry after missed trigger |
 | `rule_drift` | Repeated small deviations from rules. | multiple minor deviations or unclear records | simplify rules; pick one rule to enforce next week |
 | `no_pattern_detected` | No behavior pattern detected from available evidence. | clean record with no supportive evidence | no behavior-specific guardrail needed |
@@ -38,3 +39,12 @@ about trading behavior that may explain process drift. Always use language like
 - Overconfidence: "Did the prior win change the size or quality threshold for this trade?"
 - Stop moved: "Was the new stop part of the plan before entry?"
 - Size creep: "What would this trade have looked like at the planned risk size?"
+- Overleverage: "At what leverage would the stop have been reached before the liquidation price?"
+
+## Crypto Language
+
+The journal patterns also read common crypto phrasing: "aped in", "pumping" and "to
+the moon" count as possible FOMO evidence, "rekt" and "get it back" as possible
+revenge-trade evidence, and a two- or three-digit leverage ("50x", "100x"), "max
+leverage" or "all-in" as possible overleverage evidence. Single-digit multiples such as
+"2x" are not matched.

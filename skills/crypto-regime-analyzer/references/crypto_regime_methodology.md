@@ -7,7 +7,7 @@ Scoring rationale, thresholds, and data schemas for `crypto-regime-analyzer`.
 1. **BTC-anchored.** Bitcoin trend structure carries the largest weight (25%) because alt regimes rarely stay risk-on while BTC's primary trend is broken. Alt breadth and dominance are interpreted *conditionally* on BTC trend.
 2. **Contrarian at extremes, trend-following in the middle.** Funding, drawdown, and momentum components give small contrarian bumps at washout extremes (near-total negative momentum, >65% drawdown with vol expansion, negative funding) because those readings historically coincide with improving forward returns — while remaining trend-respecting in normal ranges.
 3. **Degrade, never fail.** Every component reports `data_available`; missing components have weight proportionally redistributed, mirroring `market-breadth-analyzer`.
-4. **Free and keyless.** All live data comes from CoinGecko public + Binance public futures endpoints. Thresholds are heuristics chosen for interpretability, not backtest-optimized parameters — treat them as documented defaults to be revisited, not edge claims.
+4. **Free and keyless.** All live data comes from CoinGecko public + OKX public market-data endpoints. Thresholds are heuristics chosen for interpretability, not backtest-optimized parameters — treat them as documented defaults to be revisited, not edge claims.
 
 ## Component Details
 
@@ -49,13 +49,13 @@ Extremes: dominance >= 62% in a BTC downtrend → +5 (washout watch); <= 40% in 
 
 ### 4. Perpetual Funding Regime (15%)
 
-Inputs: latest 8h funding rate per tracked USDT perp (>= 2 symbols). Average across symbols, banded:
+Inputs: predicted funding rate per tracked OKX USDT perpetual (>= 2 symbols), scaled to an 8h period: OKX settles every 8h, 4h, 2h or 1h, given by `nextFundingTime - fundingTime`, so a 4h rate counts double. Average across symbols, banded:
 
 | Avg 8h funding | Score | Reading |
 |---|---|---|
 | <= -0.010% | 80 | Washed out (shorts pay) |
 | -0.010% .. 0% | 65 | Skeptical |
-| 0% .. +0.010% | 75 | Neutral (Binance baseline is +0.010%) |
+| 0% .. +0.010% | 75 | Neutral (the OKX and Binance baseline is +0.010%) |
 | +0.010% .. +0.030% | 55 | Long leverage building |
 | +0.030% .. +0.060% | 30 | Crowded longs |
 | > +0.060% | 10 | Euphoric; liquidation-cascade risk |
@@ -105,6 +105,6 @@ Rules:
 | `GET api.coingecko.com/api/v3/coins/markets` | Top-N universe | none |
 | `GET api.coingecko.com/api/v3/coins/{id}/market_chart` | Daily close history | none |
 | `GET api.coingecko.com/api/v3/global` | Current BTC dominance | none |
-| `GET fapi.binance.com/fapi/v1/premiumIndex` | Latest funding per perp | none |
+| `GET openapi.okx.com/api/v5/public/funding-rate?instId=ANY` | Predicted funding and settlement times of every perpetual | none |
 
 Fetches are throttled at ~6.5s between history calls to respect CoinGecko's free-tier limits and cached per UTC day under `--cache-dir`.

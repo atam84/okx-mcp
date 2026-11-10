@@ -24,6 +24,23 @@ from zoneinfo import ZoneInfo
 import yaml
 
 ET = ZoneInfo("America/New_York")
+UTC = timezone.utc
+
+# Accounting calendars (okx-mcp adaptation), as in drawdown-circuit-breaker:
+# "crypto" (default here) reads bare dates and date-only --as-of values as UTC
+# days; "xnys" keeps the original America/New_York reading. The revenge window
+# itself is elapsed hours either way.
+CALENDARS = ("crypto", "xnys")
+DEFAULT_CALENDAR = "crypto"
+
+# A crypto-regime-analyzer report (crypto_regime.json) can stand in for the
+# exposure-coach decision. Its zones are descriptive, not validated allocation
+# rules, so a defensive or unknown regime asks for human review rather than
+# flatly blocking; and a stale reading is not trusted.
+CRYPTO_REGIME_OK_ZONES = {"RISK_ON", "NEUTRAL"}
+DEFAULT_MAX_REGIME_AGE_HOURS = 24.0
+REGIME_CLOCK_SKEW = timedelta(minutes=5)
+
 DATE_ONLY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PRODUCER_UTC_MIDNIGHT_RE = re.compile(
     r"^(?P<day>\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?(?:Z|\+00:00)$"
@@ -92,8 +109,26 @@ def _parse_datetime(
     return parsed
 
 
-def _parse_event_datetime(value: Any) -> datetime:
-    """Parse trader-memory-core producer timestamps into ET accounting time."""
+def _resolve_calendar(calendar: str | None) -> str:
+    """The calendar to use: the given one, else the module default (read at call time)."""
+    resolved = DEFAULT_CALENDAR if calendar is None else calendar
+    if resolved not in CALENDARS:
+        raise ValueError(f"calendar must be one of {', '.join(CALENDARS)}, got {calendar!r}")
+    return resolved
+
+
+def _calendar_tz(calendar: str | None) -> ZoneInfo | timezone:
+    return UTC if _resolve_calendar(calendar) == "crypto" else ET
+
+
+def _parse_event_datetime(value: Any, calendar: str | None = None) -> datetime:
+    """Parse trader-memory-core producer timestamps into accounting time.
+
+    On the crypto calendar a bare date, or the UTC midnight trader-memory-core
+    widens it to, is that UTC day; on xnys it is the named ET date.
+    """
+    if _resolve_calendar(calendar) == "crypto":
+        return _parse_datetime(value).astimezone(UTC)
     if isinstance(value, str):
         stripped = value.strip()
         if DATE_ONLY_RE.match(stripped):
@@ -104,13 +139,14 @@ def _parse_event_datetime(value: Any) -> datetime:
     return _parse_datetime(value).astimezone(ET)
 
 
-def parse_as_of(value: str | None) -> datetime:
+def parse_as_of(value: str | None, calendar: str | None = None) -> datetime:
+    tz = _calendar_tz(calendar)
     if not value:
-        return datetime.now(ET)
+        return datetime.now(tz)
     stripped = value.strip()
     if DATE_ONLY_RE.match(stripped):
-        return datetime.combine(date.fromisoformat(stripped), time.max, tzinfo=ET)
-    return _parse_datetime(value, default_tz=ET).astimezone(ET)
+        return datetime.combine(date.fromisoformat(stripped), time.max, tzinfo=tz)
+    return _parse_datetime(value, default_tz=tz).astimezone(tz)
 
 
 def _parse_exact_json_float(text: str) -> float | str:
@@ -197,12 +233,14 @@ def load_theses(state_dir: Path | None) -> tuple[list[dict[str, Any]], list[str]
     return theses, warnings
 
 
-def _terminal_event_datetime(thesis: dict[str, Any]) -> datetime | None:
+def _terminal_event_datetime(
+    thesis: dict[str, Any], calendar: str | None = None
+) -> datetime | None:
     exit_data = thesis.get("exit") or {}
     exit_date = exit_data.get("actual_date") if isinstance(exit_data, dict) else None
     if exit_date:
         try:
-            return _parse_event_datetime(exit_date)
+            return _parse_event_datetime(exit_date, calendar)
         except Exception:
             return None
     history = thesis.get("status_history", [])
@@ -211,7 +249,7 @@ def _terminal_event_datetime(thesis: dict[str, Any]) -> datetime | None:
     for event in reversed(history):
         if isinstance(event, dict) and event.get("status") in TERMINAL_STATUSES and event.get("at"):
             try:
-                return _parse_event_datetime(event["at"])
+                return _parse_event_datetime(event["at"], calendar)
             except Exception:
                 return None
     return None
@@ -221,6 +259,7 @@ def collect_loss_events(
     theses: list[dict[str, Any]],
     *,
     as_of: datetime,
+    calendar: str | None = None,
 ) -> tuple[list[LossEvent], list[str]]:
     losses: list[LossEvent] = []
     warnings: list[str] = []
@@ -239,7 +278,7 @@ def collect_loss_events(
             ledger_events += 1
             try:
                 pnl = float(event["realized_pnl"])
-                at = _parse_event_datetime(event.get("at"))
+                at = _parse_event_datetime(event.get("at"), calendar)
             except Exception as exc:  # noqa: BLE001 - keep other thesis entries usable.
                 warnings.append(f"Skipped realized_pnl event for {thesis_id}: {exc}")
                 continue
@@ -256,7 +295,7 @@ def collect_loss_events(
             continue
         if pnl >= 0:
             continue
-        at = _terminal_event_datetime(thesis)
+        at = _terminal_event_datetime(thesis, calendar)
         if at is None:
             warnings.append(f"Could not infer terminal loss date for {thesis_id}")
             continue
@@ -270,13 +309,14 @@ def recent_losses(
     *,
     as_of: datetime,
     window_hours: float,
+    calendar: str | None = None,
 ) -> tuple[list[LossEvent], list[str]]:
-    losses, warnings = collect_loss_events(theses, as_of=as_of)
+    losses, warnings = collect_loss_events(theses, as_of=as_of, calendar=calendar)
     cutoff = as_of - timedelta(hours=window_hours)
     return [loss for loss in losses if cutoff <= loss.at <= as_of], warnings
 
 
-def _artifact_decision(path: Path | None, *, artifact_name: str) -> tuple[str | None, list[str]]:
+def _load_artifact(path: Path | None, *, artifact_name: str) -> tuple[Any, list[str]]:
     if path is None:
         return None, [f"{artifact_name} artifact not provided"]
     if not path.exists():
@@ -287,14 +327,104 @@ def _artifact_decision(path: Path | None, *, artifact_name: str) -> tuple[str | 
         return None, [f"{artifact_name} artifact could not be read: {exc}"]
     if not isinstance(data, dict):
         return None, [f"{artifact_name} artifact must be an object"]
+    return data, []
+
+
+def _artifact_decision(path: Path | None, *, artifact_name: str) -> tuple[str | None, list[str]]:
+    data, warnings = _load_artifact(path, artifact_name=artifact_name)
+    if data is None:
+        return None, warnings
+    return _artifact_token(data, artifact_name=artifact_name)
+
+
+def _artifact_token(data: dict[str, Any], *, artifact_name: str) -> tuple[str | None, list[str]]:
     for key in ("recommendation", "decision", "status"):
         if data.get(key) is not None:
             return _normalize_token(data[key]), []
     return None, [f"{artifact_name} artifact has no recommendation field"]
 
 
-def evaluate_market_regime(path: Path | None) -> tuple[str, list[str]]:
-    decision, warnings = _artifact_decision(path, artifact_name="market_regime")
+def _is_crypto_regime(data: Any) -> bool:
+    composite = data.get("composite") if isinstance(data, dict) else None
+    return isinstance(composite, dict) and "zone" in composite
+
+
+def _evaluate_crypto_regime(
+    data: dict[str, Any], *, as_of: datetime | None, max_age_hours: float
+) -> tuple[str, list[str], dict[str, Any]]:
+    """Read a crypto-regime-analyzer report: (status, reasons, summary)."""
+    composite = data["composite"]
+    zone = _normalize_token(composite.get("zone"))
+    metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    summary: dict[str, Any] = {"source": "crypto-regime-analyzer", "zone": zone or None}
+    try:
+        regime_at = _parse_datetime(metadata.get("as_of"))
+    except ValueError:
+        return "REVIEW_REQUIRED", ["crypto_regime report has no valid metadata.as_of time"], summary
+    summary["as_of"] = regime_at.isoformat()
+    if as_of is not None:
+        age = as_of - regime_at
+        summary["age_hours"] = round(age.total_seconds() / 3600, 2)
+        if age < -REGIME_CLOCK_SKEW:
+            return (
+                "REVIEW_REQUIRED",
+                [
+                    f"crypto_regime report ({regime_at.isoformat()}) is newer than the "
+                    f"evaluation time ({as_of.isoformat()})"
+                ],
+                summary,
+            )
+        if age > timedelta(hours=max_age_hours):
+            return (
+                "REVIEW_REQUIRED",
+                [
+                    f"crypto_regime report is {age.total_seconds() / 3600:.1f}h old "
+                    f"(max {max_age_hours:g}h); rerun crypto-regime-analyzer"
+                ],
+                summary,
+            )
+    if zone in CRYPTO_REGIME_OK_ZONES:
+        return "OK", [], summary
+    if zone == "RISK_OFF":
+        reason = (
+            "crypto regime is RISK_OFF (defensive conditions observed); review before adding risk"
+        )
+    elif zone == "UNKNOWN":
+        guidance = composite.get("guidance") or "insufficient data"
+        reason = f"crypto regime is UNKNOWN ({guidance}); review before adding risk"
+    else:
+        reason = f"crypto regime zone is unknown: {zone or '<missing>'}"
+    return "REVIEW_REQUIRED", [reason], summary
+
+
+def evaluate_market_regime(
+    path: Path | None,
+    *,
+    as_of: datetime | None = None,
+    max_age_hours: float = DEFAULT_MAX_REGIME_AGE_HOURS,
+) -> tuple[str, list[str]]:
+    status, reasons, _summary = _evaluate_market_context(
+        path, as_of=as_of, max_age_hours=max_age_hours
+    )
+    return status, reasons
+
+
+def _evaluate_market_context(
+    path: Path | None, *, as_of: datetime | None, max_age_hours: float
+) -> tuple[str, list[str], dict[str, Any] | None]:
+    """Market context from an exposure-coach decision or a crypto-regime-analyzer report."""
+    data, warnings = _load_artifact(path, artifact_name="market_regime")
+    if data is None:
+        return "REVIEW_REQUIRED", warnings, None
+    if _is_crypto_regime(data):
+        return _evaluate_crypto_regime(data, as_of=as_of, max_age_hours=max_age_hours)
+    decision, warnings = _artifact_token(data, artifact_name="market_regime")
+    summary = {"source": "exposure-coach", "recommendation": decision}
+    status, reasons = _exposure_status(decision, warnings)
+    return status, reasons, summary
+
+
+def _exposure_status(decision: str | None, warnings: list[str]) -> tuple[str, list[str]]:
     if decision == "NEW_ENTRY_ALLOWED":
         return "OK", []
     if decision in {"REDUCE_ONLY", "CASH_PRIORITY"}:
@@ -494,7 +624,10 @@ def evaluate_pre_trade_gate(
     circuit_breaker_decision: Path | None,
     output_dir: Path,
     json_only: bool,
+    calendar: str | None = None,
+    max_regime_age_hours: float = DEFAULT_MAX_REGIME_AGE_HOURS,
 ) -> dict[str, Any]:
+    calendar = _resolve_calendar(calendar)
     candidate_results = [_candidate_base_result(candidate) for candidate in candidates]
     for candidate, result in zip(candidates, candidate_results):
         _evaluate_candidate_checklist(candidate, result)
@@ -504,13 +637,17 @@ def evaluate_pre_trade_gate(
     warnings.extend(thesis_warnings)
 
     actionable_candidates = [candidate for candidate in candidate_results if candidate.actionable]
+    market_context = None
     if actionable_candidates:
-        market_status, market_reasons = evaluate_market_regime(market_regime_decision)
+        market_status, market_reasons, market_context = _evaluate_market_context(
+            market_regime_decision, as_of=as_of, max_age_hours=max_regime_age_hours
+        )
         circuit_status, circuit_reasons = evaluate_circuit_breaker(circuit_breaker_decision)
         losses, loss_warnings = recent_losses(
             theses,
             as_of=as_of,
             window_hours=revenge_window_hours,
+            calendar=calendar,
         )
         warnings.extend(loss_warnings)
 
@@ -531,7 +668,9 @@ def evaluate_pre_trade_gate(
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "as_of": as_of.isoformat(),
+        "calendar": calendar,
         "overall_decision": aggregate_decision(candidate_results),
+        "market_context": market_context,
         "candidate_results": [asdict(candidate) for candidate in candidate_results],
         "metrics": {
             "candidates_total": len(candidate_results),
@@ -586,10 +725,22 @@ def build_rationale(result: dict[str, Any]) -> str:
     return "At least one actionable candidate violated a discipline rule; do not place the manual order."
 
 
+def _market_context_line(context: dict[str, Any] | None) -> str:
+    if not context:
+        return "not evaluated"
+    if context.get("source") == "crypto-regime-analyzer":
+        age = context.get("age_hours")
+        age_text = f", {age:g}h old" if isinstance(age, (int, float)) else ""
+        return f"crypto regime {context.get('zone')} (as of {context.get('as_of')}{age_text})"
+    return f"exposure-coach {context.get('recommendation')}"
+
+
 def generate_markdown_report(result: dict[str, Any]) -> str:
     lines = [
         "# Pre-Trade Discipline Decision",
         f"**As of:** {result['as_of']}",
+        f"**Calendar:** {result.get('calendar')}",
+        f"**Market context:** {_market_context_line(result.get('market_context'))}",
         f"**Decision:** {result['overall_decision']}",
         "",
         "## Rationale",
@@ -656,10 +807,28 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--answers-file", type=Path, required=True)
     parser.add_argument("--state-dir", type=Path)
     parser.add_argument(
-        "--as-of", help="Evaluation date/time; date-only values cover the full ET day"
+        "--as-of",
+        help="Evaluation date/time; date-only values cover the full day in the calendar's "
+        "timezone (UTC for crypto, America/New_York for xnys)",
+    )
+    parser.add_argument(
+        "--calendar",
+        choices=CALENDARS,
+        default=None,
+        help=f"How bare dates are read: crypto (UTC; default {DEFAULT_CALENDAR}) or xnys (ET)",
     )
     parser.add_argument("--revenge-window-hours", type=float, default=24.0)
-    parser.add_argument("--market-regime-decision", type=Path)
+    parser.add_argument(
+        "--market-regime-decision",
+        type=Path,
+        help="exposure-coach decision, or a crypto-regime-analyzer report (crypto_regime.json)",
+    )
+    parser.add_argument(
+        "--max-regime-age-hours",
+        type=float,
+        default=DEFAULT_MAX_REGIME_AGE_HOURS,
+        help="Oldest crypto-regime-analyzer report accepted, in hours",
+    )
     parser.add_argument("--circuit-breaker-decision", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("reports/pre-trade-discipline"))
     parser.add_argument(
@@ -679,9 +848,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.revenge_window_hours <= 0:
         parser.error("--revenge-window-hours must be positive")
+    if not args.max_regime_age_hours > 0 or args.max_regime_age_hours == float("inf"):
+        parser.error("--max-regime-age-hours must be a positive finite number")
 
     try:
-        as_of = parse_as_of(args.as_of)
+        as_of = parse_as_of(args.as_of, args.calendar)
         candidates = load_candidates(args.answers_file)
         result = evaluate_pre_trade_gate(
             candidates,
@@ -692,6 +863,8 @@ def main(argv: list[str] | None = None) -> int:
             circuit_breaker_decision=args.circuit_breaker_decision,
             output_dir=args.output_dir,
             json_only=args.json_only,
+            calendar=args.calendar,
+            max_regime_age_hours=args.max_regime_age_hours,
         )
         result["rationale"] = build_rationale(result)
         json_path, md_path = write_reports(result, args.output_dir, args.json_only)

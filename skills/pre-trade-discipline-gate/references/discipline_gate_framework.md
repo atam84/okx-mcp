@@ -58,7 +58,7 @@ Revenge-risk detection reads trader-memory-core thesis YAML files:
 
 - `status_history[].realized_pnl < 0` counts partial trims and terminal ledger events.
 - Terminal theses with no ledger `realized_pnl` fall back to `outcome.pnl_dollars < 0` when a terminal date can be inferred.
-- Date-only producer timestamps expanded to `YYYY-MM-DDT00:00:00+00:00` are counted on the named ET date, matching the drawdown-circuit-breaker behavior.
+- Date-only producer timestamps expanded to `YYYY-MM-DDT00:00:00+00:00` are counted on the named day: a UTC day with the default `crypto` calendar, an ET date with `--calendar xnys`, matching the drawdown-circuit-breaker behavior.
 - Events after `--as-of` are ignored.
 
 When `thesis_id` and `--state-dir` are provided, the skill links the generated JSON report with trader-memory-core `link_report`. It never uses `mark_reviewed`, because pre-trade checklist logging must not advance monitoring review dates.

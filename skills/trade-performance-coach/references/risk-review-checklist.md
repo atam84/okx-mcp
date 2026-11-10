@@ -14,7 +14,11 @@ advice or decide whether a trade should be taken.
 | Portfolio heat | max heat and actual heat | actual near max | actual > max |
 | Weekly loss limit | max weekly loss and current weekly loss | within 10% of limit | breached limit |
 | Consecutive losses | count and threshold | near threshold | at/above threshold |
-| Regime gate | market regime and allowed trade types | unclear gate | trade taken against restrictive/cash-priority gate |
+| Regime gate | market regime and allowed trade types | unclear gate; a crypto RISK_OFF zone with no direction | trade taken against restrictive/cash-priority gate; a long in a crypto RISK_OFF zone |
+| Pre-trade gate (okx-mcp) | `planned.pre_trade_gate` | order placed on REVIEW_REQUIRED | order placed on NO_GO (or with no actionable order) |
+| Circuit breaker (okx-mcp) | `planned.circuit_breaker` | — | position opened during COOLDOWN or HALTED |
+| Leverage (perpetuals) | `actual.leverage`, `risk_plan.max_leverage` | — | leverage above the plan |
+| Liquidation vs stop (perpetuals) | `actual.liquidation_price`, the stop, the direction | stop or direction missing | liquidation at or before the stop |
 | Stop discipline | planned stop and actual stop changes | unclear stop change | unplanned stop move |
 | Adds/trims | original add/trim rules | discretionary add/trim unclear | add to loser or add without plan |
 | Correlation cluster | holdings and sector/theme exposure | concentrated exposure | new trade increases high-risk cluster |

@@ -18,6 +18,17 @@ from check_pre_trade_discipline import (
     write_reports,
 )
 
+
+@pytest.fixture(autouse=True)
+def _original_xnys_calendar(monkeypatch):
+    """These upstream tests pin the original America/New_York reading of bare
+    dates, which stays available as --calendar xnys. The crypto default (UTC)
+    and crypto-regime-analyzer reports are covered by test_crypto_gate.py."""
+    import check_pre_trade_discipline
+
+    monkeypatch.setattr(check_pre_trade_discipline, "DEFAULT_CALENDAR", "xnys")
+
+
 MISSING = object()
 HUGE_RISK_INTEGER = int("9" * 401)
 

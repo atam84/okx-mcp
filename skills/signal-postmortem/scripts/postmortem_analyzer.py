@@ -4,16 +4,39 @@ Signal Postmortem Analyzer
 
 Generates feedback for edge-signal-aggregator weight calibration
 and skill improvement backlog entries from postmortem records.
+
+Crypto (okx-mcp adaptation): ``avg_return_5d`` is the price return, which a correct
+SHORT signal makes negative. ``avg_signal_return_5d`` adds the return in the signal's
+direction (SHORT counts the price fall as a gain), and the summary can be grouped by
+direction and by market (crypto or stock).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# Same rule as okx_prices.is_okx_instrument; kept local so the analyzer has no
+# network-capable import.
+_OKX_INSTRUMENT_RE = re.compile(
+    r"^[A-Z0-9]{1,20}-(USDT|USDC|USD|BTC|ETH|OKB|EUR|DAI)(-SWAP|-\d{6})?$"
+)
+
+
+def signal_return(pm: dict) -> float:
+    """The 5-day return in the signal's direction: a SHORT gains when the price falls."""
+    raw = pm.get("realized_returns", {}).get("5d", 0.0)
+    return -raw if str(pm.get("predicted_direction", "LONG")).upper() == "SHORT" else raw
+
+
+def market_of(pm: dict) -> str:
+    ticker = str(pm.get("ticker") or "").strip().upper()
+    return "crypto" if _OKX_INSTRUMENT_RE.match(ticker) else "stock"
 
 
 def load_postmortems(
@@ -79,6 +102,7 @@ def calculate_skill_metrics(postmortems: list) -> dict:
             "neutral": 0,
             "total": 0,
             "total_return_5d": 0.0,
+            "total_signal_return_5d": 0.0,
             "returns": [],
         }
     )
@@ -90,6 +114,7 @@ def calculate_skill_metrics(postmortems: list) -> dict:
 
         skill_data[skill]["total"] += 1
         skill_data[skill]["total_return_5d"] += returns_5d
+        skill_data[skill]["total_signal_return_5d"] += signal_return(pm)
         skill_data[skill]["returns"].append(returns_5d)
 
         if outcome == "TRUE_POSITIVE":
@@ -110,6 +135,9 @@ def calculate_skill_metrics(postmortems: list) -> dict:
         accuracy = data["true_positive"] / total_decisions if total_decisions > 0 else 0.0
         fp_rate = data["false_positive"] / data["total"] if data["total"] > 0 else 0.0
         avg_return = data["total_return_5d"] / data["total"] if data["total"] > 0 else 0.0
+        avg_signal_return = (
+            data["total_signal_return_5d"] / data["total"] if data["total"] > 0 else 0.0
+        )
 
         metrics[skill] = {
             "sample_size": data["total"],
@@ -121,6 +149,7 @@ def calculate_skill_metrics(postmortems: list) -> dict:
             "accuracy": accuracy,
             "false_positive_rate": fp_rate,
             "avg_return_5d": avg_return,
+            "avg_signal_return_5d": avg_signal_return,
         }
 
     return metrics
@@ -399,6 +428,39 @@ def generate_summary(metrics: dict, postmortems: list, group_by: list) -> str:
 
         lines.append("")
 
+    # By direction / market (crypto): shorts are common, and crypto and stock signals
+    # are scored on different thresholds, so they are worth reading apart.
+    for group, label, key_of in (
+        ("direction", "Direction", lambda pm: str(pm.get("predicted_direction", "LONG")).upper()),
+        ("market", "Market", market_of),
+    ):
+        if group not in group_by:
+            continue
+        buckets = defaultdict(lambda: {"tp": 0, "fp": 0, "total": 0, "signal_return": 0.0})
+        for pm in postmortems:
+            bucket = buckets[key_of(pm)]
+            bucket["total"] += 1
+            bucket["signal_return"] += signal_return(pm)
+            outcome = pm.get("outcome_category", "")
+            if outcome == "TRUE_POSITIVE":
+                bucket["tp"] += 1
+            elif outcome.startswith("FALSE_POSITIVE"):
+                bucket["fp"] += 1
+        lines.extend(
+            [
+                f"## By {label}",
+                "",
+                f"| {label} | Signals | Accuracy | Avg Signal Return (5d) |",
+                "|-------|---------|----------|------------------------|",
+            ]
+        )
+        for name, data in sorted(buckets.items()):
+            decisions = data["tp"] + data["fp"]
+            acc = data["tp"] / decisions if decisions > 0 else 0
+            avg = data["signal_return"] / data["total"] if data["total"] else 0
+            lines.append(f"| {name} | {data['total']} | {acc:.1%} | {avg:.2%} |")
+        lines.append("")
+
     # Outcome distribution
     outcome_dist = defaultdict(int)
     for pm in postmortems:
@@ -448,7 +510,10 @@ def main():
     parser.add_argument(
         "--group-by",
         default="skill,month",
-        help="Comma-separated grouping for summary (default: skill,month)",
+        help=(
+            "Comma-separated grouping for summary: skill, month, direction, market "
+            "(default: skill,month)"
+        ),
     )
     parser.add_argument(
         "--min-sample-size",
@@ -532,6 +597,7 @@ def main():
             print(f"  Accuracy: {data['accuracy']:.1%}")
             print(f"  FP Rate: {data['false_positive_rate']:.1%}")
             print(f"  Avg Return (5d): {data['avg_return_5d']:.2%}")
+            print(f"  Avg Signal Return (5d): {data['avg_signal_return_5d']:.2%}")
 
 
 if __name__ == "__main__":

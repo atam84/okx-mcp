@@ -5,6 +5,13 @@ Reviews closed trades / partial closes / monthly aggregates for process,
 risk, execution, and possible behavior-pattern findings. This script is
 advisory process-review tooling only; it does not produce trade signals or
 broker instructions.
+
+Crypto (okx-mcp adaptation): a record may also carry the trade's direction
+(LONG/SHORT), a crypto-regime-analyzer zone as planned.market_regime, the
+pre-trade-discipline-gate and drawdown-circuit-breaker decisions in force when
+the order was placed, and the leverage and estimated liquidation price of a
+perpetual swap. Each is optional: a record without them is reviewed exactly as
+before.
 """
 
 from __future__ import annotations
@@ -27,6 +34,14 @@ DISCLAIMER = (
 )
 
 ALLOWED_ACTIONS = ["accept_rules", "modify_rules", "defer", "journal_only"]
+
+# Crypto (okx-mcp). crypto-regime-analyzer zones are descriptive: RISK_OFF argues
+# against a new long, not against a short. The exposure instructions
+# (restrictive, cash_priority) still apply to every direction.
+CRYPTO_DEFENSIVE_ZONES = {"risk_off"}
+DIRECTIONS = {"LONG", "SHORT"}
+PRE_TRADE_GATE_DECISIONS = {"GO", "REVIEW_REQUIRED", "NO_GO", "NO_ACTIONABLE_ORDERS"}
+CIRCUIT_BREAKER_DECISIONS = {"TRADING_ALLOWED", "COOLDOWN", "HALTED"}
 
 
 @dataclass(frozen=True)
@@ -142,7 +157,12 @@ NUMERIC_FIELDS = (
     ("actual", "portfolio_heat_r"),
     ("risk_plan", "max_portfolio_heat_r"),
     ("monthly", "consecutive_losses"),
+    # Crypto perpetual swaps (okx-mcp).
+    ("actual", "leverage"),
+    ("risk_plan", "max_leverage"),
+    ("actual", "liquidation_price"),
 )
+LEVERAGE_FIELDS = {"leverage", "max_leverage"}
 
 
 def validate_numeric_inputs(record: dict[str, Any]) -> None:
@@ -160,6 +180,52 @@ def validate_numeric_inputs(record: dict[str, Any]) -> None:
             if key == "consecutive_losses":
                 requirement = "a finite nonnegative whole number"
             raise ValueError(f"{section}.{key} must be {requirement}; booleans are invalid")
+        if key in LEVERAGE_FIELDS and parsed < 1:
+            raise ValueError(f"{section}.{key} must be at least 1 (1x is no leverage)")
+    validate_crypto_inputs(record)
+
+
+def _decision(record: dict[str, Any], key: str) -> str | None:
+    value = deep_get(record, "planned", key)
+    return value.strip().upper() if isinstance(value, str) else value
+
+
+def validate_crypto_inputs(record: dict[str, Any]) -> None:
+    """Reject a direction or a gate/breaker decision this reviewer cannot read,
+    rather than treating it as absent."""
+    for section in (None, "planned", "actual"):
+        value = (
+            record.get("direction") if section is None else deep_get(record, section, "direction")
+        )
+        if value is None:
+            continue
+        if not isinstance(value, str) or value.strip().upper() not in DIRECTIONS:
+            where = "direction" if section is None else f"{section}.direction"
+            raise ValueError(f"{where} must be LONG or SHORT, got {value!r}")
+    for key, allowed in (
+        ("pre_trade_gate", PRE_TRADE_GATE_DECISIONS),
+        ("circuit_breaker", CIRCUIT_BREAKER_DECISIONS),
+    ):
+        value = _decision(record, key)
+        if value is not None and value not in allowed:
+            raise ValueError(
+                f"planned.{key} must be one of {', '.join(sorted(allowed))}, got {value!r}"
+            )
+
+
+def trade_direction(record: dict[str, Any]) -> str | None:
+    """LONG or SHORT from the record; LONG by default, except for a perpetual swap,
+    which can be either and stays None until the record says."""
+    for value in (
+        record.get("direction"),
+        deep_get(record, "planned", "direction"),
+        deep_get(record, "actual", "direction"),
+    ):
+        if isinstance(value, str) and value.strip().upper() in DIRECTIONS:
+            return value.strip().upper()
+    if str(record.get("ticker") or "").upper().endswith("-SWAP"):
+        return None
+    return "LONG"
 
 
 def boolish(value: Any) -> bool:
@@ -240,7 +306,13 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
     traded_against_regime = boolish(
         deep_get(record, "actual", "traded_against_regime", default=False)
     )
-    if traded_against_regime or regime in {"restrictive", "cash_priority", "cash-priority"}:
+    direction = trade_direction(record)
+    defensive_crypto_long = regime in CRYPTO_DEFENSIVE_ZONES and direction == "LONG"
+    if (
+        traded_against_regime
+        or regime in {"restrictive", "cash_priority", "cash-priority"}
+        or defensive_crypto_long
+    ):
         findings.append(
             Finding(
                 "market_regime_gate",
@@ -249,6 +321,17 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
                 "critical",
             )
         )
+    elif regime in CRYPTO_DEFENSIVE_ZONES and direction is None:
+        findings.append(
+            Finding(
+                "market_regime_gate",
+                "unclear",
+                f"market_regime={regime!r} argues against a long but the record has no direction",
+                "warning",
+            )
+        )
+
+    findings.extend(evaluate_trading_gates(record))
 
     stop_moved = boolish(deep_get(record, "actual", "stop_moved", default=False))
     stop_move_planned = boolish(deep_get(record, "actual", "stop_move_planned", default=False))
@@ -263,6 +346,120 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
         )
 
     return findings
+
+
+def evaluate_trading_gates(record: dict[str, Any]) -> list[Finding]:
+    """The okx-mcp order flow: crypto regime, then the drawdown circuit breaker, then
+    the pre-trade discipline gate, and an order only on GO. Each check runs only when
+    the record carries that decision."""
+    findings: list[Finding] = []
+    gate = _decision(record, "pre_trade_gate")
+    if gate == "GO":
+        findings.append(Finding("pre_trade_gate", "met", "The pre-trade gate returned GO", "info"))
+    elif gate == "REVIEW_REQUIRED":
+        findings.append(
+            Finding(
+                "pre_trade_gate",
+                "missed",
+                "The order was placed while the pre-trade gate asked for a review "
+                "(planned.pre_trade_gate=REVIEW_REQUIRED)",
+                "warning",
+            )
+        )
+    elif gate in {"NO_GO", "NO_ACTIONABLE_ORDERS"}:
+        findings.append(
+            Finding(
+                "pre_trade_gate",
+                "missed",
+                f"The order was placed although the pre-trade gate returned {gate}",
+                "critical",
+            )
+        )
+
+    breaker = _decision(record, "circuit_breaker")
+    if breaker == "TRADING_ALLOWED":
+        findings.append(
+            Finding("circuit_breaker", "met", "The circuit breaker allowed trading", "info")
+        )
+    elif breaker in {"COOLDOWN", "HALTED"}:
+        findings.append(
+            Finding(
+                "circuit_breaker",
+                "missed",
+                f"A new position was opened while the drawdown circuit breaker was {breaker}",
+                "critical",
+            )
+        )
+    return findings
+
+
+def evaluate_leverage(record: dict[str, Any]) -> list[RiskNote]:
+    """Perpetual swaps: leverage against the plan, and the liquidation price against
+    the stop. A liquidation reached before the stop means the stop never limited the
+    loss: the position could be closed out first."""
+    notes: list[RiskNote] = []
+    leverage = number(deep_get(record, "actual", "leverage"))
+    max_leverage = number(deep_get(record, "risk_plan", "max_leverage"))
+    if leverage is not None and max_leverage is not None:
+        if leverage > max_leverage:
+            notes.append(
+                RiskNote(
+                    "leverage",
+                    "Leverage exceeded the provided maximum.",
+                    "critical",
+                    f"actual.leverage={leverage:g}, risk_plan.max_leverage={max_leverage:g}",
+                )
+            )
+        else:
+            notes.append(
+                RiskNote(
+                    "leverage",
+                    "Leverage was within the provided maximum.",
+                    "info",
+                    f"actual.leverage={leverage:g}, risk_plan.max_leverage={max_leverage:g}",
+                )
+            )
+
+    liquidation = number(deep_get(record, "actual", "liquidation_price"))
+    if liquidation is None:
+        return notes
+    stop = number(deep_get(record, "actual", "stop"))
+    stop_field = "actual.stop"
+    if stop is None:
+        stop, stop_field = number(deep_get(record, "planned", "stop")), "planned.stop"
+    direction = trade_direction(record)
+    if stop is None or direction is None:
+        notes.append(
+            RiskNote(
+                "leverage",
+                "The liquidation price cannot be checked against the stop.",
+                "warning",
+                "actual.liquidation_price is set but the stop or the direction is missing",
+            )
+        )
+        return notes
+    evidence = f"{direction} with actual.liquidation_price={liquidation:g}, {stop_field}={stop:g}"
+    before_stop = liquidation >= stop if direction == "LONG" else liquidation <= stop
+    if before_stop:
+        notes.append(
+            RiskNote(
+                "leverage",
+                "The estimated liquidation price came at or before the stop, so the stop "
+                "could not limit the loss.",
+                "critical",
+                evidence,
+            )
+        )
+    else:
+        notes.append(
+            RiskNote(
+                "leverage",
+                "The estimated liquidation price was beyond the stop.",
+                "info",
+                evidence,
+            )
+        )
+    return notes
 
 
 def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
@@ -342,6 +539,7 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
             )
         )
 
+    notes.extend(evaluate_leverage(record))
     return notes
 
 
@@ -412,7 +610,17 @@ def detect_behavioral_patterns(
 
     if boolish(deep_get(record, "actual", "entry_before_confirmation", default=False)) or has_any(
         text,
-        [r"didn'?t want to miss", r"fomo", r"chase", r"miss the move", r"moving fast"],
+        [
+            r"didn'?t want to miss",
+            r"fomo",
+            r"chase",
+            r"miss the move",
+            r"moving fast",
+            # Crypto slang.
+            r"\bap(e|ed|ing) in",
+            r"\bpump(ing|ed)?\b",
+            r"\bto the moon\b",
+        ],
     ):
         add(
             "fomo_entry",
@@ -421,7 +629,10 @@ def detect_behavioral_patterns(
             "What evidence did you have before entry that would not have been available after waiting for confirmation?",
         )
 
-    if has_any(text, [r"revenge", r"make it back", r"win it back", r"after.*loss"]):
+    if has_any(
+        text,
+        [r"revenge", r"make it back", r"win it back", r"get it back", r"after.*loss", r"\brekt\b"],
+    ):
         add(
             "revenge_trade",
             "medium",
@@ -479,6 +690,22 @@ def detect_behavioral_patterns(
             "medium",
             "Risk discipline could not be assessed because actual.risk_r or risk_plan/planned risk reference is missing.",
             "Can the risk plan or actual risk be recorded for the next trade so size discipline is verifiable?",
+        )
+
+    leverage_breach = any(n.topic == "leverage" and n.severity == "critical" for n in notes)
+    if leverage_breach:
+        add(
+            "overleverage",
+            "high",
+            "Leverage exceeded the plan or put the liquidation price at or before the stop.",
+            "At what leverage would the stop have been reached before the liquidation price?",
+        )
+    elif has_any(text, [r"\b[1-9]\d{1,2}x\b", r"max(imum)? leverage", r"\ball[- ]in\b"]):
+        add(
+            "overleverage",
+            "medium",
+            "Journal language mentions high leverage or an all-in position.",
+            "What size and leverage did the written plan allow for this trade?",
         )
 
     if boolish(deep_get(record, "actual", "hesitated", default=False)) or has_any(
@@ -554,6 +781,13 @@ def infer_root_cause(record: dict[str, Any], findings: list[Finding], notes: lis
         return str(provided)
     if any(n.topic == "position_size" and n.severity in {"warning", "critical"} for n in notes):
         return "risk_sizing"
+    if any(n.topic == "leverage" and n.severity == "critical" for n in notes):
+        return "risk_sizing"
+    if any(
+        f.rule in {"pre_trade_gate", "circuit_breaker"} and f.severity == "critical"
+        for f in findings
+    ):
+        return "rule_violation"
     if any(
         f.rule in {"setup_confirmation", "stop_change_rule"} and f.severity == "critical"
         for f in findings
@@ -565,7 +799,10 @@ def infer_root_cause(record: dict[str, Any], findings: list[Finding], notes: lis
 
 
 def next_session_rules(
-    verdict: str, notes: list[RiskNote], tags: list[BehaviorTag]
+    verdict: str,
+    notes: list[RiskNote],
+    tags: list[BehaviorTag],
+    findings: list[Finding] | None = None,
 ) -> list[dict[str, str]]:
     rules: list[dict[str, str]] = []
 
@@ -613,6 +850,25 @@ def next_session_rules(
             "unplanned stop move",
             "Stop discipline protects the loss limit and keeps outcomes reviewable.",
         )
+    if any(t.tag == "overleverage" for t in tags):
+        add(
+            "Size the next two trades from the stop with the crypto position sizer, keep leverage "
+            "at or below the plan, and drop the order if the estimated liquidation comes before the stop.",
+            "next_two_trades",
+            "possible overleverage pattern",
+            "Leverage beyond the plan lets a liquidation, not the stop, set the loss.",
+        )
+    if any(
+        f.rule in {"pre_trade_gate", "circuit_breaker"} and f.status == "missed"
+        for f in findings or []
+    ):
+        add(
+            "Place the next order only after a GO from pre-trade-discipline-gate run on a fresh "
+            "crypto regime report and a TRADING_ALLOWED circuit breaker.",
+            "next_week",
+            "order placed without a GO",
+            "The gate and the breaker only protect the account when no order bypasses them.",
+        )
     if not rules:
         add(
             "Keep the current process rules unchanged and continue journaling every trade outcome.",
@@ -641,6 +897,19 @@ def build_review(record: dict[str, Any], source_records: list[str]) -> dict[str,
         record.get("outcome") or deep_get(record, "summary", "outcome", default="unknown")
     )
 
+    # Crypto: name the direction when the record gives one or trades a perpetual swap.
+    summary_extra: dict[str, Any] = {}
+    has_direction = any(
+        value is not None
+        for value in (
+            record.get("direction"),
+            deep_get(record, "planned", "direction"),
+            deep_get(record, "actual", "direction"),
+        )
+    )
+    if has_direction or str(record.get("ticker") or "").upper().endswith("-SWAP"):
+        summary_extra["direction"] = trade_direction(record) or "unknown"
+
     scores = {
         "process_score": compute_score(process),
         "risk_score": compute_score(risk_notes),
@@ -660,13 +929,14 @@ def build_review(record: dict[str, Any], source_records: list[str]) -> dict[str,
             "primary_root_cause": root_cause,
             "secondary_root_causes": infer_secondary_causes(process, risk_notes, tags),
             "confidence": infer_confidence(scores["review_quality_score"], process, risk_notes),
+            **summary_extra,
         },
         "scores": scores,
         "process_adherence_findings": [f.to_dict() for f in process],
         "risk_manager_notes": [n.to_dict() for n in risk_notes],
         "execution_quality_assessment": [e.to_dict() for e in execution],
         "behavioral_pattern_tags": [t.to_dict() for t in tags],
-        "next_session_operating_rules": next_session_rules(verdict, risk_notes, tags),
+        "next_session_operating_rules": next_session_rules(verdict, risk_notes, tags, process),
         "coach_questions": [t.reflection_question for t in tags[:4]],
         "human_decision_gate": {
             "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?",
@@ -697,7 +967,14 @@ def infer_secondary_causes(
         causes.append("market_environment")
     if any(n.topic == "position_size" and n.severity in {"warning", "critical"} for n in notes):
         causes.append("risk_sizing")
-    if any(t.tag in {"fomo_entry", "revenge_trade", "stop_moved"} for t in tags):
+    if any(n.topic == "leverage" and n.severity == "critical" for n in notes):
+        causes.append("risk_sizing")
+    if any(
+        f.rule in {"pre_trade_gate", "circuit_breaker"} and f.severity == "critical"
+        for f in process
+    ):
+        causes.append("rule_violation")
+    if any(t.tag in {"fomo_entry", "revenge_trade", "stop_moved", "overleverage"} for t in tags):
         causes.append("behavior_pattern")
     return list(dict.fromkeys(causes))
 
@@ -717,6 +994,11 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"**Verdict:** `{report['overall_verdict']}`",
         f"**Review type:** `{report['review_type']}`",
         f"**Primary root cause:** `{report['summary']['primary_root_cause']}`",
+        *(
+            [f"**Direction:** `{report['summary']['direction']}`"]
+            if "direction" in report["summary"]
+            else []
+        ),
         "",
         "## Scores",
         "",

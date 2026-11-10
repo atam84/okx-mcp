@@ -1,6 +1,6 @@
 ---
 name: crypto-regime-analyzer
-description: Quantifies crypto market regime health using free, keyless public data (CoinGecko + Binance funding). Generates a 0-100 composite score across 6 components (100 = risk-on) with a posture recommendation. No API key required. Use when user asks about crypto market conditions, whether it's alt season, BTC dominance, crypto risk-on vs risk-off, funding rates, or whether crypto exposure should be increased or reduced.
+description: Quantifies crypto market regime health using free, keyless public data (CoinGecko + OKX funding). Generates a 0-100 composite score across 6 components (100 = risk-on) with a posture recommendation. No API key required. Use when user asks about crypto market conditions, whether it's alt season, BTC dominance, crypto risk-on vs risk-off, funding rates, or whether crypto exposure should be increased or reduced.
 ---
 
 # Crypto Regime Analyzer Skill
@@ -11,7 +11,7 @@ Quantify the crypto market regime using a data-driven 6-component scoring system
 
 **Score direction:** 100 = Maximum risk-on health (broad participation, healthy trend, sane leverage), 0 = Critical risk-off.
 
-**No API key required** — uses CoinGecko's free public API and Binance's public futures endpoint.
+**No API key required** — uses CoinGecko's free public API and OKX's public funding-rate endpoint. Every request is an unauthenticated GET to a fixed list of public market-data URLs (`PUBLIC_ENDPOINTS` in `scripts/data_client.py`): the skill cannot read an account or place, change or cancel an order.
 
 ## When to Use This Skill
 
@@ -30,7 +30,7 @@ Quantify the crypto market regime using a data-driven 6-component scoring system
 ## Prerequisites
 
 - **Python 3.9+** with `requests` (live mode only; offline mode is stdlib-only)
-- **Internet access** to `api.coingecko.com` and `fapi.binance.com` (live mode)
+- **Internet access** to `api.coingecko.com` and `openapi.okx.com` (live mode)
 - **No API keys required**
 
 ## Component Model
@@ -64,7 +64,7 @@ required before making quantitative performance claims.
 
 ### Phase 1: Run the Analysis Script
 
-**Live mode** (fetches CoinGecko + Binance; first run of the day takes ~2-4 minutes at the default `--top-n 20` due to free-tier rate-limit throttling; same-day re-runs hit the cache and are instant):
+**Live mode** (fetches CoinGecko + OKX; first run of the day takes ~2-4 minutes at the default `--top-n 20` due to free-tier rate-limit throttling; same-day re-runs hit the cache and are instant):
 
 ```bash
 mkdir -p reports/<routine-or-date>
@@ -111,7 +111,7 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 - `references/VALIDATION.md` — validation status, evidence boundary, and reproduction requirements.
 - `references/crypto_regime_methodology.md` — full scoring rationale, every threshold table, the offline snapshot JSON schema, and the live data-source endpoint list.
 - `scripts/crypto_regime_analyzer.py` — CLI orchestrator (entry point).
-- `scripts/data_client.py` — CoinGecko/Binance fetchers, per-day cache, dominance history accumulator, offline loader.
+- `scripts/data_client.py` — CoinGecko/OKX fetchers (public endpoints only), per-day cache, dominance history accumulator, offline loader.
 - `scripts/calculators/` — one module per component; pure functions, fully unit-tested.
 - `scripts/scorer.py` — weighted composite with proportional weight redistribution.
 - `scripts/tests/` — tests covering every component, the scorer, sparse-data fail-closed behavior, and end-to-end bull/bear/degraded snapshots.
@@ -119,7 +119,7 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 ## Known Limitations
 
 - **Dominance history accumulates locally.** CoinGecko's free tier only exposes *current* dominance, so the client stores one observation per run-day in the cache dir. The dominance component reports `data_available: false` until 31 daily observations exist (weight is redistributed until then). Seed it faster via `--input-json`.
-- **Funding is best-effort.** If Binance's endpoint is unreachable (geo-restrictions, outage), the component is skipped gracefully.
+- **Funding is best-effort.** It is the predicted funding of each top coin's OKX USDT perpetual (`BTC-USDT-SWAP`, ...), scaled to an 8h period because OKX perpetuals settle every 8h, 4h, 2h or 1h. Coins without an OKX USDT perpetual are left out; if OKX is unreachable, the component is skipped gracefully.
 - **Universe is top-N by market cap** with stablecoins and wrapped/staked assets excluded; it is not a fixed index, so composition drifts with the market.
 - Thresholds are heuristic and documented in the methodology reference; they are conservative defaults, not backtested optima.
 

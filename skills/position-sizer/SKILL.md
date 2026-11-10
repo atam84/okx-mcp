@@ -1,6 +1,6 @@
 ---
 name: position-sizer
-description: Calculate risk-based position sizes for long stock trades. Use when user asks about position sizing, how many shares to buy, risk per trade, Kelly criterion, ATR-based sizing, fractional-share sizing, or portfolio risk allocation. Supports stop-loss distance calculation, volatility scaling, and sector concentration checks.
+description: Calculate risk-based position sizes for long stock trades, and for crypto on OKX — Spot pairs (long) and linear perpetual swaps (long or short, in contracts, with leverage and an estimated liquidation check). Use when user asks about position sizing, how many shares or contracts to buy or sell, risk per trade, Kelly criterion, ATR-based sizing, fractional-share sizing, leverage, or portfolio risk allocation. Supports stop-loss distance calculation, volatility scaling, and concentration checks.
 ---
 
 # Position Sizer
@@ -134,6 +134,50 @@ Present the final recommendation including:
 - Any binding constraints
 - Risk management reminders (portfolio heat, loss-cutting discipline)
 - Small-account reminders: fractional shares do not remove broker minimums, spread/slippage, commissions/fees, margin limits, borrow availability, or day-trading controls
+
+## Crypto (OKX): Spot pairs and perpetual swaps
+
+`scripts/crypto_position_sizer.py` sizes a crypto trade so that the loss at the
+stop, with a taker fee on the entry and on the exit, is `--risk-pct` of the
+account (default 1%). It is offline and sends nothing: take the instrument's
+rules from okx-mcp's `get_instrument`, and the account size from
+`get_portfolio` (`total_estimated_usdt`) or the trading balances.
+
+```bash
+python3 skills/position-sizer/scripts/crypto_position_sizer.py \
+  --account-size 10000 --instrument BTC-USDT-SWAP --side short \
+  --entry 78000 --stop 80000 --risk-pct 1 \
+  --lot-size 0.01 --contract-value 0.01 --leverage 5 \
+  --output-dir reports/
+```
+
+- **Perpetual swaps** (`-SWAP`): long or short; the size is in contracts of
+  `--contract-value` base units (get_instrument's `contract_value`, OKX ctVal).
+  `--leverage` is the leverage set on OKX for the instrument (default 1). The
+  report gives the margin required and an isolated-margin estimate of the
+  liquidation price (`--maint-margin-rate`, default 0.01), with
+  `max_leverage_before_stop`. A leverage at which liquidation would come
+  before the stop, or above `--max-leverage`, makes the trade `NO_TRADE`;
+  over half of that limit adds a warning.
+- **Spot pairs**: long only, the size is in the base asset, and the whole
+  notional is paid.
+- **Lots**: the size is floored to `--lot-size`; below `--min-size` (default:
+  the lot size) the trade is `NO_TRADE`, with the risk the minimum would take.
+- **Limits**: `--max-position-pct` caps the notional as a percent of the
+  account; `--available-margin` caps what the free USDT can carry (times the
+  leverage for a swap). The strictest wins, reported as `binding_constraint`.
+- **Fees**: `--fee-pct` per side (default 0.10 Spot, 0.05 swaps, OKX's regular
+  taker rates). Funding is not included.
+- **Output** (`crypto_position_sizer_*.json` and `.md`): `sizing_status`
+  (`SIZED` or `NO_TRADE`), `size`, `final_risk` and `final_risk_pct`, and on
+  `SIZED` an `order_template` of place_order arguments. It is a suggestion,
+  never sent: place it only after `pre-trade-discipline-gate` returns `GO`,
+  using `risk_budget` and `final_risk` as the gate's planned and actual risk.
+  In long/short position mode, add `position_side`.
+
+After the fill, record it with trader-memory-core: `open-position --perp-contracts
+<size> --contract-value <ctVal> --direction LONG|SHORT --contract-currency USDT`
+(or `--shares <size>` for Spot).
 
 ## Output Format
 

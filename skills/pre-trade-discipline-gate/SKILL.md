@@ -1,6 +1,6 @@
 ---
 name: pre-trade-discipline-gate
-description: Evaluate a local pre-trade checklist before manual order entry, blocking planless, oversized, revenge-risk, market-regime-blocked, or circuit-breaker-blocked entries while journaling the decision for trader-memory-core review.
+description: Evaluate a local pre-trade checklist before an order is placed — by hand or through okx-mcp's place_order — blocking planless, oversized, revenge-risk, market-regime-blocked, or circuit-breaker-blocked entries while journaling the decision for trader-memory-core review. Accepts a crypto-regime-analyzer report as the market context.
 ---
 
 # Pre-Trade Discipline Gate
@@ -13,7 +13,7 @@ The gate is intentionally offline. It does not place orders, cancel orders, call
 
 ## When to Use
 
-- Immediately before placing any manual entry order
+- Immediately before placing any entry order, including before calling okx-mcp's `place_order`
 - When a candidate has passed chart validation and position sizing
 - After a recent loss, to avoid revenge trades during the cooldown window
 - When the workflow has an upstream `exposure_decision` and `circuit_breaker_decision`
@@ -24,7 +24,7 @@ The gate is intentionally offline. It does not place orders, cancel orders, call
 - Python 3.9+
 - A local JSON or YAML answers file with candidate-level checklist answers
 - Optional trader-memory-core thesis state under `state/theses/`
-- Optional `exposure_decision` JSON from market-regime-daily / exposure-coach
+- Optional market context: a `crypto_regime.json` report from crypto-regime-analyzer (crypto), or an `exposure_decision` JSON from market-regime-daily / exposure-coach (stocks)
 - Optional `circuit_breaker_decision` JSON from drawdown-circuit-breaker
 
 ## Workflow
@@ -51,6 +51,15 @@ Create a JSON or YAML file with candidate answers. Only actionable manual-order 
 }
 ```
 
+For crypto, the symbol is the OKX instrument ID and the risk amounts are in
+the account currency (USDT):
+
+```json
+{"candidates": [{"symbol": "BTC-USDT-SWAP", "thesis_id": "th_btcusdtswap_rev_20261110_a4cf",
+  "order_intent": "MANUAL_ORDER", "entry_in_written_plan": true, "stop_predefined": true,
+  "size_within_plan": true, "planned_risk_dollars": 50, "actual_risk_dollars": 48}]}
+```
+
 Actionable intents are `ENTRY_READY`, `ACTIONABLE`, `ACTIONABLE_DAY1`, and `MANUAL_ORDER`. Non-actionable intents such as `WATCHLIST`, `DELAYED_EP_WATCH`, `PEAD_HANDOFF`, `IGNORE`, and `REJECTED` are recorded but do not create an order permission.
 
 Provide both `planned_risk_dollars` and `actual_risk_dollars` for every actionable candidate. Use a finite, non-negative number or numeric string; zero is valid. Treat missing values, booleans, non-numeric strings, `NaN`, infinities, and negative values as `REVIEW_REQUIRED` inputs and review them before placing an order.
@@ -67,13 +76,37 @@ python3 skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py \
   --journal-dir state/journal/pre-trade-discipline
 ```
 
+With okx-mcp, the order of operations before any `place_order` is:
+
+1. `crypto-regime-analyzer` writes `crypto_regime.json`.
+2. `drawdown-circuit-breaker` writes its decision from the trader-memory-core state.
+3. This gate reads both plus the checklist:
+
+```bash
+python3 skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py \
+  --answers-file state/manual-entry-checklist.json \
+  --state-dir state/theses \
+  --market-regime-decision reports/crypto_regime.json \
+  --circuit-breaker-decision reports/circuit_breaker_decision_latest.json \
+  --output-dir reports/pre-trade-discipline
+```
+
+4. Call `place_order` only when the decision is `GO`. The gate is advisory: the
+   okx-mcp server does not check it, so following it is the caller's discipline.
+
 Set `--as-of` for deterministic testing or backfills:
 
 ```bash
 python3 skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py \
   --answers-file state/manual-entry-checklist.json \
-  --as-of 2026-07-03T12:00:00-04:00
+  --as-of 2026-11-10T20:00:00Z
 ```
+
+Bare dates in trader-memory-core state (a close recorded as `2026-11-09`) and
+date-only `--as-of` values are UTC days by default (`--calendar crypto`);
+`--calendar xnys` reads them as America/New_York days, as the original skill
+did. The revenge window is elapsed hours either way (`--revenge-window-hours`,
+default 24).
 
 ### Step 3: Interpret the Decision
 
@@ -97,6 +130,11 @@ The gate blocks an actionable candidate when:
 - `actual_risk_dollars` exceeds `planned_risk_dollars`
 - trader-memory-core has a losing exit or partial loss inside the revenge window
 - exposure-coach recommendation is `REDUCE_ONLY` or `CASH_PRIORITY`
+- With a crypto-regime-analyzer report, the regime asks for review
+  (`REVIEW_REQUIRED`) instead of blocking outright, because its zones are
+  descriptive heuristics: `RISK_ON` and `NEUTRAL` pass; `RISK_OFF`, `UNKNOWN`,
+  a missing zone or time, a report older than `--max-regime-age-hours`
+  (default 24), and one dated after the evaluation time all need review
 - drawdown-circuit-breaker recommendation is `COOLDOWN`, `HALTED`, or `TRADING_HALTED`
 
 Missing or unreadable market-regime or circuit-breaker artifacts produce `REVIEW_REQUIRED` for actionable orders. If no actionable order exists, the result remains `NO_ACTIONABLE_ORDERS`.
@@ -110,6 +148,9 @@ The script writes:
 - A JSONL journal row under `state/journal/pre-trade-discipline/` when `--journal-dir` is provided
 
 Each candidate result includes a `checklist_answers` object with the written-plan, stop, size, risk-dollar, and notes answers used for the decision, so later reviews can audit what was answered at order time. Invalid risk-dollar values are stored as JSON `null`. Valid JSON decimals that cannot round-trip through a binary float are retained as numeric strings so underflow or precision loss cannot change the gate decision.
+
+The decision records its `calendar` and a `market_context` summary (the
+regime zone, its time and age, or the exposure-coach recommendation).
 
 If a candidate includes `thesis_id` and `--state-dir` is provided, the JSON report is linked into the thesis `linked_reports` list using trader-memory-core `link_report`. The skill does not call `mark_reviewed` and does not change monitoring review dates.
 

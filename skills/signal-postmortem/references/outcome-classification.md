@@ -73,6 +73,14 @@ This document defines how signal outcomes are classified in the postmortem proce
 - RISK_OFF: VIX > 25, breadth < 40%, defensive rotation
 - TRANSITION: Mixed signals, high uncertainty
 
+Both regimes must be known: a signal recorded with no regime (`UNKNOWN`) cannot show
+that the regime changed, so it is classified on its return alone.
+
+**Crypto (okx-mcp)**: the zones come from `crypto-regime-analyzer` (`RISK_ON`, `NEUTRAL`,
+`RISK_OFF`, `UNKNOWN`). The signal carries its zone in `regime`; the recorder's
+`--regime-report` gives the zone at exit for signals that exit within two days of the
+report's `metadata.as_of`. Other signals keep `UNKNOWN` at exit.
+
 ## Edge Cases
 
 ### Flat Outcome (|return| < 0.5%)
@@ -113,7 +121,24 @@ The skill tracks both 5-day and 20-day returns:
 
 A signal can be TRUE_POSITIVE at 5 days but FALSE_POSITIVE at 20 days (or vice versa). Both are recorded.
 
+### Crypto Thresholds (okx-mcp)
+
+Crypto moves about 2.5 to 3 times as much as a large-cap stock over five days (BTC:
+roughly a 6% five-day standard deviation, against about 2%). On an OKX instrument
+(`BTC-USDT`, `BTC-USDT-SWAP`, `BTC-USDT-261225`) the recorder therefore scales the
+5-day cut-offs:
+
+| Cut-off | Stocks | Crypto |
+|---------|--------|--------|
+| Flat band (NEUTRAL) | 0.5% | 1.5% |
+| Severe miss / regime-mismatch move | 2% | 5% |
+
+`--neutral-threshold` and `--severe-threshold` override both. Crypto records name the
+cut-offs used in `classification_thresholds`.
+
 ## Classification Decision Tree
+
+The 2% and 0.5% below are the stock cut-offs; crypto uses 5% and 1.5%.
 
 ```
 1. Was the trade taken?

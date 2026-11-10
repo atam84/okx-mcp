@@ -8,8 +8,8 @@ Dimensions (each 20 points, total 100):
   4. Robustness    — years tested and parameter count
   5. Exec Realism  — slippage/friction tested flag
 
-Based on methodology from skills/backtest-expert/references/methodology.md
-and red-flag checklist from skills/backtest-expert/references/failed_tests.md.
+Based on methodology from strategies/backtest-expert/references/methodology.md
+and red-flag checklist from strategies/backtest-expert/references/failed_tests.md.
 """
 
 from __future__ import annotations

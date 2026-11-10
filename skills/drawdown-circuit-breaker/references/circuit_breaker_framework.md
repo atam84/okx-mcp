@@ -15,7 +15,7 @@ Use these fields:
 - `status_history[][].realized_pnl` for realized P&L ledger entries
 - `status_history[][].at` for the realized P&L event timestamp
 - `status` to identify terminal theses (`CLOSED`, `INVALIDATED`)
-- `exit.actual_date`, falling back to the last terminal `status_history[].at`, parsed and converted to `America/New_York` for terminal trade ordering
+- `exit.actual_date`, falling back to the last terminal `status_history[].at`, parsed and converted to the calendar's timezone (UTC for `crypto`, `America/New_York` for `xnys`) for terminal trade ordering
 - `outcome.pnl_dollars` for terminal win/loss classification
 
 Do not use `_index.json` for P&L. It is a lightweight lookup index and does not contain the ledger required for partial trims or daily realized-P&L accounting.
@@ -24,7 +24,7 @@ Treat the case-sensitive, whitespace-trimmed `thesis_id` as the logical identity
 
 ## Calendar Rules
 
-All daily, weekly, and monthly realized-P&L aggregations use `America/New_York` dates.
+All daily, weekly, and monthly realized-P&L aggregations use dates in the calendar's timezone: UTC with the default `crypto` calendar (24/7), `America/New_York` with `--calendar xnys`. "ET" below reads "UTC" on the crypto calendar.
 
 - Daily: events whose ET date equals the as-of date and whose timestamp is not after `--as-of`
 - Weekly: events from Monday ET through the as-of timestamp
@@ -32,7 +32,7 @@ All daily, weekly, and monthly realized-P&L aggregations use `America/New_York` 
 
 `trader-memory-core` widens bare producer dates to UTC midnight (for example
 `2026-07-02T00:00:00+00:00`). This artifact is counted on the named ET
-accounting date, not the prior ET evening.
+accounting date, not the prior ET evening (on the crypto calendar it already is the named UTC day).
 
 The script accepts `--as-of` so tests and sample runs can freeze the evaluation date.
 Date-only values cover the full ET day; timestamp values are exact cutoffs.
@@ -41,10 +41,10 @@ Date-only values cover the full ET day; timestamp values are exact cutoffs.
 
 | Rule | Default | State | Active Until |
 |------|---------|-------|--------------|
-| `max_daily_loss` | Realized loss reaches 2.0% of account size on the as-of ET date | `HALTED` | Next ET weekday |
+| `max_daily_loss` | Realized loss reaches 2.0% of account size on the as-of ET date | `HALTED` | Next ET weekday (crypto: next 00:00 UTC) |
 | `losing_streak_cooldown` | Two consecutive terminal theses have negative `outcome.pnl_dollars` | `COOLDOWN` | 24 hours after the latest losing exit |
-| `weekly_drawdown_halt` | Week-to-date realized loss reaches 5.0% of account size | `HALTED` | Next Monday ET |
-| `monthly_drawdown_halt` | Month-to-date realized loss reaches 8.0% of account size | `HALTED` | First day of next ET month |
+| `weekly_drawdown_halt` | Week-to-date realized loss reaches 5.0% of account size | `HALTED` | Next Monday ET (crypto: next Monday 00:00 UTC) |
+| `monthly_drawdown_halt` | Month-to-date realized loss reaches 8.0% of account size | `HALTED` | First day of next ET month (crypto: 1st of next month 00:00 UTC) |
 
 Break-even terminal theses count as wins. This matches trader-memory-core monthly review behavior, where `pnl >= 0` is classified as a win.
 

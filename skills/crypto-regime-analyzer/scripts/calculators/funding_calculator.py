@@ -14,11 +14,11 @@ deliberately contrarian at the extremes and trend-friendly in the middle:
     extreme (> +0.060%)                     -> 10  (euphoric leverage;
                                                     liquidation-cascade risk)
 
-Baseline note: Binance's default funding is +0.010% per 8h, so "neutral"
-clusters slightly positive by construction.
+Baseline note: OKX's (and Binance's) default funding is +0.010% per 8h, so
+"neutral" clusters slightly positive by construction.
 
-Input: dict of {symbol: latest 8h funding rate as decimal} e.g.
-{"BTCUSDT": 0.0001} for +0.010%. Rates outside [-1, 1] are rejected as
+Input: dict of {symbol: latest funding rate per 8h as decimal} e.g.
+{"BTC-USDT-SWAP": 0.0001} for +0.010%. Rates outside [-1, 1] are rejected as
 invalid data before averaging or annualizing.
 """
 

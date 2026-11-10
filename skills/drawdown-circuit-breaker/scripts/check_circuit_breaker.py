@@ -32,6 +32,20 @@ if str(SCRIPTS_DIR) not in sys.path:
 from _market_calendar import next_session_after, next_session_on_or_after
 
 ET = ZoneInfo("America/New_York")
+UTC = timezone.utc
+
+# Accounting calendars (okx-mcp adaptation). "crypto", the default here: crypto
+# trades 24/7, so days are UTC days, weeks start Monday 00:00 UTC (like OKX's
+# daily candles and okx-mcp's buckets) and months on the 1st at 00:00 UTC; a halt
+# lifts at the next such boundary, weekends included. "xnys" keeps the original
+# US cash-equity rules: America/New_York days and the next XNYS session.
+CALENDARS = ("crypto", "xnys")
+DEFAULT_CALENDAR = "crypto"
+CALENDAR_LABELS = {
+    "crypto": "crypto (24/7, UTC days, weeks from Monday)",
+    "xnys": "xnys (America/New_York days, XNYS sessions)",
+}
+
 TERMINAL_STATUSES = {"CLOSED", "INVALIDATED"}
 THESIS_STATUSES = {"IDEA", "ENTRY_READY", "ACTIVE", "PARTIALLY_CLOSED", *TERMINAL_STATUSES}
 REQUIRED_HISTORY_STATUSES = {"ACTIVE", "PARTIALLY_CLOSED", *TERMINAL_STATUSES}
@@ -176,13 +190,29 @@ def _parse_datetime(
     return parsed
 
 
-def _parse_event_datetime(value: Any) -> datetime:
-    """Parse trader-memory-core event timestamps into ET accounting time.
+def _resolve_calendar(calendar: str | None) -> str:
+    """The calendar to use: the given one, else the module default (read at
+    call time, so tests and callers can switch the default)."""
+    resolved = DEFAULT_CALENDAR if calendar is None else calendar
+    if resolved not in CALENDARS:
+        raise ValueError(f"calendar must be one of {', '.join(CALENDARS)}, got {calendar!r}")
+    return resolved
+
+
+def _calendar_tz(calendar: str | None) -> ZoneInfo | timezone:
+    return UTC if _resolve_calendar(calendar) == "crypto" else ET
+
+
+def _parse_event_datetime(value: Any, calendar: str | None = None) -> datetime:
+    """Parse trader-memory-core event timestamps into accounting time.
 
     trader-memory-core widens bare dates (for example trim --date 2026-07-02)
-    to 2026-07-02T00:00:00+00:00. Treat that producer artifact as the named
-    ET accounting date instead of the prior ET evening.
+    to 2026-07-02T00:00:00+00:00. On the xnys calendar, treat that producer
+    artifact as the named ET accounting date instead of the prior ET evening.
+    On the crypto calendar it already is the named UTC day.
     """
+    if _resolve_calendar(calendar) == "crypto":
+        return _parse_datetime(value).astimezone(UTC)
     if isinstance(value, str):
         stripped = value.strip()
         match = PRODUCER_UTC_MIDNIGHT_RE.match(stripped)
@@ -191,14 +221,15 @@ def _parse_event_datetime(value: Any) -> datetime:
     return _parse_datetime(value).astimezone(ET)
 
 
-def parse_as_of(value: str | None) -> datetime:
+def parse_as_of(value: str | None, calendar: str | None = None) -> datetime:
+    tz = _calendar_tz(calendar)
     if not value:
-        return datetime.now(ET)
+        return datetime.now(tz)
     stripped = value.strip()
     if DATE_ONLY_RE.match(stripped):
-        return datetime.combine(date.fromisoformat(stripped), time.max, tzinfo=ET)
-    parsed = _parse_datetime(value, default_tz=ET)
-    return parsed.astimezone(ET)
+        return datetime.combine(date.fromisoformat(stripped), time.max, tzinfo=tz)
+    parsed = _parse_datetime(value, default_tz=tz)
+    return parsed.astimezone(tz)
 
 
 def _load_config_file(path: Path | None) -> dict[str, Any]:
@@ -346,7 +377,9 @@ def load_theses(state_dir: Path) -> tuple[list[dict], str, list[str]]:
     return theses, "OK", []
 
 
-def _iter_ledger_entries(theses: Iterable[dict]) -> tuple[list[LedgerEntry], list[str]]:
+def _iter_ledger_entries(
+    theses: Iterable[dict], calendar: str | None = None
+) -> tuple[list[LedgerEntry], list[str]]:
     entries: list[LedgerEntry] = []
     warnings: list[str] = []
     for thesis in theses:
@@ -375,7 +408,7 @@ def _iter_ledger_entries(theses: Iterable[dict]) -> tuple[list[LedgerEntry], lis
                 continue
             try:
                 realized_pnl = _finite_number(event["realized_pnl"], name="realized_pnl")
-                at = _parse_event_datetime(event.get("at"))
+                at = _parse_event_datetime(event.get("at"), calendar)
             except Exception as exc:  # noqa: BLE001 - record all malformed local ledger values.
                 warnings.append(f"Skipped realized_pnl event for {source}: {exc}")
                 thesis_ledger_invalid = True
@@ -419,7 +452,7 @@ def _iter_ledger_entries(theses: Iterable[dict]) -> tuple[list[LedgerEntry], lis
                 )
                 continue
 
-            event_at = _terminal_event_datetime(thesis)
+            event_at = _terminal_event_datetime(thesis, calendar)
             if event_at is None:
                 warnings.append(
                     "Could not infer missing realized_pnl from outcome.pnl_dollars for "
@@ -434,12 +467,12 @@ def _iter_ledger_entries(theses: Iterable[dict]) -> tuple[list[LedgerEntry], lis
     return entries, warnings
 
 
-def _terminal_event_datetime(thesis: dict) -> datetime | None:
+def _terminal_event_datetime(thesis: dict, calendar: str | None = None) -> datetime | None:
     exit_data = thesis.get("exit") or {}
     exit_date = exit_data.get("actual_date") if isinstance(exit_data, dict) else None
     if exit_date:
         try:
-            return _parse_event_datetime(exit_date)
+            return _parse_event_datetime(exit_date, calendar)
         except ValueError:
             return None
     history = thesis.get("status_history", [])
@@ -448,13 +481,15 @@ def _terminal_event_datetime(thesis: dict) -> datetime | None:
     for event in reversed(history):
         if isinstance(event, dict) and event.get("status") in TERMINAL_STATUSES and event.get("at"):
             try:
-                return _parse_event_datetime(event["at"])
+                return _parse_event_datetime(event["at"], calendar)
             except ValueError:
                 return None
     return None
 
 
-def collect_terminal_results(theses: Iterable[dict]) -> tuple[list[TerminalResult], list[str]]:
+def collect_terminal_results(
+    theses: Iterable[dict], calendar: str | None = None
+) -> tuple[list[TerminalResult], list[str]]:
     results: list[TerminalResult] = []
     warnings: list[str] = []
     for thesis in theses:
@@ -466,7 +501,7 @@ def collect_terminal_results(theses: Iterable[dict]) -> tuple[list[TerminalResul
                 f"Skipped terminal thesis with missing pnl_dollars: {thesis.get('thesis_id')}"
             )
             continue
-        event_at = _terminal_event_datetime(thesis)
+        event_at = _terminal_event_datetime(thesis, calendar)
         if event_at is None:
             warnings.append(
                 f"Skipped terminal thesis without valid exit date: {thesis.get('thesis_id')}"
@@ -497,12 +532,13 @@ def _sum_realized_between(
     start_date: date,
     end_date: date,
     as_of: datetime,
+    tz: ZoneInfo | timezone = ET,
 ) -> tuple[float, str | None]:
-    as_of_et = as_of.astimezone(ET)
+    as_of_local = as_of.astimezone(tz)
     total = _finite_sum(
         entry.realized_pnl
         for entry in entries
-        if entry.at <= as_of_et and start_date <= entry.at.date() <= end_date
+        if entry.at <= as_of_local and start_date <= entry.at.astimezone(tz).date() <= end_date
     )
     if total is None:
         return 0.0, "aggregate is non-finite"
@@ -536,6 +572,29 @@ def _start_of_day_et(day: date) -> datetime:
     return datetime.combine(day, time.min, tzinfo=ET)
 
 
+def _release_at(calendar: str, period: str, day: date) -> datetime:
+    """When a daily, weekly or monthly halt triggered on `day` lifts: 00:00,
+    in the calendar's timezone, of the release day.
+
+    crypto: the next UTC day, the next Monday and the 1st of next month, with
+    no sessions to skip. xnys: the next XNYS session, the first XNYS session
+    of next week and of next month (the original rules). Called only for a
+    triggered rule, so the XNYS calendar is queried only when needed.
+    """
+    if calendar == "xnys":
+        release = {"day": _next_weekday, "week": _next_monday, "month": _first_next_month}[period](
+            day
+        )
+        return _start_of_day_et(release)
+    if period == "day":
+        release = day + timedelta(days=1)
+    elif period == "week":
+        release = day + timedelta(days=7 - day.weekday())
+    else:
+        release = date(day.year + 1, 1, 1) if day.month == 12 else date(day.year, day.month + 1, 1)
+    return datetime.combine(release, time.min, tzinfo=UTC)
+
+
 def _iso_or_none(value: datetime | None) -> str | None:
     return value.isoformat() if value is not None else None
 
@@ -559,32 +618,35 @@ def evaluate_circuit_breaker(
     config: CircuitConfig,
     initial_quality: str = "OK",
     initial_warnings: list[str] | None = None,
+    calendar: str | None = None,
 ) -> dict:
+    calendar = _resolve_calendar(calendar)
+    tz = _calendar_tz(calendar)
     warnings = list(initial_warnings or [])
-    ledger_entries, ledger_warnings = _iter_ledger_entries(theses)
-    terminal_results, terminal_warnings = collect_terminal_results(theses)
+    ledger_entries, ledger_warnings = _iter_ledger_entries(theses, calendar)
+    terminal_results, terminal_warnings = collect_terminal_results(theses, calendar)
     warnings.extend(ledger_warnings)
     warnings.extend(terminal_warnings)
 
-    as_of_et = as_of.astimezone(ET)
-    as_of_date = as_of_et.date()
+    as_of_local = as_of.astimezone(tz)
+    as_of_date = as_of_local.date()
     week_start = as_of_date - timedelta(days=as_of_date.weekday())
     month_start = as_of_date.replace(day=1)
 
     terminal_results = [
         result
         for result in terminal_results
-        if result.event_at is not None and result.event_at <= as_of_et
+        if result.event_at is not None and result.event_at <= as_of_local
     ]
 
     realized_today, today_sum_error = _sum_realized_between(
-        ledger_entries, as_of_date, as_of_date, as_of_et
+        ledger_entries, as_of_date, as_of_date, as_of_local, tz
     )
     realized_wtd, wtd_sum_error = _sum_realized_between(
-        ledger_entries, week_start, as_of_date, as_of_et
+        ledger_entries, week_start, as_of_date, as_of_local, tz
     )
     realized_mtd, mtd_sum_error = _sum_realized_between(
-        ledger_entries, month_start, as_of_date, as_of_et
+        ledger_entries, month_start, as_of_date, as_of_local, tz
     )
     for period, error in (
         ("today", today_sum_error),
@@ -608,7 +670,7 @@ def evaluate_circuit_breaker(
         account_size, config.max_daily_loss_pct, name="max_daily_loss"
     )
     if realized_today <= -daily_threshold:
-        active_until = _start_of_day_et(_next_weekday(as_of_date))
+        active_until = _release_at(calendar, "day", as_of_date)
         triggered_rules.append(
             {
                 "rule": "max_daily_loss",
@@ -625,7 +687,7 @@ def evaluate_circuit_breaker(
 
     if consecutive_losses >= config.losing_streak_n and last_loss_exit_at is not None:
         active_until = last_loss_exit_at + timedelta(hours=config.cooldown_hours)
-        if as_of_et < active_until:
+        if as_of_local < active_until:
             triggered_rules.append(
                 {
                     "rule": "losing_streak_cooldown",
@@ -644,7 +706,7 @@ def evaluate_circuit_breaker(
         account_size, config.weekly_drawdown_pct, name="weekly_drawdown"
     )
     if realized_wtd <= -weekly_threshold:
-        active_until = _start_of_day_et(_next_monday(as_of_date))
+        active_until = _release_at(calendar, "week", as_of_date)
         triggered_rules.append(
             {
                 "rule": "weekly_drawdown_halt",
@@ -663,7 +725,7 @@ def evaluate_circuit_breaker(
         account_size, config.monthly_drawdown_pct, name="monthly_drawdown"
     )
     if realized_mtd <= -monthly_threshold:
-        active_until = _start_of_day_et(_first_next_month(as_of_date))
+        active_until = _release_at(calendar, "month", as_of_date)
         triggered_rules.append(
             {
                 "rule": "monthly_drawdown_halt",
@@ -715,6 +777,7 @@ def evaluate_circuit_breaker(
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "as_of_date": as_of_date.isoformat(),
+        "calendar": calendar,
         "recommendation": recommendation,
         "triggered_rules": triggered_rules,
         "metrics": {
@@ -738,6 +801,7 @@ def generate_markdown_report(result: dict) -> str:
     lines = [
         "# Drawdown Circuit Breaker Decision",
         f"**As of:** {result['as_of_date']}",
+        f"**Calendar:** {CALENDAR_LABELS.get(result.get('calendar'), result.get('calendar'))}",
         f"**Recommendation:** {result['recommendation']}",
         f"**Data quality:** {result['data_quality']}",
         "",
@@ -804,7 +868,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--state-dir", type=Path, default=Path("state/theses"))
     parser.add_argument("--account-size", type=_positive_finite_arg, required=True)
     parser.add_argument(
-        "--as-of", help="Evaluation date/time; date-only values cover the full ET day"
+        "--as-of",
+        help="Evaluation date/time; date-only values cover the full day in the calendar's "
+        "timezone (UTC for crypto, America/New_York for xnys)",
+    )
+    parser.add_argument(
+        "--calendar",
+        choices=CALENDARS,
+        default=None,
+        help=f"Day/week/month boundaries: crypto (24/7, UTC; default {DEFAULT_CALENDAR}) or "
+        "xnys (US cash equities: ET days, halts lift on the next XNYS session)",
     )
     parser.add_argument("--config", type=Path, help="JSON config overriding circuit thresholds")
     parser.add_argument("--max-daily-loss-pct", type=_positive_finite_arg)
@@ -823,7 +896,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         config = build_config(args)
-        as_of = parse_as_of(args.as_of)
+        as_of = parse_as_of(args.as_of, args.calendar)
         theses, data_quality, warnings = load_theses(args.state_dir)
         result = evaluate_circuit_breaker(
             theses,
@@ -832,6 +905,7 @@ def main(argv: list[str] | None = None) -> int:
             config,
             initial_quality=data_quality,
             initial_warnings=warnings,
+            calendar=args.calendar,
         )
         json_path, md_path = write_reports(result, args.output_dir, args.json_only)
     except Exception as exc:  # noqa: BLE001 - CLI should return a clear message.

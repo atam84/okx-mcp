@@ -60,6 +60,17 @@ _ATTACH_ALLOWED = {"IDEA", "ENTRY_READY", "ACTIVE"}
 # a dedicated history-preserving "amend" operation, not a re-attach.
 _ATTACH_FUTURES_ALLOWED = {"IDEA", "ENTRY_READY"}
 
+# Crypto perpetual swaps (okx-mcp adaptation): linear USDT/USDC-margined
+# perpetuals are contract-based exactly like futures — a direction, a
+# multiplier (the contract value, OKX's ctVal) and the same
+# `(exit - entry) * multiplier * contracts * sign` P&L — so they share the
+# futures code path (`_is_futures()` is True for them). Two rules differ:
+# contracts are fractional (OKX lot sizes such as 0.01), and the
+# settlement currency may be a USD stablecoin. P&L stays in that settlement
+# currency (recorded in outcome.pnl_currency); nothing is FX-converted.
+_PERPETUAL = "perpetual"
+_PERPETUAL_CURRENCIES = frozenset({"USD", "USDT", "USDC"})
+
 
 def _parse_dt(value: str) -> datetime:
     """Parse an ISO 8601 / RFC 3339 string into an aware datetime."""
@@ -145,7 +156,28 @@ def _is_futures(thesis: dict) -> bool:
     `_finalize_futures_outcome()` before `_sum_realized()` ever runs.
     """
     pos = thesis.get("position") or {}
-    return pos.get("asset_type") == "futures" or pos.get("quantity_unit") == "contracts"
+    return (
+        pos.get("asset_type") in ("futures", _PERPETUAL) or pos.get("quantity_unit") == "contracts"
+    )
+
+
+def _is_perpetual(thesis: dict) -> bool:
+    """A crypto perpetual: futures accounting with fractional contracts and
+    a stablecoin settlement currency (see _PERPETUAL)."""
+    pos = thesis.get("position") or {}
+    return isinstance(pos, dict) and pos.get("asset_type") == _PERPETUAL
+
+
+def _crypto_intent(thesis: dict) -> dict | None:
+    """The asset_type/direction a `crypto`-ingested thesis was registered
+    with (thesis_ingest's crypto source), or None for any other origin.
+    open_position() holds the opening to it, so a perpetual SHORT idea can
+    never be opened as an equity long (or a Spot idea as a contract)."""
+    origin = thesis.get("origin")
+    if not isinstance(origin, dict) or origin.get("skill") != "crypto":
+        return None
+    raw = origin.get("raw_provenance")
+    return raw if isinstance(raw, dict) else {}
 
 
 def _sign(direction: str) -> int:
@@ -313,6 +345,23 @@ def _valid_nonneg_int(value: Any) -> int | None:
     return None
 
 
+def _valid_contract_count(value: Any, *, perpetual: bool, allow_zero: bool) -> float | int | None:
+    """A contract count for either contract-based asset type.
+
+    Futures keep their whole-number rule (`_valid_positive_int` /
+    `_valid_nonneg_int`, unchanged). A perpetual count is any finite,
+    non-bool number > 0 (or >= 0 with allow_zero), under the same
+    _MAX_CONTRACTS sanity cap; `_valid_finite_positive`/`_valid_finite_nonneg`
+    already turn a float-overflowing huge int into None.
+    """
+    if not perpetual:
+        return _valid_nonneg_int(value) if allow_zero else _valid_positive_int(value)
+    number = _valid_finite_nonneg(value) if allow_zero else _valid_finite_positive(value)
+    if number is None or number > _MAX_CONTRACTS:
+        return None
+    return number
+
+
 def _validate_expected_price_match(
     field_name: str, expected: Any, report_value: Any, tolerance: float = 0.01
 ) -> None:
@@ -450,36 +499,50 @@ def _validate_futures_position_fields(position: dict) -> None:
     always runs before _atomic_write_yaml, so a raise here leaves the
     on-disk file byte-for-byte untouched).
     """
+    # Perpetuals share every check below; only the count rule (fractional)
+    # and the accepted currencies differ (see _PERPETUAL).
+    perpetual = position.get("asset_type") == _PERPETUAL
+    kind = _PERPETUAL if perpetual else "futures"
+    count_rule = "number" if perpetual else "whole number"
     multiplier = position.get("multiplier")
     if _valid_finite_positive(multiplier) is None:
         raise ValueError(
-            f"futures thesis position.multiplier is invalid: {multiplier!r} "
+            f"{kind} thesis position.multiplier is invalid: {multiplier!r} "
             "(must be a finite positive number)"
         )
     quantity = position.get("quantity")
-    valid_quantity = _valid_positive_int(quantity)
+    valid_quantity = _valid_contract_count(quantity, perpetual=perpetual, allow_zero=False)
     if valid_quantity is None:
         raise ValueError(
-            f"futures thesis position.quantity is invalid: {quantity!r} "
-            "(must be a positive whole number)"
+            f"{kind} thesis position.quantity is invalid: {quantity!r} "
+            f"(must be a positive {count_rule})"
         )
     quantity_remaining = position.get("quantity_remaining")
-    valid_remaining = _valid_nonneg_int(quantity_remaining)
+    valid_remaining = _valid_contract_count(
+        quantity_remaining, perpetual=perpetual, allow_zero=True
+    )
     if valid_remaining is None:
         raise ValueError(
-            f"futures thesis position.quantity_remaining is invalid: "
-            f"{quantity_remaining!r} (must be a non-negative whole number)"
+            f"{kind} thesis position.quantity_remaining is invalid: "
+            f"{quantity_remaining!r} (must be a non-negative {count_rule})"
         )
     if valid_remaining > valid_quantity:
         raise ValueError(
-            f"futures thesis position.quantity_remaining ({valid_remaining}) "
+            f"{kind} thesis position.quantity_remaining ({valid_remaining}) "
             f"must be <= quantity ({valid_quantity})"
         )
     direction = position.get("direction")
     if direction not in ("LONG", "SHORT"):
-        raise ValueError(f"futures thesis position.direction is invalid: {direction!r}")
+        raise ValueError(f"{kind} thesis position.direction is invalid: {direction!r}")
     contract_spec = position.get("contract_spec")
     currency = contract_spec.get("currency") if isinstance(contract_spec, dict) else None
+    if perpetual:
+        if currency not in _PERPETUAL_CURRENCIES:
+            raise ValueError(
+                f"perpetual thesis position.contract_spec.currency is invalid: "
+                f"{currency!r} (must be one of {', '.join(sorted(_PERPETUAL_CURRENCIES))})"
+            )
+        return
     if currency != "USD":
         raise ValueError(
             f"futures thesis position.contract_spec.currency is invalid: "
@@ -824,9 +887,14 @@ def _generate_thesis_id(ticker: str, thesis_type: str, date_str: str) -> str:
         raise ValueError(
             f"Unknown thesis_type: {thesis_type}. Must be one of {sorted(_VALID_THESIS_TYPES)}"
         )
+    # The ID pattern allows only letters and digits in the ticker part, so
+    # instrument IDs such as BTC-USDT-SWAP (or BRK.B) become btcusdtswap.
+    slug = re.sub(r"[^A-Za-z0-9]", "", ticker).lower()
+    if not slug:
+        raise ValueError(f"ticker {ticker!r} has no letters or digits to build a thesis ID from")
     salt = uuid.uuid4().hex[:8]
     hash4 = hashlib.sha256(f"{ticker}_{thesis_type}_{date_str}_{salt}".encode()).hexdigest()[:4]
-    return f"th_{ticker.lower()}_{abbr}_{date_str}_{hash4}"
+    return f"th_{slug}_{abbr}_{date_str}_{hash4}"
 
 
 def _compute_origin_fingerprint(thesis_data: dict) -> str:
@@ -1972,6 +2040,9 @@ def _finalize_futures_outcome(
     thesis["outcome"]["pnl_dollars"] = pnl_dollars
     thesis["outcome"]["pnl_pct"] = pnl_pct
     thesis["outcome"]["holding_days"] = holding_days
+    if position.get("asset_type") == _PERPETUAL:
+        # pnl_dollars is in the settlement currency (USDT/USDC), not USD.
+        thesis["outcome"]["pnl_currency"] = (position.get("contract_spec") or {}).get("currency")
 
 
 def close(
@@ -2356,12 +2427,15 @@ def _trim_futures(
 
     original = position["quantity"]
     remaining = position.get("quantity_remaining", original)
-    # P1-4: contracts_sold must be a whole number (no fractional contracts).
-    valid_contracts_sold = _valid_positive_int(contracts_sold)
+    perpetual = _is_perpetual(thesis)
+    # P1-4: futures contracts_sold must be a whole number (no fractional
+    # contracts); a perpetual sells any positive number of contracts.
+    valid_contracts_sold = _valid_contract_count(
+        contracts_sold, perpetual=perpetual, allow_zero=False
+    )
     if valid_contracts_sold is None:
-        raise ValueError(
-            f"contracts_sold must be a positive whole number of contracts, got {contracts_sold!r}"
-        )
+        rule = "finite positive number" if perpetual else "positive whole number"
+        raise ValueError(f"contracts_sold must be a {rule} of contracts, got {contracts_sold!r}")
     if not (0 < valid_contracts_sold <= remaining):
         raise ValueError(
             f"contracts_sold ({valid_contracts_sold}) must be > 0 and <= "
@@ -2399,18 +2473,28 @@ def _trim_futures(
     new_remaining = round(remaining - valid_contracts_sold, 8)
     if abs(new_remaining) < 1e-9:
         new_remaining = 0
-    # P1 addendum-4 (canonical int storage): quantity_remaining must never
-    # be a float like 2.0 — validated + coerced to int here even though,
-    # with whole-number contracts throughout, this should always already
-    # be an exact integer.
-    valid_new_remaining = _valid_nonneg_int(new_remaining)
-    if valid_new_remaining is None:
-        raise ValueError(
-            f"computed quantity_remaining is not a valid non-negative integer "
-            f"({new_remaining!r}) — this should be unreachable with whole-number "
-            "contracts"
-        )
-    new_remaining = valid_new_remaining
+    if perpetual:
+        # Fractional contracts: the rounding above is load-bearing here
+        # (0.3 - 0.1 - 0.2 must close to exactly 0), as for equity shares.
+        valid_new_remaining = _valid_contract_count(new_remaining, perpetual=True, allow_zero=True)
+        if valid_new_remaining is None:
+            raise ValueError(
+                f"computed quantity_remaining is not a valid non-negative number ({new_remaining!r})"
+            )
+        new_remaining = valid_new_remaining
+    else:
+        # P1 addendum-4 (canonical int storage): quantity_remaining must never
+        # be a float like 2.0 — validated + coerced to int here even though,
+        # with whole-number contracts throughout, this should always already
+        # be an exact integer.
+        valid_new_remaining = _valid_nonneg_int(new_remaining)
+        if valid_new_remaining is None:
+            raise ValueError(
+                f"computed quantity_remaining is not a valid non-negative integer "
+                f"({new_remaining!r}) — this should be unreachable with whole-number "
+                "contracts"
+            )
+        new_remaining = valid_new_remaining
 
     now = _now_iso()
     history_at = _coerce_dt(event_date) or _coerce_dt(date)
@@ -2482,6 +2566,7 @@ def open_position(
     direction: str | None = None,
     contract_symbol: str | None = None,
     contract_currency: str | None = None,
+    asset_type: str | None = None,
 ) -> dict:
     """Transition thesis from ENTRY_READY to ACTIVE with entry data.
 
@@ -2514,6 +2599,10 @@ def open_position(
             exactly "USD" (this skill has no FX conversion); a direct
             open with no currency, or a non-USD currency, is rejected
             rather than silently treated as USD.
+        asset_type: "futures" (default) or "perpetual" for a direct open
+            with `contracts`. A perpetual (crypto perpetual swap) accepts a
+            fractional `contracts` count, takes the contract value (ctVal)
+            as `multiplier`, and a USD, USDT or USDC `contract_currency`.
 
     Returns:
         Updated thesis dict.
@@ -2530,7 +2619,19 @@ def open_position(
             "--shares (equity) or --contracts (futures), not both"
         )
 
+    if asset_type not in (None, "futures", _PERPETUAL):
+        raise ValueError(f"asset_type must be 'futures' or 'perpetual', got {asset_type!r}")
+    if asset_type == _PERPETUAL and contracts is None:
+        raise ValueError("open_position(asset_type='perpetual') requires contracts")
+
     thesis = _load_thesis(state_dir, thesis_id)
+
+    intent = _crypto_intent(thesis)
+    if intent is not None and contracts is None and intent.get("asset_type") == _PERPETUAL:
+        raise ValueError(
+            "this crypto thesis was registered as a perpetual swap: open it with contracts "
+            "(--perp-contracts, --multiplier <contract value>, --direction, --contract-currency)"
+        )
 
     # Dispatch at function entry (D2/D4 non-negotiable, see _is_futures
     # docstring). `contracts is not None` covers a direct futures open with
@@ -2550,6 +2651,7 @@ def open_position(
             contract_symbol=contract_symbol,
             contract_currency=contract_currency,
             event_date=event_date,
+            asset_type=asset_type or "futures",
         )
 
     _require_long_equity_direction(direction, normalize=True)
@@ -2611,6 +2713,7 @@ def _open_futures_position(
     contract_symbol: str | None,
     contract_currency: str | None,
     event_date: str | None,
+    asset_type: str = "futures",
 ) -> dict:
     """Futures analog of open_position()'s equity shares= branch —
     deliberately NOT shared code (D2/D4 non-negotiable, see _is_futures
@@ -2645,6 +2748,7 @@ def _open_futures_position(
         )
 
     pos = dict(thesis.get("position") or {})
+    perpetual = asset_type == _PERPETUAL
 
     if contracts is not None:
         if multiplier is None or direction is None:
@@ -2652,34 +2756,67 @@ def _open_futures_position(
                 "open_position(contracts=...) requires multiplier and direction "
                 "when no futures position is already attached"
             )
-        # P1-addendum-2 (user re-review): a direct open has no attached
-        # contract_spec, so currency must be supplied and validated here —
-        # never silently assumed to be USD. Same rejection rules as
-        # attach_futures_position(): missing/empty/non-string/non-USD are
-        # ALL rejected explicitly.
-        if not isinstance(contract_currency, str) or not contract_currency:
-            raise ValueError(
-                "open_position(contracts=...) requires contract_currency "
-                "when no futures position is already attached (must be 'USD')"
-            )
-        if contract_currency != "USD":
-            raise ValueError(
-                f"non-USD futures not supported (currency={contract_currency!r}): "
-                "P&L would not be FX-converted; only USD-denominated contracts "
-                "are accepted"
-            )
-        # Symmetric with attach_futures_position()'s handoff validation
-        # (P2/P1-4): bool-exclude -> isfinite -> integral -> range, with a
-        # futures-specific error message rather than relying on the
-        # generic schema failure surfaced later at _save_thesis() time.
-        # Contracts must be a whole number (P1-4) — no fractional
-        # contracts.
-        valid_contracts = _valid_positive_int(contracts)
-        if valid_contracts is None:
-            raise ValueError(
-                "open_position(contracts=...) requires a positive whole "
-                f"number of contracts, got {contracts!r}"
-            )
+        intent = _crypto_intent(thesis)
+        if intent is not None:
+            # A crypto-ingested thesis opens exactly as it was registered.
+            intended = intent.get("asset_type")
+            if intended == "spot":
+                raise ValueError(
+                    "this crypto thesis was registered as a Spot position: open it with shares"
+                )
+            if intended == _PERPETUAL and not perpetual:
+                raise ValueError(
+                    "this crypto thesis was registered as a perpetual swap: open it with "
+                    "asset_type='perpetual' (--perp-contracts)"
+                )
+            intended_direction = intent.get("direction")
+            if intended_direction is not None and intended_direction != direction:
+                raise ValueError(
+                    f"direction {direction!r} does not match the {intended_direction!r} "
+                    "direction this crypto thesis was registered with"
+                )
+        if perpetual:
+            if contract_currency not in _PERPETUAL_CURRENCIES:
+                raise ValueError(
+                    "open_position(asset_type='perpetual') requires contract_currency "
+                    f"{', '.join(sorted(_PERPETUAL_CURRENCIES))} (the settlement currency), "
+                    f"got {contract_currency!r}"
+                )
+            valid_contracts = _valid_contract_count(contracts, perpetual=True, allow_zero=False)
+            if valid_contracts is None:
+                raise ValueError(
+                    "open_position(asset_type='perpetual') requires a finite positive "
+                    f"number of contracts, got {contracts!r}"
+                )
+        else:
+            # P1-addendum-2 (user re-review): a direct open has no attached
+            # contract_spec, so currency must be supplied and validated here —
+            # never silently assumed to be USD. Same rejection rules as
+            # attach_futures_position(): missing/empty/non-string/non-USD are
+            # ALL rejected explicitly.
+            if not isinstance(contract_currency, str) or not contract_currency:
+                raise ValueError(
+                    "open_position(contracts=...) requires contract_currency "
+                    "when no futures position is already attached (must be 'USD')"
+                )
+            if contract_currency != "USD":
+                raise ValueError(
+                    f"non-USD futures not supported (currency={contract_currency!r}): "
+                    "P&L would not be FX-converted; only USD-denominated contracts "
+                    "are accepted"
+                )
+            # Symmetric with attach_futures_position()'s handoff validation
+            # (P2/P1-4): bool-exclude -> isfinite -> integral -> range, with a
+            # futures-specific error message rather than relying on the
+            # generic schema failure surfaced later at _save_thesis() time.
+            # Contracts must be a whole number (P1-4) — no fractional
+            # contracts.
+            valid_contracts = _valid_positive_int(contracts)
+            if valid_contracts is None:
+                raise ValueError(
+                    "open_position(contracts=...) requires a positive whole "
+                    f"number of contracts, got {contracts!r}"
+                )
         valid_multiplier = _valid_finite_positive(multiplier)
         if valid_multiplier is None:
             raise ValueError(
@@ -2687,7 +2824,7 @@ def _open_futures_position(
                 f"multiplier, got {multiplier!r}"
             )
         _sign(direction)  # raises ValueError for anything other than LONG/SHORT
-        pos["asset_type"] = "futures"
+        pos["asset_type"] = asset_type
         pos["quantity_unit"] = "contracts"
         pos["quantity"] = valid_contracts
         pos["multiplier"] = valid_multiplier
@@ -3288,6 +3425,26 @@ def main(argv: list[str] | None = None) -> int:
             )
         return parsed
 
+    def _strict_perp_contracts(value: str) -> float:
+        """Argparse type= for --perp-contracts / --perp-contracts-sold: a
+        crypto perpetual's contract count, fractional (OKX lot sizes such as
+        0.01), finite, > 0 and under _MAX_CONTRACTS. Separate from
+        _strict_positive_int so the futures whole-number flags keep their
+        exact behavior."""
+        try:
+            parsed = float(value)
+        except (TypeError, ValueError) as exc:
+            raise argparse.ArgumentTypeError(f"{value!r} is not a valid number") from exc
+        if not math.isfinite(parsed):
+            raise argparse.ArgumentTypeError(f"{value!r} must be finite (not inf/-inf/nan)")
+        if parsed <= 0:
+            raise argparse.ArgumentTypeError(f"{value!r} must be greater than 0")
+        if parsed > _MAX_CONTRACTS:
+            raise argparse.ArgumentTypeError(
+                f"{value!r} exceeds the maximum contract count ({_MAX_CONTRACTS})"
+            )
+        return parsed
+
     parser = argparse.ArgumentParser(description="Trader Memory Core — thesis store CLI")
     parser.add_argument("--state-dir", default="state/theses", help="Path to thesis state dir")
     sub = parser.add_subparsers(dest="command")
@@ -3342,11 +3499,21 @@ def main(argv: list[str] | None = None) -> int:
         "--contracts", type=_strict_positive_int, default=None, help="Contract count (futures)"
     )
     op_p.add_argument(
+        "--perp-contracts",
+        type=_strict_perp_contracts,
+        default=None,
+        help="Contract count of a crypto perpetual swap (fractional ok, e.g. 0.5); "
+        "requires --multiplier (the contract value, OKX ctVal), --direction and "
+        "--contract-currency USDT|USDC|USD",
+    )
+    op_p.add_argument(
         "--multiplier",
+        "--contract-value",
+        dest="multiplier",
         type=float,
         default=None,
-        help="Futures contract multiplier (required with --contracts if no futures "
-        "position is already attached)",
+        help="Futures contract multiplier, or a perpetual's contract value (OKX ctVal); "
+        "required with --contracts/--perp-contracts if no futures position is already attached",
     )
     op_p.add_argument(
         "--direction",
@@ -3360,7 +3527,8 @@ def main(argv: list[str] | None = None) -> int:
         "--contract-currency",
         default=None,
         help="Futures contract currency (required with --contracts if no futures "
-        "position is already attached; USD only)",
+        "position is already attached; USD only), or a perpetual's settlement "
+        "currency with --perp-contracts (USDT, USDC or USD)",
     )
     op_p.add_argument("--reason", default="position opened", help="Transition reason")
     op_p.add_argument("--event-date", default=None, help="Backdate status_history.at")
@@ -3416,6 +3584,12 @@ def main(argv: list[str] | None = None) -> int:
         type=_strict_positive_int,
         default=None,
         help="Quantity sold (futures)",
+    )
+    tr2_p.add_argument(
+        "--perp-contracts-sold",
+        type=_strict_perp_contracts,
+        default=None,
+        help="Contracts closed (crypto perpetual swap; fractional ok)",
     )
     tr2_p.add_argument(
         "--price", type=_strict_finite_float, required=True, help="Trim execution price"
@@ -3495,6 +3669,14 @@ def main(argv: list[str] | None = None) -> int:
                 "open-position got both --shares and --contracts; provide "
                 "either --shares (equity) or --contracts (futures), not both"
             )
+        if args.perp_contracts is not None and (
+            args.shares is not None or args.contracts is not None
+        ):
+            raise ValueError(
+                "open-position got --perp-contracts with --shares or --contracts; "
+                "provide only one quantity"
+            )
+        perpetual = args.perp_contracts is not None
         t = open_position(
             state_dir,
             args.thesis_id,
@@ -3503,11 +3685,12 @@ def main(argv: list[str] | None = None) -> int:
             reason=args.reason,
             shares=args.shares,
             event_date=_coerce_dt(args.event_date),
-            contracts=args.contracts,
+            contracts=args.perp_contracts if perpetual else args.contracts,
             multiplier=args.multiplier,
             direction=args.direction,
             contract_symbol=args.contract_symbol,
             contract_currency=args.contract_currency,
+            asset_type=_PERPETUAL if perpetual else None,
         )
         pos = t.get("position") or {}
         if pos.get("quantity_unit") == "contracts":
@@ -3553,11 +3736,17 @@ def main(argv: list[str] | None = None) -> int:
             f"{args.thesis_id} → {t['status']} ({args.exit_reason}), pnl={out.get('pnl_dollars')}"
         )
     elif args.command == "trim":
-        if (args.shares_sold is None) == (args.contracts_sold is None):
+        given = [
+            q
+            for q in (args.shares_sold, args.contracts_sold, args.perp_contracts_sold)
+            if q is not None
+        ]
+        if len(given) != 1:
             raise ValueError(
-                "trim requires exactly one of --shares-sold (equity) or --contracts-sold (futures)"
+                "trim requires exactly one of --shares-sold (equity), --contracts-sold "
+                "(futures) or --perp-contracts-sold (crypto perpetual)"
             )
-        quantity = args.shares_sold if args.shares_sold is not None else args.contracts_sold
+        quantity = given[0]
         t = trim(
             state_dir,
             args.thesis_id,
@@ -3569,7 +3758,7 @@ def main(argv: list[str] | None = None) -> int:
             event_date=_coerce_dt(args.event_date),
         )
         pos = t.get("position") or {}
-        if args.contracts_sold is not None:
+        if args.shares_sold is None:
             rem = pos.get("quantity_remaining")
             unit = "contracts"
         else:

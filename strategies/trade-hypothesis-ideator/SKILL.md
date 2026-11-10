@@ -40,16 +40,16 @@ Generate 1-5 structured hypothesis cards from a normalized input bundle, critiqu
 - Pass 1 (evidence summary):
 
 ```bash
-python3 skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
-  --input skills/trade-hypothesis-ideator/examples/example_input.json \
+python3 strategies/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
+  --input strategies/trade-hypothesis-ideator/examples/example_input.json \
   --output-dir reports/
 ```
 
 - Pass 2 (rank + output + optional export):
 
 ```bash
-python3 skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
-  --input skills/trade-hypothesis-ideator/examples/example_input.json \
+python3 strategies/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
+  --input strategies/trade-hypothesis-ideator/examples/example_input.json \
   --hypotheses reports/raw_hypotheses.json \
   --output-dir reports/ \
   --export-strategies

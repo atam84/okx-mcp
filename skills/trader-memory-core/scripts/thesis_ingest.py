@@ -10,6 +10,7 @@ import argparse
 import csv
 import json
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -187,6 +188,112 @@ def ingest_manual(record: dict, input_file: str) -> dict:
     if source_date:
         thesis_data["_source_date"] = source_date
 
+    return thesis_data
+
+
+_CRYPTO_INSTRUMENT_RE = re.compile(r"^[A-Z0-9]{1,20}-[A-Z0-9]{1,20}(-SWAP)?$")
+
+
+def _crypto_price(record: dict, *keys: str) -> float | None:
+    """The first of keys present in record, as a finite positive price."""
+    for key in keys:
+        value = record.get(key)
+        if value is None:
+            continue
+        valid = thesis_store._valid_finite_positive(value)
+        if valid is None:
+            raise ValueError(f"'{key}' must be a finite positive number, got {value!r}")
+        return valid
+    return None
+
+
+@_adapter("crypto")
+def ingest_crypto(record: dict, input_file: str) -> dict:
+    """Register a crypto idea on an OKX instrument as an IDEA thesis.
+
+    For Spot pairs (BTC-USDT) and perpetual swaps (BTC-USDT-SWAP), long or
+    short. Like every adapter it only creates an IDEA thesis; the position
+    is opened later with `open-position` (`--shares` for Spot,
+    `--perp-contracts` for a perpetual), which is held to the asset type and
+    direction recorded here.
+
+    Required: instrument (or ticker), thesis_statement, thesis_type.
+    Optional: direction (LONG, the default, or SHORT — perpetual swaps
+    only), entry_price, stop_loss/stop_price, take_profit/target_price,
+    entry_date, size, setup_type, notes. Prices other than stop and target
+    are kept in origin.raw_provenance only.
+    """
+    instrument = str(record.get("instrument") or record.get("ticker") or "").strip().upper()
+    if not _CRYPTO_INSTRUMENT_RE.match(instrument):
+        raise ValueError(
+            f"Invalid or missing 'instrument' in crypto record: {instrument or None!r}; "
+            "use an OKX instrument ID such as BTC-USDT (Spot) or BTC-USDT-SWAP (perpetual)"
+        )
+    asset_type = thesis_store._PERPETUAL if instrument.endswith("-SWAP") else "spot"
+
+    thesis_statement = record.get("thesis_statement")
+    if not thesis_statement:
+        raise ValueError(
+            f"Missing required field 'thesis_statement' in crypto record for {instrument}"
+        )
+    thesis_type = record.get("thesis_type")
+    if thesis_type not in _VALID_THESIS_TYPES:
+        raise ValueError(
+            f"Invalid or missing 'thesis_type' for {instrument}: {thesis_type!r}. "
+            f"Expected one of {', '.join(_VALID_THESIS_TYPES)}"
+        )
+
+    direction = record.get("direction", "LONG")
+    direction = direction.strip().upper() if isinstance(direction, str) else direction
+    if direction not in ("LONG", "SHORT"):
+        raise ValueError(f"'direction' must be LONG or SHORT, got {record.get('direction')!r}")
+    if direction == "SHORT" and asset_type != thesis_store._PERPETUAL:
+        raise ValueError(
+            f"{instrument} is a Spot pair, which cannot be shorted; use its perpetual swap "
+            f"({instrument}-SWAP) for a short"
+        )
+
+    entry = _crypto_price(record, "entry_price")
+    stop = _crypto_price(record, "stop_loss", "stop_price")
+    target = _crypto_price(record, "take_profit", "target_price")
+    if entry is not None:
+        long = direction == "LONG"
+        if stop is not None and (stop >= entry if long else stop <= entry):
+            side = "below" if long else "above"
+            raise ValueError(
+                f"for a {direction} the stop ({stop}) must be {side} the entry ({entry})"
+            )
+        if target is not None and (target <= entry if long else target >= entry):
+            side = "above" if long else "below"
+            raise ValueError(
+                f"for a {direction} the target ({target}) must be {side} the entry ({entry})"
+            )
+
+    # The normalized instrument/asset_type/direction are the intent that
+    # open_position() checks the opening against.
+    provenance = {
+        **record,
+        "instrument": instrument,
+        "asset_type": asset_type,
+        "direction": direction,
+    }
+    thesis_data = {
+        "ticker": instrument,
+        "thesis_type": thesis_type,
+        "thesis_statement": thesis_statement,
+        "setup_type": record.get("setup_type"),
+        "_register_reason": "crypto idea entered",
+        "entry": {},
+        "exit": {},
+        "origin": {"skill": "crypto", "output_file": input_file, "raw_provenance": provenance},
+    }
+    if stop is not None:
+        thesis_data["exit"]["stop_loss"] = stop
+    if target is not None:
+        thesis_data["exit"]["take_profit"] = target
+    source_date = _manual_source_date(record)
+    if source_date:
+        thesis_data["_source_date"] = source_date
     return thesis_data
 
 
@@ -609,7 +716,7 @@ def _extract_records(data: dict | list, source: str) -> list[dict]:
     # Manual entry is free-form: a single dict is always one record, so the
     # manual adapter (not _extract_records) owns required-field validation and
     # can emit a clear "Missing required field 'ticker'" message.
-    if source == "manual" and isinstance(data, dict):
+    if source in ("manual", "crypto") and isinstance(data, dict):
         return [data]
 
     # Common patterns: {results: [...]}, {candidates: [...]}, {rows: [...]}, ...

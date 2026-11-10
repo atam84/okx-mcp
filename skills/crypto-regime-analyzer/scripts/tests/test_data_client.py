@@ -7,6 +7,9 @@ import data_client
 import pytest
 from data_client import DataClient, load_snapshot_from_json
 
+# _get only requests allowed public endpoints (okx-mcp adaptation).
+PUBLIC_URL = f"{data_client.COINGECKO_BASE}/global"
+
 
 class _FakeResponse:
     def __init__(self, status_code, payload=None, headers=None):
@@ -41,7 +44,7 @@ def test_get_retries_on_429_then_succeeds(tmp_path, monkeypatch):
     )
     sleeps = []
     monkeypatch.setattr(data_client.time, "sleep", sleeps.append)
-    assert _client(tmp_path)._get("http://x") == {"ok": 1}
+    assert _client(tmp_path)._get(PUBLIC_URL) == {"ok": 1}
     assert len(sleeps) == 2
     assert sleeps[1] > sleeps[0]  # exponential backoff
 
@@ -64,7 +67,7 @@ def test_get_respects_retry_after_header(tmp_path, monkeypatch):
     )
     sleeps = []
     monkeypatch.setattr(data_client.time, "sleep", sleeps.append)
-    _client(tmp_path)._get("http://x")
+    _client(tmp_path)._get(PUBLIC_URL)
     assert sleeps == [3.0]
 
 
@@ -82,7 +85,7 @@ def test_get_raises_after_max_retries(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(data_client.time, "sleep", lambda _s: None)
     with pytest.raises(RuntimeError):
-        _client(tmp_path)._get("http://x")
+        _client(tmp_path)._get(PUBLIC_URL)
 
 
 def test_universe_cache_is_scoped_by_top_n(tmp_path, monkeypatch):
@@ -163,18 +166,32 @@ def test_fetch_universe_replaces_cache_containing_newly_excluded_coin(tmp_path, 
 def test_funding_cache_is_scoped_by_symbol_cohort(tmp_path, monkeypatch):
     client = _client(tmp_path)
     calls = []
+    eight_hours = 8 * 3600 * 1000
 
     def fake_get(_url, params=None):
         calls.append(params)
-        return [
-            {"symbol": "BTCUSDT", "lastFundingRate": "0.0001"},
-            {"symbol": "ETHUSDT", "lastFundingRate": "0.0002"},
-        ]
+        return {
+            "code": "0",
+            "data": [
+                {
+                    "instId": "BTC-USDT-SWAP",
+                    "fundingRate": "0.0001",
+                    "fundingTime": "0",
+                    "nextFundingTime": str(eight_hours),
+                },
+                {
+                    "instId": "ETH-USDT-SWAP",
+                    "fundingRate": "0.0002",
+                    "fundingTime": "0",
+                    "nextFundingTime": str(eight_hours),
+                },
+            ],
+        }
 
     monkeypatch.setattr(client, "_get", fake_get)
 
-    assert client.fetch_funding(["BTC"]) == {"BTCUSDT": 0.0001}
-    assert client.fetch_funding(["ETH"]) == {"ETHUSDT": 0.0002}
+    assert client.fetch_funding(["BTC"]) == {"BTC-USDT-SWAP": 0.0001}
+    assert client.fetch_funding(["ETH"]) == {"ETH-USDT-SWAP": 0.0002}
     assert len(calls) == 2
 
 

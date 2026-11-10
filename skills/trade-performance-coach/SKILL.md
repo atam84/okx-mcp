@@ -183,6 +183,7 @@ Supported MVP tags:
 - `size_creep`
 - `hesitation`
 - `rule_drift`
+- `overleverage` (crypto perpetual swaps, see below)
 - `no_pattern_detected`
 
 ### Step 6 — Produce next-session operating rules
@@ -203,6 +204,59 @@ Allowed actions:
 ```text
 accept_rules / modify_rules / defer / journal_only
 ```
+
+## Crypto (OKX): Spot pairs and perpetual swaps
+
+A record for an OKX trade uses the same shape plus a few optional fields. Without them
+the review is unchanged.
+
+```yaml
+ticker: BTC-USDT-SWAP          # or a Spot pair: BTC-USDT
+direction: SHORT               # LONG (default) or SHORT; required for a perpetual
+planned:
+  entry: 78000
+  stop: 80000
+  market_regime: RISK_OFF      # a crypto-regime-analyzer zone, or allowed / restrictive / cash_priority
+  pre_trade_gate: GO           # pre-trade-discipline-gate decision when the order was placed
+  circuit_breaker: TRADING_ALLOWED   # drawdown-circuit-breaker recommendation at that time
+actual:
+  leverage: 5                  # leverage set on OKX for the instrument
+  liquidation_price: 92673.26  # estimate from the crypto position sizer or okx-mcp get_positions
+  stop: 80000                  # optional: the stop actually in place, if it differs from the plan
+risk_plan:
+  max_leverage: 10
+```
+
+What the review adds:
+
+- **Regime.** `RISK_ON` and `NEUTRAL` are allowed. `RISK_OFF` misses the regime gate
+  for a long (critical) but not for a short: the zone describes a defensive market, it
+  does not forbid a short. With no direction it is `unclear` (warning).
+  `restrictive` and `cash_priority` remain instructions not to add risk and bind both
+  directions.
+- **Order flow.** okx-mcp's flow is crypto regime, then the drawdown circuit breaker,
+  then the pre-trade gate, and an order only on `GO`. An order placed on `NO_GO` (or
+  with no actionable order) is critical, on `REVIEW_REQUIRED` a warning, and a position
+  opened during `COOLDOWN` or `HALTED` is critical. The next-session rule then asks for a
+  `GO` before the next order.
+- **Leverage.** Leverage above `risk_plan.max_leverage` is critical. A liquidation price
+  at or before the stop (at or above it for a long, at or below it for a short) is
+  critical: the stop could not limit the loss. Either one tags `overleverage` and adds a
+  rule to size the next two trades from the stop with the crypto position sizer
+  (`skills/position-sizer/scripts/crypto_position_sizer.py`).
+- **Journal language.** "aped in", "pumping", "rekt", "50x", "max leverage" and
+  "all-in" are read as possible FOMO, revenge or overleverage evidence.
+- **Validation.** A direction other than LONG/SHORT, an unknown gate or breaker value, a
+  leverage below 1 or a negative liquidation price is rejected (exit code 2), not read
+  as missing.
+
+Where the facts come from: `trader-memory-core` (entry, stop, exit, direction), the
+pre-trade gate and circuit-breaker JSON reports (their `overall_decision` and
+`recommendation`), and okx-mcp's `get_positions` (leverage, liquidation price). On a
+24/7 market, "next session" in the operating rules means the next UTC day.
+
+The coach reads only the record it is given: it has no network access and cannot place,
+change or cancel an order.
 
 ## Output
 

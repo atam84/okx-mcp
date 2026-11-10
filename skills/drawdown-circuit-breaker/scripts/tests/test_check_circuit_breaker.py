@@ -20,6 +20,16 @@ from check_circuit_breaker import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _original_xnys_calendar(monkeypatch):
+    """These upstream tests pin the original US-equity calendar (America/New_York
+    days, XNYS sessions), which stays available as --calendar xnys. The crypto
+    default (24/7 UTC) is covered by test_crypto_calendar.py."""
+    import check_circuit_breaker
+
+    monkeypatch.setattr(check_circuit_breaker, "DEFAULT_CALENDAR", "xnys")
+
+
 def load_thesis_store_module():
     module_path = (
         Path(__file__).resolve().parents[3] / "trader-memory-core" / "scripts" / "thesis_store.py"
