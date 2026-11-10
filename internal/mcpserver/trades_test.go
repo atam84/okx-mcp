@@ -1,257 +1,177 @@
 package mcpserver
 
 import (
-	"context"
-	"encoding/json"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"ro-binance-mcp/internal/binance"
+	"okx-mcp/internal/okx"
 )
 
-// The base fake has no trades; tradeFake serves them and records queries.
-func (f *fakeExchange) SpotTrades(context.Context, binance.TradeQuery) ([]binance.SpotTrade, error) {
-	f.count("SpotTrades")
-	return nil, nil
-}
-
-func (f *fakeExchange) FuturesTrades(context.Context, binance.TradeQuery) ([]binance.FuturesTrade, error) {
-	f.count("FuturesTrades")
-	return nil, nil
-}
-
-type tradeFake struct {
-	*fakeExchange
-	qmu     sync.Mutex
-	queries []binance.TradeQuery
-	spot    func(binance.TradeQuery) []binance.SpotTrade
-	futures func(binance.TradeQuery) []binance.FuturesTrade
-}
-
-func (f *tradeFake) record(q binance.TradeQuery) {
-	f.qmu.Lock()
-	defer f.qmu.Unlock()
-	f.queries = append(f.queries, q)
-}
-
-func (f *tradeFake) SpotTrades(_ context.Context, q binance.TradeQuery) ([]binance.SpotTrade, error) {
-	f.record(q)
-	if f.spot == nil {
-		return nil, nil
-	}
-	return f.spot(q), nil
-}
-
-func (f *tradeFake) FuturesTrades(_ context.Context, q binance.TradeQuery) ([]binance.FuturesTrade, error) {
-	f.record(q)
-	if f.futures == nil {
-		return nil, nil
-	}
-	return f.futures(q), nil
-}
-
-var tradeNow = time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
-
-func ms(t time.Time) binance.Text { return binance.Text(strconv.FormatInt(t.UnixMilli(), 10)) }
-
-func sampleSpotTrades(binance.TradeQuery) []binance.SpotTrade {
-	return []binance.SpotTrade{
-		{Symbol: "BTCUSDT", ID: "1", OrderID: "11", Price: "90000", Qty: "0.1", QuoteQty: "9000", Commission: "0.0001",
-			CommissionAsset: "BTC", Time: ms(tradeNow.Add(-3 * time.Hour)), IsBuyer: "true", IsMaker: "true"},
-		{Symbol: "BTCUSDT", ID: "2", OrderID: "12", Price: "100000", Qty: "0.3", QuoteQty: "30000", Commission: "0.0003",
-			CommissionAsset: "BTC", Time: ms(tradeNow.Add(-2 * time.Hour)), IsBuyer: "true", IsMaker: "false"},
-		{Symbol: "BTCUSDT", ID: "3", OrderID: "13", Price: "110000", Qty: "0.2", QuoteQty: "22000", Commission: "22",
-			CommissionAsset: "USDT", Time: ms(tradeNow.Add(-1 * time.Hour)), IsBuyer: "false", IsMaker: "false"},
+func spotFills(okx.FillQuery) []okx.Fill {
+	return []okx.Fill{
+		{InstType: okx.InstSpot, InstID: "BTC-USDT", TradeID: "1", OrdID: "11", BillID: "101", Side: "buy", FillPx: "90000", FillSz: "0.1",
+			Fee: "-0.0001", FeeCcy: "BTC", ExecType: "M", Ts: ms(testNow.Add(-3 * time.Hour))},
+		{InstType: okx.InstSpot, InstID: "BTC-USDT", TradeID: "2", OrdID: "12", BillID: "102", Side: "buy", FillPx: "100000", FillSz: "0.3",
+			Fee: "-0.0003", FeeCcy: "BTC", ExecType: "T", Ts: ms(testNow.Add(-2 * time.Hour))},
+		{InstType: okx.InstSpot, InstID: "BTC-USDT", TradeID: "3", OrdID: "13", BillID: "103", Side: "sell", FillPx: "110000", FillSz: "0.2",
+			Fee: "-22", FeeCcy: "USDT", ExecType: "T", Ts: ms(testNow.Add(-1 * time.Hour))},
 	}
 }
 
 func TestTradeHistoryRecentSpotTrades(t *testing.T) {
-	ex := &tradeFake{fakeExchange: newFake(), spot: sampleSpotTrades}
-	cs := connect(t, ex, Options{Now: func() time.Time { return tradeNow }})
-	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"symbol": " btcusdt "})
+	ex := newFake()
+	ex.fills = spotFills
+	cs := connect(t, ex, Options{})
+	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"instrument": " btc-usdt "})
 	if errText != "" {
 		t.Fatal(errText)
 	}
-	if len(ex.queries) != 1 || ex.queries[0] != (binance.TradeQuery{Symbol: "BTCUSDT", Limit: defaultTradeLimit}) {
-		t.Fatalf("queries %+v", ex.queries)
+	if len(ex.fillQueries) != 1 || ex.fillQueries[0] != (okx.FillQuery{InstType: okx.InstSpot, InstID: "BTC-USDT"}) {
+		t.Fatalf("queries %+v", ex.fillQueries)
 	}
-	if h.Market != "spot" || h.BaseAsset != "BTC" || h.QuoteAsset != "USDT" || h.Period != "most recent trades" || h.Incomplete {
-		t.Fatalf("header %+v", h)
+	if h.Market != "spot" || h.Period != "most recent trades" || h.TradesFound != 3 || h.Incomplete || len(h.Notes) != 0 {
+		t.Fatalf("history %+v", h)
 	}
-	if h.TradesFound != 3 || h.TradesListed != 3 || h.Trades[0].TradeID != "3" || h.Trades[2].TradeID != "1" {
-		t.Fatalf("trades not listed newest first: %+v", h.Trades)
+	newest := h.Trades[0]
+	if newest.TradeID != "3" || newest.Side != "sell" || newest.QuoteQuantity != "22000" || newest.Fee != "22" || newest.Maker {
+		t.Fatalf("newest trade %+v", newest)
 	}
-	if h.Trades[0].Side != "SELL" || h.Trades[1].Side != "BUY" || !h.Trades[2].Maker {
-		t.Fatalf("side/maker wrong: %+v", h.Trades)
+	if !h.Trades[2].Maker {
+		t.Fatal("maker flag lost")
 	}
-	s := h.Summary
-	if s.Buys != 2 || s.Sells != 1 || s.BoughtQuantity != "0.4" || s.SpentQuote != "39000" || s.ReceivedQuote != "22000" {
-		t.Fatalf("summary totals %+v", s)
+	sum := h.Summaries[0]
+	// Bought 0.4 BTC for 39000 USDT, sold 0.2 for 22000.
+	if sum.Instrument != "BTC-USDT" || sum.BaseAsset != "BTC" || sum.QuoteAsset != "USDT" || sum.Buys != 2 || sum.Sells != 1 ||
+		sum.BoughtQuantity != "0.4" || sum.SpentQuote != "39000" || *sum.AvgBuyPrice != "97500" || *sum.AvgSellPrice != "110000" ||
+		sum.FirstTradeAt != h.Trades[2].Time || sum.LastTradeAt != newest.Time {
+		t.Fatalf("summary %+v", sum)
 	}
-	if *s.AvgBuyPrice != "97500" || *s.AvgSellPrice != "110000" {
-		t.Fatalf("average prices %s / %s", *s.AvgBuyPrice, *s.AvgSellPrice)
-	}
-	if len(s.Fees) != 2 || s.Fees[0] != (AssetAmount{"BTC", "0.0004"}) || s.Fees[1] != (AssetAmount{"USDT", "22"}) {
-		t.Fatalf("fees %+v", s.Fees)
-	}
-	if s.RealizedPnL != nil || s.LastTradeAt != h.Trades[0].Time || s.FirstTradeAt != h.Trades[2].Time {
-		t.Fatalf("summary %+v", s)
+	if len(sum.Fees) != 2 || sum.Fees[0] != (AssetAmount{"BTC", "0.0004"}) || sum.Fees[1] != (AssetAmount{"USDT", "22"}) {
+		t.Fatalf("fees %+v", sum.Fees)
 	}
 }
 
-func TestTradeHistorySpotPeriodIsSplitIntoDays(t *testing.T) {
-	busyDay := time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)
-	ex := &tradeFake{fakeExchange: newFake(), spot: func(q binance.TradeQuery) []binance.SpotTrade {
-		if !q.Start.Equal(busyDay) {
-			return nil
+func TestTradeHistorySwapUsesContractValue(t *testing.T) {
+	ex := newFake()
+	ex.fills = func(okx.FillQuery) []okx.Fill {
+		return []okx.Fill{
+			{InstType: okx.InstSwap, InstID: "BTC-USDT-SWAP", TradeID: "2", OrdID: "22", BillID: "202", Side: "sell", PosSide: "net",
+				FillPx: "102000", FillSz: "3", FillPnl: "60", Fee: "-1.53", FeeCcy: "USDT", Ts: ms(testNow.Add(-time.Hour))},
+			{InstType: okx.InstSwap, InstID: "BTC-USDT-SWAP", TradeID: "1", OrdID: "21", BillID: "201", Side: "buy", PosSide: "net",
+				FillPx: "100000", FillSz: "3", Fee: "0.3", FeeCcy: "USDT", Ts: ms(testNow.Add(-2 * time.Hour))},
 		}
-		trades := make([]binance.SpotTrade, binanceTradePage)
-		for i := range trades {
-			trades[i] = binance.SpotTrade{ID: binance.Text(strconv.Itoa(i)), Price: "1", Qty: "1", QuoteQty: "1",
-				Commission: "0", CommissionAsset: "BNB", Time: ms(busyDay.Add(time.Duration(i) * time.Second)), IsBuyer: "true"}
-		}
-		return trades
-	}}
-	cs := connect(t, ex, Options{Now: func() time.Time { return tradeNow }})
-	h, errText := call[TradeHistory](t, cs, "get_trade_history",
-		map[string]any{"symbol": "BTCUSDT", "start_date": "2026-10-01", "end_date": "2026-10-03", "limit": 5})
+	}
+	cs := connect(t, ex, Options{})
+	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"instrument": "BTC-USDT-SWAP"})
 	if errText != "" {
 		t.Fatal(errText)
 	}
-	start, end := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 3, 23, 59, 59, 999e6, time.UTC)
-	if len(ex.queries) != 3 || !ex.queries[0].End.Equal(end) || !ex.queries[2].Start.Equal(start) {
-		t.Fatalf("expected 3 daily windows from %s to %s, got %+v", start, end, ex.queries)
+	if h.Market != "swap" || ex.fillQueries[0].InstType != okx.InstSwap {
+		t.Fatalf("market %s, queries %+v", h.Market, ex.fillQueries)
 	}
-	for i, q := range ex.queries {
-		if q.End.Sub(q.Start) >= spotTradeWindow || q.Limit != binanceTradePage {
-			t.Errorf("window %d too long or wrong page size: %+v", i, q)
-		}
-		if i > 0 && !ex.queries[i-1].Start.Equal(q.End.Add(time.Millisecond)) {
-			t.Errorf("windows %d and %d overlap or leave a gap", i-1, i)
-		}
+	// 3 contracts of 0.01 BTC.
+	sell := h.Trades[0]
+	if sell.Contracts != "3" || sell.Quantity != "0.03" || sell.QuoteQuantity != "3060" || sell.RealizedPnL != "60" || sell.Fee != "1.53" {
+		t.Fatalf("sell %+v", sell)
 	}
-	if !h.Incomplete || h.TradesFound != binanceTradePage || h.TradesListed != 5 || h.Summary.Trades != binanceTradePage {
-		t.Fatalf("incomplete/limit handling: incomplete=%v found=%d listed=%d", h.Incomplete, h.TradesFound, h.TradesListed)
+	// A maker rebate is a negative fee.
+	if h.Trades[1].Fee != "-0.3" {
+		t.Fatalf("rebate %+v", h.Trades[1])
+	}
+	sum := h.Summaries[0]
+	if sum.BaseAsset != "BTC" || sum.QuoteAsset != "USDT" || sum.Fees[0].Amount != "1.23" || len(sum.RealizedPnL) != 1 ||
+		sum.RealizedPnL[0] != (AssetAmount{"USDT", "60"}) {
+		t.Fatalf("summary %+v", sum)
 	}
 }
 
-func TestTradeHistoryFutures(t *testing.T) {
-	openedAt := tradeNow.Add(-48 * time.Hour)
-	ex := &tradeFake{fakeExchange: newFake(), futures: func(q binance.TradeQuery) []binance.FuturesTrade {
-		if !q.Start.IsZero() && (openedAt.Before(q.Start) || openedAt.After(q.End)) {
-			return nil
-		}
-		return []binance.FuturesTrade{
-			{Symbol: "ETHUSDT", ID: "7", Side: "SELL", PositionSide: "BOTH", Price: "2500", Qty: "1", QuoteQty: "2500",
-				RealizedPnl: "0", MarginAsset: "USDT", Commission: "0.5", CommissionAsset: "USDT", Time: ms(openedAt)},
-			{Symbol: "ETHUSDT", ID: "8", Side: "BUY", PositionSide: "BOTH", Price: "2375", Qty: "1", QuoteQty: "2375",
-				RealizedPnl: "125", MarginAsset: "USDT", Commission: "0.4", CommissionAsset: "USDT", Time: ms(openedAt.Add(time.Hour)), Maker: "true"},
-		}
-	}}
-	cs := connect(t, ex, Options{Now: func() time.Time { return tradeNow }})
+func pageOfFills(n, firstBill int, at time.Time) []okx.Fill {
+	out := make([]okx.Fill, n)
+	for i := range out {
+		bill := firstBill - i
+		out[i] = okx.Fill{InstType: okx.InstSpot, InstID: "ETH-BTC", TradeID: strconv.Itoa(bill), OrdID: "1", BillID: strconv.Itoa(bill),
+			Side: "buy", FillPx: "0.05", FillSz: "1", Ts: ms(at.Add(-time.Duration(i) * time.Minute))}
+	}
+	return out
+}
 
-	// No period: Binance's own default of 7 days applies.
-	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"symbol": "ETHUSDT", "market": "futures"})
+func TestTradeHistoryPeriodIsPaged(t *testing.T) {
+	ex := newFake()
+	ex.fills = func(q okx.FillQuery) []okx.Fill {
+		if q.After == "" {
+			return pageOfFills(okx.PageSize, 1000, testNow.Add(-time.Hour))
+		}
+		return pageOfFills(30, 900, testNow.Add(-5*time.Hour))
+	}
+	cs := connect(t, ex, Options{})
+	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"market": "spot",
+		"start_date": "2026-10-01", "end_date": "2026-10-31", "limit": 5})
 	if errText != "" {
 		t.Fatal(errText)
 	}
-	if h.Period != "last 7 days (Binance's default)" || len(ex.queries) != 1 || !ex.queries[0].Start.IsZero() {
-		t.Fatalf("default period %q, queries %+v", h.Period, ex.queries)
+	want := okx.FillQuery{InstType: okx.InstSpot, Begin: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), End: testNow}
+	if len(ex.fillQueries) != 2 || ex.fillQueries[0] != want || ex.fillQueries[1].After != "901" {
+		t.Fatalf("queries %+v", ex.fillQueries)
 	}
-	if s := h.Summary; len(s.RealizedPnL) != 1 || s.RealizedPnL[0] != (AssetAmount{"USDT", "125"}) || s.Fees[0] != (AssetAmount{"USDT", "0.9"}) {
-		t.Fatalf("futures summary %+v", s)
+	if h.TradesFound != 130 || h.TradesListed != 5 || h.Incomplete || h.Summaries[0].Trades != 130 ||
+		h.Period != "2026-10-01T00:00:00Z to 2026-10-31T12:00:00Z" {
+		t.Fatalf("history %+v", h)
 	}
-	if h.Trades[0].RealizedPnL != "125" || h.Trades[0].PositionSide != "BOTH" || h.BaseAsset != "" {
-		t.Fatalf("futures trade view %+v", h.Trades[0])
-	}
+}
 
-	// A period older than Binance keeps is clamped to 3 months, in 7-day windows.
-	ex.queries = nil
-	h, errText = call[TradeHistory](t, cs, "get_trade_history", map[string]any{"symbol": "ETHUSDT", "market": "futures", "start_date": "2026-01-01"})
+func TestTradeHistoryStopsAtTheReadLimit(t *testing.T) {
+	ex := newFake()
+	ex.fills = func(okx.FillQuery) []okx.Fill { return pageOfFills(okx.PageSize, 1000, testNow.Add(-time.Hour)) }
+	cs := connect(t, ex, Options{})
+	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"instrument": "ETH-BTC", "start_date": "2026-10-01"})
 	if errText != "" {
 		t.Fatal(errText)
 	}
-	retained := tradeNow.AddDate(0, -3, 0)
-	last := ex.queries[len(ex.queries)-1]
-	if !ex.queries[0].End.Equal(tradeNow) || !last.Start.Equal(retained) || len(h.Notes) != 1 || !strings.Contains(h.Notes[0], "3 months") {
-		t.Fatalf("retention clamp: first %+v last %+v notes %v", ex.queries[0], last, h.Notes)
-	}
-	for _, q := range ex.queries {
-		if q.End.Sub(q.Start) >= futuresTradeWindow {
-			t.Errorf("futures window too long: %+v", q)
-		}
-	}
-	if h.TradesFound != 2 {
-		t.Fatalf("trades found once per window: %d", h.TradesFound)
+	if !h.Incomplete || len(ex.fillQueries) != maxFillPages {
+		t.Fatalf("incomplete=%v after %d requests", h.Incomplete, len(ex.fillQueries))
 	}
 
-	if _, errText := call[TradeHistory](t, cs, "get_trade_history",
-		map[string]any{"symbol": "ETHUSDT", "market": "futures", "start_date": "2026-01-01", "end_date": "2026-02-01"}); !strings.Contains(errText, "3 months") {
-		t.Fatalf("period older than retention: %q", errText)
+	// Without a period, one page of the listing size is enough.
+	ex.fillQueries = nil
+	recent, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"instrument": "ETH-BTC"})
+	if errText != "" || len(ex.fillQueries) != 1 || recent.Incomplete || !strings.Contains(strings.Join(recent.Notes, " "), "older trades exist") {
+		t.Fatalf("recent %+v queries %d %s", recent, len(ex.fillQueries), errText)
+	}
+}
+
+func TestTradeHistoryKeepsToThreeMonths(t *testing.T) {
+	ex := newFake()
+	cs := connect(t, ex, Options{})
+	h, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"start_date": "2026-01-01"})
+	if errText != "" {
+		t.Fatal(errText)
+	}
+	if !ex.fillQueries[0].Begin.Equal(testNow.AddDate(0, -3, 0)) || !strings.Contains(strings.Join(h.Notes, " "), "3 months") {
+		t.Fatalf("start not moved to the retention limit: %+v %v", ex.fillQueries, h.Notes)
+	}
+	if _, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"start_date": "2026-01-01", "end_date": "2026-02-01"}); !strings.Contains(errText, "3 months") {
+		t.Fatalf("a period older than OKX keeps: %q", errText)
 	}
 }
 
 func TestTradeHistoryRejectsBadInput(t *testing.T) {
-	ex := &tradeFake{fakeExchange: newFake(), spot: sampleSpotTrades}
-	cs := connect(t, ex, Options{Now: func() time.Time { return tradeNow }})
+	ex := newFake()
+	cs := connect(t, ex, Options{})
 	for _, args := range []map[string]any{
-		{"symbol": ""},
-		{"symbol": "BTC/USDT"},
-		{"symbol": "BTCUSDT", "market": "margin"},
-		{"symbol": "BTCUSDT", "limit": 501},
-		{"symbol": "BTCUSDT", "limit": -1},
-		{"symbol": "BTCUSDT", "end_date": "2026-10-01"},
-		{"symbol": "BTCUSDT", "start_date": "yesterday"},
-		{"symbol": "BTCUSDT", "start_date": "2026-10-10", "end_date": "2026-10-01"},
-		{"symbol": "BTCUSDT", "start_date": "2026-11-05"},
-		{"symbol": "BTCUSDT", "start_date": "2026-09-01", "end_date": "2026-10-31"},
+		{"instrument": "BTC/USDT"},
+		{"market": "perp"},
+		{"limit": 501},
+		{"end_date": "2026-10-01"},
+		{"start_date": "yesterday"},
+		{"start_date": "2026-10-31T13:00:00Z", "end_date": "2026-10-30"},
 	} {
 		if _, errText := call[TradeHistory](t, cs, "get_trade_history", args); errText == "" {
 			t.Errorf("accepted %v", args)
 		}
 	}
-	if ex.callCount("APIRestrictions") != 0 || len(ex.queries) != 0 {
-		t.Fatalf("invalid input reached Binance: %v %v", ex.calls, ex.queries)
-	}
-}
-
-func TestTradeHistoryRefusesWriteEnabledKey(t *testing.T) {
-	ex := &tradeFake{fakeExchange: newFake(), spot: sampleSpotTrades}
-	ex.perms = binance.KeyPermissions{ReadingEnabled: true, BlockingPermissions: []string{"enableFutures"}, Summary: "write permissions enabled (enableFutures)"}
-	cs := connect(t, ex, Options{})
-	if _, errText := call[TradeHistory](t, cs, "get_trade_history", map[string]any{"symbol": "BTCUSDT"}); !strings.Contains(errText, "refusing") {
-		t.Fatalf("expected refusal, got %q", errText)
-	}
-	if len(ex.queries) != 0 {
-		t.Fatal("trades read with a write-enabled key")
-	}
-}
-
-func TestTradeHistoryHideAmounts(t *testing.T) {
-	ex := &tradeFake{fakeExchange: newFake(), spot: sampleSpotTrades}
-	cs := connect(t, ex, Options{HideAmounts: true, Now: func() time.Time { return tradeNow }})
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_trade_history", Arguments: map[string]any{"symbol": "BTCUSDT"}})
-	if err != nil || res.IsError {
-		t.Fatalf("call failed: %v %+v", err, res)
-	}
-	raw, _ := json.Marshal(res)
-	structured, _ := json.Marshal(res.StructuredContent)
-	for _, leak := range []string{`"quantity"`, `"quote_quantity"`, `"fee":`, `"spent_quote"`, `"bought_quantity"`} {
-		if strings.Contains(string(structured), leak) || strings.Contains(string(raw), strings.ReplaceAll(leak, `"`, `\"`)) {
-			t.Fatalf("%s visible with HideAmounts: %s", leak, raw)
-		}
-	}
-	for _, amount := range []string{"39000", "0.0004"} {
-		if strings.Contains(string(raw), amount) {
-			t.Fatalf("amount %s visible with HideAmounts: %s", amount, raw)
-		}
-	}
-	if !strings.Contains(string(raw), "avg_buy_price") || !strings.Contains(string(raw), "97500") {
-		t.Fatalf("average prices missing: %s", raw)
+	if ex.callCount("AccountConfig") != 0 || ex.callCount("Fills") != 0 {
+		t.Fatalf("invalid input reached OKX: %v", ex.calls)
 	}
 }

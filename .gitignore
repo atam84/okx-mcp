@@ -2,7 +2,7 @@
 /.claude/worktrees/
 /dist/
 /build/
-/ro-binance-mcp
+/okx-mcp
 *.exe
 *.mcpb
 

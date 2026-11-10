@@ -1,7 +1,7 @@
 {
-  "name": "ro-binance",
-  "version": "0.1.0",
-  "description": "Read-only Binance tools (balances valued in USDT, open orders, USDⓈ-M Futures positions and trade history) through the local ro-binance-mcp server. Requires ro-binance-mcp on PATH and a key stored with `ro-binance-mcp setup`.",
+  "name": "okx",
+  "version": "0.4.0",
+  "description": "OKX tools (balances valued in USDT, open orders, positions, trade history, core/trading buckets) through the local okx-mcp server, read-only. Requires okx-mcp on PATH and a key stored with `okx-mcp setup`. To trade, add the server yourself with -enable-trading (see the README).",
   "author": {
     "name": "amine tamdy"
   }

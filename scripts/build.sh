@@ -10,12 +10,12 @@ targets=(linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin
 rm -rf dist
 for target in "${targets[@]}"; do
   os="${target%/*}" arch="${target#*/}"
-  out="dist/${os}-${arch}/ro-binance-mcp"
+  out="dist/${os}-${arch}/okx-mcp"
   [[ "$os" == windows ]] && out+=".exe"
   echo "building $out"
   CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
-    go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "$out" ./cmd/ro-binance-mcp
+    go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "$out" ./cmd/okx-mcp
 done
 
-(cd dist && find . -type f -name 'ro-binance-mcp*' | sort | xargs sha256sum > SHA256SUMS)
+(cd dist && find . -type f -name 'okx-mcp*' | sort | xargs sha256sum > SHA256SUMS)
 echo "version ${version}; checksums in dist/SHA256SUMS"

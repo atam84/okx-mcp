@@ -13,7 +13,7 @@ declare -A platforms=([windows-amd64]=win32 [windows-arm64]=win32 [darwin-arm64]
 
 rm -rf build/mcpb
 for target in "${!platforms[@]}"; do
-  binary=ro-binance-mcp
+  binary=okx-mcp
   [[ "$target" == windows-* ]] && binary+=".exe"
   [[ -f "dist/$target/$binary" ]] || { echo "missing dist/$target/$binary; run scripts/build.sh first" >&2; exit 1; }
 
@@ -23,6 +23,6 @@ for target in "${!platforms[@]}"; do
   sed -e "s/__VERSION__/${version}/g" -e "s/__BINARY__/${binary}/g" -e "s/__PLATFORM__/${platforms[$target]}/g" \
     packaging/mcpb/manifest.template.json > "$dir/manifest.json"
   "${mcpb[@]}" validate "$dir/manifest.json"
-  "${mcpb[@]}" pack "$dir" "dist/ro-binance-mcp-${version}-${target}.mcpb"
+  "${mcpb[@]}" pack "$dir" "dist/okx-mcp-${version}-${target}.mcpb"
 done
 ls -l dist/*.mcpb

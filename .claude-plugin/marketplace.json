@@ -1,14 +1,14 @@
 {
-  "name": "ro-binance-marketplace",
-  "description": "Read-only Binance portfolio access for Claude Code through a local MCP server",
+  "name": "okx-mcp-marketplace",
+  "description": "OKX account access for Claude Code through a local MCP server: read-only by default, with opt-in trading",
   "owner": {
     "name": "amine tamdy"
   },
   "plugins": [
     {
-      "name": "ro-binance",
+      "name": "okx",
       "source": "./packaging/claude-code-plugin",
-      "description": "Read-only Binance portfolio tools for Claude Code"
+      "description": "OKX portfolio, orders, positions and trade history for Claude Code (read-only plugin; enable trading in your own MCP config)"
     }
   ]
 }

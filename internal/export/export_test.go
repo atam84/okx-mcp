@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"ro-binance-mcp/internal/portfolio"
+	"okx-mcp/internal/portfolio"
 )
 
 func TestSaveProtectedAndRejectOverwrite(t *testing.T) {

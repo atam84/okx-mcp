@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"ro-binance-mcp/internal/buckets"
-	"ro-binance-mcp/internal/portfolio"
+	"okx-mcp/internal/buckets"
+	"okx-mcp/internal/portfolio"
 )
 
 const bucketsUsage = `Usage:
-  ro-binance-mcp buckets show
-  ro-binance-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart] [-file PATH]
+  okx-mcp buckets show
+  okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart] [-file PATH]
 
--core and -trading take comma-separated assets, such as BTC,ETH,BNB. A list you
+-core and -trading take comma-separated assets, such as BTC,ETH,SOL. A list you
 pass replaces that bucket; an asset you put in one bucket leaves the other.
 Put stablecoins such as USDT in -trading to count them as the trading cash.
 
@@ -64,7 +64,7 @@ func runBucketsShow(args []string) error {
 	}
 	cfg, err := buckets.Load(path)
 	if errors.Is(err, buckets.ErrNotConfigured) {
-		return fmt.Errorf("%w (%s); create it with `ro-binance-mcp buckets set -core ... -trading ...`", err, path)
+		return fmt.Errorf("%w (%s); create it with `okx-mcp buckets set -core ... -trading ...`", err, path)
 	}
 	if err != nil {
 		return err
@@ -185,52 +185,31 @@ func without(list, remove []string, from string) []string {
 }
 
 // recordOpenings reads the account once and records each asset's quantity,
-// across Spot, Funding and Simple Earn Flexible, at its current USDT price.
+// across the Trading, Funding and Simple Earn Flexible accounts, at its
+// current USDT price.
 func recordOpenings(cfg *buckets.Config, assets []string) error {
-	client, _, err := accountClient()
+	client, _, err := accountClient(envBool(envDemo))
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
 	defer cancel()
-	perms, err := client.APIRestrictions(ctx)
-	if err != nil {
-		return fmt.Errorf("permission check: %w", err)
-	}
-	if !perms.ReadOnly {
-		return fmt.Errorf("refusing to read account data: %s", perms.Summary)
-	}
-	account, err := client.SpotAccount(ctx)
-	if err != nil {
-		return fmt.Errorf("Spot balances: %w", err)
-	}
-	funding, err := client.FundingAssets(ctx)
-	if err != nil {
-		return fmt.Errorf("Funding balances: %w", err)
-	}
-	symbols, err := client.Symbols(ctx)
-	if err != nil {
-		return fmt.Errorf("trading pairs: %w", err)
-	}
-	tickers, err := client.Prices(ctx)
-	if err != nil {
-		return fmt.Errorf("prices: %w", err)
-	}
-	graph := portfolio.MakeGraph(symbols.Symbols, tickers)
-	now := time.Now().UTC()
-	p, err := portfolio.BuildPortfolio([]portfolio.Wallet{{Name: "spot", Balances: account.Balances}, {Name: "funding", Balances: funding}}, graph, now)
+	p, graph, err := readPortfolio(ctx, client)
 	if err != nil {
 		return err
+	}
+	for _, w := range p.Warnings {
+		fmt.Printf("Warning: %s\n", w)
 	}
 	quantities := map[string]string{}
 	for _, h := range p.Holdings {
 		quantities[h.Asset] = h.Quantity
 	}
-	since := now.Truncate(time.Second)
+	since := time.Now().UTC().Truncate(time.Second)
 	for _, a := range assets {
 		price, _, ok := graph.QuoteRate(a)
 		if !ok {
-			return fmt.Errorf("%s has no USDT price on Binance, so its opening cannot be recorded", a)
+			return fmt.Errorf("%s has no USDT price on OKX, so its opening cannot be recorded", a)
 		}
 		qty := quantities[a]
 		if qty == "" {

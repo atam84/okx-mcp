@@ -1,7 +1,7 @@
 // Package buckets splits the portfolio into a long-term core and a trading
 // part, and measures the trading part's realized P&L week by week.
 //
-// The split is a local file the user writes with `ro-binance-mcp buckets set`;
+// The split is a local file the user writes with `okx-mcp buckets set`;
 // the MCP server only reads it. Each trading asset's P&L is measured from an
 // opening position recorded when it joined the trading part, priced at that
 // moment, so an old cost basis does not count against new trading.
@@ -23,11 +23,11 @@ import (
 )
 
 // EnvFile overrides where the bucket file is kept.
-const EnvFile = "RO_BINANCE_BUCKETS_FILE"
+const EnvFile = "OKX_BUCKETS_FILE"
 
 // Stablecoins are the cash of the trading part, and the quote assets whose
 // pairs are read for trading P&L.
-var Stablecoins = []string{"USDT", "USDC", "FDUSD"}
+var Stablecoins = []string{"USDT", "USDC"}
 
 // IsCash reports whether asset is one of the Stablecoins.
 func IsCash(asset string) bool { return slices.Contains(Stablecoins, asset) }
@@ -54,8 +54,8 @@ type Config struct {
 	Openings map[string]Opening `json:"trading_openings"`
 }
 
-// DefaultPath is $RO_BINANCE_BUCKETS_FILE, or buckets.json in the user config
-// directory next to the key files that `keygen` writes.
+// DefaultPath is $OKX_BUCKETS_FILE, or buckets.json in the user config
+// directory (okx-mcp/buckets.json).
 func DefaultPath() (string, error) {
 	if p := strings.TrimSpace(os.Getenv(EnvFile)); p != "" {
 		return p, nil
@@ -64,7 +64,7 @@ func DefaultPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "ro-binance-mcp", "buckets.json"), nil
+	return filepath.Join(base, "okx-mcp", "buckets.json"), nil
 }
 
 var assetPattern = regexp.MustCompile(`^[\p{Lu}\p{N}]{1,20}$`)

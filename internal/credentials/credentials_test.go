@@ -1,53 +1,45 @@
 package credentials
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/zalando/go-keyring"
-
-	"ro-binance-mcp/internal/binance"
 )
 
-const testKey = "vmPUZE6mv9SD5VNHk4HlWFsOr6aKE2zvsw0MuIgwCIPy6utIco14y7Ju91duEh8A"
+const testKey = "37c541a1-0000-4c2b-8f8a-10fe7a038418"
 
 func env(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
 
-func writeKey(t *testing.T, mode os.FileMode) string {
-	t.Helper()
-	pem, err := binance.GenerateEd25519Key()
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "key.pem")
-	if err := os.WriteFile(path, pem, mode); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
 func TestFromEnv(t *testing.T) {
-	keyFile := writeKey(t, 0600)
+	full := map[string]string{EnvAPIKey: testKey, EnvAPISecret: "22582BD0CFF14C41EDBF1AB98506286D", EnvPassphrase: "Pass-phrase1"}
+	with := func(changes map[string]string) map[string]string {
+		out := map[string]string{}
+		for k, v := range full {
+			out[k] = v
+		}
+		for k, v := range changes {
+			out[k] = v
+		}
+		return out
+	}
 	cases := []struct {
-		name     string
-		env      map[string]string
-		found    bool
-		wantType string
-		wantErr  string
+		name    string
+		env     map[string]string
+		found   bool
+		wantErr string
 	}{
 		{name: "nothing set", env: map[string]string{}, found: false},
-		{name: "unexpanded placeholders are unset", env: map[string]string{EnvAPIKey: "${user_config.api_key}", EnvAPISecret: "${user_config.api_secret}"}, found: false},
-		{name: "hmac", env: map[string]string{EnvAPIKey: testKey, EnvAPISecret: "s3cret"}, found: true, wantType: binance.KeyTypeHMAC},
-		{name: "ed25519", env: map[string]string{EnvAPIKey: testKey, EnvPrivateKeyFile: keyFile}, found: true, wantType: binance.KeyTypeEd25519},
-		{name: "both kinds", env: map[string]string{EnvAPIKey: testKey, EnvAPISecret: "s", EnvPrivateKeyFile: keyFile}, found: true, wantErr: "only one"},
-		{name: "key only", env: map[string]string{EnvAPIKey: testKey}, found: true, wantErr: "also set"},
-		{name: "secret only", env: map[string]string{EnvAPISecret: "s"}, found: true, wantErr: EnvAPIKey},
-		{name: "key with space", env: map[string]string{EnvAPIKey: "abc def", EnvAPISecret: "s"}, found: true, wantErr: "spaces"},
+		{name: "unexpanded placeholders are unset", env: map[string]string{EnvAPIKey: "${user_config.api_key}",
+			EnvAPISecret: "${user_config.api_secret}", EnvPassphrase: "${user_config.passphrase}"}, found: false},
+		{name: "complete", env: full, found: true},
+		{name: "no passphrase", env: with(map[string]string{EnvPassphrase: ""}), found: true, wantErr: EnvPassphrase},
+		{name: "key only", env: map[string]string{EnvAPIKey: testKey}, found: true, wantErr: EnvAPISecret + " and " + EnvPassphrase},
+		{name: "key with space", env: with(map[string]string{EnvAPIKey: "abc def"}), found: true, wantErr: "spaces"},
+		{name: "control character in passphrase", env: with(map[string]string{EnvPassphrase: "a\x01b"}), found: true, wantErr: "non-printable"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -64,54 +56,48 @@ func TestFromEnv(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if c.Type != tc.wantType {
-				t.Fatalf("type %q", c.Type)
-			}
 			if found {
-				if _, err := c.Auth(); err != nil {
-					t.Fatal(err)
+				auth, err := c.Auth()
+				if err != nil || auth.Passphrase != "Pass-phrase1" || c.Source != "environment" {
+					t.Fatalf("auth %+v %v", auth, err)
 				}
 			}
 		})
 	}
 }
 
-func TestPrivateKeyFileMustBePrivate(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Unix permissions only")
-	}
-	if _, err := ReadPrivateKeyFile(writeKey(t, 0644)); err == nil || !strings.Contains(err.Error(), "chmod 600") {
-		t.Fatalf("world-readable key accepted: %v", err)
-	}
-}
-
-func TestKeychainRoundTrip(t *testing.T) {
+func TestKeychainKeepsLiveAndDemoApart(t *testing.T) {
 	keyring.MockInit()
-	if _, err := loadKeychain(); err != ErrNotConfigured {
+	if _, err := loadKeychain(false); !errors.Is(err, ErrNotConfigured) || !strings.Contains(err.Error(), "okx-mcp setup") {
 		t.Fatalf("expected ErrNotConfigured, got %v", err)
 	}
-	pem, _ := binance.GenerateEd25519Key()
-	want := Credentials{Type: binance.KeyTypeEd25519, APIKey: testKey, PrivateKeyPEM: string(pem)}
-	if err := Save(want); err != nil {
+	if _, err := loadKeychain(true); !errors.Is(err, ErrNotConfigured) || !strings.Contains(err.Error(), "setup -demo") {
+		t.Fatalf("expected the demo setup hint, got %v", err)
+	}
+	live := Credentials{APIKey: testKey, Secret: "live-secret", Passphrase: "live-pass"}
+	if err := Save(false, live); err != nil {
 		t.Fatal(err)
 	}
-	got, err := loadKeychain()
+	if _, err := loadKeychain(true); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("live key used for demo trading: %v", err)
+	}
+	got, err := loadKeychain(false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.APIKey != want.APIKey || got.PrivateKeyPEM != want.PrivateKeyPEM || got.Source != "keychain" {
+	if got.Secret != live.Secret || got.Passphrase != live.Passphrase || got.Source != "keychain" {
 		t.Fatalf("round trip mismatch: %+v", got)
 	}
-	if got.MaskedKey() != "vmPU…Eh8A" {
+	if got.MaskedKey() != "37c5…8418" {
 		t.Fatalf("mask %q", got.MaskedKey())
 	}
-	if deleted, err := Delete(); err != nil || !deleted {
+	if deleted, err := Delete(false); err != nil || !deleted {
 		t.Fatalf("delete: %v %v", deleted, err)
 	}
-	if deleted, err := Delete(); err != nil || deleted {
+	if deleted, err := Delete(false); err != nil || deleted {
 		t.Fatalf("second delete: %v %v", deleted, err)
 	}
-	if err := Save(Credentials{Type: binance.KeyTypeHMAC, APIKey: testKey}); err == nil {
-		t.Fatal("invalid credentials saved")
+	if err := Save(false, Credentials{APIKey: testKey, Secret: "s"}); err == nil {
+		t.Fatal("credentials without a passphrase saved")
 	}
 }

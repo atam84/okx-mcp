@@ -1,4 +1,4 @@
-module ro-binance-mcp
+module okx-mcp
 
 go 1.26.0
 

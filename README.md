@@ -1,49 +1,85 @@
-# ro-binance-mcp
+# okx-mcp
 
-A local [MCP](https://modelcontextprotocol.io) server that lets AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) **read** your Binance portfolio. It runs on your computer as a single binary for Linux, Windows or macOS, and talks only to `api.binance.com` and `fapi.binance.com`.
+A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, and talks only to `openapi.okx.com`.
 
-It can read the **Spot**, **Funding** and **Simple Earn Flexible** balances and value them in USDT, split them into a long-term **core** and a **trading** bucket with weekly trading P&L, list your **open Spot orders**, show your **USDⓈ-M Futures** account, positions and open orders (including stop-loss and take-profit orders), and read your **trade history** for one Spot or Futures pair at a time. It cannot trade, place or cancel orders, transfer, withdraw, or change anything on your account, and it refuses to read anything unless Binance confirms the API key itself is read-only.
+It reads your **Trading**, **Funding** and **Simple Earn Flexible** balances and values them in USDT. It also reads:
+
+- your **open orders**, including take-profit / stop-loss, trigger and trailing orders
+- your **derivatives positions**, with the account's margin ratio
+- your **trade history** for the last 3 months
+- a **core** (long-term) and **trading** bucket split, with weekly trading P&L
+
+**Trading is off by default.** In that mode the server has no order tools at all and refuses any API key that can trade. With `-enable-trading` it can:
+
+- place, amend and cancel **Spot** and **linear perpetual swap** orders, with optional attached take-profit / stop-loss
+- place and cancel take-profit / stop-loss orders on a position or holding
+- close positions
+
+Every order is limited to a maximum value you set. The server can never transfer or withdraw funds, change leverage or account settings, or touch sub-accounts.
 
 ## Security model
 
-- **Read-only, verified rather than assumed.** Before reading account data, the server calls `GET /sapi/v1/account/apiRestrictions` and refuses the key if *any* permission other than Reading is on: trading, transfers, withdrawals, margin, futures, options, and any permission flag Binance adds in future. A passing check is cached for 10 minutes; a failing one is re-checked on every call, so fixing the key on Binance takes effect without a restart.
-- **Fixed endpoint allowlist.** The client can send exactly thirteen (method, path) pairs, each pinned to one host. On `api.binance.com`: `time`, `exchangeInfo`, `ticker/price`, `account`, `openOrders`, `myTrades`, `apiRestrictions` and `get-funding-asset`. On `fapi.binance.com`: `v3/account`, `v3/positionRisk`, `v1/openOrders`, `v1/openAlgoOrders` and `v1/userTrades`. The order endpoints are pinned to `GET`, which only lists open orders (the same paths with `DELETE` would cancel them), and the trade endpoints only list trades that have already filled. There is no code path for placing, changing or cancelling orders, transfers or withdrawals, and a test fails if the list changes.
-- **Ed25519 keys preferred.** With an Ed25519 key, the private key is generated on your machine and Binance only ever sees the public key. Binance has deprecated HMAC keys; they still work here for existing setups.
-- **Secrets stay local.** Keys live in the OS keychain (Windows Credential Manager, macOS Keychain, Linux Secret Service), or in environment variables set by your MCP client's config. They are never written to config files, logs or tool output. Error messages keep only the HTTP status and Binance's numeric code.
-- **No proxies, no redirects, production hosts pinned.** `HTTPS_PROXY` is ignored, so credentials can't be routed through a proxy you didn't intend, and redirects are not followed.
-- **Rate limits respected.** After an HTTP 429 or 418, all requests pause until Binance's `Retry-After`. Market data is cached (trading pairs for 1 h, prices for 15 s), so a chatty model can't burn your request weight.
+- **Key permissions are verified, not assumed.** Before using the key, the server calls `GET /api/v5/account/config` and reads its permissions. Any permission it doesn't recognise also blocks the key.
+  - **Withdraw** is never accepted, in any mode.
+  - **Trade** is accepted only when the server runs with trading enabled. A read-only server holds a read-only key, so even a bug cannot trade.
+  - A passing check is cached for 10 minutes for reads. A failing check is repeated on every call, so a key fixed on OKX works without a restart.
+  - **Every order request re-checks the key** with OKX first, never relying on the cache.
+- **Fixed endpoint allowlist.** The client can send exactly nineteen (method, path) requests to one pinned host:
+  - **13 reads:** server time, instruments, all tickers and a single ticker, account config, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
+  - **6 order writes, all `POST /api/v5/trade/…`:** `order`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
+  - There is no transfer, withdrawal, leverage, account-setting, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
+- **Per-order value limit.** Every Spot order (buy or sell) and every swap order that can open or add to a position is valued in USDT before it is sent. The value is size × limit price, or the last price for market orders. Orders above `-max-order-usdt` (default 1000) are refused, and so are orders whose value can't be estimated.
+  - Orders that can only reduce a position are not limited, so a stop-out is never blocked: reduce-only orders in net mode, sell+long / buy+short in long/short mode, `place_tp_sl` on a position, and `close_position`.
+  - The model is told not to split an order to get around the limit.
+- **Orders are checked before they are sent.** The server checks the order against:
+  - the instrument's lot size, minimum size and tick size
+  - the account mode (Spot mode can't trade swaps) and position mode (long/short mode needs `position_side`)
+  - the direction of each take-profit and stop-loss against the entry, last or mark price
 
-**Privacy:** the AI client sends tool results to its model provider (Anthropic, OpenAI, …), so your holdings leave your machine once you ask about them. If you don't want amounts to leave, turn on **hide amounts**: the model then gets assets, prices and allocation percentages, but no quantities, values or totals.
+  Inverse (coin-margined) swaps, expiry futures, options and margin orders are refused for trading; closing an expiry futures position is allowed.
+- **No automatic retries of orders.** Each tool call sends at most one write request. Every order carries a `client_order_id` generated by the server, and place/amend requests carry an `expTime` 10 seconds out, so OKX drops a request that arrives late.
+
+  If OKX doesn't answer clearly (a network error or timeout), the tool says the outcome is unknown and tells the model to check with `get_order` before sending anything again. Rejections show OKX's error code and message, for example *Insufficient USDT balance*.
+- **Demo trading.** `-demo` sends every request to OKX demo trading (simulated funds) with the `x-simulated-trading: 1` header and a separate demo API key. Try trading there first.
+- **Secrets stay local.** The API key, secret key and passphrase live in the OS keychain (Windows Credential Manager, macOS Keychain, Linux Secret Service), or in environment variables set by your MCP client's config. Live and demo keys are stored separately.
+
+  Secrets are never written to config files, logs or tool output. For authentication and system errors (OKX codes 50xxx) only the code is kept, so nothing OKX echoes back, such as your IP address, reaches the model.
+- **No proxies, no redirects, host pinned.** `HTTPS_PROXY` is ignored and redirects are not followed.
+- **Rate limits respected.** After HTTP 429 or OKX code 50011/50061, all requests pause for the rate-limit window.
+  - Market data is cached: instruments for 1 hour, prices for 15 seconds.
+  - Paged history reads are spaced to stay within OKX's limits.
+
+**Privacy:** the AI client sends tool results to its model provider (Anthropic, OpenAI, …), so your holdings leave your machine once you ask about them. If you don't want amounts to leave, turn on **hide amounts**: the model then gets assets, prices and allocation percentages, but no quantities, values or totals. Trading tool results still show the order you asked for.
 
 ## 1. Install
 
 Build from source (Go 1.26+; the `go` command downloads the pinned toolchain automatically):
 
 ```bash
-go build -trimpath -o ro-binance-mcp ./cmd/ro-binance-mcp
+go build -trimpath -o okx-mcp ./cmd/okx-mcp
 ```
 
-Or build every platform at once with `scripts/build.sh 0.1.0`, which writes `dist/<os>-<arch>/` and `dist/SHA256SUMS`.
+Or build every platform at once with `scripts/build.sh 0.4.0`, which writes `dist/<os>-<arch>/` and `dist/SHA256SUMS`.
 
 Put the binary on your `PATH`:
 
-- **Linux / macOS:** `install -m 755 ro-binance-mcp ~/.local/bin/`
-- **Windows:** copy `ro-binance-mcp.exe` to a folder such as `%LOCALAPPDATA%\Programs\ro-binance-mcp\` and add that folder to your user `PATH`, or use the full path in the client config below.
+- **Linux / macOS:** `install -m 755 okx-mcp ~/.local/bin/`
+- **Windows:** copy `okx-mcp.exe` to a folder such as `%LOCALAPPDATA%\Programs\okx-mcp\` and add that folder to your user `PATH`, or use the full path in the client config below.
 
-## 2. Create a read-only API key
+## 2. Create an API key
 
 ```bash
-ro-binance-mcp setup
+okx-mcp setup          # live account
+okx-mcp setup -demo    # demo trading (simulated funds)
 ```
 
-`setup` walks you through it:
+On OKX, go to **Profile → API keys → Create V5 API key** (for demo trading, switch to Demo trading first and use **Personal center → Demo trading API**):
 
-1. **Ed25519 (recommended).** It generates a key pair and prints the public key. On Binance, go to **Account → API Management → Create API → Self-generated**, paste the public key, and leave **only "Enable Reading"** ticked. Then paste the API key Binance shows back into `setup`.
-2. **HMAC (legacy).** Create a "System generated" key on Binance with only "Enable Reading", then paste the API key and the secret key.
+1. Purpose **API trading**. Choose a **passphrase** and keep it: OKX can't show it again.
+2. Permissions: **Read**. Add **Trade** only if the server should place orders. **Never tick Withdraw**: this tool refuses keys that have it.
+3. Bind the key to your IP address if you can. OKX expires keys that have Trade permission and no IP after 14 days of inactivity.
 
-`setup` asks Binance for the key's permissions and only saves the key, in the OS keychain, if it is read-only. If Binance allows it, also restrict the key to your IP address.
-
-Check the key any time with `ro-binance-mcp status`; remove it with `ro-binance-mcp forget`.
+`setup` asks for the API key, secret key and passphrase (input hidden), checks the key's permissions with OKX, and saves it in the OS keychain unless it can withdraw. Check the key any time with `okx-mcp status` (it shows whether `serve` and `serve -enable-trading` accept it); remove it with `okx-mcp forget`.
 
 > **Linux** needs a Secret Service (GNOME Keyring or KWallet, present on most desktops). On a headless machine, use the environment variables instead; see [Configuration without the keychain](#configuration-without-the-keychain).
 
@@ -51,25 +87,38 @@ Check the key any time with `ro-binance-mcp status`; remove it with `ro-binance-
 
 ### Claude Code (Linux, Windows, macOS)
 
+Read-only:
+
 ```bash
-claude mcp add --scope user --transport stdio ro-binance -- ro-binance-mcp serve
+claude mcp add --scope user --transport stdio okx -- okx-mcp serve
 ```
 
-Or install it as a plugin from this repository's marketplace. The plugin expects `ro-binance-mcp` on `PATH` and a key stored with `setup`:
+With trading (the key needs Trade permission):
+
+```bash
+claude mcp add --scope user --transport stdio okx -- okx-mcp serve -enable-trading -max-order-usdt 500
+```
+
+To try trading with simulated funds first, add `-demo` (with a key stored by `okx-mcp setup -demo`).
+
+Claude Code asks for your approval before each tool call unless you allow the tool permanently. **Don't add the trading tools to your allow list**: that approval is your confirmation of each order.
+
+The plugin in this repository's marketplace installs the read-only server. It expects `okx-mcp` on `PATH` and a key stored with `setup`:
 
 ```bash
 claude plugin marketplace add <github-owner>/<repo>    # or a local path to this folder
-claude plugin install ro-binance@ro-binance-marketplace
+claude plugin install okx@okx-mcp-marketplace
 ```
 
 ### Claude Desktop (Windows, macOS)
 
-Build the extension bundles with `scripts/build.sh 0.1.0 && scripts/package-mcpb.sh 0.1.0`, then open `dist/ro-binance-mcp-0.1.0-windows-amd64.mcpb` (or the build for your platform) in Claude Desktop. Its settings form asks for:
+Build the extension bundles with `scripts/build.sh 0.4.0 && scripts/package-mcpb.sh 0.4.0`, then open `dist/okx-mcp-0.4.0-windows-amd64.mcpb` (or the build for your platform) in Claude Desktop. Its settings form asks for:
 
-- **Binance API key**
-- **Ed25519 private key file:** create one with `ro-binance-mcp keygen`, which writes `ed25519-private.pem` and `ed25519-public.pem` and tells you how to register the public key. Leave empty for HMAC keys.
-- **HMAC secret key:** legacy keys only.
-- **Hide amounts from Claude**
+- the **API key**, **secret key** and **passphrase**
+- **demo trading**
+- **allow Claude to place and cancel orders**
+- the **maximum value per order**
+- **hide amounts**
 
 Claude Desktop is not available on Linux; use Claude Code there.
 
@@ -78,9 +127,9 @@ Claude Desktop is not available on Linux; use Claude Code there.
 `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.ro-binance]
-command = "ro-binance-mcp"
-args = ["serve"]
+[mcp_servers.okx]
+command = "okx-mcp"
+args = ["serve"]     # or ["serve", "-enable-trading", "-max-order-usdt", "500"]
 ```
 
 ### Other MCP clients
@@ -88,51 +137,67 @@ args = ["serve"]
 Any client that launches local stdio servers works with:
 
 ```json
-{ "mcpServers": { "ro-binance": { "command": "ro-binance-mcp", "args": ["serve"] } } }
+{ "mcpServers": { "okx": { "command": "okx-mcp", "args": ["serve"] } } }
 ```
 
-**ChatGPT (web and mobile apps)** only connects to *remote* MCP servers over public HTTPS, so it cannot use this local server. Supporting it needs a hosted server with OAuth, which is a separate project.
+**ChatGPT (web and mobile apps)** only connects to *remote* MCP servers over public HTTPS, so it cannot use this local server.
 
 ## Tools
 
+### Read (always available)
+
 | Tool | What it returns |
 |---|---|
-| `get_portfolio` | Every asset across Spot, Funding and Simple Earn Flexible: quantity per wallet, USDT price, USDT value, allocation %, sorted by value |
-| `get_buckets` | The portfolio split into core (long-term), trading and unassigned buckets, and the trading bucket's realized P&L per week against your weekly target, wins and losses, fees, cash share, and per-asset average cost and unrealized P&L. See [Core and trading buckets](#core-and-trading-buckets) |
-| `get_spot_balances` | Spot wallet, split into free and locked (in open orders) |
-| `get_funding_balances` | Funding wallet, split into free, locked, freeze and withdrawing |
-| `get_open_orders` | Open Spot orders across all pairs: side, type, limit/stop price, quantity, % filled, USDT value still unfilled, and distance from the current market price |
-| `get_futures_positions` | USDⓈ-M Futures wallet and margin balance, margin ratio, open positions (direction, size, entry/mark/liquidation price, distance to liquidation, effective leverage, unrealized P&L and ROE) and open orders, including stop-loss, take-profit and trailing orders |
-| `get_trade_history` | Filled trades of one pair (Spot or USDⓈ-M Futures), newest first: time, side, price, quantity, quote amount, fee and, for Futures, realized P&L. Includes a summary: buys and sells, quantities, volume-weighted average buy and sell prices, total fees and Futures realized P&L |
-| `get_asset_price` | Current USDT price of one asset (public data; works even without a key) |
-| `check_key_permissions` | What the configured key may do, and whether it is accepted |
+| `get_portfolio` | Every asset across the Trading, Funding and Simple Earn Flexible accounts: quantity per account, USDT price, USDT value, allocation %, sorted by value |
+| `get_trading_balances` | Trading account per currency: equity, available, frozen (orders or margin), unrealized derivatives P&L, and OKX's own Spot average cost and unrealized Spot P&L |
+| `get_funding_balances` | Funding account, split into available and frozen |
+| `get_open_orders` | Open orders across Spot, margin and derivatives. Regular orders: price, size, fill, attached TP/SL. Algo orders: TP/SL, trigger, trailing stop. Each with the USDT value still unfilled and the distance of every price from the market |
+| `get_positions` | Derivatives and margin positions: direction, size in contracts and in the base asset, entry/mark/break-even/liquidation price, distance to liquidation, leverage, margin, unrealized and realized P&L, funding fees. Also the account's equity, margin and margin ratio, and the open orders on those instruments |
+| `get_trade_history` | Filled trades of the last 3 months for one instrument (`BTC-USDT`, `BTC-USDT-SWAP`) or a whole market (spot, swap, futures, margin, option), newest first, with a summary per instrument: buys and sells, quantities, average prices, fees, derivatives realized P&L |
+| `get_order` | One order's current state by `order_id` or `client_order_id` |
+| `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
+| `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
+| `check_key_permissions` | What the key may do, whether this server accepts it, and the account and position modes |
+| `get_buckets` | The portfolio split into core, trading and unassigned buckets, with the trading bucket's weekly P&L. See [Core and trading buckets](#core-and-trading-buckets) |
+
+### Trading (only with `-enable-trading`)
+
+| Tool | What it does |
+|---|---|
+| `place_order` | Buy or sell a Spot pair or a linear perpetual swap: market, limit, post-only, FOK or IOC. Sizes are in the base asset for Spot (or the quote asset for a market buy with `size_unit: quote`) and in contracts for swaps. Optional take-profit / stop-loss activates when the order fills. Returns the order's state right after placing it |
+| `amend_order` | Change an open order's size (the new total, including what has filled) or limit price |
+| `cancel_order` | Cancel an open regular order |
+| `place_tp_sl` | Take-profit and/or stop-loss (one-cancels-the-other when both) that closes part or all of a swap position, or sells a quantity of a Spot holding |
+| `cancel_algo_order` | Cancel a take-profit / stop-loss, trigger or trailing order |
+| `close_position` | Close a whole perpetual swap or futures position at market, optionally cancelling pending close orders |
+
+The trade mode follows your account mode: Spot orders use `cash` in Spot and Futures mode, and `cross` in Multi-currency and Portfolio margin mode. In those margin modes, OKX may borrow if the account borrows automatically, and the result says so. Swaps use `cross` unless you ask for `isolated`. Spot-mode accounts can't trade swaps; switch to Futures mode on OKX first.
 
 How values are computed:
 
-- Values are **estimates in USDT** (not USD) from Binance's last-traded prices, routed through at most three Spot markets. Stablecoins are never assumed to be worth exactly 1 USDT.
+- Values are **estimates in USDT** (not USD) from OKX's last-traded Spot prices, routed through at most three Spot markets. Stablecoins are never assumed to be worth exactly 1 USDT.
+- Trading-account quantities are each currency's **equity**, which includes the margin and unrealized P&L of derivatives positions margined in it. In the margin account modes, a borrowed currency has negative equity and lowers the total.
 - Assets with no price route are listed in `unpriced_assets` and left out of the total, and `partial_valuation` is set.
-- **Simple Earn Flexible** positions appear in Binance's Spot account as the asset prefixed with `LD` (`LDBTC` holds BTC one for one). They are priced as the underlying asset; `get_portfolio` adds them to that asset under the `simple_earn_flexible` wallet. An `LD…` asset with its own market, such as `LDO`, keeps its own price.
 - The maths uses exact rational arithmetic.
 
-**Not read yet:** Margin, COIN-M Futures, Options, Simple Earn Locked, Staking, Trading Bots, Copy Trading and sub-accounts. USDⓈ-M Futures are read by `get_futures_positions` but are not part of `get_portfolio`'s total. Spot cost basis and realized P&L are not computed, except for the trading bucket in `get_buckets`; Futures realized P&L comes from Binance, per trade. Every result says so, so the model doesn't present a partial view as your net worth.
+**Not read:** Simple Earn products other than Flexible, Staking, structured products, trading bots, copy trading and sub-accounts. If Simple Earn Flexible can't be read (it isn't offered everywhere, nor in demo trading), the portfolio still comes back, with a warning. Every result says what is missing, so the model doesn't present a partial view as your net worth.
 
-Since 2025-12-09 Binance keeps Futures stop-loss, take-profit and trailing orders in a separate Algo service, so `get_futures_positions` reads both `openOrders` and `openAlgoOrders`. If one of them fails, the result still includes positions and lists the problem under `warnings`.
-
-**Trade history limits come from Binance.** Trades can only be read one pair at a time (pass `BTCUSDT`, not `BTC`); there is no "all my trades" endpoint. Without `start_date` you get the most recent trades (for Futures, Binance's default of the last 7 days). Binance serves a Spot period one day per request, so a Spot period can span at most 31 days (about 620 request weight). Futures periods are read in 7-day windows, and Binance keeps Futures trades for 3 months only: an older start date is moved forward, with a note in the result. Binance returns at most 1000 trades per request; if that limit is hit, the result is marked `incomplete`, so ask for a shorter period. The list shows at most `limit` trades (default 100, max 500), but the summary covers every trade found.
+**Trade history limits come from OKX.** OKX keeps 3 months of fills: an older start date is moved forward, with a note. A call reads at most 1000 trades (10 pages of 100); if there are more, the result is marked `incomplete`, so ask for a shorter period or one instrument. The list shows at most `limit` trades (default 100, max 500), but the summaries cover every trade found.
 
 ## Commands
 
 ```
-ro-binance-mcp setup [-type ed25519|hmac] [-private-key-file PATH]
-ro-binance-mcp status
-ro-binance-mcp serve [-hide-amounts]
-ro-binance-mcp keygen [-out DIR]
-ro-binance-mcp snapshot [-format json|csv|both] [-out DIR]   # Spot balances to private files
-ro-binance-mcp buckets show
-ro-binance-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
-ro-binance-mcp forget
-ro-binance-mcp version
+okx-mcp setup [-demo]
+okx-mcp status [-demo]
+okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-hide-amounts]
+okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
+okx-mcp buckets show
+okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
+okx-mcp forget [-demo]
+okx-mcp version
 ```
+
+The terminal commands that read the account (`status`, `snapshot`, `buckets set`) accept a key with Trade permission. They are not driven by a model, and their client cannot send orders. Withdraw is still refused.
 
 `snapshot` writes timestamped files that never overwrite earlier ones: the directory must be `0700` and each file is created `0600`.
 
@@ -141,46 +206,57 @@ ro-binance-mcp version
 Split your holdings into assets you keep for the long term and assets you trade, then follow the trading part week by week:
 
 ```bash
-ro-binance-mcp buckets set -core BTC,ETH,BNB,SOL -trading SUI,ADA,DOT,FET,USDT -weekly-target 100
-ro-binance-mcp buckets show
+okx-mcp buckets set -core BTC,ETH,SOL -trading SUI,ADA,DOT,USDT -weekly-target 100
+okx-mcp buckets show
 ```
 
 Then ask your AI client things like *"how is my trading bucket doing this week?"*; it calls `get_buckets`.
 
 - An asset belongs to one bucket. A list you pass replaces that bucket, and assets you put in it leave the other one. Held assets in neither list are reported as `unassigned`.
-- Put stablecoins (USDT, USDC, FDUSD) in the trading list to count them as the trading cash; the report gives their share of the bucket.
-- **P&L starts when an asset joins the trading bucket.** `buckets set` records its quantity (Spot, Funding and Simple Earn Flexible) and its USDT price at that moment as the opening position, so an old cost basis doesn't count against new trading. `-restart` records new openings for every trading asset.
-- Realized P&L uses average cost from the opening, includes fees, and is grouped by sell order into weeks starting Monday 00:00 UTC (the last 12 are shown). A sale below the average cost counts as a loss. Fees paid in BNB or another asset are valued at today's price.
-- Only trades against USDT, USDC and FDUSD are read, one request per pair (Binance's 1000 most recent trades). Coins that arrive or leave without a trade (Convert, deposits, withdrawals, Earn interest) are shown as `untracked_quantity` and left out of P&L.
-- The split is a local file, `buckets.json` in your user config directory (on Linux `~/.config/ro-binance-mcp/`), or `$RO_BINANCE_BUCKETS_FILE`. It holds position sizes, so it is created `0600` in a `0700` directory. The MCP server only reads it: no tool can change it.
+- Put stablecoins (USDT, USDC) in the trading list to count them as the trading cash; the report gives their share of the bucket.
+- **P&L starts when an asset joins the trading bucket.** `buckets set` records the asset's opening position: its quantity across the Trading, Funding and Simple Earn Flexible accounts, at its USDT price at that moment. An old cost basis then doesn't count against new trading. `-restart` records new openings for every trading asset.
+- Realized P&L:
+  - uses average cost from the opening, and includes fees
+  - is grouped by sell order into weeks starting Monday 00:00 UTC (the last 12 are shown)
+  - counts a sale below the average cost as a loss
+  - values fees paid in OKB or another asset at today's price
+- Only Spot trades against USDT and USDC are read, from the opening onwards: up to 1000 per pair, and only from OKX's last 3 months. If trades are missing, the report is marked `incomplete`.
+- Coins that arrive or leave without a trade (Convert, deposits, withdrawals, Earn interest) are shown as `untracked_quantity` and left out of P&L.
+- The split is a local file, `buckets.json` in your user config directory (on Linux `~/.config/okx-mcp/`), or `$OKX_BUCKETS_FILE`. It holds position sizes, so it is created `0600` in a `0700` directory. The MCP server only reads it: no tool can change it.
 
 ## Configuration without the keychain
 
-When these environment variables are set, they take precedence over the keychain:
+When these environment variables are set, they take precedence over the keychain and the flag defaults:
 
 | Variable | Meaning |
 |---|---|
-| `BINANCE_API_KEY` | API key |
-| `BINANCE_PRIVATE_KEY_FILE` | Ed25519 private key, PKCS#8 PEM. On Linux and macOS it must not be readable by other users (`chmod 600`) |
-| `BINANCE_API_SECRET` | HMAC secret key (legacy). Set this *or* the key file, not both |
-| `RO_BINANCE_HIDE_AMOUNTS` | `true` to hide quantities and values from the model |
-| `RO_BINANCE_BUCKETS_FILE` | Where the core/trading split is kept (default: `buckets.json` in the user config directory) |
+| `OKX_API_KEY` | API key |
+| `OKX_API_SECRET` | Secret key |
+| `OKX_API_PASSPHRASE` | Passphrase chosen when the key was created |
+| `OKX_DEMO` | `true` for OKX demo trading (with a demo API key) |
+| `OKX_ENABLE_TRADING` | `true` to add the trading tools; the key then needs Trade permission |
+| `OKX_MAX_ORDER_USDT` | Per-order value limit in USDT (default 1000) |
+| `OKX_HIDE_AMOUNTS` | `true` to hide quantities and values from the model |
+| `OKX_BUCKETS_FILE` | Where the core/trading split is kept (default: `buckets.json` in the user config directory) |
 
 Set them in the MCP client's server config (`env` block), not in your shell profile.
 
 ## Troubleshooting
 
-| Binance code | Meaning |
+| OKX code | Meaning |
 |---|---|
-| `-2008` | API key not found: it was copied incompletely or has been deleted |
-| `-2014` | API key format invalid |
-| `-2015` | Wrong key, this IP isn't on the key's allowlist, or Reading is disabled |
-| `-1022` | Signature rejected: the secret or private key doesn't match the API key |
-| `-1021` | Clock skew: the server resyncs automatically; if it persists, check NTP |
-| HTTP 429 / 418 | Rate limited or IP-banned: the server pauses until `Retry-After` |
-| HTTP 451 / 403 | Regional or legal restriction. Binance.US accounts are not supported (separate exchange and API) |
+| `50101` | The key belongs to the other environment: demo keys need `-demo`, live keys need it off |
+| `50102` | Clock skew: the server resyncs automatically; if it persists, check NTP |
+| `50105` | Wrong passphrase |
+| `50110` | This IP address isn't on the key's IP allowlist |
+| `50111` / `50119` | API key invalid or not found: copied incompletely, or deleted |
+| `50113` | Signature rejected: the secret key doesn't match the API key |
+| `50120` | The key lacks the permission (Trade, for orders) |
+| `50011` / HTTP 429 | Rate limited: the server pauses for the rate-limit window |
+| `51008`, `51131` | Insufficient balance for the order |
+| `51121` | Size isn't a multiple of the lot size (see `get_instrument`) |
 
-If a tool says *"refusing to read account data"*, the key has a write permission enabled. Run `ro-binance-mcp status` to see which one, then turn it off on Binance (or create a new read-only key).
+If a tool says *"refusing to read account data"* or *"refusing to trade"*, the key's permissions don't match the server's mode. Run `okx-mcp status` to see what each mode accepts, then change the key on OKX or the server's flags.
 
 ## Development
 
@@ -191,27 +267,31 @@ go vet ./...
 
 The tests cover:
 
-- **Binance client:** both signature types are verified by a mock HTTPS Binance server, and Ed25519 signatures are compared byte-for-byte with OpenSSL when it is installed. They also check the endpoint allowlist, that Futures requests go only to the Futures host, clock-drift resync, rate-limit pausing, and that error messages are redacted.
-- **Permission gate:** Binance's own sample `apiRestrictions` response, which is *not* read-only, must be rejected.
+- **OKX client:**
+  - signatures, checked against OpenSSL-computed vectors and by a mock HTTPS OKX server that recomputes every one
+  - the exact endpoint allowlist, and that order endpoints are refused without trading
+  - demo headers, `expTime`, clock resync, rate-limit pauses, and redaction of authentication error messages
+- **Permission gate:** Withdraw and unknown permissions are refused in every mode, and Trade only without trading.
+- **Trading tools:** the per-order limit and its exemptions, lot/tick/direction checks, account- and position-mode handling, the unknown-outcome message, and that no request is sent for an invalid order.
 - **MCP server:** a real MCP client session runs over in-memory transports.
 
 Layout:
 
 ```
-cmd/ro-binance-mcp/    CLI: serve, setup, status, keygen, snapshot, buckets, forget
-internal/binance/      HTTP client, endpoint allowlist, signers, permission evaluation
+cmd/okx-mcp/           CLI: serve, setup, status, snapshot, buckets, forget
+internal/okx/          HTTP client, endpoint allowlist, signing, permission evaluation, order requests
 internal/portfolio/    price graph and USDT valuation (exact rationals)
 internal/buckets/      core/trading split file and the trading ledger (average cost, weekly P&L)
-internal/credentials/  environment and OS-keychain storage
-internal/mcpserver/    MCP tools, permission gate, caching
+internal/credentials/  environment and OS-keychain storage (live and demo keys)
+internal/mcpserver/    MCP tools, permission gate, order checks, caching
 internal/export/       private JSON/CSV snapshot files
 packaging/             Claude Code plugin, Claude Desktop (MCPB) manifest template
 scripts/               cross-compilation and MCPB packaging
 ```
 
-**Before publishing:** change the module path in `go.mod` (`ro-binance-mcp`) to your repository path, and add a LICENSE.
+**Before publishing:** change the module path in `go.mod` (`okx-mcp`) to your repository path, and add a LICENSE.
 
 ## Roadmap
 
-- Simple Earn Locked and Staking positions (endpoints not yet verified against Binance's docs)
-- Mobile app, and a remote server so the ChatGPT apps and Claude mobile can connect
+- Leverage and margin-mode settings, batch orders, and expiry-futures trading
+- A remote server so the ChatGPT apps and Claude mobile can connect
