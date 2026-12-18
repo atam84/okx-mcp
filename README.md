@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For public data only (`analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For the offline calculator (`calculate_spot_profitability`) or public data (`analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -162,6 +162,7 @@ Any client that launches local stdio servers works with:
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
+| [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Simulated buy and sell fills, visible depth, average prices, slippage and spread statistics for a Spot USDT pair. No API key required. |
 | [`get_order_book`](#carnet-spot-et-websocket) | Public Spot USDT bids and asks, up to 400 levels per side with sequence checks, UTC timestamps and offline replay. Works without a key. |
 | [`get_candles`](#bougies-ohlcv-spot) | Confirmed Spot USDT candles at 1m, 5m and 1h with a common cutoff, gap detection and offline replay. Works without a key. |
@@ -525,6 +526,46 @@ une erreur de l’outil. Le scanner ne remplace jamais un relevé par les exempl
 
 Ce contrôle ponctuel porte sur le premier niveau du carnet. Il ne mesure ni le glissement sur plusieurs
 niveaux ni la stabilité de la liquidité. Un résultat favorable ne garantit aucune exécution.
+
+## Rentabilité des cycles Spot
+
+L’outil MCP `calculate_spot_profitability` calcule les résultats de deux cycles indépendants à partir
+de prix fournis. Il fonctionne hors ligne, sans clé, sans consultation du compte et sans envoi d’ordre.
+Pour reproduire l’exemple du [simulateur Python](#simulation-spot-hors-ligne), appelez l’outil avec ces arguments.
+
+```json
+{"buy_price":"99","sell_price":"100"}
+```
+
+Les valeurs sont des chaînes décimales avec un point, sans exposant, de 20 chiffres au maximum
+de chaque côté du point. Le champ `defaults_used` énumère les paramètres pour lesquels le calcul
+a repris les hypothèses du prototype. Un point de base (pb) vaut 0,01 %.
+
+| Paramètres | Valeurs par défaut | Rôle |
+|---|---|---|
+| `buy_price`, `sell_price` | Obligatoires | Prix d’exécution en USDT par unité, strictement positifs, écart et glissement inclus |
+| `size_usdt` | 500 | Montant initial en USDT ou valeur brute des unités vendues, strictement positif |
+| `buy_fee_bps`, `sell_fee_bps` | 10 chacun | Commissions en pb, de 0 inclus à 10 000 exclus, prélevées sur l’actif reçu à chaque étape |
+| `win_probability_pct` | 60 | Probabilité de succès supposée, entre 0 et 100 % inclus |
+| `gain_bps`, `loss_bps` | 60 et 40 | Amplitudes brutes du gain et de la perte du modèle, toutes deux positives en pb |
+| `other_costs_bps` | 4 | Coût supplémentaire de l’aller-retour en pb, positif ou nul, réservé au modèle probabiliste |
+
+- **Achat puis vente** (`buy_then_sell`). Les 500 USDT achètent des unités à 99. Leur revente à 100
+  donne environ **+4,040909 USDT** (`net_usdt`). Le prix de vente à l’équilibre
+  (`break_even_sell_price`) est d’environ 99,198297 USDT.
+- **Vente puis rachat** (`sell_then_buy`). La vente de 5 unités déjà détenues à 100 finance leur
+  rachat à 99. Le solde augmente de **0,04040909 unité** environ (`net_base`). Le prix maximal
+  de rachat pour conserver les 5 unités (`break_even_buy_price`) est de 99,8001 USDT.
+
+Ces deux calculs supposent des exécutions complètes, sans arrondi au pas de prix ou de quantité.
+Si vous utilisez les prix moyens de [l’analyse du carnet](#profondeur-et-glissement), vérifiez que
+la quantité a pu être entièrement exécutée. Le glissement est déjà compris dans ces prix.
+
+Le **modèle probabiliste** (`binary_model`) utilise des hypothèses indépendantes des deux prix.
+Il pondère le gain et la perte selon la probabilité fournie, puis soustrait la somme des deux
+commissions et des autres coûts. Avec les valeurs par défaut, l’espérance est de **−4 pb**, soit
+**−0,20 USDT** sur 500 USDT. L’équilibre exige 64 % de succès (`break_even_probability_pct`).
+Au-delà de 100 %, `break_even_possible` vaut `false`. L’outil ne prédit aucune probabilité de succès.
 
 ## Simulation Spot hors ligne
 

@@ -238,6 +238,14 @@ func New(ex Exchange, opts Options) *mcp.Server {
 			"Live calls save a capture, offline calls analyze historical data only.",
 		Annotations: annotations("OKX Spot depth and slippage"),
 	}, s.analyzeOrderBook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "calculate_spot_profitability",
+		Description: "Offline Spot calculator for two independent full-fill scenarios: buy then sell for USDT, or sell held units then repurchase. " +
+			"Use effective fill prices including slippage. Reports leg fees, net changes and break-even prices. " +
+			"The separate binary expectation uses hypothetical probabilities and costs. State any illustrative defaults used. " +
+			"No market data, account access or order submission.",
+		Annotations: annotations("Spot cycle profitability"),
+	}, calculateSpotProfitability)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {
