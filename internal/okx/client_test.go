@@ -41,6 +41,7 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 		"GET /api/v5/public/instruments":        {},
 		"GET /api/v5/market/tickers":            {},
 		"GET /api/v5/market/ticker":             {},
+		"GET /api/v5/market/history-candles":    {},
 		"GET /api/v5/account/config":            {signed: true},
 		"GET /api/v5/account/balance":           {signed: true},
 		"GET /api/v5/account/positions":         {signed: true},

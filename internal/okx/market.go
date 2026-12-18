@@ -47,7 +47,9 @@ type Ticker struct {
 	InstID    string `json:"instId"`
 	Last      Text   `json:"last"`
 	AskPx     Text   `json:"askPx"`
+	AskSz     Text   `json:"askSz"`
 	BidPx     Text   `json:"bidPx"`
+	BidSz     Text   `json:"bidSz"`
 	Open24h   Text   `json:"open24h"`
 	High24h   Text   `json:"high24h"`
 	Low24h    Text   `json:"low24h"`

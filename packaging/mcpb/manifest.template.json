@@ -4,7 +4,7 @@
   "display_name": "OKX",
   "version": "__VERSION__",
   "description": "Your OKX balances, open orders, positions and trade history, with opt-in trading.",
-  "long_description": "Runs locally and talks only to openapi.okx.com. Before using your API key it checks its permissions with OKX: keys with Withdraw permission are always refused, and keys with Trade permission are accepted only when trading is enabled below. With trading off, Claude can only read. With trading on, Claude can place, amend and cancel Spot and perpetual swap orders, place take-profit / stop-loss orders and close positions, each order limited to the maximum value you set. Use demo trading to try it with simulated funds first.",
+  "long_description": "Runs locally using openapi.okx.com for REST and ws.okx.com or wspap.okx.com for public order books. Before using your API key it checks its permissions with OKX: keys with Withdraw permission are always refused, and keys with Trade permission are accepted only when trading is enabled below. With trading off, Claude can only read. With trading on, Claude can place, amend and cancel Spot and perpetual swap orders, place take-profit / stop-loss orders and close positions, each order limited to the maximum value you set. Use demo trading to try it with simulated funds first.",
   "author": {
     "name": "amine tamdy"
   },
@@ -35,6 +35,10 @@
     { "name": "get_order", "description": "One order's current state" },
     { "name": "get_instrument", "description": "An instrument's tick size, lot size, contract value and market price" },
     { "name": "get_asset_price", "description": "Current USDT price of one asset (public market data)" },
+    { "name": "analyze_order_book", "description": "Simulate buy and sell liquidity, weighted prices and slippage on a public Spot USDT book" },
+    { "name": "get_order_book", "description": "Public Spot USDT order book levels from the OKX WebSocket or a local recording" },
+    { "name": "get_candles", "description": "Closed Spot USDT OHLCV candles for 1m, 5m and 1h, with gap detection and offline replay" },
+    { "name": "scan_spot_liquidity", "description": "Screen Spot USDT pairs by volume, spread and liquidity at the best prices (public market data)" },
     { "name": "check_key_permissions", "description": "What the API key may do and whether it is accepted" },
     { "name": "get_buckets", "description": "Core and trading buckets with the trading bucket's weekly P&L" },
     { "name": "place_order", "description": "Place a Spot or perpetual swap order (only when trading is enabled)" },

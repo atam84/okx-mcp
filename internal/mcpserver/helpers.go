@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"math/big"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -9,6 +10,17 @@ import (
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
 )
+
+var spotUSDTPair = regexp.MustCompile(`^[A-Z0-9]{1,30}-USDT$`)
+
+// Use bounded plain decimals for both thresholds and exchange fields. Rat.SetString
+// alone would also accept fractions and exponents.
+func marketDecimal(text string) *big.Rat {
+	if !decimalPattern.MatchString(text) {
+		return nil
+	}
+	return decimal(okx.Text(text))
+}
 
 // decimal parses a signed decimal; it returns nil for empty or invalid text.
 func decimal(t okx.Text) *big.Rat {

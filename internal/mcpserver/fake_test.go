@@ -31,6 +31,7 @@ type fakeExchange struct {
 	algoErr     error
 	instruments map[string][]okx.Instrument
 	tickers     map[string][]okx.Ticker
+	candles     func(string, string, int64, int) ([]okx.Candle, error)
 	fills       func(q okx.FillQuery) []okx.Fill
 	fillQueries []okx.FillQuery
 	details     map[string]okx.Order // by ordId or clOrdId
@@ -188,6 +189,14 @@ func (f *fakeExchange) Fills(_ context.Context, q okx.FillQuery) ([]okx.Fill, er
 func (f *fakeExchange) Instruments(_ context.Context, instType string) ([]okx.Instrument, error) {
 	f.count("Instruments " + instType)
 	return f.instruments[instType], nil
+}
+
+func (f *fakeExchange) HistoryCandles(_ context.Context, instID, bar string, after int64, limit int) ([]okx.Candle, error) {
+	f.count("HistoryCandles " + bar)
+	if f.candles == nil {
+		return nil, nil
+	}
+	return f.candles(instID, bar, after, limit)
 }
 
 func (f *fakeExchange) Tickers(_ context.Context, instType string) ([]okx.Ticker, error) {

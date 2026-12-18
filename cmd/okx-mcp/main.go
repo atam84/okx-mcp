@@ -46,6 +46,8 @@ Usage:
         -enable-trading it has no order tools and refuses keys that can trade.
   okx-mcp snapshot [-format json|csv|both] [-out DIR]
         Export the Trading account balances to private local files.
+  okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
+        Stream public Spot books as JSON lines, optionally recording or replaying offline.
   okx-mcp buckets show
   okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
         Split the portfolio into long-term (core) and trading buckets; the
@@ -65,6 +67,8 @@ Environment (takes precedence over the keychain and flag defaults when set):
   OKX_MAX_ORDER_USDT     per-order value limit for trading (default ` + mcpserver.DefaultMaxOrderUSDT + `)
   OKX_HIDE_AMOUNTS       "true" to hide quantities and values from the model
   OKX_BUCKETS_FILE       where the core/trading split is kept
+  OKX_CANDLES_DIR        local directory for confirmed public Spot candles
+  OKX_BOOKS_DIR          local directory for the latest public MCP book captures
 `
 
 func main() {
@@ -74,7 +78,7 @@ func main() {
 	}
 	commands := map[string]func([]string) error{
 		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot,
-		"forget": runForget, "buckets": runBuckets,
+		"forget": runForget, "buckets": runBuckets, "books": runBooks,
 	}
 	switch name := os.Args[1]; name {
 	case "version", "-version", "--version":

@@ -37,6 +37,7 @@ type Exchange interface {
 	OrderDetails(ctx context.Context, instID, ordID, clOrdID string) (okx.Order, error)
 	Fills(ctx context.Context, q okx.FillQuery) ([]okx.Fill, error)
 	Instruments(ctx context.Context, instType string) ([]okx.Instrument, error)
+	HistoryCandles(ctx context.Context, instID, bar string, after int64, limit int) ([]okx.Candle, error)
 	Tickers(ctx context.Context, instType string) ([]okx.Ticker, error)
 	Ticker(ctx context.Context, instID string) (okx.Ticker, error)
 
@@ -85,6 +86,7 @@ type service struct {
 	ex   Exchange
 	opts Options
 
+	candleMu    sync.Mutex // serialize local history updates and public candle pagination
 	marketMu    sync.Mutex
 	instruments map[string]*instrumentSet // by instrument type
 	prices      map[string]*priceSet      // last traded prices by instrument type
@@ -198,6 +200,14 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Annotations: annotations("OKX asset price"),
 	}, s.getAssetPrice)
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "scan_spot_liquidity",
+		Description: "Screen a list of Spot USDT pairs using public 24h volume, bid/ask spread and the smaller " +
+			"of the two best-price notionals (at least five times size_usdt). Returns one timestamped result per pair " +
+			"with reasons for rejection or unavailable data. A one-time prefilter, not a trading signal or execution guarantee. " +
+			"Does not read the user's account.",
+		Annotations: annotations("OKX Spot liquidity scan"),
+	}, s.scanSpotLiquidity)
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "check_key_permissions",
 		Description: "Check what the configured OKX API key may do (Read, Trade, Withdraw), whether this server accepts it, and the " +
 			"account and position modes. Use this when an account tool reports a permission or configuration problem.",
@@ -206,6 +216,28 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_candles",
+		Description: "Get confirmed Spot USDT OHLCV candles at 1m, 5m and 1h, oldest first, using one as_of cutoff. " +
+			"Only completed periods are included. Check complete and missing_open_times before analysis. " +
+			"Public history is cached locally. Use offline for local replay without network access.",
+		Annotations: annotations("OKX Spot candles"),
+	}, s.getCandles)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_order_book",
+		Description: "Get Spot USDT order book levels from the public OKX books WebSocket. Returns the last verified " +
+			"state for this call, with price and base quantity per side, timestamps, sequence and resynchronizations. " +
+			"Each successful live call saves a local capture. Offline replay is historical and must never be used as a live quote.",
+		Annotations: annotations("OKX Spot order book"),
+	}, s.getOrderBook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "analyze_order_book",
+		Description: "Simulate a Spot USDT buy and sell independently against the same public book. Supply exactly one " +
+			"of size_usdt or quantity. Reports visible depth, spread stability, filled size, average price and slippage. " +
+			"Check complete on each side. Estimates exclude fees, latency and order rounding. Never sends orders. " +
+			"Live calls save a capture, offline calls analyze historical data only.",
+		Annotations: annotations("OKX Spot depth and slippage"),
+	}, s.analyzeOrderBook)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {

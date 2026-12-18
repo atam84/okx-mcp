@@ -1,0 +1,207 @@
+package mcpserver
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"okx-mcp/internal/okx"
+)
+
+func candleAt(ms int64) okx.Candle {
+	return okx.Candle{OpenMS: ms, Open: "10", High: "11", Low: "9", Close: "10.5", Volume: "1.234567890123", QuoteVolume: "12.8", Confirmed: true}
+}
+
+func TestCandlesAlignedAndOffline(t *testing.T) {
+	for _, trading := range []bool{false, true} {
+		t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+		ex := newFake()
+		ex.candles = func(id, frame string, after int64, limit int) ([]okx.Candle, error) {
+			step := candleSteps[strings.ToLower(frame)].Milliseconds()
+			if id != "BTC-USDT" || limit != 2 || step == 0 {
+				return nil, errors.New("unexpected query")
+			}
+			// The row opening at the cutoff must never leak into the result,
+			// even if today's history labels it as confirmed.
+			return []okx.Candle{candleAt(after), candleAt(after - step), candleAt(after - 2*step), candleAt(after - step)}, nil
+		}
+		cs := connect(t, ex, Options{Trading: trading, CredentialsErr: errors.New("no credentials")})
+		args := map[string]any{"instrument": " btc-usdt ", "limit": 2, "as_of": "2026-10-31T12:37:42+01:00"}
+		h, msg := call[CandleHistory](t, cs, "get_candles", args)
+		if msg != "" || !h.Complete || len(h.Series) != 3 || h.AsOf.Format(time.RFC3339) != "2026-10-31T11:37:42Z" {
+			t.Fatalf("%+v %s", h, msg)
+		}
+		for i, want := range []string{"11:37", "11:35", "11:00"} {
+			s := h.Series[i]
+			if len(s.Candles) != 2 || len(s.Missing) != 0 || s.End.Format("15:04") != want || !s.Candles[0].OpenTime.Equal(s.Start) || !s.Candles[1].CloseTime.Equal(s.End) || !s.Candles[0].CloseTime.Equal(s.Candles[1].OpenTime) {
+				t.Fatalf("incorrect window %+v", s)
+			}
+			for _, bar := range s.Candles {
+				if !bar.Confirmed || bar.CloseTime.After(h.AsOf) || bar.Volume != "1.234567890123" || bar.VolumeUSDT != "12.8" {
+					t.Errorf("bad candle: %+v", bar)
+				}
+			}
+		}
+		if !maps.Equal(ex.calls, map[string]int{"HistoryCandles 1m": 1, "HistoryCandles 5m": 1, "HistoryCandles 1H": 1}) || ex.writes() != 0 {
+			t.Fatalf("unexpected exchange calls: %v", ex.calls)
+		}
+		// A new server must be able to replay from disk without a network call.
+		replayEx := newFake()
+		replay := connect(t, replayEx, Options{})
+		for _, offline := range []bool{true, false} {
+			args["offline"] = offline
+			got, msg := call[CandleHistory](t, replay, "get_candles", args)
+			if msg != "" || got.Offline != offline || !reflect.DeepEqual(got.Series, h.Series) || len(replayEx.calls) != 0 {
+				t.Fatalf("cache mismatch %+v %s", got, msg)
+			}
+		}
+		// Older decisions cannot see later bars already in the same daily file.
+		args["offline"] = true
+		args["as_of"] = "2026-10-31T11:36:00Z"
+		args["timeframes"] = []string{"1m"}
+		older, msg := call[CandleHistory](t, replay, "get_candles", args)
+		if msg != "" || older.Complete || len(older.Series[0].Candles) != 1 || !older.Series[0].Candles[0].CloseTime.Equal(older.AsOf) || len(older.Series[0].Missing) != 1 || len(replayEx.calls) != 0 {
+			t.Fatalf("offline lookahead: %+v %s", older, msg)
+		}
+		demo := connect(t, replayEx, Options{Demo: true})
+		empty, msg := call[CandleHistory](t, demo, "get_candles", args)
+		if msg != "" || empty.Complete || len(empty.Series[0].Missing) != 2 || len(replayEx.calls) != 0 {
+			t.Fatalf("demo mixed with live %+v %s", empty, msg)
+		}
+	}
+}
+
+func TestCandlesPaginationAcrossMidnight(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OKX_CANDLES_DIR", dir)
+	ex := newFake()
+	const step = int64(60000)
+	end := testNow.Truncate(24 * time.Hour).Add(time.Minute).UnixMilli()
+	ex.candles = func(id, frame string, after int64, limit int) ([]okx.Candle, error) {
+		if !(after == end && limit == 300 || after == end-300*step && limit == 2) {
+			return nil, errors.New("wrong page cursor or limit")
+		}
+		rows := make([]okx.Candle, limit)
+		for i := range rows {
+			rows[i] = candleAt(after - int64(i+1)*step)
+		}
+		return rows, nil
+	}
+	cs := connect(t, ex, Options{})
+	args := map[string]any{"instrument": "SOL-USDT", "limit": 302, "timeframes": []string{"1m"}, "as_of": time.UnixMilli(end).UTC().Format(time.RFC3339)}
+	h, msg := call[CandleHistory](t, cs, "get_candles", args)
+	if msg != "" || !h.Complete || len(h.Series[0].Candles) != 302 || ex.callCount("HistoryCandles 1m") != 2 {
+		t.Fatalf("pagination %s %v", msg, ex.calls)
+	}
+	for i, c := range h.Series[0].Candles {
+		if c.OpenTime.UnixMilli() != end-int64(302-i)*step {
+			t.Fatalf("out of order %+v", c)
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "live", "SOL-USDT", "1m", "*.json"))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("day split: %v %v", files, err)
+	}
+	if err := os.WriteFile(files[0], []byte("not JSON"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	args["offline"] = true
+	if _, msg := call[CandleHistory](t, cs, "get_candles", args); !strings.Contains(msg, "invalid local") {
+		t.Errorf("corrupt file: %s", msg)
+	}
+}
+
+func TestCandlesGapsAndBackfill(t *testing.T) {
+	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	ex := newFake()
+	end := testNow.UnixMilli()
+	const step = int64(60000)
+	ex.candles = func(_, _ string, after int64, limit int) ([]okx.Candle, error) {
+		if after == end && limit == 4 {
+			pending := candleAt(end - 2*step)
+			pending.Confirmed = false
+			return []okx.Candle{candleAt(end - 4*step), pending, candleAt(end - step)}, nil
+		}
+		if after != end-step || limit != 2 {
+			return nil, errors.New("expected only missing window")
+		}
+		return []okx.Candle{candleAt(end - 2*step), candleAt(end - 3*step)}, nil
+	}
+	cs := connect(t, ex, Options{})
+	args := map[string]any{"instrument": "BTC-USDT", "limit": 4, "timeframes": []string{"1m"}}
+	h, msg := call[CandleHistory](t, cs, "get_candles", args)
+	if msg != "" || h.Complete || len(h.Series[0].Candles) != 2 || !slices.Equal(h.Series[0].Missing, []time.Time{testNow.Add(-3 * time.Minute), testNow.Add(-2 * time.Minute)}) {
+		t.Fatalf("missing slots: %+v %s", h, msg)
+	}
+	h, msg = call[CandleHistory](t, cs, "get_candles", args)
+	if msg != "" || !h.Complete || len(h.Series[0].Candles) != 4 {
+		t.Fatalf("backfill failed: %+v %s", h, msg)
+	}
+	args["offline"] = true
+	h, msg = call[CandleHistory](t, cs, "get_candles", args)
+	if msg != "" || !h.Complete || len(h.Series[0].Candles) != 4 {
+		t.Fatalf("merge failed: %+v %s", h, msg)
+	}
+}
+
+func TestCandlesBadData(t *testing.T) {
+	for _, reason := range []string{"conflicting", "invalid OHLCV", "unaligned", "feed error", "stalled"} {
+		t.Run(reason, func(t *testing.T) {
+			t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+			ex := newFake()
+			ex.candles = func(_, _ string, after int64, _ int) ([]okx.Candle, error) {
+				c := candleAt(after - 60000)
+				switch reason {
+				case "conflicting":
+					other := c
+					other.Close = "10.2"
+					return []okx.Candle{c, other}, nil
+				case "invalid OHLCV":
+					c.High = "8"
+				case "unaligned":
+					c.OpenMS++
+				case "feed error":
+					return nil, errors.New(reason)
+				case "stalled":
+					c.OpenMS = after
+				}
+				return []okx.Candle{c}, nil
+			}
+			cs := connect(t, ex, Options{})
+			got, msg := call[CandleHistory](t, cs, "get_candles", map[string]any{"instrument": "BTC-USDT", "timeframes": []string{"1m"}})
+			if reason == "stalled" {
+				if msg != "" || got.Complete || len(got.Series[0].Missing) != 20 || ex.callCount("HistoryCandles 1m") != 1 {
+					t.Fatalf("stalled pagination: %+v %s", got, msg)
+				}
+			} else if !strings.Contains(msg, reason) {
+				t.Errorf("expected %s, got %s", reason, msg)
+			}
+		})
+	}
+}
+
+func TestCandleInputValidation(t *testing.T) {
+	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	ex := newFake()
+	cs := connect(t, ex, Options{})
+	for _, bad := range []map[string]any{
+		{"instrument": "BTC-USDT-SWAP"}, {"instrument": "../ETH-USDT"}, {"instrument": "USDT-USDT"},
+		{"timeframes": []string{}}, {"timeframes": []string{"5m", "1d"}}, {"timeframes": []string{"1h", "1H"}},
+		{"limit": -1}, {"limit": 0}, {"limit": 601}, {"as_of": "2026-10-31"}, {"as_of": "2026-10-31T12:00:01Z"},
+	} {
+		args := map[string]any{"instrument": "ETH-USDT"}
+		maps.Copy(args, bad)
+		if _, msg := call[CandleHistory](t, cs, "get_candles", args); msg == "" {
+			t.Errorf("accepted %v", bad)
+		}
+	}
+	if len(ex.calls) != 0 {
+		t.Errorf("reached exchange: %v", ex.calls)
+	}
+}
