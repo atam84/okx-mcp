@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For the offline calculator (`calculate_spot_profitability`) or public data (`analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For the offline calculator (`calculate_spot_profitability`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -165,6 +165,7 @@ Any client that launches local stdio servers works with:
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Simulated buy and sell fills, visible depth, average prices, slippage and spread statistics for a Spot USDT pair. No API key required. |
 | [`get_order_book`](#carnet-spot-et-websocket) | Public Spot USDT bids and asks, up to 400 levels per side with sequence checks, UTC timestamps and offline replay. Works without a key. |
+| [`analyze_spot_regime`](#régime-de-marché-spot) | Spot regime, hourly EMA20/50, rolling VWAP, BTC context and reasons to abstain from simulated entries. Public candles or offline replay, no API key required. |
 | [`get_candles`](#bougies-ohlcv-spot) | Confirmed Spot USDT candles at 1m, 5m and 1h with a common cutoff, gap detection and offline replay. Works without a key. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | One-time Spot USDT screen by 24h quote volume, spread and size available at the best bid and ask. Includes reasons per pair. Works without a key. |
 | `check_key_permissions` | What the key may do, whether this server accepts it, and the account and position modes |
@@ -474,6 +475,69 @@ Sous Linux, un exemple de chemin par défaut est `~/.cache/okx-mcp/candles/live/
 Pour conserver les fichiers hors du cache système, définir `OKX_CANDLES_DIR` dans la configuration du serveur.
 Les modes démo et réel ont des dossiers distincts. Le serveur lit les données à la demande, sans collecte
 en arrière-plan ni purge automatique. Les bougies ne permettent pas de reconstituer la file d’attente du carnet.
+
+## Régime de marché Spot
+
+L’outil MCP `analyze_spot_regime` classe une paire Spot contre USDT à un instant donné.
+Il utilise les [bougies clôturées](#bougies-ohlcv-spot) de la paire et de BTC-USDT.
+Il fonctionne sans clé, ne lit aucun solde et ne transmet aucun ordre.
+
+Pour rejouer la décision du 18 décembre 2026 à 23 h UTC, utilisez ces arguments.
+
+```json
+{"instrument":"ETH-USDT","as_of":"2026-12-18T23:00:00Z"}
+```
+
+Seul `instrument` est obligatoire. Sans `as_of`, le serveur fixe l’heure au début de l’appel.
+Le premier appel complète l’historique local avec les données publiques. Pour vérifier le résultat
+sans réseau, répétez l’appel avec le même `as_of` et `"offline":true`. La production et la démo
+utilisent des répertoires distincts. Une date future est refusée.
+
+### Interpréter le résultat
+
+`regime` donne le classement final. Lorsque `abstain` vaut `true`, la simulation doit bloquer
+toute nouvelle entrée. Les motifs figurent dans `reasons`. Chaque élément de `markets` détaille
+le classement de la paire concernée et les contrôles effectués (`checks`), du plus ancien au plus récent.
+
+| Régime | Conditions |
+|---|---|
+| `uptrend` | EMA 20 au-dessus de l’EMA 50, variation de l’EMA 20 positive sur trois heures et clôture de 5 min au-dessus du VWAP |
+| `downtrend` | EMA 20 sous l’EMA 50, variation négative et clôture de 5 min sous le VWAP |
+| `neutral` | Direction non confirmée, données insuffisantes, désaccord avec BTC ou choc sur la clôture précédente |
+| `shock` | Incident signalé ou dépassement d’un seuil sur la dernière observation. Ce contrôle est prioritaire |
+
+La direction doit être identique aux **deux dernières clôtures de 5 min**. Pour une autre paire
+que BTC-USDT, BTC doit aussi confirmer la même direction. Un BTC neutre entraîne l’abstention.
+`abstain: false` indique uniquement que ce filtre est satisfait. Les contrôles de liquidité,
+de budget et de risque restent séparés. L’outil ne modifie pas les commandes de trading.
+
+Chaque contrôle utilise les 100 dernières clôtures horaires disponibles à cet instant.
+L’EMA démarre à la moyenne simple des 20 ou 50 premières clôtures, puis applique le coefficient
+`2 / (période + 1)`. `ema20_change_3h` mesure la différence signée avec l’EMA 20 trois heures plus tôt.
+À 23 h 00, le contrôle de 22 h 55 s’arrête à la clôture horaire de 22 h 00. Celui de 23 h 00 peut
+utiliser la nouvelle clôture. L’ensemble demande donc 100 ou 101 bougies horaires selon l’heure.
+
+Le VWAP glissant divise le volume total en USDT par la quantité totale échangée sur les 12 dernières
+bougies de 5 min. Il faut 13 bougies pour les deux contrôles. Un trou dans l’historique
+(`missing_5m`, `missing_1h`) ou un volume inutilisable (`invalid_volume`) bloque la confirmation.
+Une erreur de lecture du cache ou de l’API interrompt l’analyse.
+
+### Tester les chocs
+
+Les seuils sont expérimentaux. `parameters` reprend les options appliquées. Les mesures externes
+doivent correspondre à l’instant de décision. L’outil ne mesure lui-même ni l’écart ni la latence.
+
+| Paramètre | Comportement |
+|---|---|
+| `max_range_bps` | Seuil de 200 points de base par défaut, choisi pour la simulation. L’amplitude de chaque bougie de 5 min vaut `10000 × (haut − bas) / ouverture`. |
+| `incident` | Avec `true`, renvoie immédiatement `shock` sans charger les bougies. |
+| `spread_bps`, `max_spread_bps` | Si l’écart est fourni, le comparer au seuil de 2 points de base par défaut. |
+| `latency_ms`, `max_latency_ms` | Fournir ensemble la mesure et le seuil en millisecondes entières, ou omettre les deux. |
+
+Les valeurs en points de base sont des chaînes décimales positives ou nulles. L’égalité avec un seuil
+est admise. Un dépassement de l’amplitude sur la dernière clôture de la paire ou de BTC déclenche
+`shock`. Un dépassement sur l’avant-dernière clôture impose d’attendre deux clôtures sans choc.
+Pour tester une interruption sans accès réseau, appelez l’outil avec `{"instrument":"BTC-USDT","incident":true}`.
 
 ## Scanner de liquidité Spot
 

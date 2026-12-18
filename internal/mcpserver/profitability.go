@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"okx-mcp/internal/portfolio"
 )
 
 // The prices describe hypothetical complete fills. Spread and slippage are
@@ -132,28 +130,28 @@ func calculateSpotProfitability(_ context.Context, _ *mcp.CallToolRequest, in pr
 	repurchased := new(big.Rat).Sub(replacement, repurchaseFee)
 
 	return nil, profitabilityResult{
-		BuyPrice:     cycleDecimal(buy),
-		SellPrice:    cycleDecimal(sell),
-		BuyFeeBps:    cycleDecimal(buyFee),
-		SellFeeBps:   cycleDecimal(sellFee),
+		BuyPrice:     preciseDecimal(buy),
+		SellPrice:    preciseDecimal(sell),
+		BuyFeeBps:    preciseDecimal(buyFee),
+		SellFeeBps:   preciseDecimal(sellFee),
 		DefaultsUsed: defaults,
 		BuyThenSell: cashCycle{
-			InitialUSDT:        cycleDecimal(size),
-			BuyFeeBase:         cycleDecimal(buyCost),
-			AcquiredBase:       cycleDecimal(acquired),
-			SellFeeUSDT:        cycleDecimal(sellCost),
-			FinalUSDT:          cycleDecimal(finalCash),
-			NetUSDT:            cycleDecimal(new(big.Rat).Sub(finalCash, size)),
-			BreakEvenSellPrice: cycleDecimal(new(big.Rat).Quo(buy, factor)),
+			InitialUSDT:        preciseDecimal(size),
+			BuyFeeBase:         preciseDecimal(buyCost),
+			AcquiredBase:       preciseDecimal(acquired),
+			SellFeeUSDT:        preciseDecimal(sellCost),
+			FinalUSDT:          preciseDecimal(finalCash),
+			NetUSDT:            preciseDecimal(new(big.Rat).Sub(finalCash, size)),
+			BreakEvenSellPrice: preciseDecimal(new(big.Rat).Quo(buy, factor)),
 		},
 		SellThenBuy: inventoryCycle{
-			SoldBase:          cycleDecimal(sold),
-			SellFeeUSDT:       cycleDecimal(saleFee),
-			ProceedsUSDT:      cycleDecimal(proceeds),
-			BuyFeeBase:        cycleDecimal(repurchaseFee),
-			RepurchasedBase:   cycleDecimal(repurchased),
-			NetBase:           cycleDecimal(new(big.Rat).Sub(repurchased, sold)),
-			BreakEvenBuyPrice: cycleDecimal(mul(sell, factor)),
+			SoldBase:          preciseDecimal(sold),
+			SellFeeUSDT:       preciseDecimal(saleFee),
+			ProceedsUSDT:      preciseDecimal(proceeds),
+			BuyFeeBase:        preciseDecimal(repurchaseFee),
+			RepurchasedBase:   preciseDecimal(repurchased),
+			NetBase:           preciseDecimal(new(big.Rat).Sub(repurchased, sold)),
+			BreakEvenBuyPrice: preciseDecimal(mul(sell, factor)),
 		},
 		BinaryModel: spotExpectation(size, probability, gain, loss, new(big.Rat).Add(buyFee, sellFee), other),
 	}, nil
@@ -170,24 +168,14 @@ func spotExpectation(size, probability, gain, loss, fees, other *big.Rat) binary
 	expected := new(big.Rat).Quo(mul(probability, rangeBps), hundred)
 	expected.Sub(expected, required)
 	return binaryExpectation{
-		WinProbabilityPct:       cycleDecimal(probability),
-		GainBps:                 cycleDecimal(gain),
-		LossBps:                 cycleDecimal(loss),
-		OtherCostsBps:           cycleDecimal(other),
-		TotalCostBps:            cycleDecimal(cost),
-		BreakEvenProbabilityPct: cycleDecimal(threshold),
+		WinProbabilityPct:       preciseDecimal(probability),
+		GainBps:                 preciseDecimal(gain),
+		LossBps:                 preciseDecimal(loss),
+		OtherCostsBps:           preciseDecimal(other),
+		TotalCostBps:            preciseDecimal(cost),
+		BreakEvenProbabilityPct: preciseDecimal(threshold),
 		BreakEvenPossible:       threshold.Cmp(hundred) <= 0,
-		ExpectedNetBps:          cycleDecimal(expected),
-		ExpectedNetUSDT:         cycleDecimal(new(big.Rat).Quo(mul(size, expected), big.NewRat(10000, 1))),
+		ExpectedNetBps:          preciseDecimal(expected),
+		ExpectedNetUSDT:         preciseDecimal(new(big.Rat).Quo(mul(size, expected), big.NewRat(10000, 1))),
 	}
-}
-
-// Preserve the sign of very small gains and losses even when they would
-// round to zero at the normal output precision.
-func cycleDecimal(x *big.Rat) string {
-	s := portfolio.FormatDecimal(x, 20)
-	if s == "0" && x.Sign() != 0 {
-		return portfolio.FormatDecimal(x, len(x.Denom().String())+1)
-	}
-	return s
 }

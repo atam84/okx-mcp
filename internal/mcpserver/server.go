@@ -224,6 +224,13 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Annotations: annotations("OKX Spot candles"),
 	}, s.getCandles)
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "analyze_spot_regime",
+		Description: "Classify a Spot USDT pair using closed hourly EMA20/50, two 5m closes, rolling VWAP and BTC context. " +
+			"Public candle history or offline replay. Reports experimental simulation filters and abstention reasons. " +
+			"Spread, latency and incidents are caller observations only. Never a trade signal or order.",
+		Annotations: annotations("OKX Spot market regime"),
+	}, s.analyzeSpotRegime)
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_order_book",
 		Description: "Get Spot USDT order book levels from the public OKX books WebSocket. Returns the last verified " +
 			"state for this call, with price and base quantity per side, timestamps, sequence and resynchronizations. " +

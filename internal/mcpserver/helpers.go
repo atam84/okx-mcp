@@ -85,6 +85,16 @@ func pct(part, whole *big.Rat) *string {
 
 func scaled(n, factor *big.Rat) *string { return fixed(new(big.Rat).Mul(n, factor), 2) }
 
+// Preserve the sign of very small gains and losses even when they would
+// round to zero at the normal output precision.
+func preciseDecimal(x *big.Rat) string {
+	s := portfolio.FormatDecimal(x, 20)
+	if s == "0" && x.Sign() != 0 {
+		return portfolio.FormatDecimal(x, len(x.Denom().String())+1)
+	}
+	return s
+}
+
 func fixed(n *big.Rat, places int) *string {
 	s := portfolio.FormatDecimal(n, places)
 	return &s

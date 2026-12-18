@@ -99,27 +99,33 @@ func (s *service) getCandles(ctx context.Context, _ *mcp.CallToolRequest, in can
 	if err != nil {
 		return nil, CandleHistory{}, err
 	}
+	out, err = s.loadCandles(ctx, out)
+	return nil, out, err
+}
+
+// loadCandles fills a validated request without taking a new clock reading.
+func (s *service) loadCandles(ctx context.Context, out CandleHistory) (CandleHistory, error) {
 	dir, err := candleDirectory(s.opts.Demo, out.Instrument)
 	if err != nil {
-		return nil, CandleHistory{}, err
+		return CandleHistory{}, err
 	}
 	s.candleMu.Lock()
 	defer s.candleMu.Unlock()
 	for i := range out.Series {
 		if err := ctx.Err(); err != nil {
-			return nil, CandleHistory{}, err
+			return CandleHistory{}, err
 		}
 		series := &out.Series[i]
 		data, err := loadCandleDays(dir, series)
 		if err != nil {
-			return nil, CandleHistory{}, err
+			return CandleHistory{}, err
 		}
 		if !out.Offline {
 			if err := s.fillCandles(ctx, out.Instrument, series, data); err != nil {
-				return nil, CandleHistory{}, fmt.Errorf("%s %s: %w", out.Instrument, series.Timeframe, err)
+				return CandleHistory{}, fmt.Errorf("%s %s: %w", out.Instrument, series.Timeframe, err)
 			}
 			if err := data.save(); err != nil {
-				return nil, CandleHistory{}, err
+				return CandleHistory{}, err
 			}
 		}
 		step := candleSteps[series.Timeframe]
@@ -136,7 +142,7 @@ func (s *service) getCandles(ctx context.Context, _ *mcp.CallToolRequest, in can
 			})
 		}
 	}
-	return nil, out, nil
+	return out, nil
 }
 
 func validCandle(bar okx.Candle, step int64) bool {
