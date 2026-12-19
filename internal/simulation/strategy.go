@@ -12,11 +12,12 @@ import (
 // Backtest contains only decisions and observations known at their timestamps.
 // The strategy owns the order stream. The caller cannot inject arbitrary fills.
 type Backtest struct {
-	Initial []Allocation `json:"initial"`
-	Markets []Market     `json:"markets"`
-	Risk    RiskLimits   `json:"risk,omitempty"`
-	Plans   []Plan       `json:"plans"`
-	Events  []Action     `json:"events"`
+	SellAssets []string     `json:"sell_assets,omitempty"`
+	Initial    []Allocation `json:"initial"`
+	Markets    []Market     `json:"markets"`
+	Risk       RiskLimits   `json:"risk,omitempty"`
+	Plans      []Plan       `json:"plans"`
+	Events     []Action     `json:"events"`
 }
 
 type Plan struct {
@@ -67,9 +68,10 @@ type trade struct {
 }
 
 type strategy struct {
-	b      *broker
-	live   []*trade
-	report BacktestReport
+	sellAllowed map[string]bool
+	b           *broker
+	live        []*trade
+	report      BacktestReport
 }
 
 func (p *Plan) normalize() error {
@@ -106,12 +108,21 @@ func (s *strategy) enter(p Plan) error {
 	a := Attempt{ID: p.ID, Asset: p.Asset, Regime: p.Regime, AtMS: p.AtMS, EndMS: p.AtMS, State: "abstained"}
 	s.report.Attempts = append(s.report.Attempts, a)
 	row := &s.report.Attempts[len(s.report.Attempts)-1]
-	if p.Regime != "uptrend" {
+	bear := p.Regime == "downtrend"
+	if !bear && p.Regime != "uptrend" {
 		row.Reason = "regime"
 		return nil
 	}
-	limit := multiple(price, rule.tick, false)
-	order := Action{ID: p.ID, AtMS: p.AtMS, Kind: "buy", Asset: p.Asset, Quantity: p.Quantity, Price: p.Price, TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
+	side, sign := "buy", int64(1)
+	if bear {
+		if !s.sellAllowed[p.Asset] {
+			row.Reason = "sale_not_authorized"
+			return nil
+		}
+		side, sign = "sell", -1
+	}
+	limit := multiple(price, rule.tick, bear)
+	order := Action{ID: p.ID, AtMS: p.AtMS, Kind: side, Asset: p.Asset, Quantity: p.Quantity, Price: p.Price, TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
 	if _, err := b.appendEvents([]Action{order}); err != nil {
 		row.Reason = err.Error()
 		return nil
@@ -120,8 +131,8 @@ func (s *strategy) enter(p Plan) error {
 		row.Reason = b.risk.log[len(b.risk.log)-1].Reason
 		return nil
 	}
-	target := fraction(limit, 10000+p.TargetBps)
-	stop := fraction(limit, 10000-p.StopBps)
+	target := fraction(limit, 10000+sign*p.TargetBps)
+	stop := fraction(limit, 10000-sign*p.StopBps)
 	row.State, row.Target, row.Stop = "working", decimal(target), decimal(stop)
 	s.live = append(s.live, &trade{plan: p, attempt: row, target: target, stop: stop})
 	return nil
@@ -159,13 +170,17 @@ func (s *strategy) observe(a Action) error {
 			continue
 		}
 		mark := b.book.holdings[p.Asset].price
+		direction := 1
+		if p.Regime == "downtrend" {
+			direction = -1
+		}
 		switch {
 		case b.now >= p.AtMS+p.HoldMS:
 			row.Trigger = "deadline"
 		case a.Kind != "mark" || !strings.EqualFold(strings.TrimSpace(a.Asset), p.Asset):
-		case mark.Cmp(t.stop) <= 0:
+		case direction*mark.Cmp(t.stop) <= 0:
 			row.Trigger = "stop"
-		case mark.Cmp(t.target) >= 0:
+		case direction*mark.Cmp(t.target) >= 0:
 			row.Trigger = "target"
 		}
 		if row.Trigger == "" {
@@ -176,6 +191,10 @@ func (s *strategy) observe(a Action) error {
 			if _, err := b.appendEvents([]Action{{ID: "__cancel_" + p.ID, Kind: "cancel", OrderID: p.ID, AtMS: b.now}}); err != nil {
 				return err
 			}
+		}
+		if b.risk.incidents["feed_lost"] || b.risk.incidents["unknown_order"] {
+			row.Reason = "exit_suspended"
+			continue
 		}
 		exit := Action{ID: "__exit_" + p.ID, Kind: "close", OrderID: p.ID, AtMS: b.now, Price: decimal(mark), TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
 		if _, err := b.appendEvents([]Action{exit}); err != nil {
@@ -203,7 +222,14 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 	if err != nil {
 		return zero, err
 	}
-	s := strategy{b: b, report: BacktestReport{Attempts: make([]Attempt, 0, len(in.Plans))}}
+	s := strategy{b: b, sellAllowed: map[string]bool{}, report: BacktestReport{Attempts: make([]Attempt, 0, len(in.Plans))}}
+	for _, raw := range in.SellAssets {
+		asset := strings.ToUpper(strings.TrimSpace(raw))
+		if b.rules[asset].tick == nil {
+			return zero, fmt.Errorf("undeclared sell asset %q", raw)
+		}
+		s.sellAllowed[asset] = true
+	}
 	var points []point
 	ids := map[string]bool{}
 	var end int64

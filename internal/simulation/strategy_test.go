@@ -65,3 +65,37 @@ func TestPartialExitAndAbstention(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+func TestDowntrendInventory(t *testing.T) {
+	in := fixture(t, "down")
+	r := replayStrategy(t, in)
+	a := r.Attempts[0]
+	if a.Unit != "SOL" || a.Net != "0.015982" || a.Target != "99.4" || a.Stop != "100.4" || a.Trigger != "target" ||
+		r.Broker.Portfolio.Balances[1].Residual != "0.018" || r.Broker.Portfolio.Balances[1].Available != "2000" {
+		t.Fatalf("%+v", r)
+	}
+	in.Events[1].Price = "101"
+	in.Events[2].Price = "101"
+	r = replayStrategy(t, in)
+	if a = r.Attempts[0]; a.Trigger != "stop" || a.Net != "-0.023978" || r.Broker.Portfolio.Balances[0].Protected != "60" || r.Broker.Portfolio.Balances[1].Available != "2000" {
+		t.Fatalf("%+v", r)
+	}
+	in.Initial[0].Available = "0"
+	r = replayStrategy(t, in)
+	if len(r.Broker.Orders) != 0 || r.Attempts[0].State != "abstained" {
+		t.Fatal("spent protected inventory")
+	}
+	in.SellAssets = nil
+	if replayStrategy(t, in).Attempts[0].Reason != "sale_not_authorized" {
+		t.Fatal("missing allowlist ignored")
+	}
+}
+
+func TestDowntrendSuspended(t *testing.T) {
+	in := fixture(t, "down")
+	in.Events = append(in.Events[:1:1], append([]Action{{Kind: "feed_lost", ID: "halt", AtMS: 175}}, in.Events[1:]...)...)
+	r := replayStrategy(t, in)
+	if r.Attempts[0].Reason != "exit_suspended" || len(r.Broker.Orders) != 1 || r.Broker.Portfolio.OpenCycles[0].Reserved != "199.8" {
+		t.Fatalf("%+v", r)
+	}
+}

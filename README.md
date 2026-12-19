@@ -895,6 +895,19 @@ Le rejeu s’arrête à la dernière heure fournie. Ajoutez un `tick` pour faire
 `attempts` indique les abstentions, déclencheurs, cycles ouverts et résultats réalisés.
 `broker` détaille ordres, exécutions, risque et soldes. L’exemple réalise +1,596202 USDT après frais.
 
+### Vente puis rachat
+
+Pour `downtrend`, déclarez explicitement les actifs autorisés dans `sell_assets`.
+Dans [l’exemple baissier](examples/backtest/down.json), le courtier vend 2 SOL déjà disponibles.
+Il réserve les 199,8 USDT nets au seul rachat de SOL. Une baisse déclenche l’objectif et une
+hausse déclenche l’invalidation. Le rachat à 99 laisse un gain de 0,015982 SOL et 0,018 USDT
+de reliquat. Aucun apport ne compense une perte. Une sortie suspendue à la suite d’un
+`feed_lost` ou d’un `unknown_order` laisse la réserve ouverte pour examen.
+
+```bash
+./okx-mcp backtest -input examples/backtest/down.json
+```
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.
