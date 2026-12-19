@@ -15,6 +15,7 @@ import (
 
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
+	"okx-mcp/internal/simulation"
 )
 
 const (
@@ -253,6 +254,17 @@ func New(ex Exchange, opts Options) *mcp.Server {
 			"No market data, account access or order submission.",
 		Annotations: annotations("Spot cycle profitability"),
 	}, calculateSpotProfitability)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "simulate_spot_portfolio",
+		Description: "Replay a fictional Spot USDT portfolio against passive holdings with the same external flows. " +
+			"Provide initial allocations, shared final prices and ordered movements with amounts already net of fees. " +
+			"Tracks protected, available, cycle-reserved and isolated gains separately. " +
+			"Each call starts from scratch. No exchange, account access, order submission or persistence.",
+		Annotations: annotations("Simulated Spot portfolio"),
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in simulation.Scenario) (*mcp.CallToolResult, simulation.Report, error) {
+		report, err := simulation.Replay(in)
+		return nil, report, err
+	})
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {

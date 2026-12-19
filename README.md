@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For the offline calculator (`calculate_spot_profitability`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`calculate_spot_profitability`, `simulate_spot_portfolio`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -162,6 +162,7 @@ Any client that launches local stdio servers works with:
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
+| [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Offline replay of fictional Spot balances, reserves and realized gains against a passive portfolio with identical external flows. No API key required. |
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Simulated buy and sell fills, visible depth, average prices, slippage and spread statistics for a Spot USDT pair. No API key required. |
 | [`get_order_book`](#carnet-spot-et-websocket) | Public Spot USDT bids and asks, up to 400 levels per side with sequence checks, UTC timestamps and offline replay. Works without a key. |
@@ -631,6 +632,76 @@ commissions et des autres coûts. Avec les valeurs par défaut, l’espérance e
 **−0,20 USDT** sur 500 USDT. L’équilibre exige 64 % de succès (`break_even_probability_pct`).
 Au-delà de 100 %, `break_even_possible` vaut `false`. L’outil ne prédit aucune probabilité de succès.
 
+## Portefeuille fictif Spot
+
+L’outil MCP `simulate_spot_portfolio` rejoue les mouvements fictifs d’un portefeuille et compare
+sa valeur finale à celle d’un témoin qui conserve les mêmes actifs de départ. Il fonctionne sans
+réseau, sans clé et sans accès au compte. Chaque appel repart des soldes fournis.
+Pour prolonger une simulation, renvoyez les soldes initiaux et la liste complète des mouvements.
+
+### Exemple de vente puis rachat
+
+Le scénario démarre avec 80 SOL dont 60 protégés, et 2 000 USDT disponibles. Les prix et
+les quantités sont fictifs. Les montants reçus incluent déjà les frais.
+
+```json
+{
+  "initial": [
+    {"asset":"SOL","protected":"60","available":"20","price_usdt":"100"},
+    {"asset":"USDT","available":"2000"}
+  ],
+  "events": [
+    {"kind":"sell","cycle_id":"s1","asset":"SOL","amount":"5","received":"499.5"},
+    {"kind":"deposit","asset":"USDT","amount":"100"},
+    {"kind":"close","cycle_id":"s1","asset":"SOL","amount":"499.5","received":"5.04"}
+  ]
+}
+```
+
+Après la vente, les 499,5 USDT restent réservés au rachat de SOL pour le cycle `s1`.
+Pour examiner la réserve dans `open_cycles`, retirez le dernier événement de l’exemple.
+L’apport de 100 USDT bénéficie aux deux portefeuilles. Le rachat restitue 5 SOL au capital
+disponible et isole 0,04 SOL de gain. À 100 USDT par SOL, le portefeuille géré vaut
+**10 104 USDT** et le témoin **10 100 USDT**. L’écart est de **+4 USDT**.
+
+### Décrire les mouvements
+
+`initial` contient de 1 à 100 actifs distincts. Déclarez chaque actif utilisé, même avec un solde nul.
+Les champs `protected` et `available` valent zéro par défaut. Le prix final `price_usdt` est obligatoire
+et strictement positif, sauf pour USDT qui vaut toujours 1 et dont la ligne peut être omise.
+Les quantités et prix sont des chaînes décimales sans exposant, avec au plus 20 chiffres de chaque
+côté du point. Les montants des mouvements doivent être strictement positifs.
+
+`events` est facultatif. Les mouvements sont appliqués dans l’ordre de la liste, jusqu’à 1 000 par appel.
+
+| `kind` | `asset` | `amount` | `received` |
+|---|---|---|---|
+| `deposit` ou `withdraw` | Devise du flux | Quantité ajoutée ou retirée des deux portefeuilles | Omettre |
+| `buy` | Crypto achetée | USDT disponibles dépensés | Unités nettes réservées à la revente |
+| `sell` | Crypto vendue | Unités disponibles vendues | USDT nets réservés au rachat |
+| `close` | Même crypto qu’à l’ouverture | Réserve entière du cycle | USDT nets après revente ou unités nettes après rachat |
+
+Attribuez à chaque ouverture un `cycle_id` unique de 1 à 64 caractères (lettres ASCII, chiffres,
+point, tiret ou tiret bas). Réutilisez-le uniquement pour sa clôture. Les apports et retraits
+n’ont aucun `cycle_id`. Un solde disponible insuffisant, une réserve différente ou déjà consommée
+invalide le scénario entier. L’erreur indique l’élément en cause, avec des indices à partir de zéro.
+
+### Lire les soldes
+
+Dans `balances`, le total de chaque actif additionne le socle protégé (`protected`), le disponible
+(`available`), les réserves (`reserved`) et les gains isolés (`gains`). Seul le disponible peut
+financer une nouvelle opération ou un retrait. Une perte réduit ce disponible sans compensation.
+`closed_cycles` détaille le résultat signé par cycle dans la devise engagée au départ.
+
+`passive` suit le solde initial augmenté des flux externes nets (`net_flow`). Les deux valorisations
+utilisent les mêmes prix finaux. `difference_usdt` vaut `managed_usdt` moins `passive_usdt` et tient
+compte des réserves ouvertes, déjà incluses une fois dans le total. Cet écart peut donc varier avant
+la clôture des cycles.
+
+L’outil prend les montants nets comme hypothèses. Il ne vérifie pas la faisabilité d’une exécution
+sur le marché. Le courtier simulé, les exécutions partielles et le journal persistant sont prévus
+pour SIM-02 dans le [suivi du développement](SUIVI_DEV.md).
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.
@@ -703,8 +774,8 @@ Les options `--json` et `--actualiser` sont exclusives. Une ligne de données do
 `instType` (`SPOT`), `instId`, `ts` (millisecondes UTC), `volCcy24h`, `bidPx`, `askPx`, `bidSz` et `askSz`.
 Si aucun relevé n’est exploitable, le script signale une erreur sans substituer les exemples embarqués.
 
-Le [cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md) décrit aussi un portefeuille fictif,
-une comparaison avec la conservation passive et un modèle à évaluer. Ces fonctions restent à développer.
+Le [portefeuille fictif MCP](#portefeuille-fictif-spot) permet de comparer ces scénarios à la conservation passive.
+Le [cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md) décrit aussi le rejeu des ordres et un modèle à évaluer.
 Le [suivi du développement](SUIVI_DEV.md) indique les étapes et les tests prévus.
 
 ## Development

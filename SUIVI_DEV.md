@@ -6,9 +6,9 @@
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
-**Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04) et [détection du régime de marché](README.md#régime-de-marché-spot) (N05). Le suivi continu du carnet concerne une paire à la fois. Le scanner périodique F06 reste ouvert.
+**Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04), [détection du régime de marché](README.md#régime-de-marché-spot) (N05) et [comptabilité du portefeuille fictif](README.md#portefeuille-fictif-spot) (N07). Le suivi continu du carnet concerne une paire à la fois. Le scanner périodique F06 reste ouvert.
 
-**Prochaine livraison proposée** — SIM-01, portefeuille fictif avec socle protégé, capital disponible, réserves de rachat et gains isolés (N07 et première partie de N06).
+**Prochaine livraison proposée** — SIM-02, courtier fictif et journal local persistant avec frais, arrondis, exécutions partielles et reprise sans double imputation (N06).
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
@@ -78,7 +78,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 - [x] **N04 · Calculateur de rentabilité** — Calculer le gain net en USDT ou en unités, le seuil de rachat et l’espérance après frais et coûts d’exécution. (MD-04)
 - [x] **N05 · Détection du régime de marché** — Identifier hausse, baisse, régime neutre ou choc à partir des EMA, du VWAP et du contexte BTC. Signaler les situations d’abstention. (MD-05)
 - [ ] **N06 · Portefeuille virtuel** — Simuler les ordres, les exécutions partielles, les frais et les soldes dans un journal local persistant, sans accès au compte. (SIM-01, SIM-02)
-- [ ] **N07 · Gestion intelligente du capital** — Répartir chaque actif entre socle protégé, capital disponible, réserve de rachat et gains isolés. Empêcher la réutilisation d’un montant réservé. (SIM-01)
+- [x] **N07 · Gestion intelligente du capital** — Répartir chaque actif entre socle protégé, capital disponible, réserve de rachat et gains isolés. Empêcher la réutilisation d’un montant réservé. (SIM-01)
 - [ ] **N08 · Gestion dynamique du risque** — Limiter la taille et les expositions corrélées, appliquer les plafonds de pertes et suspendre les nouvelles entrées fictives en cas d’incident. (SIM-03)
 
 ### Priorité moyenne
@@ -97,14 +97,15 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 17 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 18 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
 | [Analyse du carnet](internal/orderbook/analysis.go) | Profondeur, prix moyen, glissement, reliquat et écart sur deux simulations indépendantes | Les prix calculés incluent déjà le glissement. Les commissions et la latence restent à modéliser |
 | [Calculateur MCP](internal/mcpserver/profitability.go) | Frais, gains nets, seuils d’équilibre des deux cycles et espérance | Prix fournis, exécutions complètes, probabilité hypothétique et aucun arrondi aux pas de marché |
 | [Régime de marché](internal/mcpserver/regime.go) | EMA 20/50 horaires, VWAP glissant, confirmation sur deux clôtures de 5 min et contexte BTC | L’écart, la latence et les incidents sont fournis par l’appelant. Le déclenchement sur 1 min et les ordres fictifs restent à développer |
-| [Poches actuelles](internal/buckets/buckets.go) | Valorisation et suivi des catégories du portefeuille | Un actif appartient à une seule catégorie. Le simulateur doit pouvoir réserver une partie du même actif |
+| [Portefeuille fictif](internal/simulation/portfolio.go) | Répartition par actif, réserves par cycle, gains isolés, flux externes et témoin passif | Chaque appel rejoue des mouvements nets fournis. Le journal persistant et les ordres partiels restent à développer |
+| [Poches du compte](internal/buckets/buckets.go) | Valorisation et suivi des catégories du portefeuille | Un actif du compte appartient à une seule catégorie. Le portefeuille fictif tient ses propres soldes séparément |
 | [9 modules d’analyse](skills/) et [4 de recherche](strategies/) | Journal, limites de pertes, taille, contexte de marché et évaluation | Scripts indépendants. Les contrôles ne bloquent pas automatiquement `place_order` |
 | [Historique Go](internal/mcpserver/candles.go) et [adaptateur Python](skills/trader-memory-core/scripts/okx_price_adapter.py) | Bougies intrajournalières 1 min, 5 min, 1 h via MCP et données journalières en Python | Le rejeu des bougies ne reconstitue pas la profondeur du carnet |
 
@@ -135,14 +136,14 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | ID | État | Tâche | Critère de validation |
 |---|---|---|---|
-| SIM-01 | À faire | Distinguer socle protégé, capital libre, réserves de rachat et gains isolés | Une même crypto peut être répartie entre les poches. Aucun solde réservé ou protégé ne peut être dépensé deux fois. Le témoin reçoit les mêmes flux externes |
+| SIM-01 | Validé | Distinguer socle protégé, capital libre, réserves de rachat et gains isolés | Une même crypto peut être répartie entre les poches. Aucun solde réservé ou protégé ne peut être dépensé deux fois. Le témoin reçoit les mêmes flux externes |
 | SIM-02 | À faire | Créer un courtier local isolé et un journal persistant | Simuler latence, ordres partiels, expiration, frais par devise et arrondis sur les deux opérations. Rejouer un événement ou redémarrer ne modifie pas deux fois les soldes |
 | SIM-03 | À faire | Appliquer les limites indépendamment de la stratégie | Tester taille, exposition corrélée, pertes journalières, baisse depuis le sommet, série de pertes et arrêt d’urgence. Bloquer les entrées en cas d’écart comptable tout en suivant les cycles ouverts |
 | SIM-04 | À faire | Rejouer achat puis vente en hausse et vente puis rachat en baisse | Seuls les actifs autorisés et déjà disponibles peuvent être vendus. Tester objectif, invalidation, échéance, reliquat et rachat déficitaire. Journaliser aussi les abstentions |
 | SIM-05 | À faire | Comparer chaque jour le portefeuille fictif au témoin et à un achat programmé à budget égal | Afficher courbes, écart net, unités par actif, frais, glissement, pertes maximales et refus. Exprimer le résultat en USD uniquement si un taux horodaté est disponible |
 | SIM-06 | À faire | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
 
-SIM-01 peut démarrer avec les données embarquées. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
+SIM-01 rejoue les mouvements fournis en mémoire. N06 reste ouvert jusqu’à validation du courtier et du journal de SIM-02. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
 
 ## 4. Autres fonctionnalités à arbitrer
 
@@ -184,3 +185,6 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-18 | MD-04 · N04 | Validé | Commit local `dc09aed` sur `feature/okx-enhancements` |
 | 2026-12-18 | MD-05 · N05 | Validé | [Tests MCP](internal/mcpserver/regime_test.go) sur séries fixes dans les deux modes. Hausse, baisse, neutralité, choc prioritaire, désaccord avec BTC, lacunes, volumes nuls, seuils et changement d’heure. F07 reste ouvert pour les autres indicateurs et périodes |
 | 2026-12-18 | MD-05 · Rejeu | Validé | ETH-USDT et BTC-USDT à 23 h 00 UTC sur historique public. EMA 20/50, variation sur trois heures et VWAP vérifiés avec Decimal aux deux clôtures. Régime neutre et abstention reproduits hors ligne dans un nouveau processus. Compilation, tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python réussis, 30 avertissements de dépréciation |
+| 2026-12-18 | MD-05 · N05 | Validé | Commit local `21a3e22` sur `feature/okx-enhancements` |
+| 2026-12-19 | SIM-01 · N07 | Validé | [Tests comptables](internal/simulation/portfolio_test.go) et [MCP](internal/mcpserver/simulation_test.go) dans les deux modes. Quatre poches sur un même actif, réserves simultanées, double emploi refusé, pertes, apports et retraits identiques au témoin. Couverture du paquet `internal/simulation` de 99,1 % |
+| 2026-12-19 | SIM-01 · Rejeu | Validé | [Exemple du README](README.md#portefeuille-fictif-spot) vérifié sur le binaire. Réserve de 499,5 USDT puis 0,04 SOL isolé, soit +4 USDT face au témoin. Comparaison indépendante avec Decimal sur 100 scénarios, 2 000 cycles et 2 000 mouvements externes. Compilation, tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python hors réseau réussis, 30 avertissements de dépréciation |

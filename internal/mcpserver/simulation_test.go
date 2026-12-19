@@ -1,0 +1,40 @@
+package mcpserver
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"okx-mcp/internal/simulation"
+)
+
+func TestSimulatedPortfolioIsIsolated(t *testing.T) {
+	const tool = "simulate_spot_portfolio"
+	for _, trading := range []bool{false, true} {
+		ex := newFake()
+		cs := connect(t, ex, Options{Trading: trading, CredentialsErr: errors.New("no credentials")})
+		start := []map[string]string{{"asset": "SOL", "protected": "15", "available": "5", "price_usdt": "99"}}
+		sale := map[string]string{"kind": "sell", "asset": "SOL", "amount": "5", "received": "499.5", "cycle_id": "s1"}
+		closeSale := map[string]string{"kind": "close", "asset": "SOL", "amount": "499.5", "received": "5.04040909", "cycle_id": "s1"}
+		args := map[string]any{"initial": start, "events": []map[string]string{sale, closeSale}}
+		r, msg := call[simulation.Report](t, cs, tool, args)
+		if msg != "" || r.ManagedUSDT != "1984.00049991" || r.PassiveUSDT != "1980" || r.DifferenceUSDT != "4.00049991" ||
+			len(r.ClosedCycles) != 1 || r.ClosedCycles[0].Net != "0.04040909" || r.Balances[0].Gains != "0.04040909" {
+			t.Fatalf("%+v %s", r, msg)
+		}
+		again, msg := call[simulation.Report](t, cs, tool, args)
+		if msg != "" || !reflect.DeepEqual(again, r) {
+			t.Fatalf("replay changed: %+v %s", again, msg)
+		}
+		args["events"] = []map[string]string{sale, sale}
+		if _, msg := call[simulation.Report](t, cs, tool, args); !strings.Contains(msg, "events[1]") {
+			t.Fatalf("repeated cycle accepted: %s", msg)
+		}
+		delete(args, "events")
+		empty, msg := call[simulation.Report](t, cs, tool, args)
+		if msg != "" || empty.ManagedUSDT != "1980" || len(empty.OpenCycles)+len(empty.ClosedCycles) != 0 || len(ex.calls) != 0 || ex.writes() != 0 {
+			t.Fatalf("unexpected side effect: %+v %s %v", empty, msg, ex.calls)
+		}
+	}
+}
