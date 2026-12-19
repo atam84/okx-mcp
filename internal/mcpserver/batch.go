@@ -42,12 +42,14 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 	}
 	req := make([]okx.OrderRequest, len(in.Orders))
 	out := BatchResult{Demo: s.opts.Demo, Results: make([]BatchItem, len(req))}
+	increasing := false
 	totals := map[string]*big.Rat{}
 	for i, item := range in.Orders {
 		order, err := s.prepareOrder(ctx, item, &cfg)
 		if err != nil {
 			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: %w", i, err)
 		}
+		increasing = increasing || order.increasesRisk()
 		req[i] = order.request
 		id := order.request.InstID
 		if order.result.LimitApplies {
@@ -59,6 +61,9 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 			}
 		}
 		out.Results[i] = BatchItem{Instrument: id, ClientID: req[i].ClOrdID, Estimate: order.result.EstimatedValueUSDT}
+	}
+	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
+		return nil, zero, err
 	}
 	acks, err := s.ex.PlaceBatchOrders(ctx, req)
 	if err != nil {

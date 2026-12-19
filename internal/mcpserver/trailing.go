@@ -135,6 +135,9 @@ func (s *service) submitStandalone(ctx context.Context, cfg okx.AccountConfig, i
 	if err := s.checkLimit(&result, notionalUSDT(m.graph, inst, size, ref, unit), reducing); err != nil {
 		return nil, zero, err
 	}
+	if err := s.checkDrawdown(ctx, cfg.UID, !reducing && !cashExit(cfg, req.TdMode, req.Side)); err != nil {
+		return nil, zero, err
+	}
 	ack, err := s.ex.PlaceAlgoOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("place "+req.OrdType+" "+req.AlgoClOrdID, inst.InstID, "", err)

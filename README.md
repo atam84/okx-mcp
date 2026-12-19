@@ -369,6 +369,14 @@ La [stratégie d’exemple](examples/automation/strategy.json) engage au plus 50
 
 Comme pour le [DCA](#dca-automatisé-en-simulation) et la [grille](#grille-spot-en-simulation), la sortie JSONL journalise chaque décision et chaque exécution fictive. `-journal` crée en plus un fichier local privé distinct, sans écrasement, avec le programme en première ligne, les décisions puis le bilan. L’absence de bilan indique une exécution interrompue ou incomplète.
 
+## Blocage des entrées selon le drawdown
+
+Le serveur local conserve la plus haute valeur en USD observée lors des contrôles d’entrée dans le [solde Trading OKX](https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-balance) (`totalEq`). Il suspend l’augmentation d’exposition dès que la baisse depuis ce sommet atteint `-max-drawdown-bps` (1 à 9 999 points de base, 500 par défaut selon le scénario expérimental). Un contrôle ultérieur au-dessus du plancher permet la reprise. La première mesure valide initialise la référence. Le calcul utilise les valeurs brutes, dépôts et retraits compris. Il ne surveille pas les variations entre deux contrôles.
+
+Sont contrôlés avant envoi les entrées ordinaires ou conditionnelles, les modifications potentiellement risquées, les lots entiers contenant une entrée et les augmentations de levier. Les annulations, clôtures, réductions garanties sur perpétuels, ventes Spot au comptant sans emprunt et diminutions strictes de taille sans changement de prix restent possibles sous les autres contraintes existantes. Le serveur ne modifie aucun ordre déjà ouvert.
+
+Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/risk`, séparément par compte et environnement. Une donnée absente, un `uTime` vieux de plus de 60 secondes ou en avance de plus de 5 secondes, un verrou occupé ou un sommet illisible bloque les entrées. Après un arrêt brutal, vérifier qu’aucun contrôle ne tourne avant de retirer un éventuel dossier vide `.lock`. Conserver le dossier du compte et son fichier `peak-usd` lors des migrations.
+
 ## Levier isolé des perpétuels
 
 `get_leverage` consulte le réglage d’un perpétuel linéaire USDT ou USDC en marge isolée.

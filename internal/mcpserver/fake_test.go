@@ -78,7 +78,7 @@ func newFake() *fakeExchange {
 	return &fakeExchange{
 		calls:  map[string]int{},
 		config: okx.AccountConfig{UID: "1", AcctLv: okx.AcctFutures, PosMode: "net_mode", Perm: "read_only", IP: "203.0.113.9"},
-		balance: okx.AccountBalance{TotalEq: "25000", Details: []okx.CurrencyBalance{
+		balance: okx.AccountBalance{UTime: ms(testNow), TotalEq: "25000", Details: []okx.CurrencyBalance{
 			{Ccy: "BTC", Eq: "0.15", AvailBal: "0.1", FrozenBal: "0.05", OpenAvgPx: "80000", SpotUpl: "3000"},
 			{Ccy: "USDT", Eq: "500", AvailBal: "450", FrozenBal: "50"},
 		}},
@@ -285,6 +285,9 @@ func connect(t *testing.T, ex Exchange, opts Options) *mcp.ClientSession {
 	ctx := context.Background()
 	if opts.Now == nil {
 		opts.Now = func() time.Time { return testNow }
+	}
+	if opts.RiskDir == "" {
+		opts.RiskDir = t.TempDir()
 	}
 	opts.pageDelay = time.Nanosecond
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()

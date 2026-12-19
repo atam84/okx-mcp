@@ -483,6 +483,9 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 	}
 	req, result := order.request, order.result
 	instID := req.InstID
+	if err := s.checkDrawdown(ctx, order.cfg.UID, order.increasesRisk()); err != nil {
+		return nil, zero, err
+	}
 	ack, err := s.ex.PlaceOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("place the order", instID, req.ClOrdID, err)
@@ -565,7 +568,12 @@ func (s *service) amendOrder(ctx context.Context, _ *mcp.CallToolRequest, in ame
 	if err := s.checkLimit(&result, notionalUSDT(m.graph, inst, size, price, unit), reducing); err != nil {
 		return nil, zero, err
 	}
+	oldSize := decimal(current.Sz)
+	shrinks := newSize != nil && oldSize != nil && newSize.Cmp(oldSize) < 0 && newPrice == nil
 	req := okx.AmendRequest{InstID: instID, OrdID: current.OrdID, NewSz: newSizeText, NewPx: newPriceText, ReqID: newClientOrderID()}
+	if err := s.checkDrawdown(ctx, cfg.UID, !shrinks && !reducing && !cashExit(cfg, current.TdMode, current.Side)); err != nil {
+		return nil, zero, err
+	}
 	ack, err := s.ex.AmendOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("amend the order", instID, current.ClOrdID, err)
@@ -786,6 +794,9 @@ func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpsl
 		}
 	}
 
+	if err := s.checkDrawdown(ctx, cfg.UID, inst.InstType == okx.InstSpot && !cashExit(cfg, req.TdMode, req.Side)); err != nil {
+		return nil, zero, err
+	}
 	ack, err := s.ex.PlaceAlgoOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("place the take-profit / stop-loss", instID, "", err)

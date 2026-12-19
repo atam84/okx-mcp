@@ -26,6 +26,7 @@ type changeLeverageInput struct {
 }
 
 type LeverageInfo struct {
+	uid         string
 	Instrument  string `json:"instrument"`
 	Side        string `json:"position_side"`
 	Environment string `json:"environment"`
@@ -93,7 +94,7 @@ func (s *service) leverageInfo(ctx context.Context, id, side string, write bool)
 	if inst.InstType != okx.InstSwap || inst.CtType != "linear" || maxValue == nil || maxValue.Sign() <= 0 {
 		return out, fmt.Errorf("cannot verify the linear swap leverage ceiling")
 	}
-	out = LeverageInfo{Instrument: id, Side: side, Environment: "live", MarginMode: "isolated", Maximum: string(inst.Lever)}
+	out = LeverageInfo{uid: cfg.UID, Instrument: id, Side: side, Environment: "live", MarginMode: "isolated", Maximum: string(inst.Lever)}
 	if s.opts.Demo {
 		out.Environment = "demo"
 	}
@@ -139,6 +140,9 @@ func (s *service) setLeverage(ctx context.Context, _ *mcp.CallToolRequest, in ch
 	side := out.Side
 	if side == "net" {
 		side = ""
+	}
+	if err := s.checkDrawdown(ctx, out.uid, target.Cmp(expected) > 0); err != nil {
+		return nil, zero, err
 	}
 	ack, err := s.ex.SetLeverage(ctx, out.Instrument, side, in.Target)
 	if err != nil {

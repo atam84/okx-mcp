@@ -72,7 +72,9 @@ type Options struct {
 	// MaxOrderUSDT caps the estimated value of every Spot order and every
 	// derivatives order that can open or increase a position. Nil means
 	// DefaultMaxOrderUSDT.
-	MaxOrderUSDT *big.Rat
+	MaxOrderUSDT   *big.Rat
+	MaxDrawdownBps int
+	RiskDir        string
 	// Demo means the client talks to OKX demo trading.
 	Demo bool
 	Now  func() time.Time
