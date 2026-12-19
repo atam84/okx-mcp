@@ -72,6 +72,7 @@ var allowedEndpoints = map[string]endpoint{
 	"GET /api/v5/trade/orders-pending":      {signed: true},
 	"GET /api/v5/trade/orders-algo-pending": {signed: true},
 	"GET /api/v5/trade/fills-history":       {signed: true},
+	"POST /api/v5/trade/batch-orders":       {signed: true, write: true, expiry: true},
 	"POST /api/v5/trade/order":              {signed: true, write: true, expiry: true},
 	"POST /api/v5/trade/amend-order":        {signed: true, write: true, expiry: true},
 	"POST /api/v5/trade/cancel-order":       {signed: true, write: true},
@@ -381,6 +382,14 @@ func (c *Client) do(ctx context.Context, method, path string, ep endpoint, query
 	code := string(envelope.Code)
 	if code == "50011" || code == "50061" {
 		return c.pause(resp)
+	}
+	// Batch requests can contain both successes and failures. Preserve
+	// every row instead of turning the first rejection into a global error.
+	if path == batchPath && resp.StatusCode == http.StatusOK && (code == "1" || code == "2") {
+		acks, ok := out.(*[]OrderAck)
+		if ok && json.Unmarshal(envelope.Data, acks) == nil && len(*acks) > 0 {
+			return nil
+		}
 	}
 	if resp.StatusCode != http.StatusOK || code != "0" {
 		apiErr := &APIError{Path: path, Status: resp.StatusCode, Code: code}

@@ -58,6 +58,7 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 		"GET /api/v5/trade/orders-pending":      {signed: true},
 		"GET /api/v5/trade/orders-algo-pending": {signed: true},
 		"GET /api/v5/trade/fills-history":       {signed: true},
+		"POST /api/v5/trade/batch-orders":       {signed: true, write: true, expiry: true},
 		"POST /api/v5/trade/order":              {signed: true, write: true, expiry: true},
 		"POST /api/v5/trade/amend-order":        {signed: true, write: true, expiry: true},
 		"POST /api/v5/trade/cancel-order":       {signed: true, write: true},
@@ -87,7 +88,7 @@ func TestUnlistedEndpointIsNeverSent(t *testing.T) {
 	c := newClient(server.URL, server.Client(), Options{Auth: testAuth, Trading: true})
 	for _, req := range [][2]string{
 		{http.MethodPost, "/api/v5/asset/withdrawal"}, {http.MethodPost, "/api/v5/asset/transfer"},
-		{http.MethodPost, "/api/v5/account/set-position-mode"}, {http.MethodPost, "/api/v5/trade/batch-orders"},
+		{http.MethodPost, "/api/v5/account/set-position-mode"}, {http.MethodPost, "/api/v5/trade/amend-batch-orders"},
 		{http.MethodPost, "/api/v5/finance/savings/purchase-redempt"}, {http.MethodDelete, "/api/v5/trade/order"},
 		{http.MethodGet, "/api/v5/trade/cancel-order"},
 	} {

@@ -12,7 +12,7 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Prochaine étape F12 · Ordres multiples (batch orders). Les tests de modification du compte passent uniquement par des doublures locales.
+**Reprise du développement** — Prochaine étape F13 · DCA automatisé. Les tests de modification du compte passent uniquement par des doublures locales.
 
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
@@ -46,7 +46,7 @@
 - [x] **F09 · Modification du levier** — Permettre de consulter puis de régler le levier d’un instrument compatible dans les limites autorisées. (EXT-07)
 - [x] **F10 · Création de trailing stops** — Créer un stop suiveur avec un écart de suivi et un prix d’activation facultatif. (EXT-07)
 - [x] **F11 · Ordres à déclenchement indépendants** — Définir un seuil de déclenchement et l’ordre à exécuter lorsqu’il est atteint, sans l’attacher à un ordre initial. (EXT-07)
-- [ ] **F12 · Ordres multiples (batch orders)** — Soumettre un lot d’ordres et restituer le résultat de chaque ordre, y compris en cas de rejet partiel. (EXT-07)
+- [x] **F12 · Ordres multiples (batch orders)** — Soumettre un lot d’ordres et restituer le résultat de chaque ordre, y compris en cas de rejet partiel. (EXT-07)
 - [ ] **F13 · DCA automatisé** — Programmer des achats réguliers avec une fréquence, un montant par achat et un budget total. (EXT-09)
 - [ ] **F14 · Grid trading** — Définir une grille de prix, répartir le capital entre les niveaux et suivre les achats et ventes associés. (EXT-09)
 - [ ] **F15 · Trading automatisé selon une stratégie** — Appliquer des règles d’entrée, de sortie et d’arrêt, puis journaliser les décisions et les exécutions. (EXT-09)
@@ -103,7 +103,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 26 outils de lecture, 8 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 26 outils de lecture, 9 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -166,7 +166,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | EXT-04 | À décider | Historique local du compte au-delà de trois mois et courbe de capital | Définir le point de départ, la conservation et la déduplication des imports |
 | EXT-05 | À décider | Alertes de prix, notifications et tableau de bord Web | Choisir les événements, les destinataires et les données visibles |
 | EXT-06 | À décider | Serveur MCP distant et accès mobile | Définir l’authentification et les outils autorisés à distance |
-| EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. Ordres et autres modes à traiter séparément |
+| EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. [Stops suiveurs](README.md#stops-suiveurs), [déclencheurs](README.md#ordres-à-déclenchement-indépendants) et [lots](README.md#ordres-groupés) livrés. Modes de marge et ouverture de futures à échéance à arbitrer |
 | EXT-08 | À décider | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | Définir le comportement en cas de données absentes et préserver les sorties de réduction du risque |
 | EXT-09 | À décider | DCA, grille et automatisation de stratégies | Définir un protocole de simulation et un budget d’essai pour chaque stratégie avant toute autre intégration |
 
@@ -237,3 +237,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F10 | Validé | [Tests du stop suiveur](internal/mcpserver/trailing_test.go) et [du client](internal/okx/algo_test.go). Ratio, distance, prix, plafond, permission, fermeture et absence de double envoi après erreur d’horloge. go vet réussi. |
 | 2026-12-19 | F10 | Validé | Commit local `d1a31ab` |
 | 2026-12-19 | F11 | Validé | [Tests du déclencheur](internal/mcpserver/trigger_test.go) en Spot et perpétuel. Contrôles des unités, du pas, du plafond au seuil, du type de prix et de la réduction. Tests de non-régression des ordres et go vet. |
+| 2026-12-19 | F11 | Validé | Commit local `53d75fa` |
+| 2026-12-19 | F12 | Validé | [Tests du lot](internal/mcpserver/batch_test.go) et [du client](internal/okx/batch_test.go) sur transport fictif. Signature, expiration, contrôles avant envoi, rejets partiels, identifiants absents ou dupliqués et incertitude réseau. Suite Go avec détection des accès concurrents et go vet. |

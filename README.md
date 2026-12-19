@@ -13,7 +13,7 @@ It reads your **Trading**, **Funding** and **Simple Earn Flexible** balances and
 
 **Trading is off by default.** In that mode the server has no order tools at all and refuses any API key that can trade. With `-enable-trading` it can:
 
-- place, amend and cancel **Spot** and **linear perpetual swap** orders, with optional attached take-profit / stop-loss
+- place individually or in batches, amend and cancel **Spot** and **linear perpetual swap** orders, with optional attached take-profit / stop-loss
 - place and cancel take-profit / stop-loss orders on a position or holding
 - close positions
 
@@ -26,9 +26,9 @@ Every order is limited to a maximum value you set. The server cannot transfer or
   - **Trade** is accepted only when the server runs with trading enabled. A read-only server holds a read-only key, so even a bug cannot trade.
   - A passing check is cached for 10 minutes for reads. A failing check is repeated on every call, so a key fixed on OKX works without a restart.
   - **Every order request re-checks the key** with OKX first, never relying on the cache.
-- **Fixed REST endpoint allowlist.** The REST client allows 26 method and path combinations on `openapi.okx.com`.
+- **Fixed REST endpoint allowlist.** The REST client allows 27 method and path combinations on `openapi.okx.com`.
   - **19 reads:** server time, instruments, all tickers and a single ticker, candlestick history, current and historical open interest, funding forecast and rate history, account config, isolated leverage, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
-  - **6 order writes, all `POST /api/v5/trade/…`:** `order`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
+  - **7 order writes, all `POST /api/v5/trade/…`:** `order`, `batch-orders`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
   - **1 separately gated setting** via `POST /api/v5/account/set-leverage` for isolated linear swaps only. The client enforces the local ceiling and rejects writes by default.
   - There is no transfer, withdrawal, change of account or position mode, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
 - **Per-order value limit.** Every Spot order (buy or sell) and every swap order that can open or add to a position is valued in USDT before it is sent. The value is size × limit price, or the last price for market orders. Orders above `-max-order-usdt` (default 1000) are refused, and so are orders whose value can't be estimated.
@@ -191,6 +191,7 @@ Any client that launches local stdio servers works with:
 | `cancel_order` | Cancel an open regular order |
 | [`place_trailing_stop`](#stops-suiveurs) | Protect a cash Spot holding or reduce an open linear swap position by a fixed size. |
 | [`place_trigger_order`](#ordres-à-déclenchement-indépendants) | Submit a separate Spot or linear swap trigger with a market or limit execution price. |
+| [`place_batch_orders`](#ordres-groupés) | Validate 1 to 20 regular orders and report individual outcomes from one batch. |
 | `place_tp_sl` | Take-profit and/or stop-loss (one-cancels-the-other when both) that closes part or all of a swap position, or sells a quantity of a Spot holding |
 | `cancel_algo_order` | Cancel a take-profit / stop-loss, trigger or trailing order |
 | `close_position` | Close a whole perpetual swap or futures position at market, optionally cancelling pending close orders |
@@ -321,6 +322,20 @@ règles de position et de réduction que pour `place_order` s’appliquent. La s
 Le serveur vérifie le plafond sur la limite ou le cours courant, puis sur la valeur au seuil
 en retenant le plus haut des deux prix pour un ordre limité. L’acceptation du déclencheur
 ne garantit ni le prix ni l’exécution. Vérifiez l’état avec `get_open_orders`.
+
+## Ordres groupés
+
+Après confirmation du lot, `place_batch_orders` accepte une liste `orders` de 1 à 20 objets
+au format de `place_order`. Le serveur valide toutes les lignes avant l’unique
+[requête groupée OKX](https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders).
+Une erreur locale bloque le lot entier. Pour chaque instrument, la somme des estimations
+soumises au plafond doit aussi respecter ce plafond, sans compensation entre achats et ventes.
+
+Dans `results`, l’ordre des lignes suit la demande. Les réponses sont associées par
+`client_order_id`. `accepted` indique un accusé de réception, `rejected` un refus et `unknown`
+une issue incertaine, par exemple si un identifiant manque ou apparaît deux fois.
+En cas de réponse partielle, vérifiez les lignes incertaines avec `get_order`.
+Ne renvoyez jamais automatiquement le lot.
 
 ## Levier isolé des perpétuels
 

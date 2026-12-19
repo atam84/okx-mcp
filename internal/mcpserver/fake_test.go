@@ -17,6 +17,9 @@ import (
 // fakeExchange serves a small account and records every request, so tests
 // can check both what was read and what would have been sent to OKX.
 type fakeExchange struct {
+	batches    [][]okx.OrderRequest
+	batchReply func([]okx.OrderRequest) []okx.OrderAck
+
 	leverage        []okx.Leverage
 	leverageChanges []okx.Leverage
 
@@ -121,7 +124,7 @@ func (f *fakeExchange) callCount(name string) int {
 func (f *fakeExchange) writes() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.leverageChanges) + len(f.placed) + len(f.amended) + len(f.canceled) + len(f.algoPlaced) + len(f.algoCanceled) + len(f.closed)
+	return len(f.batches) + len(f.leverageChanges) + len(f.placed) + len(f.amended) + len(f.canceled) + len(f.algoPlaced) + len(f.algoCanceled) + len(f.closed)
 }
 
 func (f *fakeExchange) AccountConfig(context.Context) (okx.AccountConfig, error) {
@@ -363,4 +366,14 @@ func (f *fakeExchange) SetLeverage(ctx context.Context, id, side string, value i
 		f.leverage = []okx.Leverage{r}
 	}
 	return r, f.writeErr
+}
+
+func (f *fakeExchange) PlaceBatchOrders(_ context.Context, req []okx.OrderRequest) ([]okx.OrderAck, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.batches = append(f.batches, req)
+	if f.batchReply == nil {
+		return nil, f.writeErr
+	}
+	return f.batchReply(req), f.writeErr
 }

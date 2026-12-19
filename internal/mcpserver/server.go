@@ -48,6 +48,7 @@ type Exchange interface {
 	Tickers(ctx context.Context, instType string) ([]okx.Ticker, error)
 	Ticker(ctx context.Context, instID string) (okx.Ticker, error)
 
+	PlaceBatchOrders(ctx context.Context, req []okx.OrderRequest) ([]okx.OrderAck, error)
 	PlaceOrder(ctx context.Context, r okx.OrderRequest) (okx.OrderAck, error)
 	AmendOrder(ctx context.Context, r okx.AmendRequest) (okx.OrderAck, error)
 	CancelOrder(ctx context.Context, r okx.CancelRequest) (okx.OrderAck, error)
@@ -134,7 +135,7 @@ and accepts Trade permission only when trading is enabled.
 		b.WriteString("This server is connected to OKX demo trading: balances and orders use simulated funds.\n")
 	}
 	if s.opts.Trading {
-		fmt.Fprintf(&b, `Trading is enabled: place_order, amend_order, cancel_order, place_trailing_stop, place_trigger_order, place_tp_sl, cancel_algo_order and close_position change
+		fmt.Fprintf(&b, `Trading is enabled: place_order, amend_order, cancel_order, place_trailing_stop, place_trigger_order, place_batch_orders, place_tp_sl, cancel_algo_order and close_position change
 the user's OKX account. Use them only when the user explicitly asks for that specific action. Before placing or amending an
 order, state the instrument, side, size, price and estimated value, and get the user's confirmation. Never retry a failed
 order on your own: when the outcome is unknown, check get_order or get_open_orders first. Every Spot order, and every

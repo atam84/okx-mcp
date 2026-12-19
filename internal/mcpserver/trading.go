@@ -904,6 +904,11 @@ func registerTradingTools(server *mcp.Server, s *service) {
 		Description: "Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Only after explicit user confirmation. This changes " + where + ".",
 		Annotations: annotations("place trigger order"),
 	}, s.placeTriggerOrder)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "place_batch_orders",
+		Description: "Submit up to 20 regular orders in one request. Check each status and never resubmit a whole batch on partial success. Only after explicit user confirmation. This changes " + where + ".",
+		Annotations: annotations("place batch orders"),
+	}, s.placeBatchOrders)
 	if s.opts.MaxLeverage > 0 {
 		mcp.AddTool(server, &mcp.Tool{Name: "set_leverage", Description: "Change isolated leverage for one linear swap on " + where + ". Only after get_leverage and explicit user confirmation of the environment, instrument, side and change. Never retry automatically.", Annotations: annotations("Change OKX isolated leverage")}, s.setLeverage)
 	}
