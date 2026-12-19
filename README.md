@@ -931,7 +931,8 @@ compare chaque exécution au dernier prix de valorisation connu à la soumission
 est défavorable. Les frais et le glissement figurent déjà dans le bilan. Les résultats des cycles
 clos incluent les reliquats valorisés à la clôture. Le bloc facultatif `stress` lance un second
 rejeu indépendant avec `extra_latency_ms`, `extra_fee_bps`, `adverse_bps` et `remove_liquidity_bps`.
-Les statistiques correspondantes figurent dans `stressed`.
+Après réduction de la liquidité, le moteur arrondit la quantité disponible au pas `lot_size`
+du marché, vers le bas. Les statistiques correspondantes figurent dans `stressed`.
 
 ### Comparaison quotidienne avec le HODL
 

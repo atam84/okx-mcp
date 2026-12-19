@@ -56,3 +56,22 @@ func TestMinuteSignalAndChronology(t *testing.T) {
 		t.Fatal("time reversal accepted")
 	}
 }
+
+// A stress scenario with no changes must leave even the last tradable lot intact.
+func TestStressPreservesMarketPrecision(t *testing.T) {
+	in := fixture(t, "up")
+	in.Markets[0].LotSize = "0.00000000000000000001"
+	in.Plans[0].Quantity = "1.00000000000000000001"
+	in.Events[0].Quantity = in.Plans[0].Quantity
+	in.Stress = &Stress{}
+	r := replayStrategy(t, in)
+	if r.Stressed == nil || *r.Stressed != r.Summary {
+		t.Fatalf("unchanged stress altered fills: %+v vs %+v", r.Stressed, r.Summary)
+	}
+	in.Stress.RemoveBps = 5000
+	in.Events[0].Quantity = "2.00000000000000000003"
+	r = replayStrategy(t, in)
+	if r.Stressed == nil || *r.Stressed != r.Summary {
+		t.Fatalf("halving liquidity should still cover the final lot: %+v vs %+v", r.Stressed, r.Summary)
+	}
+}

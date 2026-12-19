@@ -108,9 +108,11 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 		in.Plans[i].FeeBps = decimal(fee)
 		in.Plans[i].LatencyMS += cfg.ExtraLatencyMS
 	}
-	markets := map[string]*big.Rat{}
+	markets := map[string]filters{}
 	for _, m := range in.Markets {
-		markets[strings.ToUpper(strings.TrimSpace(m.Asset))], _ = number(m.TickSize, false)
+		tick, _ := number(m.TickSize, false)
+		lot, _ := number(m.LotSize, false)
+		markets[strings.ToUpper(strings.TrimSpace(m.Asset))] = filters{tick: tick, lot: lot}
 	}
 	for i, e := range in.Events {
 		if e.Kind != "bid" && e.Kind != "ask" {
@@ -122,8 +124,9 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 		if e.Kind == "bid" {
 			move = -move
 		}
-		price = multiple(fraction(price, 10000+move), markets[strings.ToUpper(strings.TrimSpace(e.Asset))], e.Kind == "ask")
-		qty = multiple(fraction(qty, 10000-cfg.RemoveBps), precisionStep, false)
+		rule := markets[strings.ToUpper(strings.TrimSpace(e.Asset))]
+		price = multiple(fraction(price, 10000+move), rule.tick, e.Kind == "ask")
+		qty = multiple(fraction(qty, 10000-cfg.RemoveBps), rule.lot, false)
 		if price.Sign() == 0 || qty.Sign() == 0 {
 			in.Events[i] = Action{ID: e.ID, AtMS: e.AtMS, Kind: "tick"}
 			continue

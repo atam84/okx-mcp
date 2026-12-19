@@ -211,3 +211,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | N13 | Validé | Tests de séparation temporelle, purge, calibration et invariance des prédictions aux résultats de test. Sur 128 journées fictives, écart test aux avoirs passifs de +5,555855 USDT pour les règles et +0,353874 USDT avec filtrage. |
 | 2026-12-19 | N13 | Validé | Commit local `37dff83` |
 | 2026-12-19 | N14 | Validé | Go avec détection des courses, go vet, compilation Linux, Windows et macOS, 1 722 tests Python hors réseau. Résultats CLI et MCP identiques sur six exemples. Chromium sur ordinateur et mobile, sans requête externe, trois alertes vérifiées. Tests d’échappement des notes et de protection des fichiers existants. |
+| 2026-12-19 | N14 | Validé | Commit local `43e7fc3` |
+| 2026-12-19 | N11 · Précision | Validé | [Test de régression](internal/simulation/replay_test.go) sur le dernier lot à 20 décimales. Même exécution après stress nul ou après réduction de moitié lorsque la liquidité reste suffisante. |
