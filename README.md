@@ -221,6 +221,7 @@ okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
 okx-mcp equity -file FILE [-record [-demo] | -input FILE] [-svg FILE]
 okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
+okx-mcp alerts -rules FILE -state FILE [-replay FILE | -interval 1m -count N] [-bell]
 okx-mcp backtest -input FILE|- [-dashboard FILE]
 okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
 okx-mcp paper -journal DIR [-input FILE|-]
@@ -423,6 +424,18 @@ L’[exemple hors ligne](examples/equity.json) crée une série locale et un nou
 Déclarer les transferts externes au périmètre Trading dans un fichier JSON contenant `flows`, puis le passer à `-input`. Chaque mouvement a un `id` stable, un `at_ms` Unix après le premier relevé et au plus tard au dernier, un `kind` (`deposit` ou `withdraw`) et un `amount_usd` positif valorisé au moment du transfert. Les doublons identiques sont ignorés et les conflits refusés. L’import de mouvements seuls convient aussi aux séries de compte.
 
 La courbe corrigée soustrait les dépôts nets des retraits cumulés à chaque relevé. `pnl_usd` est la différence avec le capital initial, en USD. Dans l’exemple, 1 180 USD finaux moins 100 d’apports nets et 1 000 initiaux donnent 80 USD de performance. Un flux omis fausse le résultat. Aucun transfert n’est déduit des exécutions. Le graphique contient les montants et reste indépendant du blocage des entrées.
+
+## Alertes de prix locales
+
+```sh
+okx-mcp alerts -rules examples/alerts.json -state alertes-test.json -replay examples/prices.json
+```
+
+Définir de 1 à 100 [règles](examples/alerts.json) avec un `id` unique, une paire Spot USDT en majuscules, un seuil décimal `threshold` et une direction. `up` signale le passage de strictement en dessous à égal ou au-dessus. `down` fait l’inverse. La première observation initialise la référence sans notification. Il faut repasser du côté opposé pour réarmer la règle. Le [rejeu](examples/prices.json) accepte jusqu’à 10 000 relevés, chronologiques par paire.
+
+Sans `-replay`, la commande lit les derniers prix publics sans clé toutes les minutes. Options `-interval` (minimum 5 s), `-count` (0 jusqu’à interruption) et `-bell` pour un signal sonore local si le terminal le permet. Les cotations absentes ou périmées interrompent le relevé. Les franchissements entre deux observations peuvent passer inaperçus.
+
+Chaque notification est une ligne JSON en sortie standard. Aucune transmission à un tiers. Le fichier `-state` conserve les derniers prix et les 200 derniers franchissements avant leur affichage. Le réutiliser après redémarrage, choisir un autre fichier si les règles changent ou pour recommencer un rejeu.
 
 ## Levier isolé des perpétuels
 

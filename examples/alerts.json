@@ -1,0 +1,4 @@
+[
+  {"id":"btc-haut","pair":"BTC-USDT","direction":"up","threshold":"60000"},
+  {"id":"eth-bas","pair":"ETH-USDT","direction":"down","threshold":"2500"}
+]
