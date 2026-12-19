@@ -45,6 +45,8 @@ Usage:
   okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
         Run the MCP server on stdin/stdout (MCP clients start this). Without
         -enable-trading it has no order tools and refuses keys that can trade.
+  okx-mcp equity -file FILE [-record [-demo] | -input FILE] [-svg FILE]
+        Track Trading equity in USD and separate external flows from performance.
   okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
         Sync fills with a read-only key or show the local archive offline.
   okx-mcp snapshot [-format json|csv|both] [-out DIR]
@@ -88,7 +90,7 @@ func main() {
 		os.Exit(2)
 	}
 	commands := map[string]func([]string) error{
-		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot, "archive": runArchive,
+		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot, "archive": runArchive, "equity": runEquity,
 		"forget": runForget, "buckets": runBuckets, "books": runBooks, "scan": runScan, "paper": runPaper, "backtest": runBacktest, "automate": runAutomate,
 	}
 	switch name := os.Args[1]; name {

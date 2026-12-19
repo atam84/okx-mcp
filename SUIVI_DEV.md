@@ -12,7 +12,7 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Prochaine étape F19 · Courbe d’évolution du capital. Les tests de modification du compte passent uniquement par des doublures locales.
+**Reprise du développement** — Prochaine étape F20 · Alertes de prix et notifications. Les tests de modification du compte passent uniquement par des doublures locales.
 
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
@@ -59,7 +59,7 @@
 ### Performance
 
 - [x] **F18 · Historique local au-delà de trois mois** — Archiver les exécutions du compte au fil des synchronisations, éliminer les doublons et signaler les périodes manquantes. (EXT-04)
-- [ ] **F19 · Courbe d’évolution du capital** — Tracer la valeur du compte dans le temps en distinguant la performance des apports et retraits. (EXT-04)
+- [x] **F19 · Courbe d’évolution du capital** — Tracer la valeur du compte dans le temps en distinguant la performance des apports et retraits. (EXT-04)
 
 ### Surveillance
 
@@ -163,7 +163,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | EXT-01 | Validé | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | [Classement Spot USDT sur 24 h](README.md#hausses-et-baisses-spot) livré. Scanner périodique et [indicateurs](README.md#indicateurs-techniques-spot) livrés. [Zones de prix](README.md#supports-et-résistances-spot) sur pivots confirmés |
 | EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
 | EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
-| EXT-04 | En cours | Historique local du compte au-delà de trois mois et courbe de capital | [Archive](README.md#archive-locale-des-exécutions) par marché, recouvrement de 24 h et lacunes explicites |
+| EXT-04 | Validé | Historique local du compte au-delà de trois mois et courbe de capital | [Archive](README.md#archive-locale-des-exécutions) par marché, recouvrement de 24 h et lacunes explicites. [Courbe en USD](README.md#courbe-du-capital-trading) corrigée des flux déclarés |
 | EXT-05 | À décider | Alertes de prix, notifications et tableau de bord Web | Choisir les événements, les destinataires et les données visibles |
 | EXT-06 | À décider | Serveur MCP distant et accès mobile | Définir l’authentification et les outils autorisés à distance |
 | EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. [Stops suiveurs](README.md#stops-suiveurs), [déclencheurs](README.md#ordres-à-déclenchement-indépendants) et [lots](README.md#ordres-groupés) livrés. Modes de marge et ouverture de futures à échéance à arbitrer |
@@ -251,3 +251,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F17 | Validé | Plan, taille, cohérence du stop, coût, plafond agrégé et journal des refus vérifiés sur doublures. `go test ./...` et `go vet ./...` réussis, descriptions MCP et manifeste actualisés. |
 | 2026-12-19 | F17 | Validé | Commit local `5e35692` |
 | 2026-12-19 | F18 | Validé | Archive incrémentale par marché avec conservation sur 101 jours simulés, lacunes, déduplication, pagination, isolation des comptes et fichier inchangé après erreur. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F18 | Validé | Commit local `51931ca` |
+| 2026-12-19 | F19 | Validé | Série privée par compte, imports idempotents, flux aux bornes, correction exacte, exemple hors ligne et SVG valide sans écrasement. `go test ./...` et `go vet ./...` réussis. |

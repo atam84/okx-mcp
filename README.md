@@ -219,6 +219,7 @@ okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
+okx-mcp equity -file FILE [-record [-demo] | -input FILE] [-svg FILE]
 okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
 okx-mcp backtest -input FILE|- [-dashboard FILE]
 okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
@@ -409,6 +410,19 @@ Les deux premières commandes exigent une clé de lecture seule. Prévoir un fic
 Le résumé contient `since_ms`, `through_ms`, `count` et `gaps` (intervalles inclusifs en millisecondes Unix). Une période hors fenêtre est signalée, y compris si la date initiale est trop ancienne. Une requête complète sans exécution compte comme couverte. Une livraison tardive au-delà des 24 heures de recouvrement peut échapper au relevé. Les pages utilisent `ts` et `billId`, le classement utilise `fillTime` si disponible. Identifiants répétés identiques fusionnés, conflit, page en boucle, échec ou dépassement de 1 000 pages sans remplacement du fichier.
 
 `-show` affiche hors ligne l’intégralité du JSON, montants et identifiants compris. Le dossier parent doit exister. Les écritures utilisent un fichier temporaire privé et un verrou `.lock`. Après une interruption, vérifier l’absence de processus actif avant de retirer un verrou résiduel.
+
+## Courbe du capital Trading
+
+```sh
+okx-mcp equity -file serie.json -input examples/equity.json -svg capital.svg
+okx-mcp equity -file serie.json
+```
+
+L’[exemple hors ligne](examples/equity.json) crée une série locale et un nouveau graphique SVG. Les relevés `samples` contiennent `at_ms` et `equity_usd`. Dans un fichier distinct, `-record` ajoute un relevé du compte Trading avec une clé de lecture seule. Répéter à chaque date souhaitée. La commande refuse de mélanger environnements, comptes et relevés fictifs. Sans option de saisie, elle relit le fichier hors ligne.
+
+Déclarer les transferts externes au périmètre Trading dans un fichier JSON contenant `flows`, puis le passer à `-input`. Chaque mouvement a un `id` stable, un `at_ms` Unix après le premier relevé et au plus tard au dernier, un `kind` (`deposit` ou `withdraw`) et un `amount_usd` positif valorisé au moment du transfert. Les doublons identiques sont ignorés et les conflits refusés. L’import de mouvements seuls convient aussi aux séries de compte.
+
+La courbe corrigée soustrait les dépôts nets des retraits cumulés à chaque relevé. `pnl_usd` est la différence avec le capital initial, en USD. Dans l’exemple, 1 180 USD finaux moins 100 d’apports nets et 1 000 initiaux donnent 80 USD de performance. Un flux omis fausse le résultat. Aucun transfert n’est déduit des exécutions. Le graphique contient les montants et reste indépendant du blocage des entrées.
 
 ## Levier isolé des perpétuels
 

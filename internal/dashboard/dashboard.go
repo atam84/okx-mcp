@@ -22,11 +22,14 @@ func Write(path string, report simulation.BacktestReport) error {
 	if err := page.Execute(&buf, report); err != nil {
 		return err
 	}
+	return writeNew(path, buf.Bytes())
+}
+func writeNew(path string, data []byte) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(f, &buf)
+	_, err = io.Copy(f, bytes.NewReader(data))
 	closeErr := f.Close()
 	if err != nil {
 		os.Remove(path)
