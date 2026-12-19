@@ -1,0 +1,109 @@
+[
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "catalog",
+    "result": {
+      "thesis_id": "th_BTC_mean_20261201_abcd",
+      "valid": true
+    }
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "setup_type": null,
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "nullable-setup",
+    "result": {
+      "thesis_id": "th_BTC_mean_20261201_abcd",
+      "valid": true
+    }
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "missing-origin",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "UNKNOWN",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "bad-status",
+    "rejected": true
+  }
+]

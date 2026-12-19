@@ -1,0 +1,106 @@
+[
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "TRUE_POSITIVE",
+          "predicted_direction": "SHORT",
+          "realized_returns": {
+            "5d": -0.02
+          },
+          "source_skill": "example"
+        }
+      ]
+    },
+    "id": "catalog",
+    "result": {
+      "metrics": {
+        "example": {
+          "accuracy": 1.0,
+          "avg_return_5d": -0.02,
+          "avg_signal_return_5d": 0.02,
+          "false_positive": 0,
+          "false_positive_rate": 0.0,
+          "false_positive_severe": 0,
+          "neutral": 0,
+          "regime_mismatch": 0,
+          "sample_size": 1,
+          "true_positive": 1
+        }
+      }
+    }
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "TRUE_POSITIVE",
+          "predicted_direction": "SHORT",
+          "realized_returns": {
+            "5d": -0.02
+          },
+          "source_skill": "example"
+        },
+        {
+          "outcome_category": "FALSE_POSITIVE_SEVERE",
+          "predicted_direction": "LONG",
+          "realized_returns": {
+            "5d": -0.01
+          },
+          "source_skill": "example"
+        },
+        {
+          "outcome_category": "NEUTRAL",
+          "source_skill": "another"
+        }
+      ]
+    },
+    "id": "multiple-sources",
+    "result": {
+      "metrics": {
+        "another": {
+          "accuracy": 0.0,
+          "avg_return_5d": 0.0,
+          "avg_signal_return_5d": 0.0,
+          "false_positive": 0,
+          "false_positive_rate": 0.0,
+          "false_positive_severe": 0,
+          "neutral": 1,
+          "regime_mismatch": 0,
+          "sample_size": 1,
+          "true_positive": 0
+        },
+        "example": {
+          "accuracy": 0.5,
+          "avg_return_5d": -0.015,
+          "avg_signal_return_5d": 0.005,
+          "false_positive": 1,
+          "false_positive_rate": 0.5,
+          "false_positive_severe": 1,
+          "neutral": 0,
+          "regime_mismatch": 0,
+          "sample_size": 2,
+          "true_positive": 1
+        }
+      }
+    }
+  },
+  {
+    "data": {
+      "postmortems": []
+    },
+    "id": "no-signals",
+    "result": {
+      "metrics": {}
+    }
+  },
+  {
+    "data": {
+      "postmortems": [
+        "paper"
+      ]
+    },
+    "id": "non-record",
+    "rejected": true
+  }
+]

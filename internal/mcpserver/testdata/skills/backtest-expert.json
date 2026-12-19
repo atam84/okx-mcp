@@ -1,0 +1,299 @@
+[
+  {
+    "data": {
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "market": "crypto-spot",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 55,
+      "years_tested": 2
+    },
+    "id": "catalog",
+    "result": {
+      "blocking_reasons": [
+        "short_test_period"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": null,
+        "costs_included": false,
+        "fee_pct_per_side": 0.1,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": null,
+        "market": "crypto-spot",
+        "net_avg_loss_pct": 1.3,
+        "net_avg_win_pct": 1.7,
+        "net_expectancy": 0.35,
+        "round_trip_cost_pct": 0.3,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": 0.2,
+          "2x": 0.05
+        },
+        "trading_cost_pct": 0.3
+      },
+      "decision": "VALIDATION_REQUIRED",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 8
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 14
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 5
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.35,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 2,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 55,
+        "years_tested": 2
+      },
+      "market": "crypto-spot",
+      "profit_factor": 1.5982905982905984,
+      "profit_factor_status": "FINITE",
+      "quality_score": 64,
+      "red_flags": [
+        {
+          "id": "short_test_period",
+          "message": "Only 2 years tested — may miss regime changes (minimum 5 recommended).",
+          "severity": "medium"
+        }
+      ],
+      "total_score": 64,
+      "verdict": "Refine"
+    }
+  },
+  {
+    "data": {
+      "avg_holding_hours": 16,
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "costs_included": true,
+      "fee_pct": 0.05,
+      "funding_rate_8h_pct": 0.01,
+      "market": "crypto-perp",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 55,
+      "years_tested": 2
+    },
+    "id": "perp-included",
+    "result": {
+      "blocking_reasons": [
+        "short_test_period"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": 16.0,
+        "costs_included": true,
+        "fee_pct_per_side": 0.05,
+        "funding_cost_pct": 0.02,
+        "funding_rate_8h_pct": 0.01,
+        "market": "crypto-perp",
+        "net_avg_loss_pct": 1,
+        "net_avg_win_pct": 2,
+        "net_expectancy": 0.65,
+        "round_trip_cost_pct": 0.22,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": 0.54,
+          "2x": 0.43
+        },
+        "trading_cost_pct": 0.2
+      },
+      "decision": "VALIDATION_REQUIRED",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 11
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 5
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.65,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 2,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 55,
+        "years_tested": 2
+      },
+      "market": "crypto-perp",
+      "profit_factor": 2.4444444444444446,
+      "profit_factor_status": "FINITE",
+      "quality_score": 70,
+      "red_flags": [
+        {
+          "id": "short_test_period",
+          "message": "Only 2 years tested — may miss regime changes (minimum 5 recommended).",
+          "severity": "medium"
+        }
+      ],
+      "total_score": 70,
+      "verdict": "Refine"
+    }
+  },
+  {
+    "data": {
+      "avg_holding_hours": 16,
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "costs_included": false,
+      "fee_pct": 0.05,
+      "funding_rate_8h_pct": 0.01,
+      "market": "crypto-perp",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 55,
+      "years_tested": 2
+    },
+    "id": "perp-apply-costs",
+    "result": {
+      "blocking_reasons": [
+        "short_test_period"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": 16.0,
+        "costs_included": false,
+        "fee_pct_per_side": 0.05,
+        "funding_cost_pct": 0.02,
+        "funding_rate_8h_pct": 0.01,
+        "market": "crypto-perp",
+        "net_avg_loss_pct": 1.22,
+        "net_avg_win_pct": 1.78,
+        "net_expectancy": 0.43,
+        "round_trip_cost_pct": 0.22,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": 0.32,
+          "2x": 0.21
+        },
+        "trading_cost_pct": 0.2
+      },
+      "decision": "VALIDATION_REQUIRED",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 9
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 15
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 5
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.43,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 2,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 55,
+        "years_tested": 2
+      },
+      "market": "crypto-perp",
+      "profit_factor": 1.7832422586520946,
+      "profit_factor_status": "FINITE",
+      "quality_score": 66,
+      "red_flags": [
+        {
+          "id": "short_test_period",
+          "message": "Only 2 years tested — may miss regime changes (minimum 5 recommended).",
+          "severity": "medium"
+        }
+      ],
+      "total_score": 66,
+      "verdict": "Refine"
+    }
+  },
+  {
+    "data": {
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "market": "other",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 55,
+      "years_tested": 2
+    },
+    "id": "unknown-market",
+    "rejected": true
+  }
+]

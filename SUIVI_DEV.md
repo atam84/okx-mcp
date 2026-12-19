@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G00 · À faire** — Préparer les tests de comparaison Python et Go. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · G01 · À faire** — Porter `crypto-regime-analyzer` et comparer ses résultats aux 11 cas de G00. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -33,7 +33,7 @@
 
 ### Préparation
 
-- [ ] **G00 · Référence Python** — Enregistrer hors ligne les entrées, résultats et rejets des 13 fonctions à partir de données fictives. Couvrir chaque exemple du catalogue, les cas limites et les entrées invalides. Fixer les dates, décrire les éventuels champs variables et justifier les tolérances numériques par champ. Conserver une comparaison exacte pour les décisions, seuils et tailles arrondies.
+- [x] **G00 · Référence Python** — Enregistrer hors ligne les entrées, résultats et rejets des 13 fonctions à partir de données fictives. Couvrir chaque exemple du catalogue, les cas limites et les entrées invalides. Fixer les dates, décrire les éventuels champs variables et justifier les tolérances numériques par champ. Conserver une comparaison exacte pour les décisions, seuils et tailles arrondies.
 
 ### Analyse et gestion du risque
 
@@ -300,3 +300,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | 1.0.0-beta | Validé | Aide par commande et sous-commande, variables d’environnement et version intégrée. README français, exemples JSON, liens et 38 outils vérifiés. Tests Go avec détection des accès concurrents, `go vet` et `go mod verify` réussis. [Compilation locale et empreintes](README.md#compiler-la-distribution). |
 | 2026-12-19 | 1.0.0-beta | Validé | [Emplacements de configuration](README.md#emplacements-de-configuration) et binaire partagé entre Claude Code et Codex. `config paths` et `--config-paths` affichent les chemins en texte ou JSON sans consulter le trousseau. Priorité de `-config-dir`, `OKX_CONFIG_DIR` et des options propres aux poches vérifiée. Aide, tests Go avec détection des accès concurrents, `go vet` et `go mod verify` validés. |
 | 2026-12-19 | DOC-02 · Plan de migration | Validé | Étapes G00 à G15 définies depuis `main` (`e7fbe7a`). Concordance des 13 noms avec le catalogue, la passerelle et les répertoires, liens locaux du plan et 38 cases F/N vérifiés. Aucun portage commencé. Commit local `Document the migration of thirteen MCP skills to Go`. |
+| 2026-12-19 | G00 · Référence Python | Validé | [60 cas fictifs](internal/mcpserver/testdata/skills/) pour les 13 modules, dont 13 exemples, 27 autres résultats et 20 rejets. [Rejeu hors ligne](README.md#rejouer-les-références-python-des-13-modules) intégral et ciblé G01, contrôle des horodatages et tolérances. Tests Go complets, détection des accès concurrents sur G00, `go vet`, `go mod verify` et 1 722 tests Python réussis, 30 avertissements. Commit local `G00 Record offline Python references for thirteen MCP skills`. |

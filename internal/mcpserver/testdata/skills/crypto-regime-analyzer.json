@@ -1,0 +1,383 @@
+[
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 60
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 70
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 55
+        },
+        "funding": {
+          "data_available": true,
+          "score": 50
+        }
+      }
+    },
+    "id": "catalog",
+    "result": {
+      "available_weight": 0.75,
+      "components_available": 4,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2667,
+        "btc_trend": 0.3333,
+        "dominance": 0.2,
+        "funding": 0.2
+      },
+      "guidance": "Mixed conditions observed; no strong regime conclusion",
+      "score": 60.3,
+      "zone": "NEUTRAL"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 0
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 0
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 0
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 0
+        },
+        "funding": {
+          "data_available": true,
+          "score": 0
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 0
+        }
+      }
+    },
+    "id": "score-0",
+    "result": {
+      "available_weight": 1.0,
+      "components_available": 6,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2,
+        "btc_trend": 0.25,
+        "dominance": 0.15,
+        "drawdown_vol": 0.15,
+        "funding": 0.15,
+        "momentum_thrust": 0.1
+      },
+      "guidance": "Defensive market conditions observed; review existing risk controls",
+      "score": 0.0,
+      "zone": "RISK_OFF"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 40
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 40
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 40
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 40
+        },
+        "funding": {
+          "data_available": true,
+          "score": 40
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 40
+        }
+      }
+    },
+    "id": "score-40",
+    "result": {
+      "available_weight": 1.0,
+      "components_available": 6,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2,
+        "btc_trend": 0.25,
+        "dominance": 0.15,
+        "drawdown_vol": 0.15,
+        "funding": 0.15,
+        "momentum_thrust": 0.1
+      },
+      "guidance": "Mixed conditions observed; no strong regime conclusion",
+      "score": 40.0,
+      "zone": "NEUTRAL"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 80
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 80
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 80
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 80
+        },
+        "funding": {
+          "data_available": true,
+          "score": 80
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 80
+        }
+      }
+    },
+    "id": "score-80",
+    "result": {
+      "available_weight": 1.0,
+      "components_available": 6,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2,
+        "btc_trend": 0.25,
+        "dominance": 0.15,
+        "drawdown_vol": 0.15,
+        "funding": 0.15,
+        "momentum_thrust": 0.1
+      },
+      "guidance": "Broad risk-on conditions observed; review risk limits before decisions",
+      "score": 80.0,
+      "zone": "RISK_ON"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 100
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 100
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 100
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 100
+        },
+        "funding": {
+          "data_available": true,
+          "score": 100
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 100
+        }
+      }
+    },
+    "id": "score-100",
+    "result": {
+      "available_weight": 1.0,
+      "components_available": 6,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2,
+        "btc_trend": 0.25,
+        "dominance": 0.15,
+        "drawdown_vol": 0.15,
+        "funding": 0.15,
+        "momentum_thrust": 0.1
+      },
+      "guidance": "Broad risk-on conditions observed; review risk limits before decisions",
+      "score": 100.0,
+      "zone": "RISK_ON"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "btc_trend": {
+          "data_available": true,
+          "score": 60
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 60
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 60
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 60
+        }
+      }
+    },
+    "id": "minimum-coverage",
+    "result": {
+      "available_weight": 0.65,
+      "components_available": 4,
+      "components_total": 6,
+      "effective_weights": {
+        "btc_trend": 0.3846,
+        "dominance": 0.2308,
+        "drawdown_vol": 0.2308,
+        "momentum_thrust": 0.1538
+      },
+      "guidance": "Mixed conditions observed; no strong regime conclusion",
+      "score": 60.0,
+      "zone": "NEUTRAL"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "dominance": {
+          "data_available": true,
+          "score": 95
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 95
+        },
+        "funding": {
+          "data_available": true,
+          "score": 95
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 95
+        }
+      }
+    },
+    "id": "low-weight",
+    "result": {
+      "available_weight": 0.55,
+      "components_available": 4,
+      "components_total": 6,
+      "effective_weights": {},
+      "guidance": "Insufficient component coverage for a regime classification (4/6 components, 55% model weight)",
+      "score": null,
+      "zone": "UNKNOWN"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 90
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 90
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 90
+        },
+        "funding": {
+          "data_available": false
+        }
+      }
+    },
+    "id": "unavailable",
+    "result": {
+      "available_weight": 0.6,
+      "components_available": 3,
+      "components_total": 6,
+      "effective_weights": {},
+      "guidance": "Insufficient component coverage for a regime classification (3/6 components, 60% model weight)",
+      "score": null,
+      "zone": "UNKNOWN"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 101
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 101
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 101
+        },
+        "drawdown_vol": {
+          "data_available": true,
+          "score": 101
+        },
+        "funding": {
+          "data_available": true,
+          "score": 101
+        },
+        "momentum_thrust": {
+          "data_available": true,
+          "score": 101
+        }
+      }
+    },
+    "id": "score-over-100",
+    "rejected": true
+  },
+  {
+    "data": {
+      "components": {
+        "other": {
+          "data_available": true,
+          "score": 10
+        }
+      }
+    },
+    "id": "unknown-component",
+    "rejected": true
+  },
+  {
+    "data": {
+      "components": {
+        "funding": {
+          "data_available": 1,
+          "score": 80
+        }
+      }
+    },
+    "id": "non-boolean",
+    "rejected": true
+  }
+]

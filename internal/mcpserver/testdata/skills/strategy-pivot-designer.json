@@ -1,0 +1,244 @@
+[
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "catalog",
+    "result": {
+      "diagnosed_at_utc": "2026-12-01T00:00:00Z",
+      "iteration_count": 1,
+      "latest_eval_summary": {
+        "blocking_reasons": [],
+        "decision": null,
+        "dimension_scores": {
+          "Expectancy": 8
+        },
+        "expectancy": null,
+        "max_drawdown_pct": null,
+        "profit_factor": null,
+        "profit_factor_status": null,
+        "red_flag_ids": [],
+        "slippage_tested": null,
+        "total_score": 52,
+        "verdict": null
+      },
+      "recommendation": "continue",
+      "score_trajectory": [
+        52
+      ],
+      "stagnation_detected": false,
+      "strategy_id": "demo",
+      "triggers_fired": []
+    }
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 53
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 54
+            }
+          }
+        ],
+        "strategy_id": "paper"
+      }
+    },
+    "id": "score-range-2",
+    "result": {
+      "diagnosed_at_utc": "2026-12-01T00:00:00Z",
+      "iteration_count": 3,
+      "latest_eval_summary": {
+        "blocking_reasons": [],
+        "decision": null,
+        "dimension_scores": {
+          "Expectancy": 8
+        },
+        "expectancy": null,
+        "max_drawdown_pct": null,
+        "profit_factor": null,
+        "profit_factor_status": null,
+        "red_flag_ids": [],
+        "slippage_tested": null,
+        "total_score": 54,
+        "verdict": null
+      },
+      "recommendation": "pivot",
+      "score_trajectory": [
+        52,
+        53,
+        54
+      ],
+      "stagnation_detected": true,
+      "strategy_id": "paper",
+      "triggers_fired": [
+        {
+          "evidence": {
+            "last_k_scores": [
+              52,
+              53,
+              54
+            ],
+            "score_range": 2,
+            "threshold": 3
+          },
+          "message": "3 consecutive iterations with <3-point score improvement (range: 2)",
+          "severity": "high",
+          "trigger": "improvement_plateau"
+        }
+      ]
+    }
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 53
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 55
+            }
+          }
+        ],
+        "strategy_id": "paper"
+      }
+    },
+    "id": "score-range-3",
+    "result": {
+      "diagnosed_at_utc": "2026-12-01T00:00:00Z",
+      "iteration_count": 3,
+      "latest_eval_summary": {
+        "blocking_reasons": [],
+        "decision": null,
+        "dimension_scores": {
+          "Expectancy": 8
+        },
+        "expectancy": null,
+        "max_drawdown_pct": null,
+        "profit_factor": null,
+        "profit_factor_status": null,
+        "red_flag_ids": [],
+        "slippage_tested": null,
+        "total_score": 55,
+        "verdict": null
+      },
+      "recommendation": "continue",
+      "score_trajectory": [
+        52,
+        53,
+        55
+      ],
+      "stagnation_detected": false,
+      "strategy_id": "paper",
+      "triggers_fired": []
+    }
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [],
+        "strategy_id": "paper"
+      }
+    },
+    "id": "empty-history",
+    "rejected": true
+  }
+]

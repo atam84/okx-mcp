@@ -1,0 +1,146 @@
+[
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 10,
+            "pnl_pct": 1
+          }
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -5,
+            "pnl_pct": -0.5
+          }
+        }
+      ]
+    },
+    "id": "catalog",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": null,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": null,
+        "avg_holding_hours_winners": null,
+        "avg_loser": -5,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": 10,
+        "largest_loser": -5,
+        "largest_winner": 10,
+        "r_multiple_avg": null,
+        "r_multiple_stdev": null
+      },
+      "summary": {
+        "breakeven": 0,
+        "by_currency": {
+          "USD": {
+            "total_realized_pnl": 5.0,
+            "total_trades": 2
+          }
+        },
+        "expectancy": 2.5,
+        "losers": 1,
+        "pnl_currency": "USD",
+        "profit_factor": 2.0,
+        "total_realized_pnl": 5,
+        "total_realized_pnl_pct": 0.5,
+        "total_trades": 2,
+        "win_rate": 0.5,
+        "winners": 1
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": []
+    },
+    "id": "empty-week",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": null,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": null,
+        "avg_holding_hours_winners": null,
+        "avg_loser": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": null,
+        "largest_loser": null,
+        "largest_winner": null,
+        "r_multiple_avg": null,
+        "r_multiple_stdev": null
+      },
+      "summary": {
+        "breakeven": 0,
+        "by_currency": {},
+        "expectancy": 0.0,
+        "losers": 0,
+        "pnl_currency": "USD",
+        "profit_factor": null,
+        "total_realized_pnl": 0.0,
+        "total_realized_pnl_pct": 0.0,
+        "total_trades": 0,
+        "win_rate": 0.0,
+        "winners": 0
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 0,
+            "pnl_pct": 0
+          }
+        }
+      ]
+    },
+    "id": "break-even",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": null,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": null,
+        "avg_holding_hours_winners": null,
+        "avg_loser": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": null,
+        "largest_loser": null,
+        "largest_winner": null,
+        "r_multiple_avg": null,
+        "r_multiple_stdev": null
+      },
+      "summary": {
+        "breakeven": 1,
+        "by_currency": {
+          "USD": {
+            "total_realized_pnl": 0.0,
+            "total_trades": 1
+          }
+        },
+        "expectancy": 0,
+        "losers": 0,
+        "pnl_currency": "USD",
+        "profit_factor": null,
+        "total_realized_pnl": 0,
+        "total_realized_pnl_pct": 0,
+        "total_trades": 1,
+        "win_rate": 0.0,
+        "winners": 0
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": [
+        null
+      ]
+    },
+    "id": "non-record",
+    "rejected": true
+  }
+]

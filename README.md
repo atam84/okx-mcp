@@ -1521,6 +1521,26 @@ python -m pytest -q -m 'not network'
 
 Les tests Go couvrent l’aide, la version du plugin, les signatures REST, les permissions, les ordres sur doublures locales, les simulations, les rapports et les échanges MCP en mémoire. Les tests d’intégration Python nécessitent le dossier `.venv`.
 
+### Rejouer les références Python des 13 modules
+
+Les [références G00](internal/mcpserver/testdata/skills/) décrivent le comportement de la [passerelle Python](scripts/mcp_skills.py) à la révision `e7fbe7a` avec Python 3.12.3. Les 60 cas fictifs comprennent les 13 exemples de `list_skills`, 27 autres résultats et 20 rejets. Chaque fichier porte le nom du module. Chaque cas associe un identifiant `id` et une entrée `data` à un objet `result` ou à `rejected: true`. Pour les rejets, le contrat porte sur l’échec sans résultat. Le texte des exceptions Python reste interne.
+
+Depuis la racine, avec [l’environnement Python du dépôt](#modules-python-via-mcp), rejouer les références hors ligne. La deuxième commande cible un seul module.
+
+```sh
+go test -count=1 -v ./internal/mcpserver -run '^TestSkillReference'
+go test -count=1 -v ./internal/mcpserver -run '^TestSkillReferencePython$/^crypto-regime-analyzer$'
+```
+
+Sans `.venv`, Go signale le rejeu Python comme ignoré (`SKIP`). Les contrôles du catalogue et du comparateur restent actifs. Les tests ne réécrivent jamais les fichiers de référence. Pour un portage, réutiliser [`checkSkillReferences`](internal/mcpserver/skills_reference_test.go) avec la fonction Go et examiner chaque écart avant de modifier une référence.
+
+| Champs | Règle de comparaison |
+|---|---|
+| `generated_at` de G02, G04 et G07, `diagnosed_at_utc` de G12 | L’heure du calcul varie à chaque exécution. Vérifier un horodatage RFC 3339 en UTC. La référence utilise le repère fixe `2026-12-01T00:00:00Z`. Les dates d’analyse et d’événements restent exactes. |
+| `profit_factor` de G10 | Ce quotient est fourni sans arrondi. Accepter un écart maximal de `1e-12 × max(1, abs(référence))` pour les différences de calcul en virgule flottante. |
+| G11, estimations des coefficients, erreurs types, statistiques t, constante, expositions, R², R² ajusté, rapport des pivots, séries calculées, volatilité résiduelle, autocorrélation, Durbin-Watson et VIF | Appliquer la même tolérance aux [champs numériques énumérés dans le comparateur](internal/mcpserver/skills_reference_test.go). L’ordre des sommes et des opérations matricielles peut modifier les dernières décimales. |
+| Autres champs | Égalité exacte des valeurs JSON, y compris les décisions, seuils, tailles arrondies, compteurs et valeurs nulles. Vérifier les clés des objets et l’ordre des tableaux. |
+
 ### Repères dans le dépôt
 
 | Dossier | Contenu |

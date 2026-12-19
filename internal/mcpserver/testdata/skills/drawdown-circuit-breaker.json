@@ -1,0 +1,162 @@
+[
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01",
+      "theses": []
+    },
+    "id": "catalog",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-01",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 24.0,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 0,
+        "last_loss_exit_at": null,
+        "realized_pnl_mtd": 0.0,
+        "realized_pnl_today": 0.0,
+        "realized_pnl_wtd": 0.0,
+        "theses_scanned": 0
+      },
+      "rationale": "No account-level circuit breaker rules are active; new trade risk may proceed.",
+      "recommendation": "TRADING_ALLOWED",
+      "schema_version": "1.0",
+      "triggered_rules": [],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01T00:01:00Z",
+      "config": {
+        "max_daily_loss_pct": 1
+      },
+      "theses": [
+        {
+          "entry": {
+            "actual_date": "2026-11-30T01:00:00Z",
+            "actual_price": 200
+          },
+          "exit": {
+            "actual_date": "2026-11-30T23:59:59Z",
+            "actual_price": 199,
+            "exit_reason": "stop_hit"
+          },
+          "outcome": {
+            "pnl_dollars": -1
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-11-30T01:00:00Z",
+              "reason": "opened",
+              "status": "ACTIVE"
+            },
+            {
+              "at": "2026-11-30T23:59:59Z",
+              "quantity_sold": 1,
+              "realized_pnl": -1,
+              "reason": "closed",
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "paper1",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-11-30T01:00:00Z",
+            "actual_price": 200
+          },
+          "exit": {
+            "actual_date": "2026-12-01T00:00:00Z",
+            "actual_price": 100,
+            "exit_reason": "stop_hit"
+          },
+          "outcome": {
+            "pnl_dollars": -100
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-11-30T01:00:00Z",
+              "reason": "opened",
+              "status": "ACTIVE"
+            },
+            {
+              "at": "2026-12-01T00:00:00Z",
+              "quantity_sold": 1,
+              "realized_pnl": -100,
+              "reason": "closed",
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "paper2",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "midnight-and-daily-limit",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-01",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 24.0,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 1,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 2,
+        "last_loss_exit_at": "2026-12-01T00:00:00+00:00",
+        "realized_pnl_mtd": -100.0,
+        "realized_pnl_today": -100.0,
+        "realized_pnl_wtd": -101.0,
+        "theses_scanned": 2
+      },
+      "rationale": "Realized losses breached one or more drawdown limits. Halt new entries and focus on review.",
+      "recommendation": "HALTED",
+      "schema_version": "1.0",
+      "triggered_rules": [
+        {
+          "active_until": "2026-12-02T00:00:00+00:00",
+          "detail": "Realized P&L today is -100.00, breaching the 1.00% daily loss limit.",
+          "observed": -100.0,
+          "rule": "max_daily_loss",
+          "threshold": 100.0
+        },
+        {
+          "active_until": "2026-12-02T00:00:00+00:00",
+          "detail": "2 consecutive losing closes; last loss exit 2026-12-01T00:00:00+00:00.",
+          "observed": 2,
+          "rule": "losing_streak_cooldown",
+          "threshold": 2
+        }
+      ],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 0,
+      "as_of": "2026-12-01",
+      "theses": []
+    },
+    "id": "zero-capital",
+    "rejected": true
+  }
+]
