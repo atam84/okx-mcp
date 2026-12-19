@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Tableau de bord](#tableau-de-bord-et-alertes-de-simulation) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -206,7 +206,7 @@ okx-mcp status [-demo]
 okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
-okx-mcp backtest -input FILE|-
+okx-mcp backtest -input FILE|- [-dashboard FILE]
 okx-mcp paper -journal DIR [-input FILE|-]
 okx-mcp buckets show
 okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
@@ -979,6 +979,32 @@ au témoin pendant le test. `results_by_regime` détaille les cycles clos initi�
 Dans [l’exemple synthétique](examples/backtest/model.py), le filtre fait moins bien que les règles
 simples. Le modèle ne pilote aucun ordre et ne modifie pas le portefeuille de référence.
 
+### Tableau de bord et alertes de simulation
+
+L’option `-dashboard` de la commande locale produit un fichier HTML autonome. Le rapport JSON
+reste disponible sur la sortie standard. Depuis la racine du dépôt, générez un [exemple de 14 jours fictifs](examples/backtest/dashboard.py) avec trois incidents.
+
+```bash
+mkdir -p build
+python3 examples/backtest/dashboard.py | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
+```
+
+Ouvrez `build/simulation-demo.html` dans un navigateur avec JavaScript activé.
+Choisissez **Valeur** ou **Écart au HODL**. Survolez la courbe ou utilisez les flèches du clavier
+pour consulter un jour UTC. Le journal filtre les cycles par état et affiche leurs frais,
+leur glissement et leur résultat dans la devise du cycle. Les comparaisons de stress et du
+modèle apparaissent si le scénario les demande.
+
+Dans le JSON de la commande et de `backtest_spot`, `alerts` reprend les incidents du scénario
+avec leur heure, leur identifiant et leur motif. Le niveau `critical` signale une suspension,
+par exemple une coupure de flux ou un écart de solde. Le niveau `warning` indique notamment
+un refus de taille. Les incidents résolus restent dans le rapport. Consultez `broker.risk.blocks`
+pour les blocages encore actifs.
+
+Le fichier contient les données du rapport, y compris les notes. Utilisez un nouveau nom à
+chaque export, la commande refuse tout écrasement. Le tableau de bord fonctionne sans serveur,
+sans surveillance en direct et sans notification externe. L’outil MCP ne crée aucun fichier.
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.
@@ -1078,7 +1104,8 @@ Layout:
 
 ```
 cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, backtest, paper, buckets, forget
-internal/simulation/   offline Spot ledger, simulated broker and local event journal
+internal/simulation/   offline Spot ledger, broker, replay, benchmarks and predictive evaluation
+internal/dashboard/    standalone HTML reports for Spot simulations
 internal/orderbook/    public WebSocket, order book reconstruction and offline replay
 internal/okx/          HTTP client, endpoint allowlist, signing, permission evaluation, order requests
 internal/portfolio/    price graph and USDT valuation (exact rationals)

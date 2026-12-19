@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 
+	"okx-mcp/internal/dashboard"
 	"okx-mcp/internal/simulation"
 )
 
 func runBacktest(args []string) error {
 	fs := flag.NewFlagSet("backtest", flag.ContinueOnError)
+	html := fs.String("dashboard", "", "write a new standalone local HTML report")
 	input := fs.String("input", "", "offline JSON scenario, or - for stdin")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -34,6 +36,11 @@ func runBacktest(args []string) error {
 	r, err := simulation.RunBacktest(in)
 	if err != nil {
 		return err
+	}
+	if *html != "" {
+		if err := dashboard.Write(*html, r); err != nil {
+			return err
+		}
 	}
 	return json.NewEncoder(os.Stdout).Encode(r)
 }

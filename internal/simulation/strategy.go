@@ -62,6 +62,7 @@ type Attempt struct {
 }
 
 type BacktestReport struct {
+	Alerts    []Alert      `json:"alerts"`
 	Model     *ModelReport `json:"model,omitempty"`
 	testStart *big.Rat
 	Daily     []Day        `json:"daily"`
@@ -341,6 +342,7 @@ func executeBacktest(in Backtest) (BacktestReport, error) {
 	}
 	cmpDaily.snapshot(&s)
 	s.report.Broker = b.report()
+	s.report.Alerts = alerts(s.report.Broker.Risk.Log)
 	s.summarize()
 	return s.report, nil
 }

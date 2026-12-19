@@ -48,7 +48,7 @@ Usage:
         Export the Trading account balances to private local files.
   okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
         Stream public Spot books as JSON lines, optionally recording or replaying offline.
-  okx-mcp backtest -input FILE|-
+  okx-mcp backtest -input FILE|- [-dashboard FILE]
         Run an offline Spot strategy against chronological market events.
   okx-mcp paper -journal DIR [-input FILE|-]
         Replay a fictional Spot portfolio, optionally committing a local event batch.

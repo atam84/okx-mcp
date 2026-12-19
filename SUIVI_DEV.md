@@ -8,9 +8,9 @@
 
 **Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04), [détection du régime de marché](README.md#régime-de-marché-spot) (N05), [comptabilité du portefeuille fictif](README.md#portefeuille-fictif-spot) (N07), [courtier fictif avec journal local](README.md#courtier-fictif-et-journal-local) (N06) et [contrôles de risque du courtier fictif](README.md#contrôles-de-risque-du-courtier-fictif) (N08). Le suivi continu du carnet concerne une paire à la fois. Le scanner périodique F06 reste ouvert.
 
-**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique · N12 comparaison quotidienne · N13 modèle probabiliste.
+**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique · N12 comparaison quotidienne · N13 modèle probabiliste · N14 [tableau de bord et alertes](README.md#tableau-de-bord-et-alertes-de-simulation).
 
-**Prochaine livraison proposée** — N14, tableau de bord local et alertes de simulation.
+**Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
@@ -93,7 +93,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 ### Priorité ultérieure
 
 - [x] **N13 · Modèle prédictif IA** — Estimer les probabilités d’exécution et de réussite, vérifier leur calibration et comparer les résultats aux règles simples sur des périodes inédites. (SIM-06)
-- [ ] **N14 · Tableau de bord et alertes de simulation** — Visualiser les cycles, les coûts et l’écart au témoin. Signaler les dépassements de risque, les interruptions de données et les écarts comptables. (SIM-03, SIM-05, EXT-05)
+- [x] **N14 · Tableau de bord et alertes de simulation** — Visualiser les cycles, les coûts et l’écart au témoin. Signaler les dépassements de risque, les interruptions de données et les écarts comptables. (SIM-03, SIM-05, EXT-05)
 
 ## Existant et écarts à combler
 
@@ -105,10 +105,11 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
 | [Analyse du carnet](internal/orderbook/analysis.go) | Profondeur, prix moyen, glissement, reliquat et écart sur deux simulations indépendantes | Les prix calculés incluent déjà le glissement. Les commissions et la latence restent à modéliser |
 | [Calculateur MCP](internal/mcpserver/profitability.go) | Frais, gains nets, seuils d’équilibre des deux cycles et espérance | Prix fournis, exécutions complètes, probabilité hypothétique et aucun arrondi aux pas de marché |
-| [Régime de marché](internal/mcpserver/regime.go) | EMA 20/50 horaires, VWAP glissant, confirmation sur deux clôtures de 5 min et contexte BTC | L’écart, la latence et les incidents sont fournis par l’appelant. Le déclenchement automatique sur 1 min reste à développer |
+| [Régime de marché](internal/mcpserver/regime.go) | EMA 20/50 horaires, VWAP glissant, confirmation sur deux clôtures de 5 min et contexte BTC | L’écart, la latence et les incidents sont fournis par l’appelant. Le rejeu permet une confirmation sur les bougies de 1 min fournies |
 | [Portefeuille fictif](internal/simulation/portfolio.go) | Répartition par actif, réserves par cycle, gains isolés, flux externes et témoin passif | Chaque appel à `simulate_spot_portfolio` rejoue des mouvements nets fournis |
 | [Courtier](internal/simulation/broker.go) et [journal](internal/simulation/journal.go) | Ordres limités fictifs, liquidité partagée, commissions, expiration et reprise par identifiant | Liquidité fournie par événement. Persistance via la commande `paper` uniquement. Pas de simulation de la file réelle |
 | [Contrôles de risque](internal/simulation/risk.go) | Budgets, taille, groupes, pertes quotidiennes, baisse corrigée des flux, pause et arrêt d’urgence | Activation par `risk` à la création du scénario. Prix, incidents et soldes de rapprochement fournis par le scénario. Aucun blocage sur le compte réel |
+| [Rejeu](internal/simulation/strategy.go) et [tableau de bord](internal/dashboard/) | Cycles, coûts, témoin passif, stress, évaluation prédictive et alertes | Les plans et la liquidité sont fournis. Le rapport HTML représente un rejeu terminé |
 | [Poches du compte](internal/buckets/buckets.go) | Valorisation et suivi des catégories du portefeuille | Un actif du compte appartient à une seule catégorie. Le portefeuille fictif tient ses propres soldes séparément |
 | [9 modules d’analyse](skills/) et [4 de recherche](strategies/) | Journal, limites de pertes, taille, contexte de marché et évaluation | Scripts indépendants. Les contrôles ne bloquent pas automatiquement `place_order` |
 | [Historique Go](internal/mcpserver/candles.go) et [adaptateur Python](skills/trader-memory-core/scripts/okx_price_adapter.py) | Bougies intrajournalières 1 min, 5 min, 1 h via MCP et données journalières en Python | Le rejeu des bougies ne reconstitue pas la profondeur du carnet |
@@ -147,7 +148,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 | SIM-05 | Validé | Comparer chaque jour le portefeuille fictif au témoin et à un achat programmé à budget égal | Afficher courbes, écart net, unités par actif, frais, glissement, pertes maximales et refus. Exprimer le résultat en USD uniquement si un taux horodaté est disponible |
 | SIM-06 | Validé | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
 
-SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk`. N11 couvre le rejeu et la sensibilité aux coûts. N13 évalue deux modèles probabilistes sur périodes distinctes. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
+SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk` dans `paper`, et systématiquement dans `backtest`. N11 couvre le rejeu et la sensibilité aux coûts. N13 évalue deux modèles probabilistes sur périodes distinctes. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
 
 ## 4. Autres fonctionnalités à arbitrer
 
@@ -208,3 +209,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | N12 | Validé | Tests CLI, Go et MCP. Deux jours UTC, flux en crypto et USDT, réserves ouvertes, frais, budget DCA et absence de données futures. |
 | 2026-12-19 | N12 | Validé | Commit local `0f92361` |
 | 2026-12-19 | N13 | Validé | Tests de séparation temporelle, purge, calibration et invariance des prédictions aux résultats de test. Sur 128 journées fictives, écart test aux avoirs passifs de +5,555855 USDT pour les règles et +0,353874 USDT avec filtrage. |
+| 2026-12-19 | N13 | Validé | Commit local `37dff83` |
+| 2026-12-19 | N14 | Validé | Go avec détection des courses, go vet, compilation Linux, Windows et macOS, 1 722 tests Python hors réseau. Résultats CLI et MCP identiques sur six exemples. Chromium sur ordinateur et mobile, sans requête externe, trois alertes vérifiées. Tests d’échappement des notes et de protection des fichiers existants. |
