@@ -1,0 +1,14 @@
+{
+  "initial": [
+    {"asset": "SOL", "protected": "60", "available": "20", "price_usdt": "100"},
+    {"asset": "USDT", "available": "2000"}
+  ],
+  "markets": [
+    {"asset": "SOL", "tick_size": "0.1", "lot_size": "0.01", "min_size": "0.02", "max_size": "30"}
+  ],
+  "events": [
+    {"id": "sale", "at_ms": 0, "kind": "sell", "asset": "SOL", "quantity": "5", "price": "99.91", "fee_bps": "10", "latency_ms": 50, "ttl_ms": 3000},
+    {"id": "early", "at_ms": 25, "kind": "bid", "asset": "SOL", "quantity": "5", "price": "100"},
+    {"id": "bid1", "at_ms": 50, "kind": "bid", "asset": "SOL", "quantity": "2", "price": "100"}
+  ]
+}

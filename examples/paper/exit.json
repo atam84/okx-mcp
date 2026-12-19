@@ -1,0 +1,8 @@
+{
+  "events": [
+    {"id": "expiry", "at_ms": 3000, "kind": "tick"},
+    {"id": "repurchase", "at_ms": 3001, "kind": "close", "order_id": "sale", "price": "99.09", "fee_bps": "10", "latency_ms": 50, "ttl_ms": 3000},
+    {"id": "ask1", "at_ms": 3051, "kind": "ask", "asset": "SOL", "quantity": "1", "price": "99"},
+    {"id": "ask2", "at_ms": 3120, "kind": "ask", "asset": "SOL", "quantity": "2", "price": "99"}
+  ]
+}

@@ -1,5 +1,5 @@
 // Package simulation replays hypothetical, fully settled Spot movements.
-// It has no exchange client, account credentials, storage or market clock.
+// It has no exchange client, account credentials or market clock.
 package simulation
 
 import (
@@ -46,6 +46,7 @@ type Balance struct {
 	Protected string `json:"protected"`
 	Available string `json:"available"`
 	Reserved  string `json:"reserved"`
+	Residual  string `json:"residual,omitempty" jsonschema:"unspent change from completed exit orders, excluded from available"`
 	Gains     string `json:"gains" jsonschema:"positive realized surplus kept outside the available balance"`
 	Total     string `json:"total"`
 	Passive   string `json:"passive" jsonschema:"initial units plus net external flows only"`
@@ -59,6 +60,7 @@ type Reserve struct {
 	Principal      string `json:"principal"`
 	ReservedAsset  string `json:"reserved_asset"`
 	Reserved       string `json:"reserved"`
+	Recovered      string `json:"recovered,omitempty" jsonschema:"proceeds locked during partial exits, in principal units"`
 }
 
 type Settlement struct {
@@ -70,12 +72,13 @@ type Settlement struct {
 
 type holding struct {
 	price, protected, available, passive *big.Rat
-	gains, flow                          big.Rat
+	gains, flow, locked, residual        big.Rat
 }
 
 type cycle struct {
 	id, base, spentAsset, heldAsset string
 	principal, held                 *big.Rat
+	recovered                       big.Rat
 	closed                          bool
 }
 
@@ -107,8 +110,8 @@ func number(raw string, optional bool) (*big.Rat, error) {
 	return x, nil
 }
 
-// Quantities have at most 20 decimal places. The only multiplication
-// is by a valuation price, so 40 places suffice for an exact result.
+// Base quantities and prices have at most 20 decimal places each.
+// Their products are in USDT, which is always valued at one.
 func decimal(x *big.Rat) string {
 	return strings.TrimRight(strings.TrimRight(x.FloatString(40), "0"), ".")
 }
@@ -119,16 +122,9 @@ func Replay(in Scenario) (Report, error) {
 	if len(in.Initial) == 0 || len(in.Initial) > 100 || len(in.Events) > 1000 {
 		return Report{}, fmt.Errorf("expected 1 to 100 initial balances and at most 1000 events")
 	}
-	l := ledger{holdings: make(map[string]*holding), cycles: make(map[string]*cycle), settled: []Settlement{}}
-	for i, a := range in.Initial {
-		if err := l.allocate(a); err != nil {
-			return Report{}, fmt.Errorf("initial[%d]: %w", i, err)
-		}
-	}
-	if l.holdings[quote] == nil {
-		if err := l.allocate(Allocation{Asset: quote}); err != nil {
-			return Report{}, err
-		}
+	l, err := newLedger(in.Initial)
+	if err != nil {
+		return Report{}, err
 	}
 	for i, e := range in.Events {
 		if err := l.apply(e); err != nil {
@@ -136,6 +132,21 @@ func Replay(in Scenario) (Report, error) {
 		}
 	}
 	return l.report(), nil
+}
+
+func newLedger(initial []Allocation) (*ledger, error) {
+	l := ledger{holdings: make(map[string]*holding), cycles: make(map[string]*cycle), settled: []Settlement{}}
+	for i, a := range initial {
+		if err := l.allocate(a); err != nil {
+			return nil, fmt.Errorf("initial[%d]: %w", i, err)
+		}
+	}
+	if l.holdings[quote] == nil {
+		if err := l.allocate(Allocation{Asset: quote}); err != nil {
+			return nil, err
+		}
+	}
+	return &l, nil
 }
 
 func (l *ledger) allocate(a Allocation) error {
@@ -232,6 +243,11 @@ func (l *ledger) close(id, asset string, amount, received *big.Rat) error {
 	if c.held.Cmp(amount) != 0 {
 		return fmt.Errorf("amount must match the entire %s reserve for this cycle", c.heldAsset)
 	}
+	l.settle(c, received)
+	return nil
+}
+
+func (l *ledger) settle(c *cycle, received *big.Rat) {
 	h := l.holdings[c.spentAsset]
 	net := new(big.Rat).Sub(received, c.principal)
 	if net.Sign() > 0 {
@@ -241,15 +257,14 @@ func (l *ledger) close(id, asset string, amount, received *big.Rat) error {
 		h.available.Add(h.available, received)
 	}
 	c.closed = true
-	l.settled = append(l.settled, Settlement{CycleID: id, Instrument: asset + "-USDT", Asset: c.spentAsset, Net: decimal(net)})
-	return nil
+	l.settled = append(l.settled, Settlement{CycleID: c.id, Instrument: c.base + "-USDT", Asset: c.spentAsset, Net: decimal(net)})
 }
 
 func (l *ledger) report() Report {
 	out := Report{OpenCycles: []Reserve{}, ClosedCycles: l.settled}
 	reserved := make(map[string]*big.Rat)
 	for _, asset := range l.assets {
-		reserved[asset] = new(big.Rat)
+		reserved[asset] = new(big.Rat).Set(&l.holdings[asset].locked)
 	}
 	for _, c := range l.opened {
 		if c.closed {
@@ -257,8 +272,9 @@ func (l *ledger) report() Report {
 		}
 		r := reserved[c.heldAsset]
 		r.Add(r, c.held)
+		reserved[c.spentAsset].Add(reserved[c.spentAsset], &c.recovered)
 		out.OpenCycles = append(out.OpenCycles, Reserve{CycleID: c.id, Instrument: c.base + "-USDT", PrincipalAsset: c.spentAsset,
-			Principal: decimal(c.principal), ReservedAsset: c.heldAsset, Reserved: decimal(c.held)})
+			Principal: decimal(c.principal), ReservedAsset: c.heldAsset, Reserved: decimal(c.held), Recovered: nonzero(&c.recovered)})
 	}
 	var managed, passive big.Rat
 	for _, asset := range l.assets {
@@ -266,13 +282,21 @@ func (l *ledger) report() Report {
 		total := new(big.Rat).Add(h.protected, h.available)
 		total.Add(total, r)
 		total.Add(total, &h.gains)
+		total.Add(total, &h.residual)
 		managed.Add(&managed, new(big.Rat).Mul(total, h.price))
 		passive.Add(&passive, new(big.Rat).Mul(h.passive, h.price))
 		out.Balances = append(out.Balances, Balance{Asset: asset, PriceUSDT: decimal(h.price), Protected: decimal(h.protected),
-			Available: decimal(h.available), Reserved: decimal(r), Gains: decimal(&h.gains), Total: decimal(total), Passive: decimal(h.passive), NetFlow: decimal(&h.flow)})
+			Available: decimal(h.available), Reserved: decimal(r), Residual: nonzero(&h.residual), Gains: decimal(&h.gains), Total: decimal(total), Passive: decimal(h.passive), NetFlow: decimal(&h.flow)})
 	}
 	out.ManagedUSDT = decimal(&managed)
 	out.PassiveUSDT = decimal(&passive)
 	out.DifferenceUSDT = decimal(new(big.Rat).Sub(&managed, &passive))
 	return out
+}
+
+func nonzero(n *big.Rat) string {
+	if n.Sign() == 0 {
+		return ""
+	}
+	return decimal(n)
 }

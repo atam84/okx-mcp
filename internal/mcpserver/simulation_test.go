@@ -38,3 +38,21 @@ func TestSimulatedPortfolioIsIsolated(t *testing.T) {
 		}
 	}
 }
+
+func TestSimulateSpotOrdersOffline(t *testing.T) {
+	initial := []simulation.Allocation{{Asset: "SOL", PriceUSDT: "100", Available: "2"}}
+	markets := []simulation.Market{{Asset: "SOL", TickSize: "0.1", LotSize: "0.01", MinSize: "0.01"}}
+	events := []simulation.Action{
+		{ID: "entry", Kind: "sell", Asset: "SOL", Quantity: "2", Price: "100", TTLMS: 10},
+		{ID: "fill", Kind: "bid", Asset: "SOL", Quantity: "1", Price: "100", AtMS: 1},
+	}
+	for _, trading := range []bool{false, true} {
+		ex := newFake()
+		cs := connect(t, ex, Options{Trading: trading, CredentialsErr: errors.New("offline")})
+		args := map[string]any{"initial": initial, "markets": markets, "events": events}
+		r, msg := call[simulation.BrokerReport](t, cs, "simulate_spot_orders", args)
+		if msg != "" || len(r.Fills) != 1 || r.Orders[0].Status != "partial" || r.Portfolio.Balances[1].Reserved != "100" || len(ex.calls) != 0 {
+			t.Fatalf("%+v %s %v", r, msg, ex.calls)
+		}
+	}
+}

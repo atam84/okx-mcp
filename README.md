@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For offline tools (`calculate_spot_profitability`, `simulate_spot_portfolio`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -162,6 +162,7 @@ Any client that launches local stdio servers works with:
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
+| [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Replay fictional Spot orders in memory with shared liquidity, latency, partial fills, expiry, fees and portfolio balances. No API key or file writes. |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Offline replay of fictional Spot balances, reserves and realized gains against a passive portfolio with identical external flows. No API key required. |
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Simulated buy and sell fills, visible depth, average prices, slippage and spread statistics for a Spot USDT pair. No API key required. |
@@ -204,6 +205,7 @@ okx-mcp status [-demo]
 okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
+okx-mcp paper -journal DIR [-input FILE|-]
 okx-mcp buckets show
 okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
 okx-mcp forget [-demo]
@@ -699,8 +701,94 @@ compte des réserves ouvertes, déjà incluses une fois dans le total. Cet écar
 la clôture des cycles.
 
 L’outil prend les montants nets comme hypothèses. Il ne vérifie pas la faisabilité d’une exécution
-sur le marché. Le courtier simulé, les exécutions partielles et le journal persistant sont prévus
-pour SIM-02 dans le [suivi du développement](SUIVI_DEV.md).
+sur le marché. Pour calculer les exécutions à partir de prix et de quantités disponibles,
+utilisez le [courtier fictif](#courtier-fictif-et-journal-local).
+
+## Courtier fictif et journal local
+
+Le courtier traite des ordres limités Spot contre USDT sur des données fournies par l’utilisateur.
+Il ne se connecte ni à OKX ni à un compte de démonstration. Deux interfaces utilisent le même moteur.
+
+- **MCP** — `simulate_spot_orders` rejoue en mémoire le scénario complet à chaque appel, sans lire ni écrire de journal.
+- **Terminal** — `okx-mcp paper` enregistre les événements dans le répertoire indiqué par `-journal`. Sans `-input`, la commande reconstruit le rapport depuis les fichiers existants.
+
+### Reprendre un cycle après redémarrage
+
+Depuis la racine du dépôt, compilez le binaire puis lancez les deux lots fictifs avec un répertoire dédié.
+
+```bash
+go build -trimpath -o okx-mcp ./cmd/okx-mcp
+./okx-mcp paper -journal state/exemple-sol -input examples/paper/entry.json
+./okx-mcp paper -journal state/exemple-sol -input examples/paper/exit.json
+./okx-mcp paper -journal state/exemple-sol
+```
+
+1. Le [premier lot](examples/paper/entry.json) réserve 5 SOL. La première offre arrive à 25 ms, avant la fin de la latence de 50 ms. À 50 ms, seuls 2 SOL trouvent preneur à 100 USDT. Après commission, 199,8 USDT sont réservés au rachat.
+2. Le [deuxième lot](examples/paper/exit.json) fait expirer le reliquat de 3 SOL à 3 000 ms. Le rachat utilise uniquement la réserve et s’exécute en deux fois. Il restitue 2,00799 SOL nets et laisse 0,81 USDT.
+3. La dernière commande relit le journal. Au prix fictif de 100 USDT par SOL, le résultat attendu est de **10 001,609 USDT** contre **10 000 USDT** pour le témoin. Répéter les commandes avec les mêmes identifiants conserve ce résultat.
+
+Pour reproduire le premier état via MCP, passez le contenu de `entry.json` comme arguments.
+Pour obtenir l’état final, ajoutez les événements de `exit.json` à la fin de son tableau `events`.
+
+### Entrées du courtier
+
+Le premier lot définit les soldes `initial` du [portefeuille fictif](#portefeuille-fictif-spot) et
+les règles `markets` de chaque actif de base. Un lot suivant peut contenir uniquement `events`.
+La configuration initiale reste fixe. Les quantités, prix et taux sont des chaînes décimales.
+Les temps sont des entiers en millisecondes.
+
+| Règle dans `markets` | Application à chaque ouverture et sortie |
+|---|---|
+| `asset` | Actif de base déclaré dans `initial`, par exemple `SOL` pour SOL-USDT |
+| `tick_size` | Arrondir le prix limite à la baisse pour un achat et à la hausse pour une vente |
+| `lot_size` | Arrondir la quantité de base à la baisse |
+| `min_size`, `max_size` | Refuser les ordres hors limites après arrondi. Le maximum est facultatif |
+
+Chaque événement possède un `id` unique, un `at_ms` positif ou nul et un `kind`.
+L’horloge avance uniquement avec les événements, dans l’ordre fourni. Deux événements peuvent
+avoir la même heure. Leurs identifiants suivent les mêmes règles que les `cycle_id` du portefeuille.
+
+| `kind` | Autres champs et comportement |
+|---|---|
+| `buy`, `sell` | `asset`, `price`, `quantity` en unités de base et `ttl_ms`. L’identifiant de l’ouverture devient celui du cycle. Les fonds nécessaires sont réservés dès la soumission. |
+| `ask`, `bid` | `asset`, `price` aligné sur le pas, `quantity`. Une offre de vente sert les achats et une offre d’achat sert les ventes. |
+| `close` | `order_id` de l’ouverture, `price` et `ttl_ms`. Le sens et la taille sont déduits de la réserve. L’ouverture doit être terminée, expirée ou annulée avec au moins une exécution. |
+| `cancel` | `order_id` de l’ordre actif à annuler. Les exécutions déjà effectuées restent acquises. |
+| `tick` | Avance l’heure et traite les expirations, sans apport de liquidité. |
+| `deposit`, `withdraw` | `asset` et `quantity`. Même mouvement sur le portefeuille et le témoin. |
+
+Une entrée ou une sortie est exécutable à partir de `at_ms + latency_ms` inclus et expire
+à `at_ms + ttl_ms` exclu. La latence vaut zéro par défaut et doit rester inférieure à la durée
+de validité, limitée à 86 400 000 ms. Tant qu’une sortie partielle reste active, elle seule
+peut utiliser la réserve. Après expiration ou annulation, un nouveau `close` avec un nouvel `id`
+et le même `order_id` reprend le solde. Une réserve sous le minimum reste visible et bloquée.
+
+**Hypothèse de liquidité.** Chaque `bid` ou `ask` représente une quantité nouvelle et exécutable
+à ce prix. Les ordres compatibles la partagent une seule fois, par priorité de prix, puis d’heure
+d’activation et enfin d’arrivée. La quantité inutilisée disparaît. Ne recopiez pas des instantanés
+successifs d’un même carnet sans isoler la liquidité nouvelle. Le moteur ne modélise pas la file
+d’attente réelle ni la probabilité d’exécution.
+
+### Frais, soldes et journal
+
+Chaque ordre peut fixer `fee_bps` entre 0 inclus et 10 000 exclus, avec zéro par défaut.
+À chaque exécution, le courtier arrondit la commission au supérieur à 18 décimales et la déduit de
+l’actif reçu. Pour la payer avec un troisième jeton, indiquez son symbole dans `fee_asset` et déclarez
+son solde disponible et son prix fixe en USDT dans `initial`. Un solde insuffisant fait échouer le lot.
+
+Le rapport présente les ordres dans `orders`, les exécutions et commissions dans `fills` et le bilan
+dans `portfolio`. Pendant une sortie partielle, `recovered` reste réservé. Après la sortie, un reliquat
+d’arrondi ou de prix favorable apparaît dans `residual`. Il compte dans le total et reste isolé.
+Le résultat du cycle est exprimé dans la devise engagée. Pour inclure aussi les reliquats et les frais
+payés dans un troisième jeton, consultez `portfolio.difference_usdt`.
+
+La commande accepte un fichier ou `-input -` pour lire un objet JSON sur l’entrée standard.
+Un lot contient jusqu’à 1 000 événements. Le journal utilise des fichiers JSON numérotés de 8 Mio
+au maximum dans un dossier dédié sur un système de fichiers local acceptant les liens physiques.
+Chaque lot valide est publié en une fois. Les événements identiques déjà enregistrés sont ignorés.
+Un identifiant réutilisé avec un contenu différent, un retour en arrière de l’horloge ou un fichier
+illisible interrompt le traitement. En cas de conflit entre deux écritures, rejouez le même lot
+avec les mêmes identifiants. Conservez les fichiers numérotés ensemble et dans leur ordre d’origine.
 
 ## Simulation Spot hors ligne
 
@@ -800,7 +888,8 @@ The tests cover:
 Layout:
 
 ```
-cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, buckets, forget
+cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, paper, buckets, forget
+internal/simulation/   offline Spot ledger, simulated broker and local event journal
 internal/orderbook/    public WebSocket, order book reconstruction and offline replay
 internal/okx/          HTTP client, endpoint allowlist, signing, permission evaluation, order requests
 internal/portfolio/    price graph and USDT valuation (exact rationals)

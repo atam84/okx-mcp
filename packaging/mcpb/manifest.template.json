@@ -35,6 +35,7 @@
     { "name": "get_order", "description": "One order's current state" },
     { "name": "get_instrument", "description": "An instrument's tick size, lot size, contract value and market price" },
     { "name": "get_asset_price", "description": "Current USDT price of one asset (public market data)" },
+    { "name": "simulate_spot_orders", "description": "In-memory fictional Spot order replay with partial fills, latency, expiry and fees" },
     { "name": "simulate_spot_portfolio", "description": "Offline fictional Spot balances, per-cycle reserves, isolated gains and a passive benchmark" },
     { "name": "calculate_spot_profitability", "description": "Offline Spot cycle fees, net results, break-even prices and hypothetical expected value" },
     { "name": "analyze_spot_regime", "description": "Spot market regime, hourly EMA, rolling VWAP, BTC context and simulation abstention reasons" },

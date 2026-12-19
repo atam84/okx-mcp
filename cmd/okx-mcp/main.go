@@ -48,6 +48,8 @@ Usage:
         Export the Trading account balances to private local files.
   okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
         Stream public Spot books as JSON lines, optionally recording or replaying offline.
+  okx-mcp paper -journal DIR [-input FILE|-]
+        Replay a fictional Spot portfolio, optionally committing a local event batch.
   okx-mcp buckets show
   okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
         Split the portfolio into long-term (core) and trading buckets; the
@@ -78,7 +80,7 @@ func main() {
 	}
 	commands := map[string]func([]string) error{
 		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot,
-		"forget": runForget, "buckets": runBuckets, "books": runBooks,
+		"forget": runForget, "buckets": runBuckets, "books": runBooks, "paper": runPaper,
 	}
 	switch name := os.Args[1]; name {
 	case "version", "-version", "--version":
