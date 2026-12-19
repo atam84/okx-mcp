@@ -238,6 +238,11 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Compute RSI, ATR, EMA, MACD and Bollinger Bands on consecutive closed Spot USDT candles at a chosen cutoff. Public history or local offline replay.",
 		Annotations: annotations("OKX Spot technical indicators"),
 	}, s.getSpotIndicators)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_spot_levels",
+		Description: "Find repeated local lows and highs on closed Spot USDT candles. Return nearby support and resistance zones, test counts and distance from the last close.",
+		Annotations: annotations("OKX Spot support and resistance"),
+	}, s.getSpotLevels)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)

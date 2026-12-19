@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_spot_indicators`, `get_spot_movers`, `get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_spot_levels`, `get_spot_indicators`, `get_spot_movers`, `get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -174,6 +174,7 @@ Any client that launches local stdio servers works with:
 | [`get_candles`](#bougies-ohlcv-spot) | Confirmed Spot USDT candles at 1m, 5m and 1h with a common cutoff, gap detection and offline replay. Works without a key. |
 | [`get_spot_movers`](#hausses-et-baisses-spot) | Rank Spot USDT gainers and losers over 24 hours with a minimum turnover filter. |
 | [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR and Bollinger Bands from consecutive closed Spot candles. |
+| [`get_spot_levels`](#supports-et-résistances-spot) | Repeated pivot highs and lows grouped into Spot support and resistance zones, with distance from the last close. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | One-time Spot USDT screen by 24h quote volume, spread and size available at the best bid and ask. Includes reasons per pair. Works without a key. |
 | `check_key_permissions` | What the key may do, whether this server accepts it, and the account and position modes |
 | `get_buckets` | The portfolio split into core, trading and unassigned buckets, with the trading bucket's weekly P&L. See [Core and trading buckets](#core-and-trading-buckets) |
@@ -659,6 +660,29 @@ le cache. Une série incomplète déclenche une erreur avec la première lacune.
 
 Les valeurs sont arrondies à 24 décimales au maximum. La taille de la fenêtre détermine
 l’initialisation des moyennes et peut donc modifier les valeurs lissées.
+
+## Supports et résistances Spot
+
+`get_spot_levels` utilise les mêmes paramètres et contrôles que les [indicateurs](#indicateurs-techniques-spot).
+
+```json
+{"instrument":"BTC-USDT","timeframe":"5m","limit":120}
+```
+
+Un creux doit être au plus bas des deux bougies précédentes et strictement sous les deux
+suivantes. La règle est inversée pour les sommets. Sur un plateau, seule la dernière bougie
+peut compter. Les deux dernières bougies de la fenêtre ne peuvent donc pas constituer des
+pivots confirmés.
+
+Les creux et les sommets sont regroupés séparément, par prix croissant. Une zone exige au moins
+deux tests distincts et sa largeur ne peut dépasser 0,2 % de sa borne basse. Les supports entièrement
+au-dessus du dernier cours de clôture et les résistances entièrement en dessous sont écartés.
+Le résultat présente jusqu’à dix zones de chaque côté, de la plus proche à la plus éloignée.
+
+`first_test_at` et `last_test_at` datent les pivots en UTC. `confirmed_at` indique la clôture qui
+a confirmé le dernier test. `distance_pct` mesure la distance absolue au bord le plus proche
+en pourcentage du dernier cours, avec zéro à l’intérieur de la zone. Les listes peuvent être vides.
+Ces zones décrivent les observations de la fenêtre et ne prédisent pas un rebond.
 
 ## Scanner de liquidité Spot
 

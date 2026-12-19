@@ -37,7 +37,7 @@
 ### Analyse technique
 
 - [x] **F07 · Indicateurs techniques via MCP** — Calculer RSI, MACD, EMA, bandes de Bollinger et ATR sur les bougies clôturées de la période choisie. (MD-01, MD-05, EXT-01)
-- [ ] **F08 · Supports et résistances automatiques** — Repérer les zones de prix testées à plusieurs reprises et indiquer leur distance au dernier prix. (MD-01, EXT-01)
+- [x] **F08 · Supports et résistances automatiques** — Repérer les zones de prix testées à plusieurs reprises et indiquer leur distance au dernier prix. (MD-01, EXT-01)
 
 ### Trading
 
@@ -101,7 +101,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 24 outils de lecture et 6 outils optionnels de trading | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 25 outils de lecture et 6 outils optionnels de trading | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -158,7 +158,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 
 | ID | État | Fonctionnalités | Première décision à prendre |
 |---|---|---|---|
-| EXT-01 | En cours | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | [Classement Spot USDT sur 24 h](README.md#hausses-et-baisses-spot) livré. Scanner périodique et [indicateurs](README.md#indicateurs-techniques-spot) livrés. Zones de prix à suivre |
+| EXT-01 | Validé | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | [Classement Spot USDT sur 24 h](README.md#hausses-et-baisses-spot) livré. Scanner périodique et [indicateurs](README.md#indicateurs-techniques-spot) livrés. [Zones de prix](README.md#supports-et-résistances-spot) sur pivots confirmés |
 | EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
 | EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
 | EXT-04 | À décider | Historique local du compte au-delà de trois mois et courbe de capital | Définir le point de départ, la conservation et la déduplication des imports |
@@ -226,3 +226,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F06 | Validé | [Tests avec horloge simulée](internal/mcpserver/watch_test.go) sur 11 contrôles, interruptions, reprise, annulation et erreurs de sortie. Deux contrôles publics sur BTC-USDT et ETH-USDT sans répétition. Tests Go ciblés avec détection des accès concurrents et go vet. |
 | 2026-12-19 | F06 | Validé | Commit local `84e4dfe` |
 | 2026-12-19 | F07 | Validé | [Tests MCP et calculs](internal/mcpserver/indicators_test.go) sur séries constantes, haussières et baissières, fenêtres invalides, lacunes et rejeu local. Dix valeurs vérifiées indépendamment en Python décimal sur 120 bougies BTC-USDT de cinq minutes. |
+| 2026-12-19 | F07 | Validé | Commit local `2e22294` |
+| 2026-12-19 | F08 | Validé | [Tests des zones](internal/mcpserver/levels_test.go) sur plateaux, seuil de regroupement, confirmation différée et prix dans la zone. Rejeu MCP hors ligne identique, distances contrôlées sur six zones BTC-USDT. Suite Go avec détection des accès concurrents et go vet. |
