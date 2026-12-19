@@ -349,6 +349,16 @@ Chaque lancement initialise un portefeuille fictif indépendant, sans clé ni en
 
 Pour observer des cotations publiques, retirer `quotes` et ajouter par exemple `-watch 1m -count 60`. L’intervalle minimal est de 5 secondes et le nombre de relevés de 1 à 10 000. Une réponse incohérente ou vieille de plus de 15 secondes interrompt la simulation. Conserver la sortie et le programme pour reproduire un essai. Le redémarrage réinitialise le budget.
 
+## Grille Spot en simulation
+
+```sh
+okx-mcp automate -input examples/automation/grid.json
+```
+
+Le [scénario de grille](examples/automation/grid.json) emploie le [même format de cotations et de bilan que le DCA](#dca-automatisé-en-simulation). Choisir une seule règle par fichier. `grid.levels` contient 2 à 101 prix strictement croissants, multiples du pas. Chaque intervalle reçoit une part égale du budget, ici 50 USDT fictifs sur chacun des deux intervalles. L’achat se fait si le meilleur vendeur atteint ou passe sous la borne basse. La vente attend un meilleur acheteur au moins égal à la borne haute.
+
+Chaque intervalle a au plus un cycle ouvert. Une seule décision par relevé, ventes prioritaires du bas vers le haut, puis achats du haut vers le bas. `buy_level` et `cycle` relient les deux opérations. La taille doit permettre une revente après frais. Les reliquats et gains restent isolés, les pertes diminuent le capital de l’intervalle concerné.
+
 ## Levier isolé des perpétuels
 
 `get_leverage` consulte le réglage d’un perpétuel linéaire USDT ou USDC en marge isolée.

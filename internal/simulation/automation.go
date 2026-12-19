@@ -11,6 +11,7 @@ type Program struct {
 	Market Market    `json:"market"`
 	Budget string    `json:"budget_usdt"`
 	FeeBps string    `json:"fee_bps,omitempty"`
+	Grid   *Grid     `json:"grid,omitempty"`
 	DCA    *Schedule `json:"dca,omitempty"`
 	Quotes []Quote   `json:"quotes,omitempty"`
 }
@@ -33,6 +34,7 @@ type Decision struct {
 	Quote  Quote  `json:"quote"`
 	Action string `json:"action"`
 	Reason string `json:"reason"`
+	Level  string `json:"buy_level,omitempty"`
 	Cycle  string `json:"cycle,omitempty"`
 	Fill   *Fill  `json:"fill,omitempty"`
 }
@@ -64,10 +66,14 @@ func NewAutomation(p Program) (*Automation, error) {
 		return nil, err
 	}
 	a := &Automation{b: b, base: p.Market.Asset, fee: p.FeeBps}
-	if p.DCA == nil {
-		return nil, fmt.Errorf("require a dca rule")
+	switch {
+	case p.DCA != nil && p.Grid == nil:
+		a.step, err = a.dca(*p.DCA, budget)
+	case p.Grid != nil && p.DCA == nil:
+		a.step, err = a.grid(*p.Grid, budget)
+	default:
+		return nil, fmt.Errorf("require exactly one rule: dca or grid")
 	}
-	a.step, err = a.dca(*p.DCA, budget)
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +122,9 @@ func (a *Automation) execute(q Quote, p prices, amount *big.Rat, cycleID, reason
 	if cycleID == "" {
 		size = multiple(new(big.Rat).Quo(amount, p.ask), rules.lot, false)
 		depth = p.askSize
+		if reason != "scheduled" && !a.canExit(size) {
+			return wait(q, "below_exit_minimum"), nil
+		}
 		o.Kind, o.Asset, o.Price, o.Quantity = "buy", a.base, q.Ask, decimal(size)
 		liquidity.Kind, liquidity.Price, liquidity.Quantity = "ask", q.Ask, q.AskSize
 		cycleID = id
