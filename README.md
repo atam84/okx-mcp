@@ -219,6 +219,7 @@ okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
+okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
 okx-mcp backtest -input FILE|- [-dashboard FILE]
 okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
 okx-mcp paper -journal DIR [-input FILE|-]
@@ -394,6 +395,20 @@ Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/ri
 La perte estimée vaut le notionnel USDT multiplié par la somme de la distance relative à l’invalidation et des coûts en fraction. La référence est la limite, le dernier prix pour le marché ou le seuil pour une exécution au marché différée. Un stop attaché doit correspondre à l’invalidation et son prix limite est retenu s’il est plus défavorable. Chaque ligne doit respecter son budget, et la somme des pertes estimées d’un lot doit rester sous le plafond du serveur. Le plan ne crée pas de stop. Les exécutions réelles peuvent s’écarter de l’estimation. Le plafond porte sur une demande et ne cumule pas les demandes successives.
 
 Les refus des contrôles locaux d’entrée sont consignés par catégorie dans `okx-mcp/risk/refusals.jsonl` sous le dossier de configuration utilisateur, avec l’heure, l’outil et l’environnement. Le plan reste local. Les erreurs de protocole avant le gestionnaire MCP et les réponses de la plateforme sont hors de ce journal.
+
+## Archive locale des exécutions
+
+```sh
+okx-mcp archive -file spot.json -market SPOT -since 2026-01-01
+okx-mcp archive -file spot.json -market SPOT
+okx-mcp archive -file spot.json -show
+```
+
+Les deux premières commandes exigent une clé de lecture seule. Prévoir un fichier privé par compte, environnement (`-demo` si nécessaire) et marché (SPOT, MARGIN, SWAP, FUTURES ou OPTION). Le premier passage fixe la date de départ UTC. Par défaut, la synchronisation remonte à 88 jours pour rester dans la [fenêtre de trois mois d’OKX](https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-transaction-details-last-3-months). Le dernier relevé s’arrête une minute avant la synchronisation. Relancer régulièrement pour conserver les exécutions au-delà de trois mois, sans purge automatique. La commande ne programme aucune tâche.
+
+Le résumé contient `since_ms`, `through_ms`, `count` et `gaps` (intervalles inclusifs en millisecondes Unix). Une période hors fenêtre est signalée, y compris si la date initiale est trop ancienne. Une requête complète sans exécution compte comme couverte. Une livraison tardive au-delà des 24 heures de recouvrement peut échapper au relevé. Les pages utilisent `ts` et `billId`, le classement utilise `fillTime` si disponible. Identifiants répétés identiques fusionnés, conflit, page en boucle, échec ou dépassement de 1 000 pages sans remplacement du fichier.
+
+`-show` affiche hors ligne l’intégralité du JSON, montants et identifiants compris. Le dossier parent doit exister. Les écritures utilisent un fichier temporaire privé et un verrou `.lock`. Après une interruption, vérifier l’absence de processus actif avant de retirer un verrou résiduel.
 
 ## Levier isolé des perpétuels
 

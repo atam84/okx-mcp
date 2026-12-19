@@ -45,6 +45,8 @@ Usage:
   okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
         Run the MCP server on stdin/stdout (MCP clients start this). Without
         -enable-trading it has no order tools and refuses keys that can trade.
+  okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
+        Sync fills with a read-only key or show the local archive offline.
   okx-mcp snapshot [-format json|csv|both] [-out DIR]
         Export the Trading account balances to private local files.
   okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
@@ -86,7 +88,7 @@ func main() {
 		os.Exit(2)
 	}
 	commands := map[string]func([]string) error{
-		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot,
+		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot, "archive": runArchive,
 		"forget": runForget, "buckets": runBuckets, "books": runBooks, "scan": runScan, "paper": runPaper, "backtest": runBacktest, "automate": runAutomate,
 	}
 	switch name := os.Args[1]; name {

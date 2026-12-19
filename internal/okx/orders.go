@@ -147,6 +147,7 @@ type FillQuery struct {
 
 // Fill is one filled trade.
 type Fill struct {
+	FillTime Text   `json:"fillTime,omitempty"`
 	InstType string `json:"instType"`
 	InstID   string `json:"instId"`
 	TradeID  string `json:"tradeId"`
