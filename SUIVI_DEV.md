@@ -12,7 +12,7 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Prochaine étape F22 · Tableau de bord Web. Les tests de modification du compte passent uniquement par des doublures locales.
+**Reprise du développement** — Prochaine étape F23 · Serveur MCP distant et accès mobile. Les tests de modification du compte passent uniquement par des doublures locales.
 
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
@@ -68,7 +68,7 @@
 
 ### Interface et intégration
 
-- [ ] **F22 · Tableau de bord Web** — Consulter le portefeuille, les positions, les performances et les alertes depuis une interface Web. (EXT-05)
+- [x] **F22 · Tableau de bord Web** — Consulter le portefeuille, les positions, les performances et les alertes depuis une interface Web. (EXT-05)
 - [ ] **F23 · Serveur MCP distant et accès mobile** — Permettre à un client mobile authentifié d’accéder à une sélection d’outils MCP depuis l’extérieur du poste local. (EXT-06)
 - [ ] **F24 · Accès aux 13 Skills via MCP** — Rendre les 9 modules d’analyse et les 4 modules de recherche appelables depuis le serveur avec des entrées et sorties documentées. (EXT-03)
 
@@ -164,7 +164,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
 | EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
 | EXT-04 | Validé | Historique local du compte au-delà de trois mois et courbe de capital | [Archive](README.md#archive-locale-des-exécutions) par marché, recouvrement de 24 h et lacunes explicites. [Courbe en USD](README.md#courbe-du-capital-trading) corrigée des flux déclarés |
-| EXT-05 | En cours | Alertes de prix, notifications et tableau de bord Web | [Franchissements Spot](README.md#alertes-de-prix-locales) en JSONL avec signal sonore local facultatif |
+| EXT-05 | Validé | Alertes de prix, notifications et tableau de bord Web | [Franchissements Spot](README.md#alertes-de-prix-locales) en JSONL avec signal sonore local facultatif. [Rapport Web](README.md#tableau-de-bord-web-local) sans serveur |
 | EXT-06 | À décider | Serveur MCP distant et accès mobile | Définir l’authentification et les outils autorisés à distance |
 | EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. [Stops suiveurs](README.md#stops-suiveurs), [déclencheurs](README.md#ordres-à-déclenchement-indépendants) et [lots](README.md#ordres-groupés) livrés. Modes de marge et ouverture de futures à échéance à arbitrer |
 | EXT-08 | Validé | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | [Drawdown](README.md#blocage-des-entrées-selon-le-drawdown) sur valeur brute, échec fermé pour les entrées et réductions conservées. [Plan obligatoire](README.md#plan-obligatoire-avant-une-entrée) et journal des refus |
@@ -255,3 +255,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F19 | Validé | Série privée par compte, imports idempotents, flux aux bornes, correction exacte, exemple hors ligne et SVG valide sans écrasement. `go test ./...` et `go vet ./...` réussis. |
 | 2026-12-19 | F19 | Validé | Commit local `4a953f8` |
 | 2026-12-19 | F20 | Validé | Franchissements exacts à la hausse et à la baisse, absence de répétition, réarmement, redémarrage, fraîcheur, conflits, exemple CLI local. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F20 | Validé | Commit local `79e968f` |
+| 2026-12-19 | F22 | Validé | Rapport de compte hors ligne sur données fictives, HTML échappé, confidentialité et quatre vues vérifiés. `go test ./...`, `go vet ./...`, Chromium 390 et 1 380 px, aucune requête externe. |

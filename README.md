@@ -219,6 +219,7 @@ okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
+okx-mcp dashboard -out FILE (-input FILE | -account [-demo]) [-equity FILE] [-alerts FILE]
 okx-mcp equity -file FILE [-record [-demo] | -input FILE] [-svg FILE]
 okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
 okx-mcp alerts -rules FILE -state FILE [-replay FILE | -interval 1m -count N] [-bell]
@@ -436,6 +437,18 @@ Définir de 1 à 100 [règles](examples/alerts.json) avec un `id` unique, une pa
 Sans `-replay`, la commande lit les derniers prix publics sans clé toutes les minutes. Options `-interval` (minimum 5 s), `-count` (0 jusqu’à interruption) et `-bell` pour un signal sonore local si le terminal le permet. Les cotations absentes ou périmées interrompent le relevé. Les franchissements entre deux observations peuvent passer inaperçus.
 
 Chaque notification est une ligne JSON en sortie standard. Aucune transmission à un tiers. Le fichier `-state` conserve les derniers prix et les 200 derniers franchissements avant leur affichage. Le réutiliser après redémarrage, choisir un autre fichier si les règles changent ou pour recommencer un rejeu.
+
+## Tableau de bord Web local
+
+```sh
+okx-mcp equity -file demo-capital.json -input examples/equity.json
+okx-mcp alerts -state demo-alertes.json -rules examples/alerts.json -replay examples/prices.json
+okx-mcp dashboard -input examples/account.json -equity demo-capital.json -alerts demo-alertes.json -out compte.html
+```
+
+Ouvrir `compte.html` directement dans le navigateur. L’[exemple](examples/account.json) est fictif. Les quatre vues présentent les avoirs valorisés en USDT, les positions ouvertes, le capital Trading en USD corrigé des flux et les franchissements récents. La courbe dispose d’un tableau dépliable. Les fichiers `-equity` et `-alerts` sont facultatifs et peuvent avoir des dates différentes.
+
+Pour produire un instantané de compte, remplacer `-input FILE` par `-account` avec une clé de lecture seule et éventuellement `-demo`. La série doit appartenir au même compte et au même environnement. L’option `OKX_HIDE_AMOUNTS=true` bloque la génération. Le fichier contient des montants privés, sans clé ni identifiant de position. Choisir un nouveau nom à chaque export. Le rapport ne lance aucun serveur et n’effectue aucune requête ni actualisation en arrière-plan.
 
 ## Levier isolé des perpétuels
 

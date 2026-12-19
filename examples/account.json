@@ -1,0 +1,16 @@
+{
+  "portfolio":{
+    "generated_at":"2023-11-18T22:13:20Z",
+    "quote_currency":"USDT",
+    "total_estimated_usdt":"1250.00",
+    "wallets_included":["Trading","Funding"],
+    "holdings":[
+      {"asset":"USDT","quantity":"625","price_usdt":"1","value_usdt":"625.00","allocation_pct":"50","valued":true},
+      {"asset":"BTC","quantity":"0.0075","price_usdt":"60000","value_usdt":"450.00","allocation_pct":"36","valued":true},
+      {"asset":"ETH","quantity":"0.07","price_usdt":"2500","value_usdt":"175.00","allocation_pct":"14","valued":true}
+    ]
+  },
+  "positions":[
+    {"instId":"ETH-USDT-SWAP","instType":"SWAP","posSide":"long","mgnMode":"isolated","pos":"1","avgPx":"2450","markPx":"2500","upl":"5.00","ccy":"USDT"}
+  ]
+}
