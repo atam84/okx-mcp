@@ -15,11 +15,11 @@ import (
 )
 
 const bucketsUsage = `Usage:
-  okx-mcp buckets show
+  okx-mcp buckets show [-file PATH]
   okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart] [-file PATH]
 
 -core and -trading take comma-separated assets, such as BTC,ETH,SOL. A list you
-pass replaces that bucket; an asset you put in one bucket leaves the other.
+pass replaces that bucket. An asset moved to one bucket leaves the other.
 Put stablecoins such as USDT in -trading to count them as the trading cash.
 
 When an asset joins the trading bucket, its current quantity and USDT price
@@ -29,8 +29,7 @@ are recorded as its opening position: trading P&L is measured from there.
 
 func runBuckets(args []string) error {
 	if len(args) == 0 {
-		fmt.Print(bucketsUsage)
-		return flag.ErrHelp
+		return errors.New("choose buckets show or buckets set")
 	}
 	switch args[0] {
 	case "show":
@@ -41,7 +40,6 @@ func runBuckets(args []string) error {
 		fmt.Print(bucketsUsage)
 		return nil
 	}
-	fmt.Print(bucketsUsage)
 	return fmt.Errorf("unknown buckets command %q", args[0])
 }
 

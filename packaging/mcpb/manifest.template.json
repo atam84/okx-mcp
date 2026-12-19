@@ -3,8 +3,8 @@
   "name": "okx-mcp",
   "display_name": "OKX",
   "version": "__VERSION__",
-  "description": "Your OKX balances, open orders, positions and trade history, with opt-in trading.",
-  "long_description": "Runs locally using openapi.okx.com for REST and ws.okx.com or wspap.okx.com for public order books. Before using your API key it checks its permissions with OKX: keys with Withdraw permission are always refused, and keys with Trade permission are accepted only when trading is enabled below. With trading off, Claude can only read. With trading on, Claude can place, amend and cancel Spot and perpetual swap orders, place take-profit / stop-loss orders and close positions, each order limited to the maximum value you set. Use demo trading to try it with simulated funds first.",
+  "description": "OKX market data, portfolio reports and offline Spot simulations with optional trading.",
+  "long_description": "Runs locally with read-only access by default. The extension requires API credentials. Withdrawal permissions are refused. Trading requires explicit opt-in and Trade permission. New exposure requires a risk plan and a drawdown check. Defaults include a 5 USDT planned loss limit and a 500 basis point drawdown threshold. Python execution, leverage changes and mobile serving are outside this extension configuration.",
   "author": {
     "name": "amine tamdy"
   },
@@ -115,7 +115,7 @@
     "hide_amounts": {
       "type": "boolean",
       "title": "Hide amounts from Claude",
-      "description": "Send only prices and allocation percentages, never quantities, values or totals.",
+      "description": "Hide amounts in account reports. Order confirmations and user-supplied simulations can still show amounts.",
       "default": false,
       "required": false
     }

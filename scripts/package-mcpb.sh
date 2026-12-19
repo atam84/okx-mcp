@@ -5,13 +5,16 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-version="${1:?usage: $0 <version, e.g. 0.1.0>}"
+version="${1:-$(<cmd/okx-mcp/VERSION)}"
 mcpb=(npx --yes @anthropic-ai/mcpb@2.1.2)
 
 # dist target -> Claude Desktop platform name
 declare -A platforms=([windows-amd64]=win32 [windows-arm64]=win32 [darwin-arm64]=darwin [darwin-amd64]=darwin)
 
-rm -rf build/mcpb
+if [[ -e build/mcpb ]]; then
+  previous=$(mktemp -d build/previous-XXXXXXXX)
+  mv build/mcpb "$previous/mcpb"
+fi
 for target in "${!platforms[@]}"; do
   binary=okx-mcp
   [[ "$target" == windows-* ]] && binary+=".exe"
@@ -25,4 +28,5 @@ for target in "${!platforms[@]}"; do
   "${mcpb[@]}" validate "$dir/manifest.json"
   "${mcpb[@]}" pack "$dir" "dist/okx-mcp-${version}-${target}.mcpb"
 done
+(cd dist && find . -type f -name 'okx-mcp*' | sort | xargs sha256sum > SHA256SUMS)
 ls -l dist/*.mcpb

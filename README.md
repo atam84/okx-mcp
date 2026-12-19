@@ -1,302 +1,268 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Modules Python](#modules-python-via-mcp) · [Automatisation simulée](#dca-automatisé-en-simulation) · [Compte](#tableau-de-bord-web-local) · [Mobile](#accès-mobile-mcp-sur-réseau-privé) · [Intérêt ouvert](#intérêt-ouvert-des-contrats) · [Financement](#taux-de-financement-des-perpétuels) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Tableau de bord](#tableau-de-bord-et-alertes-de-simulation) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+**1.0.0-beta** · Linux, macOS et Windows · Lecture seule par défaut
 
-A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
+Interrogez les marchés OKX depuis un client [MCP](https://modelcontextprotocol.io) ou le terminal. Le même binaire permet de rejouer des stratégies Spot hors ligne, de consulter un compte et de produire des rapports HTML locaux.
 
-It reads your **Trading**, **Funding** and **Simple Earn Flexible** balances and values them in USDT. It also reads:
+[Installation](#installation) · [Commandes](#commandes) · [Connexion MCP](#connexion-mcp) · [Outils MCP](#outils-mcp) · [Sécurité](#sécurité-et-confidentialité) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
 
-- your **open orders**, including take-profit / stop-loss, trigger and trailing orders
-- your **derivatives positions**, with the account's margin ratio
-- your **trade history** for the last 3 months
-- a **core** (long-term) and **trading** bucket split, with weekly trading P&L
+## Premier essai sans clé
 
-**Trading is off by default.** In that mode the server has no order tools at all and refuses any API key that can trade. With `-enable-trading` it can:
+Depuis la racine du dépôt, avec Go 1.26 ou supérieur et la chaîne de compilation indiquée dans [go.mod](go.mod).
 
-- place individually or in batches, amend and cancel **Spot** and **linear perpetual swap** orders, with optional attached take-profit / stop-loss
-- place and cancel take-profit / stop-loss orders on a position or holding
-- close positions
-
-Every order is limited to a maximum value you set. The server cannot transfer or withdraw funds or access sub-accounts. Changing isolated swap leverage requires a separate positive `-max-leverage` ceiling in addition to trading access.
-
-## Security model
-
-- **Key permissions are verified, not assumed.** Before using the key, the server calls `GET /api/v5/account/config` and reads its permissions. Any permission it doesn't recognise also blocks the key.
-  - **Withdraw** is never accepted, in any mode.
-  - **Trade** is accepted only when the server runs with trading enabled. A read-only server holds a read-only key, so even a bug cannot trade.
-  - A passing check is cached for 10 minutes for reads. A failing check is repeated on every call, so a key fixed on OKX works without a restart.
-  - **Every order request re-checks the key** with OKX first, never relying on the cache.
-- **Fixed REST endpoint allowlist.** The REST client allows 27 method and path combinations on `openapi.okx.com`.
-  - **19 reads:** server time, instruments, all tickers and a single ticker, candlestick history, current and historical open interest, funding forecast and rate history, account config, isolated leverage, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
-  - **7 order writes, all `POST /api/v5/trade/…`:** `order`, `batch-orders`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
-  - **1 separately gated setting** via `POST /api/v5/account/set-leverage` for isolated linear swaps only. The client enforces the local ceiling and rejects writes by default.
-  - There is no transfer, withdrawal, change of account or position mode, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
-- New exposure requires a [risk plan](#plan-obligatoire-avant-une-entrée) and a [drawdown check](#blocage-des-entrées-selon-le-drawdown).
-- **Per-order value limit.** Every Spot order (buy or sell) and every swap order that can open or add to a position is valued in USDT before it is sent. The value is size × limit price, or the last price for market orders. Orders above `-max-order-usdt` (default 1000) are refused, and so are orders whose value can't be estimated.
-  - Orders that can only reduce a position are not limited, so a stop-out is never blocked: reduce-only orders in net mode, sell+long / buy+short in long/short mode, `place_tp_sl` on a position, and `close_position`.
-  - The model is told not to split an order to get around the limit.
-- **Orders are checked before they are sent.** The server checks the order against:
-  - the instrument's lot size, minimum size and tick size
-  - the account mode (Spot mode can't trade swaps) and position mode (long/short mode needs `position_side`)
-  - the direction of each take-profit and stop-loss against the entry, last or mark price
-
-  Inverse (coin-margined) swaps, expiry futures, options and margin orders are refused for trading; closing an expiry futures position is allowed.
-- **No automatic retries of orders.** Each tool call sends at most one write request. Every order carries a `client_order_id` generated by the server, and place/amend requests carry an `expTime` 10 seconds out, so OKX drops a request that arrives late.
-
-  If OKX doesn't answer clearly (a network error or timeout), the tool says the outcome is unknown and tells the model to check with `get_order` before sending anything again. Rejections show OKX's error code and message, for example *Insufficient USDT balance*.
-- **Public WebSocket.** Only the public `books` channel is used, over TLS. The connection never loads or sends account credentials. The destination and channel are fixed by the program.
-- **Demo trading.** `-demo` uses the `x-simulated-trading: 1` header for REST and a separate demo key for private requests. Public order books use the demo WebSocket host.
-- **Secrets stay local.** The API key, secret key and passphrase live in the OS keychain (Windows Credential Manager, macOS Keychain, Linux Secret Service), or in environment variables set by your MCP client's config. Live and demo keys are stored separately.
-
-  Secrets are never written to config files, logs or tool output. For authentication and system errors (OKX codes 50xxx) only the code is kept, so nothing OKX echoes back, such as your IP address, reaches the model.
-- **No proxies, no redirects, fixed hosts.** `HTTPS_PROXY` is ignored and redirects are not followed.
-- **Rate limits respected.** After HTTP 429 or OKX code 50011/50061, all requests pause for the rate-limit window.
-  - Portfolio valuations cache instruments for 1 hour and prices for 15 seconds. Each liquidity scan fetches fresh public lists.
-  - Paged history reads are spaced to stay within OKX's limits.
-
-**Privacy:** the AI client sends tool results to its model provider (Anthropic, OpenAI, …), so your holdings leave your machine once you ask about them. If you don't want amounts to leave, turn on **hide amounts**: the model then gets assets, prices and allocation percentages, but no quantities, values or totals. Trading tool results still show the order you asked for.
-
-## 1. Install
-
-Build from source (Go 1.26+; the `go` command downloads the pinned toolchain automatically):
-
-```bash
+```sh
 go build -trimpath -o okx-mcp ./cmd/okx-mcp
+./okx-mcp version
+./okx-mcp help
+./okx-mcp automate -input examples/automation/dca.json
 ```
 
-Or build every platform at once with `scripts/build.sh 0.4.0`, which writes `dist/<os>-<arch>/` and `dist/SHA256SUMS`.
+La dernière commande simule deux achats fictifs de 25 USDT maximum. Elle affiche une ligne JSON par décision puis un bilan. Elle ne consulte ni le réseau ni le trousseau système. Sous Windows, choisir `okx-mcp.exe` en sortie de compilation.
 
-Put the binary on your `PATH`:
+| Besoin | Point de départ | Accès nécessaire |
+|---|---|---|
+| Observer le marché | [Scanner](#scanner-périodique-spot), [carnet](#carnet-spot-et-websocket), [bougies](#bougies-ohlcv-spot), [alertes](#alertes-de-prix-locales) | Données publiques ou relevés enregistrés selon la commande |
+| Évaluer une stratégie | [Backtest](#rejeu-des-stratégies-spot), [courtier fictif](#courtier-fictif-et-journal-local), [DCA](#dca-automatisé-en-simulation), [grille](#grille-spot-en-simulation) | Aucune clé |
+| Consulter son compte | [Configuration](#clé-de-compte), [archive](#archive-locale-des-exécutions), [capital](#courbe-du-capital-trading), [tableau de bord](#tableau-de-bord-web-local) | Clé de lecture pour les relevés, aucune clé pour relire les fichiers |
+| Lancer une analyse Python | [Catalogue des 13 modules](#modules-python-via-mcp) | Dépôt local et environnement Python pour exécuter les analyses |
+| Utiliser un téléphone | [Serveur privé](#accès-mobile-mcp-sur-réseau-privé) | Client HTTPS compatible, certificat et jeton dédié |
 
-- **Linux / macOS:** `install -m 755 okx-mcp ~/.local/bin/`
-- **Windows:** copy `okx-mcp.exe` to a folder such as `%LOCALAPPDATA%\Programs\okx-mcp\` and add that folder to your user `PATH`, or use the full path in the client config below.
+**Migration depuis 0.4.0.** Les clients qui utilisent les outils de trading optionnels doivent fournir un [plan](#plan-obligatoire-avant-une-entrée) pour toute nouvelle exposition. Un [contrôle de drawdown](#blocage-des-entrées-selon-le-drawdown) s’applique aussi. Les simulations restent indépendantes de ces outils.
 
-## 2. Create an API key
+<a id="1-install"></a>
+## Installation
 
-For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_spot_levels`, `get_spot_indicators`, `get_spot_movers`, `get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+Choisir le binaire correspondant au système et au processeur. Les fichiers ci-dessous sont produits par le [script de compilation](#compiler-la-distribution).
 
-```bash
-okx-mcp setup          # live account
-okx-mcp setup -demo    # demo trading (simulated funds)
+| Système | x86-64 | ARM64 |
+|---|---|---|
+| Linux | `dist/linux-amd64/okx-mcp` | `dist/linux-arm64/okx-mcp` |
+| macOS | `dist/darwin-amd64/okx-mcp` | `dist/darwin-arm64/okx-mcp` |
+| Windows | `dist/windows-amd64/okx-mcp.exe` | `dist/windows-arm64/okx-mcp.exe` |
+
+Placer le binaire dans un dossier du `PATH` ou fournir son chemin absolu au client MCP. Sous Linux x86-64, par exemple, si `~/.local/bin` figure dans le `PATH`.
+
+```sh
+mkdir -p ~/.local/bin
+install -m 755 dist/linux-amd64/okx-mcp ~/.local/bin/okx-mcp
+okx-mcp --version
 ```
 
-On OKX, go to **Profile → API keys → Create V5 API key** (for demo trading, switch to Demo trading first and use **Personal center → Demo trading API**):
+Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
 
-1. Purpose **API trading**. Choose a **passphrase** and keep it: OKX can't show it again.
-2. Permissions: **Read**. Add **Trade** only if the server should place orders. **Never tick Withdraw**: this tool refuses keys that have it.
-3. Bind the key to your IP address if you can. OKX expires keys that have Trade permission and no IP after 14 days of inactivity.
+<a id="commands"></a>
+## Commandes
 
-`setup` asks for the API key, secret key and passphrase (input hidden), checks the key's permissions with OKX, and saves it in the OS keychain unless it can withdraw. Check the key any time with `okx-mcp status` (it shows whether `serve` and `serve -enable-trading` accept it); remove it with `okx-mcp forget`.
+`okx-mcp help` affiche le sommaire. `okx-mcp help serve` et `okx-mcp serve --help` donnent les mêmes options et leurs valeurs par défaut. Pour une sous-commande, utiliser par exemple `okx-mcp help buckets set`. L’aide est en anglais.
 
-> **Linux** needs a Secret Service (GNOME Keyring or KWallet, present on most desktops). On a headless machine, use the environment variables instead; see [Configuration without the keychain](#configuration-without-the-keychain).
+| Commande après `okx-mcp` | Utilisation |
+|---|---|
+| `serve` | Serveur MCP local sur les entrées et sorties standard. Le client lance le processus. |
+| `mobile` | Serveur HTTPS distinct, limité à quatre outils publics. |
+| `books -instrument BTC-USDT -updates 0` | Un instantané public. Utiliser `-record` ou `-replay` pour enregistrer ou relire un flux. |
+| `scan -pairs BTC-USDT,ETH-USDT -count 1` | Un passage du scanner. Les seuils de volume, taille et écart sont configurables. |
+| `alerts -rules FILE -state FILE` | Notifications locales. Ajouter `-replay FILE` pour travailler hors ligne. |
+| `backtest -input FILE` | Rejeu chronologique. Ajouter `-dashboard FILE` pour un rapport HTML. |
+| `paper -journal DIR` | Relire le journal fictif. Ajouter `-input FILE` pour y inscrire des événements. |
+| `automate -input FILE` | Simuler un DCA, une grille ou une stratégie. `-watch` avec `-count` utilise des cotations publiques. |
+| `setup`, `status`, `forget` | Enregistrer, vérifier ou supprimer une clé locale. `-demo` sélectionne l’environnement de démonstration. |
+| `snapshot [-demo]` | Exporter les soldes Trading en JSON et CSV dans `./private-exports` ou le dossier `-out`. |
+| `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
+| `archive -file FILE` | Synchroniser les exécutions d’un marché. `-show` relit le fichier sans clé. |
+| `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
+| `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
+| `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
 
-## 3. Connect an AI client
+<a id="2-create-an-api-key"></a>
+## Clé de compte
 
-### Claude Code (Linux, Windows, macOS)
+Les données publiques et simulations fonctionnent sans identifiants. Pour les opérations de lecture privées, créer une clé API OKX V5 avec la permission **Read**. Conserver sa phrase secrète et limiter les adresses IP autorisées si possible. Utiliser des identifiants distincts pour la démonstration et le compte réel.
 
-Read-only:
+```sh
+okx-mcp setup -demo
+okx-mcp status -demo
+```
 
-```bash
+La saisie interactive masque les secrets. `setup` vérifie les permissions avant l’enregistrement dans le trousseau du système. Enlever `-demo` pour le compte réel si `OKX_DEMO` est désactivé. `forget -demo` supprime la clé de démonstration du trousseau local. Cela ne révoque pas la clé chez OKX.
+
+Le stockage utilise Windows Credential Manager, le trousseau macOS ou Secret Service sous Linux. En l’absence de trousseau, voir les [variables d’environnement](#variables-denvironnement).
+
+<a id="3-connect-an-ai-client"></a>
+## Connexion MCP
+
+Le serveur `serve` utilise le transport stdio. Le client l’exécute localement. Une session lancée seule dans un terminal attend les messages MCP. Pour une consultation en lecture seule, laisser `OKX_ENABLE_TRADING` désactivé.
+
+### Claude Code
+
+```sh
 claude mcp add --scope user --transport stdio okx -- okx-mcp serve
 ```
 
-With trading (the key needs Trade permission):
+Le [plugin Claude Code](packaging/claude-code-plugin/) utilise également `okx-mcp serve` et suppose que le binaire est dans le `PATH`. Depuis la racine du dépôt, l’installation via le catalogue local se fait avec les commandes suivantes.
 
-```bash
-claude mcp add --scope user --transport stdio okx -- okx-mcp serve -enable-trading -max-order-usdt 500
-```
-
-To try trading with simulated funds first, add `-demo` (with a key stored by `okx-mcp setup -demo`).
-
-Claude Code asks for your approval before each tool call unless you allow the tool permanently. **Don't add the trading tools to your allow list**: that approval is your confirmation of each order.
-
-The plugin in this repository's marketplace installs the read-only server. It expects `okx-mcp` on `PATH` and a key stored with `setup`:
-
-```bash
-claude plugin marketplace add <github-owner>/<repo>    # or a local path to this folder
+```sh
+claude plugin marketplace add .
 claude plugin install okx@okx-mcp-marketplace
 ```
 
-### Claude Desktop (Windows, macOS)
+### Claude Desktop
 
-Build the extension bundles with `scripts/build.sh 0.4.0 && scripts/package-mcpb.sh 0.4.0`, then open `dist/okx-mcp-0.4.0-windows-amd64.mcpb` (or the build for your platform) in Claude Desktop. Its settings form asks for:
-
-- the **API key**, **secret key** and **passphrase**
-- **demo trading**
-- **allow Claude to place and cancel orders**
-- the **maximum value per order**
-- **hide amounts**
-
-Claude Desktop is not available on Linux; use Claude Code there.
+Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. La configuration fournie ne lance ni Python ni serveur mobile.
 
 ### Codex CLI
 
-`~/.codex/config.toml`:
+Dans `~/.codex/config.toml`, utiliser la configuration suivante.
 
 ```toml
 [mcp_servers.okx]
 command = "okx-mcp"
-args = ["serve"]     # or ["serve", "-enable-trading", "-max-order-usdt", "500"]
+args = ["serve"]
 ```
 
-### Other MCP clients
-
-Any client that launches local stdio servers works with:
+### Autres clients stdio
 
 ```json
 { "mcpServers": { "okx": { "command": "okx-mcp", "args": ["serve"] } } }
 ```
 
-**ChatGPT (web and mobile apps)** only connects to *remote* MCP servers over public HTTPS, so it cannot use this local server.
+Pour un client distant compatible avec un jeton Bearer et un réseau privé, consulter [l’accès mobile](#accès-mobile-mcp-sur-réseau-privé).
 
-## Tools
+<a id="security-model"></a>
+## Sécurité et confidentialité
 
-### Read (always available)
+- **Permissions.** Le serveur vérifie `GET /api/v5/account/config`. Il refuse toute clé avec **Withdraw** ou une permission inconnue. En lecture seule, il refuse aussi **Trade**. Une vérification positive est conservée dix minutes pour les lectures. Chaque demande de modification vérifie à nouveau la clé.
+- **Accès au compte.** `archive`, `equity -record` et `dashboard -account` exigent une clé de lecture seule. `status`, `snapshot` et la saisie des positions initiales dans `buckets set` acceptent aussi une clé Trade, avec un client incapable d’envoyer des ordres.
+- **Réseau.** Le client REST limite les appels à 27 combinaisons de méthodes et chemins sur `openapi.okx.com`, dont 19 lectures, 7 écritures liées aux ordres et un réglage du levier. Il ignore les proxys et refuse les redirections. Le carnet utilise uniquement le canal public `books` de `ws.okx.com` ou `wspap.okx.com` en démo, sans clé.
+- **Limites du compte.** Aucun transfert, retrait, achat ou rachat Earn, changement de mode de compte ou de position, ni gestion de sous-compte. Les permissions ne remplacent pas l’examen de chaque demande par l’utilisateur.
+- **Confidentialité.** Le client IA peut transmettre les résultats à son fournisseur de modèle. `serve -hide-amounts` masque les montants dans les rapports de compte et conserve prix et pourcentages. Les confirmations d’ordres et les données fournies aux simulations peuvent encore contenir des quantités. Garder les exports, journaux et rapports HTML privés.
+- **Données.** La valorisation utilise un cache d’instruments d’une heure et de prix de 15 secondes. Le scanner utilise des listes fraîches. Les lectures paginées sont espacées. Une limitation de débit déclenche une pause.
 
-| Tool | What it returns |
+<a id="tools"></a>
+## Outils MCP
+
+Le serveur local enregistre **28 outils de lecture et d’analyse**, dont certains exigent une clé ou Python. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+
+### Compte et portefeuille
+
+| Outil | Résultat |
 |---|---|
-| `get_portfolio` | Every asset across the Trading, Funding and Simple Earn Flexible accounts: quantity per account, USDT price, USDT value, allocation %, sorted by value |
-| `get_trading_balances` | Trading account per currency: equity, available, frozen (orders or margin), unrealized derivatives P&L, and OKX's own Spot average cost and unrealized Spot P&L |
-| `get_funding_balances` | Funding account, split into available and frozen |
-| `get_open_orders` | Open orders across Spot, margin and derivatives. Regular orders: price, size, fill, attached TP/SL. Algo orders: TP/SL, trigger, trailing stop. Each with the USDT value still unfilled and the distance of every price from the market |
-| `get_positions` | Derivatives and margin positions: direction, size in contracts and in the base asset, entry/mark/break-even/liquidation price, distance to liquidation, leverage, margin, unrealized and realized P&L, funding fees. Also the account's equity, margin and margin ratio, and the open orders on those instruments |
-| `get_trade_history` | Filled trades of the last 3 months for one instrument (`BTC-USDT`, `BTC-USDT-SWAP`) or a whole market (spot, swap, futures, margin, option), newest first, with a summary per instrument: buys and sells, quantities, average prices, fees, derivatives realized P&L |
-| `get_order` | One order's current state by `order_id` or `client_order_id` |
-| [`get_leverage`](#levier-isolé-des-perpétuels) | Current isolated swap leverage for one position side, environment and ceilings. Requires a verified key. |
-| [`list_skills`](#modules-python-via-mcp) | List the 13 Python modules, inputs, example data, outputs and configuration status |
-| [`run_skill`](#modules-python-via-mcp) | Run one offline analysis on supplied JSON. Requires a trusted local checkout configured with `-skills-dir` |
-| `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
-| [`get_funding_rate`](#taux-de-financement-des-perpétuels) | Public perpetual funding forecast, settlement times, historical forecasts and realized rates. |
-| [`get_open_interest`](#intérêt-ouvert-des-contrats) | Public open interest by perpetual swap or dated future, with historical changes in contracts. |
-| `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
-| [`backtest_spot`](#rejeu-des-stratégies-spot) | Offline chronological strategy replay, net results, execution costs and stress comparison. |
-| [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Replay fictional Spot orders in memory with shared liquidity, latency, partial fills, expiry, fees, portfolio balances and [optional risk controls](#contrôles-de-risque-du-courtier-fictif). No API key or file writes. |
-| [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Offline replay of fictional Spot balances, reserves and realized gains against a passive portfolio with identical external flows. No API key required. |
-| [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
-| [`analyze_order_book`](#profondeur-et-glissement) | Simulated buy and sell fills, visible depth, average prices, slippage and spread statistics for a Spot USDT pair. No API key required. |
-| [`get_order_book`](#carnet-spot-et-websocket) | Public Spot USDT bids and asks, up to 400 levels per side with sequence checks, UTC timestamps and offline replay. Works without a key. |
-| [`analyze_spot_regime`](#régime-de-marché-spot) | Spot regime, hourly EMA20/50, rolling VWAP, BTC context and reasons to abstain from simulated entries. Public candles or offline replay, no API key required. |
-| [`get_candles`](#bougies-ohlcv-spot) | Confirmed Spot USDT candles at 1m, 5m and 1h with a common cutoff, gap detection and offline replay. Works without a key. |
-| [`get_spot_movers`](#hausses-et-baisses-spot) | Rank Spot USDT gainers and losers over 24 hours with a minimum turnover filter. |
-| [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR and Bollinger Bands from consecutive closed Spot candles. |
-| [`get_spot_levels`](#supports-et-résistances-spot) | Repeated pivot highs and lows grouped into Spot support and resistance zones, with distance from the last close. |
-| [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | One-time Spot USDT screen by 24h quote volume, spread and size available at the best bid and ask. Includes reasons per pair. Works without a key. |
-| `check_key_permissions` | What the key may do, whether this server accepts it, and the account and position modes |
-| `get_buckets` | The portfolio split into core, trading and unassigned buckets, with the trading bucket's weekly P&L. See [Core and trading buckets](#core-and-trading-buckets) |
+| `get_portfolio` | Avoirs Trading, Funding et Simple Earn Flexible regroupés par actif, valeur en USDT et répartition. |
+| `get_trading_balances` | Solde disponible, fonds bloqués, capitaux propres et coût moyen Spot par devise. |
+| `get_funding_balances` | Soldes Funding et valorisation en USDT. |
+| `get_open_orders` | Ordres ouverts ordinaires et algorithmiques, reste à exécuter et distance au marché. |
+| `get_positions` | Positions, marge, liquidation, résultat latent et ordres liés. |
+| `get_trade_history` | Exécutions récentes et synthèse par instrument ou marché. |
+| `get_order` | État d’un ordre à partir de son identifiant. |
+| [`get_leverage`](#levier-isolé-des-perpétuels) | Levier isolé et limites du contrat. |
+| `check_key_permissions` | Permissions, acceptation de la clé et modes du compte. |
+| [`get_buckets`](#poches-du-portefeuille) | Poches de long terme et de trading, actifs non affectés et résultat hebdomadaire. |
 
-### Trading (only with `-enable-trading`)
+Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
-| Tool | What it does |
+`get_trade_history` consulte les trois derniers mois, jusqu’à 1 000 exécutions par appel. La liste affiche 100 lignes par défaut, 500 au maximum. La synthèse utilise toutes les lignes récupérées. Si `incomplete` est vrai, réduire la période ou sélectionner un instrument. L’[archive locale](#archive-locale-des-exécutions) permet de conserver un historique plus long.
+
+### Marchés publics
+
+| Outil | Résultat |
 |---|---|
-| [`set_leverage`](#levier-isolé-des-perpétuels) | Change one isolated linear swap leverage setting. Requires an explicit positive `-max-leverage` and user confirmation. |
-| `place_order` | Buy or sell a Spot pair or a linear perpetual swap: market, limit, post-only, FOK or IOC. Sizes are in the base asset for Spot (or the quote asset for a market buy with `size_unit: quote`) and in contracts for swaps. Optional take-profit / stop-loss activates when the order fills. Returns the order's state right after placing it |
-| `amend_order` | Change an open order's size (the new total, including what has filled) or limit price |
-| `cancel_order` | Cancel an open regular order |
-| [`place_trailing_stop`](#stops-suiveurs) | Protect a cash Spot holding or reduce an open linear swap position by a fixed size. |
-| [`place_trigger_order`](#ordres-à-déclenchement-indépendants) | Submit a separate Spot or linear swap trigger with a market or limit execution price. |
-| [`place_batch_orders`](#ordres-groupés) | Validate 1 to 20 regular orders and report individual outcomes from one batch. |
-| `place_tp_sl` | Take-profit and/or stop-loss (one-cancels-the-other when both) that closes part or all of a swap position, or sells a quantity of a Spot holding |
-| `cancel_algo_order` | Cancel a take-profit / stop-loss, trigger or trailing order |
-| `close_position` | Close a whole perpetual swap or futures position at market, optionally cancelling pending close orders |
+| `get_asset_price` | Cours d’un actif en USDT et chemin de conversion. |
+| `get_instrument` | Pas de cotation, lot, taille minimale, contrat, levier maximal et cours. |
+| [`get_funding_rate`](#taux-de-financement-des-perpétuels) | Financement prévu, échéances et taux réalisés. |
+| [`get_open_interest`](#intérêt-ouvert-des-contrats) | Intérêt ouvert et évolution historique. |
+| [`get_order_book`](#carnet-spot-et-websocket) | Jusqu’à 400 niveaux par côté et rejeu hors ligne. |
+| [`analyze_order_book`](#profondeur-et-glissement) | Profondeur, prix moyen, glissement et écart. |
+| [`get_candles`](#bougies-ohlcv-spot) | Bougies Spot clôturées, périodes de 1 min, 5 min et 1 h. |
+| [`analyze_spot_regime`](#régime-de-marché-spot) | Régime du marché et contexte BTC. |
+| [`get_spot_movers`](#hausses-et-baisses-spot) | Classement des hausses et baisses sur 24 h. |
+| [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR et bandes de Bollinger. |
+| [`get_spot_levels`](#supports-et-résistances-spot) | Zones de support et résistance. |
+| [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | Filtrage ponctuel selon le volume, l’écart et la taille disponible. |
 
-The trade mode follows your account mode: Spot orders use `cash` in Spot and Futures mode, and `cross` in Multi-currency and Portfolio margin mode. In those margin modes, OKX may borrow if the account borrows automatically, and the result says so. Swaps use `cross` unless you ask for `isolated`. Spot-mode accounts can't trade swaps; switch to Futures mode on OKX first.
+### Analyses et simulations locales
 
-How values are computed:
+| Outil | Résultat |
+|---|---|
+| [`list_skills`](#modules-python-via-mcp) | Catalogue, types d’entrées, exemples et disponibilité de Python. |
+| [`run_skill`](#modules-python-via-mcp) | Analyse JSON avec un dépôt local configuré via `-skills-dir`. |
+| [`backtest_spot`](#rejeu-des-stratégies-spot) | Rejeu, coûts et comparaison sous stress. |
+| [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Courtier en mémoire avec liquidité partagée, latence, frais et [contrôles facultatifs](#contrôles-de-risque-du-courtier-fictif). |
+| [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Soldes fictifs, réserves et comparaison à la conservation passive. |
+| [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Frais, gains nets, seuils de rentabilité et espérance hypothétique. |
 
-- Values are **estimates in USDT** (not USD) from OKX's last-traded Spot prices, routed through at most three Spot markets. Stablecoins are never assumed to be worth exactly 1 USDT.
-- Trading-account quantities are each currency's **equity**, which includes the margin and unrealized P&L of derivatives positions margined in it. In the margin account modes, a borrowed currency has negative equity and lowers the total.
-- Assets with no price route are listed in `unpriced_assets` and left out of the total, and `partial_valuation` is set.
-- The maths uses exact rational arithmetic.
+### Trading optionnel
 
-**Not read:** Simple Earn products other than Flexible, Staking, structured products, trading bots, copy trading and sub-accounts. If Simple Earn Flexible can't be read (it isn't offered everywhere, nor in demo trading), the portfolio still comes back, with a warning. Every result says what is missing, so the model doesn't present a partial view as your net worth.
+L’option `-enable-trading` ou la variable `OKX_ENABLE_TRADING=true` ajoute les outils d’ordres. Chaque opération requiert une clé Trade et une confirmation spécifique de l’utilisateur. Ne pas accorder une autorisation permanente à ces outils dans le client IA.
 
-**Trade history limits come from OKX.** OKX keeps 3 months of fills: an older start date is moved forward, with a note. A call reads at most 1000 trades (10 pages of 100); if there are more, the result is marked `incomplete`, so ask for a shorter period or one instrument. The list shows at most `limit` trades (default 100, max 500), but the summaries cover every trade found.
+| Outil | Action |
+|---|---|
+| `place_order` | Ordre Spot ou perpétuel linéaire au marché, limite, post-only, FOK ou IOC, avec protections facultatives. |
+| `amend_order` | Modifier le prix ou la quantité totale, exécutions déjà réalisées comprises. |
+| `cancel_order` | Annuler un ordre ordinaire. |
+| [`place_trailing_stop`](#stops-suiveurs) | Protéger un avoir Spot au comptant ou réduire une position. |
+| [`place_trigger_order`](#ordres-à-déclenchement-indépendants) | Créer un ordre conditionnel indépendant. |
+| [`place_batch_orders`](#ordres-groupés) | Valider 1 à 20 ordres puis contrôler chaque réponse du lot. |
+| `place_tp_sl` | Protéger une position ou un avoir Spot au comptant sans emprunt. |
+| `cancel_algo_order` | Annuler un ordre algorithmique. |
+| `close_position` | Clôturer entièrement une position sur perpétuel ou future à échéance. |
+| [`set_leverage`](#levier-isolé-des-perpétuels) | Régler le levier isolé avec un plafond `-max-leverage` positif et une confirmation distincte. |
 
-## Commands
+Les tailles sont en devise de base pour le Spot ou en contrats pour les swaps. Pour un achat Spot au marché, `size_unit: quote` indique le montant à dépenser. Le serveur vérifie le lot, la taille minimale, le pas de prix et le sens des protections. Aucun nouvel ordre sur contrat inverse, future à échéance, option ou instrument MARGIN. Les swaps utilisent la marge croisée par défaut. Le mode Spot du compte ne permet pas de négocier des swaps. Un ordre Spot utilise `cash` en modes Spot et Futures, `cross` en modes multidevise et portefeuille, avec possibilité d’emprunt automatique selon le compte.
 
-```
-okx-mcp setup [-demo]
-okx-mcp status [-demo]
-okx-mcp mobile -listen PRIVATE_IP:PORT -cert FILE -key FILE -token-file FILE
-okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-skills-dir DIR] [-hide-amounts]
-okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
-okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
-okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
-okx-mcp dashboard -out FILE (-input FILE | -account [-demo]) [-equity FILE] [-alerts FILE]
-okx-mcp equity -file FILE [-record [-demo] | -input FILE] [-svg FILE]
-okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
-okx-mcp alerts -rules FILE -state FILE [-replay FILE | -interval 1m -count N] [-bell]
-okx-mcp backtest -input FILE|- [-dashboard FILE]
-okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
-okx-mcp paper -journal DIR [-input FILE|-]
-okx-mcp buckets show
-okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
-okx-mcp forget [-demo]
-okx-mcp version
-```
+Le plafond `-max-order-usdt` de 1 000 USDT par défaut s’applique à tous les ordres Spot et aux ordres sur perpétuels pouvant augmenter l’exposition. Les réductions garanties sur dérivés et les clôtures en sont exemptées. Toute nouvelle exposition doit aussi satisfaire le [plan de risque](#plan-obligatoire-avant-une-entrée) et le [contrôle de drawdown](#blocage-des-entrées-selon-le-drawdown).
 
-The terminal commands that read the account (`status`, `snapshot`, `buckets set`) accept a key with Trade permission. They are not driven by a model, and their client cannot send orders. Withdraw is still refused.
+Chaque appel envoie au plus une requête de modification, sans relance automatique. En cas de réponse incertaine, vérifier l’état de l’ordre avec `get_order` ou `get_open_orders`. Pour un lot, rapprocher chaque identifiant client séparément. Ne jamais renvoyer un lot complet à la suite d’un rejet partiel.
 
-`snapshot` writes timestamped files that never overwrite earlier ones: the directory must be `0700` and each file is created `0600`.
+<a id="core-and-trading-buckets"></a>
+## Poches du portefeuille
 
-## Core and trading buckets
-
-Split your holdings into assets you keep for the long term and assets you trade, then follow the trading part week by week:
-
-```bash
+```sh
 okx-mcp buckets set -core BTC,ETH,SOL -trading SUI,ADA,DOT,USDT -weekly-target 100
 okx-mcp buckets show
 ```
 
-Then ask your AI client things like *"how is my trading bucket doing this week?"*; it calls `get_buckets`.
+Chaque liste fournie remplace la poche correspondante. Un actif appartient à une seule poche. Les actifs restants sont classés `unassigned`. Inclure les stablecoins dans la poche de trading pour y compter la trésorerie.
 
-- An asset belongs to one bucket. A list you pass replaces that bucket, and assets you put in it leave the other one. Held assets in neither list are reported as `unassigned`.
-- Put stablecoins (USDT, USDC) in the trading list to count them as the trading cash; the report gives their share of the bucket.
-- **P&L starts when an asset joins the trading bucket.** `buckets set` records the asset's opening position: its quantity across the Trading, Funding and Simple Earn Flexible accounts, at its USDT price at that moment. An old cost basis then doesn't count against new trading. `-restart` records new openings for every trading asset.
-- Realized P&L:
-  - uses average cost from the opening, and includes fees
-  - is grouped by sell order into weeks starting Monday 00:00 UTC (the last 12 are shown)
-  - counts a sale below the average cost as a loss
-  - values fees paid in OKB or another asset at today's price
-- Only Spot trades against USDT and USDC are read, from the opening onwards: up to 1000 per pair, and only from OKX's last 3 months. If trades are missing, the report is marked `incomplete`.
-- Coins that arrive or leave without a trade (Convert, deposits, withdrawals, Earn interest) are shown as `untracked_quantity` and left out of P&L.
-- The split is a local file, `buckets.json` in your user config directory (on Linux `~/.config/okx-mcp/`), or `$OKX_BUCKETS_FILE`. It holds position sizes, so it is created `0600` in a `0700` directory. The MCP server only reads it: no tool can change it.
+Lors de l’ajout d’un actif à la poche de trading, la commande relève sa quantité sur Trading, Funding et Simple Earn Flexible, ainsi que son prix en USDT. Le suivi démarre à cette valeur. L’option `-restart` recrée les références de tous les actifs de trading.
 
-## Configuration without the keychain
+`get_buckets` calcule le résultat réalisé au coût moyen, frais compris, par ordre de vente et par semaine depuis le lundi à 00 h UTC. Les frais en OKB ou dans une autre devise utilisent le cours actuel. Le rapport affiche jusqu’à douze semaines. Il couvre les échanges Spot contre USDT et USDC depuis l’entrée dans la poche, dans la limite de trois mois et de 1 000 exécutions par paire. Vérifier `incomplete` et les quantités sans transaction identifiable dans `untracked_quantity`. Ces dernières sont exclues du résultat.
 
-When these environment variables are set, they take precedence over the keychain and the flag defaults:
+Le serveur MCP lit la répartition sans la modifier. Par défaut, la commande enregistre `buckets.json` dans le dossier de configuration utilisateur, par exemple `~/.config/okx-mcp/` sous Linux. Pour partager un autre fichier entre le terminal et le serveur, définir `OKX_BUCKETS_FILE` pour les deux.
 
-| Variable | Meaning |
+<a id="configuration-without-the-keychain"></a>
+## Variables d’environnement
+
+Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau. Les autres variables définissent les valeurs par défaut des options correspondantes. Un argument explicite est prioritaire. Pour les booléens, `1`, `true` et `yes` sont reconnus comme vrais. `okx-mcp help env` rappelle les noms sans afficher les secrets.
+
+| Variable | Effet |
 |---|---|
-| `OKX_API_KEY` | API key |
-| `OKX_API_SECRET` | Secret key |
-| `OKX_API_PASSPHRASE` | Passphrase chosen when the key was created |
-| `OKX_DEMO` | `true` for OKX demo trading (with a demo API key) |
-| `OKX_ENABLE_TRADING` | `true` to add the trading tools; the key then needs Trade permission |
-| `OKX_MAX_ORDER_USDT` | Per-order value limit in USDT (default 1000) |
-| `OKX_HIDE_AMOUNTS` | `true` to hide quantities and values from the model |
-| `OKX_BUCKETS_FILE` | Where the core/trading split is kept (default: `buckets.json` in the user config directory) |
-| `OKX_BOOKS_DIR` | Most recent verified MCP order book capture per pair and environment. Defaults to `okx-mcp/books` inside the OS user cache directory. |
-| `OKX_CANDLES_DIR` | Local archive of public Spot candles. Defaults to `okx-mcp/candles` inside the OS user cache directory. |
+| `OKX_API_KEY` | Clé API |
+| `OKX_API_SECRET` | Secret de la clé |
+| `OKX_API_PASSPHRASE` | Phrase secrète associée |
+| `OKX_DEMO` | Sélection de la démonstration pour les commandes compatibles |
+| `OKX_ENABLE_TRADING` | Ajout des outils de trading dans `serve`, désactivé par défaut |
+| `OKX_MAX_ORDER_USDT` | Plafond estimé par ordre, 1 000 USDT par défaut |
+| `OKX_HIDE_AMOUNTS` | Masquage des montants du compte dans `serve` et blocage de l’export `dashboard` |
+| `OKX_BUCKETS_FILE` | Fichier de répartition du portefeuille |
+| `OKX_BOOKS_DIR` | Dernières captures MCP vérifiées, par défaut `okx-mcp/books` dans le cache utilisateur |
+| `OKX_CANDLES_DIR` | Bougies Spot publiques, par défaut `okx-mcp/candles` dans le cache utilisateur |
 
-Set them in the MCP client's server config (`env` block), not in your shell profile.
+`snapshot` crée des exports horodatés sans écraser les précédents. Sous Unix, le dossier doit avoir les permissions `0700` et les fichiers sont créés en `0600`. Éviter de versionner les configurations contenant des secrets ou les données du compte.
 
-## Troubleshooting
+<a id="troubleshooting"></a>
+## Dépannage
 
-| OKX code | Meaning |
+| Code ou symptôme | Vérification |
 |---|---|
-| `50101` | The key belongs to the other environment: demo keys need `-demo`, live keys need it off |
-| `50102` | Clock skew: the server resyncs automatically; if it persists, check NTP |
-| `50105` | Wrong passphrase |
-| `50110` | This IP address isn't on the key's IP allowlist |
-| `50111` / `50119` | API key invalid or not found: copied incompletely, or deleted |
-| `50113` | Signature rejected: the secret key doesn't match the API key |
-| `50120` | The key lacks the permission (Trade, for orders) |
-| `50011` / HTTP 429 | Rate limited: the server pauses for the rate-limit window |
-| `51008`, `51131` | Insufficient balance for the order |
-| `51121` | Size isn't a multiple of the lot size (see `get_instrument`) |
-
-If a tool says *"refusing to read account data"* or *"refusing to trade"*, the key's permissions don't match the server's mode. Run `okx-mcp status` to see what each mode accepts, then change the key on OKX or the server's flags.
+| `50101` | Environnement de la clé et option `-demo` |
+| `50102` | Horloge système, synchronisation NTP et état de la demande avant toute nouvelle tentative |
+| `50105`, `50111`, `50119`, `50113` | Phrase secrète, clé, secret ou signature |
+| `50110` | Liste des adresses IP autorisées |
+| `50120` ou refus de permissions | Vérifier `okx-mcp status` et le mode du serveur |
+| `50011` ou HTTP 429 | Limitation de débit, attendre la fin de la pause |
+| `51008`, `51131` | Solde disponible |
+| `51121` | Taille minimale et multiple du lot avec `get_instrument` |
+| `run_skill` indisponible | Vérifier `configured` dans `list_skills`, le chemin absolu du dépôt et son environnement Python |
+| Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
 
 ## Stops suiveurs
 
@@ -950,7 +916,7 @@ L’outil MCP `scan_spot_liquidity` vérifie une liste de paires Spot cotées en
 Il fonctionne **sans clé API**, y compris lorsque le trading est désactivé. Chaque appel lit les deux listes publiques
 d’instruments et de cotations Spot. Il ne consulte aucun compte et ne passe aucun ordre.
 
-Après avoir [compilé le serveur](#1-install), connecter le client MCP au nouveau binaire avec l’argument
+Après avoir [compilé le serveur](#installation), connecter le client MCP au nouveau binaire avec l’argument
 `serve`. Si un ancien serveur tourne déjà, le redémarrer avec le nouveau binaire. Dans le client MCP, on peut par exemple demander
 
 > Vérifie la liquidité de BTC-USDT, ETH-USDT et SOL-USDT pour 500 USDT avec scan_spot_liquidity. Explique les rejets et précise l’heure de chaque relevé.
@@ -1482,47 +1448,51 @@ Le [portefeuille fictif MCP](#portefeuille-fictif-spot) permet de comparer ces s
 Le [cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md) décrit aussi le rejeu des ordres et un modèle à évaluer.
 Le [suivi du développement](SUIVI_DEV.md) indique les étapes et les tests prévus.
 
-## Development
+<a id="development"></a>
+## Compiler la distribution
 
-```bash
-go test -race ./...        # unit tests; no network or real credentials needed
+La version par défaut est définie dans [VERSION](cmd/okx-mcp/VERSION). Les deux scripts acceptent également une version explicite. Utiliser la même valeur pour les binaires et les extensions. La compilation nécessite Bash, Go et `sha256sum`. La création des extensions utilise également Node.js et `npx`.
+
+```sh
+scripts/build.sh 1.0.0-beta
+scripts/package-mcpb.sh 1.0.0-beta
+(cd dist && sha256sum -c SHA256SUMS)
+```
+
+Le premier script construit six binaires avec CGO désactivé. Il déplace la distribution précédente sous `build/previous-*/dist`. Le second valide les manifestes, construit les quatre extensions `dist/okx-mcp-1.0.0-beta-<système>-<architecture>.mcpb` et actualise `dist/SHA256SUMS` pour les dix fichiers. Les deux scripts travaillent localement sans publier la distribution.
+
+### Vérifier les modifications
+
+```sh
+go test -race -count=1 ./...
 go vet ./...
-# Offline reference cases for the scanner, in a Python environment with pytest
-python -m pytest -q new-features-gpt
+go mod verify
 ```
 
-The tests cover:
+Pour tester également les treize modules Python, préparer [l’environnement du dépôt](#modules-python-via-mcp) avant les tests Go. Activer cet environnement pour que les sous-processus Python utilisent les mêmes dépendances.
 
-- **OKX client:**
-  - signatures, checked against OpenSSL-computed vectors and by a mock HTTPS OKX server that recomputes every one
-  - the exact endpoint allowlist, and that order endpoints are refused without trading
-  - demo headers, `expTime`, clock resync, rate-limit pauses, and redaction of authentication error messages
-- **Permission gate:** Withdraw and unknown permissions are refused in every mode, and Trade only without trading.
-- **Trading tools:** the per-order limit and its exemptions, lot/tick/direction checks, account- and position-mode handling, the unknown-outcome message, and that no request is sent for an invalid order.
-- **MCP server:** a real MCP client session runs over in-memory transports.
-
-Layout:
-
-```
-cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, scan, backtest, paper, buckets, forget
-internal/simulation/   offline Spot ledger, broker, replay, benchmarks and predictive evaluation
-internal/dashboard/    standalone HTML reports for Spot simulations
-internal/orderbook/    public WebSocket, order book reconstruction and offline replay
-internal/okx/          HTTP client, endpoint allowlist, signing, permission evaluation, order requests
-internal/portfolio/    price graph and USDT valuation (exact rationals)
-internal/buckets/      core/trading split file and the trading ledger (average cost, weekly P&L)
-internal/credentials/  environment and OS-keychain storage (live and demo keys)
-internal/mcpserver/    MCP tools, permission gate, order checks, caching
-internal/export/       private JSON/CSV snapshot files
-packaging/             Claude Code plugin, Claude Desktop (MCPB) manifest template
-scripts/               cross-compilation and MCPB packaging
-skills/                Python analysis, risk and trading journal skills
-strategies/            Python strategy research and evaluation skills
-new-features-gpt/      standalone Spot simulation and research specification
+```sh
+source .venv/bin/activate
+python -m pytest -q -m 'not network'
 ```
 
-**Before publishing:** change the module path in `go.mod` (`okx-mcp`) to your repository path, and add a LICENSE.
+Les tests Go couvrent l’aide, la version du plugin, les signatures REST, les permissions, les ordres sur doublures locales, les simulations, les rapports et les échanges MCP en mémoire. Les tests d’intégration Python nécessitent le dossier `.venv`.
 
-## Roadmap
+### Repères dans le dépôt
 
-See [SUIVI_DEV.md](SUIVI_DEV.md) for priorities, acceptance criteria and deferred features.
+| Dossier | Contenu |
+|---|---|
+| [cmd/okx-mcp](cmd/okx-mcp/) | Commandes, aide et version |
+| [internal/mcpserver](internal/mcpserver/) | Outils, contrôles d’entrée, accès mobile et catalogue des modules |
+| [internal/okx](internal/okx/) et [internal/credentials](internal/credentials/) | Client REST, signatures, permissions et trousseau |
+| [internal/orderbook](internal/orderbook/) et [internal/alerts](internal/alerts/) | Carnet WebSocket et franchissements de seuil |
+| [internal/portfolio](internal/portfolio/), [internal/buckets](internal/buckets/) et [internal/history](internal/history/) | Valorisation, poches, exécutions et capital |
+| [internal/simulation](internal/simulation/) et [examples](examples/) | Courtier fictif, stratégies et exemples de rejeu |
+| [internal/dashboard](internal/dashboard/), [internal/export](internal/export/) et [internal/localdata](internal/localdata/) | Rapports locaux et fichiers privés |
+| [skills](skills/), [strategies](strategies/) et [new-features-gpt](new-features-gpt/) | Analyse, recherche et prototype Python |
+| [scripts](scripts/) et [packaging](packaging/) | Passerelle Python, compilation et extensions |
+
+<a id="roadmap"></a>
+## Suivi du développement
+
+Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les validations et les décisions en attente. Les modes de marge et l’ouverture de futures à échéance restent à arbitrer dans EXT-07.

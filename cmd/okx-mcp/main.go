@@ -25,9 +25,6 @@ import (
 	"okx-mcp/internal/portfolio"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
-
 const (
 	envHideAmounts = "OKX_HIDE_AMOUNTS"
 	envDemo        = "OKX_DEMO"
@@ -35,92 +32,15 @@ const (
 	envMaxOrder    = "OKX_MAX_ORDER_USDT"
 )
 
-const usage = `okx-mcp %s: OKX account server for MCP clients, read-only unless trading is enabled
-
-Usage:
-  okx-mcp setup [-demo]
-        Store an OKX API key in the OS keychain after checking its permissions.
-  okx-mcp status [-demo]
-        Show which key is configured and check its permissions again.
-  okx-mcp mobile -listen PRIVATE_IP:PORT -cert FILE -key FILE -token-file FILE
-        Serve four public market tools over authenticated private HTTPS.
-  okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-skills-dir DIR] [-hide-amounts]
-        Run the MCP server on stdin/stdout (MCP clients start this). Without
-        -enable-trading it has no order tools and refuses keys that can trade.
-  okx-mcp dashboard -out FILE (-input FILE | -account [-demo]) [-equity FILE] [-alerts FILE]
-        Write a standalone local HTML view of portfolio, positions, performance and alerts.
-  okx-mcp equity -file FILE [-record [-demo] | -input FILE] [-svg FILE]
-        Track Trading equity in USD and separate external flows from performance.
-  okx-mcp archive -file FILE [-market SPOT] [-since YYYY-MM-DD] [-demo] [-show]
-        Sync fills with a read-only key or show the local archive offline.
-  okx-mcp snapshot [-format json|csv|both] [-out DIR]
-        Export the Trading account balances to private local files.
-  okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
-        Stream public Spot books as JSON lines, optionally recording or replaying offline.
-  okx-mcp alerts -rules FILE -state FILE [-replay FILE | -interval 1m -count N] [-bell]
-        Notify locally when public Spot last prices cross thresholds.
-  okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-size-usdt 500] [-min-volume-usdt 50000000] [-max-spread-bps 2]
-        Watch public Spot liquidity, printing a JSON line on each state change.
-  okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
-        Simulate scheduled Spot decisions on recorded or public quotes, without keys.
-  okx-mcp backtest -input FILE|- [-dashboard FILE]
-        Run an offline Spot strategy against chronological market events.
-  okx-mcp paper -journal DIR [-input FILE|-]
-        Replay a fictional Spot portfolio, optionally committing a local event batch.
-  okx-mcp buckets show
-  okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
-        Split the portfolio into long-term (core) and trading buckets; the
-        get_buckets tool reports the trading bucket's weekly P&L.
-  okx-mcp forget [-demo]
-        Delete the stored key from the OS keychain.
-  okx-mcp version
-
--demo uses OKX demo trading (simulated funds) with a separate demo API key.
-
-Environment (takes precedence over the keychain and flag defaults when set):
-  OKX_API_KEY            API key
-  OKX_API_SECRET         secret key
-  OKX_API_PASSPHRASE     passphrase chosen when the key was created
-  OKX_DEMO               "true" for OKX demo trading
-  OKX_ENABLE_TRADING     "true" to add the order tools (the key needs Trade)
-  OKX_MAX_ORDER_USDT     per-order value limit for trading (default ` + mcpserver.DefaultMaxOrderUSDT + `)
-  OKX_HIDE_AMOUNTS       "true" to hide quantities and values from the model
-  OKX_BUCKETS_FILE       where the core/trading split is kept
-  OKX_CANDLES_DIR        local directory for confirmed public Spot candles
-  OKX_BOOKS_DIR          local directory for the latest public MCP book captures
-`
-
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, usage, version)
-		os.Exit(2)
-	}
-	commands := map[string]func([]string) error{
-		"mobile": runMobile, "serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot, "archive": runArchive, "equity": runEquity, "dashboard": runDashboard,
-		"forget": runForget, "buckets": runBuckets, "books": runBooks, "scan": runScan, "alerts": runAlerts, "paper": runPaper, "backtest": runBacktest, "automate": runAutomate,
-	}
-	switch name := os.Args[1]; name {
-	case "version", "-version", "--version":
-		fmt.Println(version)
-	case "help", "-h", "-help", "--help":
-		fmt.Printf(usage, version)
-	default:
-		run, ok := commands[name]
-		if !ok {
-			fmt.Fprintf(os.Stderr, "unknown command %q\n\n"+usage, name, version)
-			os.Exit(2)
-		}
-		if err := run(os.Args[2:]); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				os.Exit(2)
-			}
-			fmt.Fprintf(os.Stderr, "Error: %s\n", err)
-			os.Exit(1)
-		}
-	}
+	os.Exit(dispatch(os.Args[1:]))
 }
 
 func parseFlags(fs *flag.FlagSet, args []string) error {
+	if len(args) == 1 && helpFlag(args[0]) {
+		fs.SetOutput(os.Stdout)
+	}
+	fs.Usage = func() { printCommandHelp(fs) }
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

@@ -1,7 +1,7 @@
 {
   "name": "okx",
-  "version": "0.4.0",
-  "description": "OKX tools (balances valued in USDT, open orders, positions, trade history, core/trading buckets) through the local okx-mcp server, read-only. Requires okx-mcp on PATH and a key stored with `okx-mcp setup`. To trade, add the server yourself with -enable-trading (see the README).",
+  "version": "1.0.0-beta",
+  "description": "Local OKX market data, Spot simulations and account reports. Requires okx-mcp on PATH. Public data and simulations work without a key. Account reads require a configured key.",
   "author": {
     "name": "amine tamdy"
   }
