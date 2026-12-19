@@ -12,6 +12,7 @@ import (
 // Backtest contains only decisions and observations known at their timestamps.
 // The strategy owns the order stream. The caller cannot inject arbitrary fills.
 type Backtest struct {
+	DCA        *DCA         `json:"dca,omitempty"`
 	Stress     *Stress      `json:"stress,omitempty"`
 	SellAssets []string     `json:"sell_assets,omitempty"`
 	Initial    []Allocation `json:"initial"`
@@ -58,6 +59,7 @@ type Attempt struct {
 }
 
 type BacktestReport struct {
+	Daily    []Day        `json:"daily"`
 	Summary  Statistics   `json:"summary"`
 	Stressed *Statistics  `json:"stressed,omitempty"`
 	Attempts []Attempt    `json:"attempts"`
@@ -239,9 +241,10 @@ func (s *strategy) observe(a Action) error {
 }
 
 type point struct {
-	at    int64
-	plan  *Plan
-	event Action
+	purchase bool
+	at       int64
+	plan     *Plan
+	event    Action
 }
 
 func executeBacktest(in Backtest) (BacktestReport, error) {
@@ -296,6 +299,10 @@ func executeBacktest(in Backtest) (BacktestReport, error) {
 			points = append(points, point{at: at, event: Action{ID: prefix + p.ID, AtMS: at, Kind: "tick"}})
 		}
 	}
+	var cmpDaily comparison
+	if err := cmpDaily.init(in, b, &points); err != nil {
+		return zero, err
+	}
 	// At equal times market observations precede new plans. A plan cannot
 	// consume the liquidity that was already observed when it was made.
 	slices.SortStableFunc(points, func(x, y point) int { return cmp.Compare(x.at, y.at) })
@@ -303,6 +310,9 @@ func executeBacktest(in Backtest) (BacktestReport, error) {
 	for _, pt := range points {
 		if pt.at > end {
 			break
+		}
+		if cmpDaily.date != "" && cmpDaily.date != utcDay(pt.at) {
+			cmpDaily.snapshot(&s)
 		}
 		if _, err := b.appendEvents([]Action{pt.event}); err != nil {
 			return zero, fmt.Errorf("%s: %w", pt.event.ID, err)
@@ -315,7 +325,11 @@ func executeBacktest(in Backtest) (BacktestReport, error) {
 				return zero, err
 			}
 		}
+		if err := cmpDaily.record(&s, pt); err != nil {
+			return zero, err
+		}
 	}
+	cmpDaily.snapshot(&s)
 	s.report.Broker = b.report()
 	s.summarize()
 	return s.report, nil

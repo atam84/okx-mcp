@@ -179,6 +179,7 @@ func (s *strategy) summarize() {
 			stats.Open++
 		}
 	}
+	days := s.dailyIndex()
 	for _, f := range s.report.Broker.Fills {
 		o := orders[f.OrderID]
 		a := rows[o.CycleID]
@@ -191,6 +192,9 @@ func (s *strategy) summarize() {
 			diff.Neg(diff)
 		}
 		diff.Mul(diff, qty)
+		d := days[utcDay(f.AtMS)]
+		d.FeesUSDT = decimal(new(big.Rat).Add(parsed(d.FeesUSDT), fee))
+		d.SlippageUSDT = decimal(new(big.Rat).Add(parsed(d.SlippageUSDT), diff))
 		fees.Add(fees, fee)
 		slip.Add(slip, diff)
 		a.FeesUSDT = decimal(new(big.Rat).Add(parsed(a.FeesUSDT), fee))

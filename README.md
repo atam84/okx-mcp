@@ -933,6 +933,22 @@ clos incluent les reliquats valorisés à la clôture. Le bloc facultatif `stres
 rejeu indépendant avec `extra_latency_ms`, `extra_fee_bps`, `adverse_bps` et `remove_liquidity_bps`.
 Les statistiques correspondantes figurent dans `stressed`.
 
+### Comparaison quotidienne avec le HODL
+
+Le tableau `daily` fournit un point par jour UTC observé, avec les soldes par actif, les valeurs
+gérée et passive, les flux du jour valorisés à l’heure du mouvement, l’écart, les coûts, les refus
+et la plus forte baisse du jour depuis le sommet corrigé des flux. Les deux portefeuilles
+commencent à l’identique. Le témoin conserve ses unités et reçoit les mêmes apports et retraits.
+Toutes les valeurs monétaires restent en USDT.
+
+Dans [l’exemple sur deux jours](examples/backtest/benchmark.json), le bloc facultatif `dca` ajoute
+un troisième portefeuille. Il investit `amount_usdt` à partir de `start_ms`, toutes les
+`interval_ms` millisecondes, au maximum `count` fois. Les achats théoriques utilisent le dernier
+prix connu, le pas de quantité et `fee_bps`, sans modéliser la profondeur. Le budget complet doit
+tenir dans la trésorerie libre initiale. Un retrait impossible à reproduire interrompt la comparaison.
+Les soldes finaux de cet exemple sont 8 396,596202 USDT en gestion simulée, 8 395 en conservation
+passive et 8 374,82 avec achats programmés.
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.

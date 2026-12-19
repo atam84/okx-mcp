@@ -1,0 +1,93 @@
+{
+  "initial": [
+    {
+      "asset": "SOL",
+      "price_usdt": "100",
+      "protected": "60",
+      "available": "20"
+    },
+    {
+      "asset": "USDT",
+      "available": "2000"
+    }
+  ],
+  "markets": [
+    {
+      "asset": "SOL",
+      "tick_size": "0.1",
+      "lot_size": "0.001",
+      "min_size": "0.01"
+    }
+  ],
+  "plans": [
+    {
+      "id": "up",
+      "at_ms": 100,
+      "asset": "SOL",
+      "regime": "uptrend",
+      "quantity": "2",
+      "price": "100",
+      "fee_bps": "10",
+      "latency_ms": 50
+    }
+  ],
+  "events": [
+    {
+      "id": "ask",
+      "at_ms": 150,
+      "kind": "ask",
+      "asset": "SOL",
+      "price": "100",
+      "quantity": "2"
+    },
+    {
+      "id": "rise",
+      "at_ms": 200,
+      "kind": "mark",
+      "asset": "SOL",
+      "price": "101"
+    },
+    {
+      "id": "bid",
+      "at_ms": 250,
+      "kind": "bid",
+      "asset": "SOL",
+      "price": "101",
+      "quantity": "2"
+    },
+    {
+      "id": "cash",
+      "at_ms": 10000,
+      "kind": "deposit",
+      "asset": "USDT",
+      "quantity": "75"
+    },
+    {
+      "id": "flow",
+      "at_ms": 86400000,
+      "kind": "withdraw",
+      "asset": "SOL",
+      "quantity": "1"
+    },
+    {
+      "id": "mark2",
+      "at_ms": 86400050,
+      "kind": "mark",
+      "asset": "SOL",
+      "price": "80"
+    },
+    {
+      "id": "end",
+      "at_ms": 86400200,
+      "kind": "tick"
+    }
+  ],
+  "dca": {
+    "asset": "SOL",
+    "start_ms": 100,
+    "interval_ms": 86400000,
+    "count": 2,
+    "amount_usdt": "100",
+    "fee_bps": "10"
+  }
+}
