@@ -5,15 +5,18 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-version="${1:?usage: $0 <version, e.g. 0.1.0>}"
+version="${1:-$(<cmd/okx-mcp/VERSION)}"
 mcpb=(npx --yes @anthropic-ai/mcpb@2.1.2)
 
 # dist target -> Claude Desktop platform name
 declare -A platforms=([windows-amd64]=win32 [windows-arm64]=win32 [darwin-arm64]=darwin [darwin-amd64]=darwin)
 
-rm -rf build/mcpb
+if [[ -e build/mcpb ]]; then
+  previous=$(mktemp -d build/previous-XXXXXXXX)
+  mv build/mcpb "$previous/mcpb"
+fi
 for target in "${!platforms[@]}"; do
-  binary=ro-binance-mcp
+  binary=okx-mcp
   [[ "$target" == windows-* ]] && binary+=".exe"
   [[ -f "dist/$target/$binary" ]] || { echo "missing dist/$target/$binary; run scripts/build.sh first" >&2; exit 1; }
 
@@ -23,6 +26,7 @@ for target in "${!platforms[@]}"; do
   sed -e "s/__VERSION__/${version}/g" -e "s/__BINARY__/${binary}/g" -e "s/__PLATFORM__/${platforms[$target]}/g" \
     packaging/mcpb/manifest.template.json > "$dir/manifest.json"
   "${mcpb[@]}" validate "$dir/manifest.json"
-  "${mcpb[@]}" pack "$dir" "dist/ro-binance-mcp-${version}-${target}.mcpb"
+  "${mcpb[@]}" pack "$dir" "dist/okx-mcp-${version}-${target}.mcpb"
 done
+(cd dist && find . -type f -name 'okx-mcp*' | sort | xargs sha256sum > SHA256SUMS)
 ls -l dist/*.mcpb

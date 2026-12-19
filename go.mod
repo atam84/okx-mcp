@@ -1,10 +1,11 @@
-module ro-binance-mcp
+module okx-mcp
 
 go 1.26.0
 
 toolchain go1.27.3
 
 require (
+	github.com/coder/websocket v1.8.15
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/zalando/go-keyring v0.2.8
 	golang.org/x/term v0.47.0

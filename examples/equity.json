@@ -1,0 +1,13 @@
+{
+  "samples": [
+    {"at_ms":1700000000000,"equity_usd":"1000"},
+    {"at_ms":1700086400000,"equity_usd":"1040"},
+    {"at_ms":1700172800000,"equity_usd":"1250"},
+    {"at_ms":1700259200000,"equity_usd":"1140"},
+    {"at_ms":1700345600000,"equity_usd":"1180"}
+  ],
+  "flows": [
+    {"id":"deposit-1","at_ms":1700160000000,"kind":"deposit","amount_usd":"200"},
+    {"id":"withdraw-1","at_ms":1700259000000,"kind":"withdraw","amount_usd":"100"}
+  ]
+}

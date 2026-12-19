@@ -2,7 +2,7 @@
 /.claude/worktrees/
 /dist/
 /build/
-/ro-binance-mcp
+/okx-mcp
 *.exe
 *.mcpb
 
@@ -13,3 +13,15 @@
 .env
 .env.*
 secrets.json
+
+# Python skills (skills/, strategies/)
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+# Local runtime output and personal trading state: never commit journals,
+# theses, reports or provider caches.
+/state/
+/reports/
+.cache/
+.crypto_regime_cache/

@@ -1,0 +1,10 @@
+# Python dependencies of skills/ and strategies/ (union of each skill's
+# requirements.txt) plus the test runner. Install into a local virtualenv:
+#   uv venv .venv && uv pip install -r requirements-skills.txt
+PyYAML>=6.0
+jsonschema>=4.25.1
+requests>=2.31.0
+# drawdown-circuit-breaker --calendar xnys (US equities) and its original tests; the default
+# crypto calendar (24/7 UTC days) does not need it.
+pandas-market-calendars==5.2.2
+pytest>=7.4.0

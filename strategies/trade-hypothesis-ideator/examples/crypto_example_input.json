@@ -1,0 +1,76 @@
+{
+  "market": "crypto",
+  "objective": {
+    "goal": "Cut the losses of a funding-extreme fade on OKX perpetual swaps",
+    "focus_area": "Entry filter and holding time",
+    "horizon": "6-10 weeks"
+  },
+  "strategy_context": {
+    "strategy_name": "perp_funding_fade",
+    "summary": "Shorts OKX USDT perpetuals when 8h-normalised funding is in the top 5% of its 90-day range and price makes a 7-day high; exits at the next funding reset or a 1.5 ATR stop.",
+    "known_pain_points": [
+      "Fades during strong BTC uptrends hit the stop repeatedly",
+      "Holding through three or more funding settlements erodes the edge",
+      "Weekend entries fill with wider slippage"
+    ]
+  },
+  "constraints": {
+    "execution_constraints": [
+      "Perpetual swaps only; no Spot shorts",
+      "Taker orders on OKX"
+    ],
+    "risk_constraints": [
+      "Max 3 concurrent positions",
+      "risk_per_trade <= 0.5%",
+      "max single-position size 15%",
+      "leverage <= 5x"
+    ],
+    "data_constraints": [
+      "OKX public data only: candles, funding history, open interest"
+    ]
+  },
+  "market_context": {
+    "summary": "BTC in a range after a strong quarter; funding elevated on mid-cap perpetuals.",
+    "regime_tags": [
+      "NEUTRAL"
+    ],
+    "observations": [
+      "Funding spikes on mid caps cluster around BTC breakouts",
+      "Open interest drops sharply after liquidation wicks"
+    ]
+  },
+  "performance_summary": {
+    "win_rate": 0.47,
+    "profit_factor": 1.08,
+    "max_drawdown": 0.19
+  },
+  "trade_log_summary": {
+    "common_winner_traits": [
+      "Funding above 0.08%/8h with open interest already falling"
+    ],
+    "common_loser_traits": [
+      "Entry while BTC made a new 30-day high",
+      "Held across more than 3 funding settlements"
+    ]
+  },
+  "feature_inventory": [
+    "funding_rate_8h",
+    "funding_percentile_90d",
+    "open_interest_change_24h",
+    "btc_return_7d",
+    "btc_high_30d",
+    "atr_14_1h"
+  ],
+  "journal_snippets": [
+    {
+      "date": "2026-10-12",
+      "note": "Faded a SOL funding spike into a BTC breakout; stopped out twice.",
+      "outcome": "negative"
+    },
+    {
+      "date": "2026-10-20",
+      "note": "Waiting for open interest to roll over before fading worked better.",
+      "outcome": "promising"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+// Package portfolio values OKX balances in USDT through a graph of Spot
+// markets, with exact rational arithmetic.
 package portfolio
 
 import (
@@ -8,25 +10,86 @@ import (
 	"strings"
 	"time"
 
-	"ro-binance-mcp/internal/binance"
+	"okx-mcp/internal/okx"
 )
 
 const (
-	quote       = "USDT"
-	priceSource = "Binance Spot last-traded ticker price; market estimates, not execution quotes"
+	quote = "USDT"
+	// PriceSource names where valuations come from.
+	PriceSource = "OKX Spot last-traded price; market estimates, not execution quotes"
 	// NotIncluded is shown with every combined portfolio so the model does not
 	// present a partial view as the user's whole net worth.
-	NotIncluded = "Margin, Futures (USDⓈ-M Futures are read separately by get_futures_positions), Options, Simple Earn Locked, Staking, " +
-		"Trading Bots, Copy Trading and sub-accounts are not in this total; cost basis and P&L are not available"
-	// EarnWallet names Simple Earn Flexible balances. Binance lists them in the
-	// Spot account as the underlying asset prefixed with "LD": LDBTC holds BTC.
-	EarnWallet = "simple_earn_flexible"
+	NotIncluded = "Trading-account equity includes the margin and unrealized P&L of open derivatives positions (get_positions shows them); " +
+		"Simple Earn products other than Flexible, Staking, structured products, trading bots and sub-accounts are not read; " +
+		"cost basis and realized P&L are not part of this total"
+
+	// Wallet names.
+	TradingWallet = "trading"
+	FundingWallet = "funding"
+	SavingsWallet = "simple_earn_flexible"
 )
 
-func parsePositiveDecimal(s string) (*big.Rat, error) {
+// Balance is one currency in one wallet. Total is signed: a negative total is
+// a liability (borrowing in the margin account modes).
+type Balance struct {
+	Asset     string
+	Total     string
+	Available string
+	Frozen    string
+	// UnrealizedPnL is derivatives P&L already included in Total (trading
+	// account only), in the asset itself.
+	UnrealizedPnL string
+	// SpotAvgCostUSD and SpotUnrealizedPnLUSD are OKX's own Spot cost
+	// tracking for the trading account, in USD.
+	SpotAvgCostUSD       string
+	SpotUnrealizedPnLUSD string
+}
+
+func nonZero(t okx.Text) string {
+	s := strings.TrimSpace(string(t))
+	if n, ok := new(big.Rat).SetString(s); !ok || n.Sign() == 0 {
+		return ""
+	}
+	return s
+}
+
+// TradingBalances reads the trading account: each currency's equity, which
+// includes the unrealized P&L of positions margined in it.
+func TradingBalances(b okx.AccountBalance) []Balance {
+	out := make([]Balance, 0, len(b.Details))
+	for _, d := range b.Details {
+		total := d.Eq
+		if strings.TrimSpace(string(total)) == "" {
+			total = d.CashBal
+		}
+		out = append(out, Balance{Asset: d.Ccy, Total: string(total), Available: string(d.AvailBal), Frozen: nonZero(d.FrozenBal),
+			UnrealizedPnL: nonZero(d.Upl), SpotAvgCostUSD: nonZero(d.OpenAvgPx), SpotUnrealizedPnLUSD: nonZero(d.SpotUpl)})
+	}
+	return out
+}
+
+// FundingBalances reads the funding account.
+func FundingBalances(list []okx.FundingBalance) []Balance {
+	out := make([]Balance, 0, len(list))
+	for _, f := range list {
+		out = append(out, Balance{Asset: f.Ccy, Total: string(f.Bal), Available: string(f.AvailBal), Frozen: nonZero(f.FrozenBal)})
+	}
+	return out
+}
+
+// SavingsBalances reads Simple Earn Flexible.
+func SavingsBalances(list []okx.SavingsBalance) []Balance {
+	out := make([]Balance, 0, len(list))
+	for _, s := range list {
+		out = append(out, Balance{Asset: s.Ccy, Total: string(s.Amt)})
+	}
+	return out
+}
+
+func parseDecimal(s string) (*big.Rat, error) {
 	n, ok := new(big.Rat).SetString(strings.TrimSpace(s))
-	if !ok || n.Sign() < 0 {
-		return nil, fmt.Errorf("invalid nonnegative decimal")
+	if !ok {
+		return nil, fmt.Errorf("invalid decimal")
 	}
 	return n, nil
 }
@@ -61,33 +124,32 @@ type edge struct {
 	rate *big.Rat
 }
 
+// Graph links currencies through Spot markets, in both directions.
 type Graph map[string][]edge
 
-// MakeGraph uses only currently TRADING pairs and their reported last price.
-// It creates both directions using exact rational reciprocal arithmetic.
-func MakeGraph(symbols []binance.Symbol, tickers []binance.Ticker) Graph {
+// MakeGraph uses only live (or post-only) Spot instruments and their last
+// traded price, with exact reciprocal rates for the reverse direction.
+func MakeGraph(instruments []okx.Instrument, tickers []okx.Ticker) Graph {
 	prices := make(map[string]*big.Rat, len(tickers))
 	for _, t := range tickers {
-		n, err := parsePositiveDecimal(t.Price)
-		if err == nil && n.Sign() > 0 {
-			prices[t.Symbol] = n
+		if n, err := parseDecimal(string(t.Last)); err == nil && n.Sign() > 0 {
+			prices[t.InstID] = n
 		}
 	}
 	graph := Graph{}
-	for _, s := range symbols {
-		if s.Status != "TRADING" || s.BaseAsset == "" || s.QuoteAsset == "" || s.BaseAsset == s.QuoteAsset {
+	for _, inst := range instruments {
+		if (inst.State != "live" && inst.State != "post_only") || inst.BaseCcy == "" || inst.QuoteCcy == "" || inst.BaseCcy == inst.QuoteCcy {
 			continue
 		}
-		price, ok := prices[s.Symbol]
+		price, ok := prices[inst.InstID]
 		if !ok {
 			continue
 		}
-		graph[s.BaseAsset] = append(graph[s.BaseAsset], edge{to: s.QuoteAsset, rate: price})
-		inverse := new(big.Rat).Inv(price)
-		graph[s.QuoteAsset] = append(graph[s.QuoteAsset], edge{to: s.BaseAsset, rate: inverse})
+		graph[inst.BaseCcy] = append(graph[inst.BaseCcy], edge{to: inst.QuoteCcy, rate: price})
+		graph[inst.QuoteCcy] = append(graph[inst.QuoteCcy], edge{to: inst.BaseCcy, rate: new(big.Rat).Inv(price)})
 	}
 	// Prefer routes through highly traded reference currencies when hop count ties.
-	priority := map[string]int{"USDT": 0, "USDC": 1, "FDUSD": 2, "BTC": 3, "ETH": 4, "BNB": 5}
+	priority := map[string]int{"USDT": 0, "USDC": 1, "BTC": 2, "ETH": 3, "OKB": 4}
 	score := func(asset string) int {
 		if n, ok := priority[asset]; ok {
 			return n
@@ -106,8 +168,8 @@ func MakeGraph(symbols []binance.Symbol, tickers []binance.Ticker) Graph {
 	return graph
 }
 
-// QuoteRate searches shortest routes of at most three markets; does not assume
-// USDC, FDUSD, or other stablecoins are permanently equal to USDT.
+// QuoteRate searches shortest routes of at most three markets; it does not
+// assume USDC or other stablecoins are worth exactly one USDT.
 func (g Graph) QuoteRate(asset string) (*big.Rat, []string, bool) {
 	if asset == quote {
 		return big.NewRat(1, 1), []string{quote}, true
@@ -141,42 +203,6 @@ func (g Graph) QuoteRate(asset string) (*big.Rat, []string, bool) {
 	return nil, nil, false
 }
 
-// EarnUnderlying reports the asset that a Simple Earn Flexible balance holds,
-// one for one. A balance counts as one only when its name starts with "LD",
-// it has no price of its own and the rest of its name has one, so a listed
-// asset such as LDO keeps its own price.
-func (g Graph) EarnUnderlying(asset string) (string, bool) {
-	if len(asset) <= 2 || !strings.HasPrefix(asset, "LD") {
-		return "", false
-	}
-	if _, _, ok := g.QuoteRate(asset); ok {
-		return "", false
-	}
-	underlying := asset[2:]
-	if _, _, ok := g.QuoteRate(underlying); !ok {
-		return "", false
-	}
-	return underlying, true
-}
-
-// balanceTotal sums every part of a balance. Freeze and Withdrawing are
-// optional because only the Funding wallet reports them.
-func balanceTotal(b binance.Balance) (*big.Rat, error) {
-	total := new(big.Rat)
-	parts := []struct{ name, value string }{{"free", b.Free}, {"locked", b.Locked}, {"freeze", b.Freeze}, {"withdrawing", b.Withdrawing}}
-	for i, part := range parts {
-		if part.value == "" && i >= 2 {
-			continue
-		}
-		n, err := parsePositiveDecimal(part.value)
-		if err != nil {
-			return nil, fmt.Errorf("asset %q invalid %s balance: %w", b.Asset, part.name, err)
-		}
-		total.Add(total, n)
-	}
-	return total, nil
-}
-
 // valuedFirst orders by value, highest first, with unpriced assets last and
 // ties broken by asset name.
 func valuedFirst(a, b *big.Rat, assetA, assetB string) bool {
@@ -200,19 +226,20 @@ func allocationPct(value, total *big.Rat) *string {
 	return formatPtr(pct, 2)
 }
 
+// Position is one currency of one wallet, valued.
 type Position struct {
-	Asset          string   `json:"asset"`
-	Free           string   `json:"free,omitempty"`
-	Locked         string   `json:"locked,omitempty"`
-	Freeze         string   `json:"freeze,omitempty"`
-	Withdrawing    string   `json:"withdrawing,omitempty"`
-	Quantity       string   `json:"quantity,omitempty"`
-	PriceUSDT      *string  `json:"price_usdt"`
-	ValueUSDT      *string  `json:"value_usdt"`
-	AllocationPct  *string  `json:"allocation_pct" jsonschema:"share of this wallet's valued total, in percent"`
-	ConversionPath []string `json:"conversion_path,omitempty"`
-	EarnUnderlying string   `json:"simple_earn_underlying,omitempty" jsonschema:"set when the balance is a Simple Earn Flexible position (an LD-prefixed asset): the asset it holds one for one, which prices it"`
-	Valued         bool     `json:"valued"`
+	Asset                string   `json:"asset"`
+	Quantity             string   `json:"quantity,omitempty" jsonschema:"total in the wallet; negative for a liability"`
+	Available            string   `json:"available,omitempty"`
+	Frozen               string   `json:"frozen,omitempty" jsonschema:"held by open orders or as margin"`
+	UnrealizedPnL        string   `json:"unrealized_pnl,omitempty" jsonschema:"trading account: unrealized P&L of derivatives positions margined in this asset, already included in quantity"`
+	SpotAvgCostUSD       string   `json:"spot_avg_cost_usd,omitempty" jsonschema:"trading account: OKX's average cost of the Spot holding, in USD"`
+	SpotUnrealizedPnLUSD string   `json:"spot_unrealized_pnl_usd,omitempty" jsonschema:"trading account: OKX's unrealized P&L of the Spot holding against that average cost, in USD"`
+	PriceUSDT            *string  `json:"price_usdt"`
+	ValueUSDT            *string  `json:"value_usdt"`
+	AllocationPct        *string  `json:"allocation_pct" jsonschema:"share of this wallet's valued total, in percent"`
+	ConversionPath       []string `json:"conversion_path,omitempty"`
+	Valued               bool     `json:"valued"`
 }
 
 // Snapshot is one wallet's balances valued in USDT.
@@ -233,18 +260,18 @@ type intermediate struct {
 	amount   *big.Rat
 }
 
-// Build values one wallet's balances. scope names the wallet ("spot", "funding").
-func Build(scope string, balances []binance.Balance, graph Graph, now time.Time) (Snapshot, error) {
+// Build values one wallet's balances. scope names the wallet.
+func Build(scope string, balances []Balance, graph Graph, now time.Time) (Snapshot, error) {
 	snap := Snapshot{
-		GeneratedAt: now.UTC(), Scope: scope, QuoteCurrency: quote, PriceSource: priceSource,
+		GeneratedAt: now.UTC(), Scope: scope, QuoteCurrency: quote, PriceSource: PriceSource,
 		UnpricedAssets: []string{}, Positions: []Position{},
 	}
 	entries := []intermediate{}
 	total := new(big.Rat)
 	for _, b := range balances {
-		amount, err := balanceTotal(b)
+		amount, err := parseDecimal(b.Total)
 		if err != nil {
-			return Snapshot{}, err
+			return Snapshot{}, fmt.Errorf("asset %q: invalid balance", b.Asset)
 		}
 		if amount.Sign() == 0 {
 			continue
@@ -252,15 +279,10 @@ func Build(scope string, balances []binance.Balance, graph Graph, now time.Time)
 		if b.Asset == "" {
 			return Snapshot{}, errors.New("empty asset name")
 		}
-		pos := Position{Asset: b.Asset, Free: b.Free, Locked: b.Locked, Freeze: b.Freeze, Withdrawing: b.Withdrawing, Quantity: format(amount, 24)}
-		rate, path, ok := graph.QuoteRate(b.Asset)
-		if underlying, earn := graph.EarnUnderlying(b.Asset); earn {
-			rate, path, ok = graph.QuoteRate(underlying)
-			pos.EarnUnderlying = underlying
-			path = append([]string{b.Asset}, path...)
-		}
+		pos := Position{Asset: b.Asset, Quantity: format(amount, 24), Available: b.Available, Frozen: b.Frozen,
+			UnrealizedPnL: b.UnrealizedPnL, SpotAvgCostUSD: b.SpotAvgCostUSD, SpotUnrealizedPnLUSD: b.SpotUnrealizedPnLUSD}
 		row := intermediate{Position: pos}
-		if ok {
+		if rate, path, ok := graph.QuoteRate(b.Asset); ok {
 			value := new(big.Rat).Mul(amount, rate)
 			row.Position.PriceUSDT = formatPtr(rate, 16)
 			row.Position.ValueUSDT = formatPtr(value, 12)
@@ -293,14 +315,14 @@ func (s *Snapshot) HideAmounts() {
 	s.TotalEstimatedUSDT = ""
 	for i := range s.Positions {
 		p := &s.Positions[i]
-		p.Free, p.Locked, p.Freeze, p.Withdrawing, p.Quantity, p.ValueUSDT = "", "", "", "", "", nil
+		p.Quantity, p.Available, p.Frozen, p.UnrealizedPnL, p.SpotUnrealizedPnLUSD, p.ValueUSDT = "", "", "", "", "", nil
 	}
 }
 
 // Wallet is one source of balances for a combined portfolio.
 type Wallet struct {
 	Name     string
-	Balances []binance.Balance
+	Balances []Balance
 }
 
 type WalletQuantity struct {
@@ -332,28 +354,26 @@ type Portfolio struct {
 	PartialValuation   bool      `json:"partial_valuation"`
 	UnpricedAssets     []string  `json:"unpriced_assets"`
 	Holdings           []Holding `json:"holdings"`
+	Warnings           []string  `json:"warnings" jsonschema:"wallets that could not be read and are missing from the total"`
 }
 
-// BuildPortfolio sums each asset across wallets and values it once. Simple
-// Earn Flexible balances in the Spot account are counted as their underlying
-// asset, in the EarnWallet wallet.
+// BuildPortfolio sums each asset across wallets and values it once.
 func BuildPortfolio(wallets []Wallet, graph Graph, now time.Time) (Portfolio, error) {
 	p := Portfolio{
-		GeneratedAt: now.UTC(), QuoteCurrency: quote, PriceSource: priceSource, NotIncluded: NotIncluded,
-		WalletsIncluded: []string{}, UnpricedAssets: []string{}, Holdings: []Holding{},
+		GeneratedAt: now.UTC(), QuoteCurrency: quote, PriceSource: PriceSource, NotIncluded: NotIncluded,
+		WalletsIncluded: []string{}, UnpricedAssets: []string{}, Holdings: []Holding{}, Warnings: []string{},
 	}
 	type accumulator struct {
 		total   *big.Rat
 		wallets []WalletQuantity
 	}
 	assets := map[string]*accumulator{}
-	earn := false
 	for _, w := range wallets {
 		p.WalletsIncluded = append(p.WalletsIncluded, w.Name)
 		for _, b := range w.Balances {
-			amount, err := balanceTotal(b)
+			amount, err := parseDecimal(b.Total)
 			if err != nil {
-				return Portfolio{}, fmt.Errorf("%s wallet: %w", w.Name, err)
+				return Portfolio{}, fmt.Errorf("%s wallet: asset %q: invalid balance", w.Name, b.Asset)
 			}
 			if amount.Sign() == 0 {
 				continue
@@ -361,21 +381,14 @@ func BuildPortfolio(wallets []Wallet, graph Graph, now time.Time) (Portfolio, er
 			if b.Asset == "" {
 				return Portfolio{}, fmt.Errorf("%s wallet: empty asset name", w.Name)
 			}
-			asset, wallet := b.Asset, w.Name
-			if underlying, ok := graph.EarnUnderlying(asset); ok && w.Name == "spot" {
-				asset, wallet, earn = underlying, EarnWallet, true
-			}
-			acc, ok := assets[asset]
+			acc, ok := assets[b.Asset]
 			if !ok {
 				acc = &accumulator{total: new(big.Rat)}
-				assets[asset] = acc
+				assets[b.Asset] = acc
 			}
 			acc.total.Add(acc.total, amount)
-			acc.wallets = append(acc.wallets, WalletQuantity{Wallet: wallet, Quantity: format(amount, 24)})
+			acc.wallets = append(acc.wallets, WalletQuantity{Wallet: w.Name, Quantity: format(amount, 24)})
 		}
-	}
-	if earn {
-		p.WalletsIncluded = append(p.WalletsIncluded, EarnWallet)
 	}
 
 	type row struct {
@@ -385,6 +398,9 @@ func BuildPortfolio(wallets []Wallet, graph Graph, now time.Time) (Portfolio, er
 	rows := []row{}
 	total := new(big.Rat)
 	for asset, acc := range assets {
+		if acc.total.Sign() == 0 {
+			continue
+		}
 		r := row{holding: Holding{Asset: asset, Quantity: format(acc.total, 24), Wallets: acc.wallets}}
 		if rate, path, ok := graph.QuoteRate(asset); ok {
 			r.value = new(big.Rat).Mul(acc.total, rate)

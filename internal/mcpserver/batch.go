@@ -1,0 +1,116 @@
+package mcpserver
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/big"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"okx-mcp/internal/okx"
+)
+
+type batchInput struct {
+	Orders []placeOrderInput `json:"orders" jsonschema:"1 to 20 regular place_order requests. Confirm each with the user before submission"`
+}
+type BatchItem struct {
+	Instrument string  `json:"instrument"`
+	ClientID   string  `json:"client_order_id"`
+	OrderID    string  `json:"order_id,omitempty"`
+	Status     string  `json:"status" jsonschema:"accepted, rejected or unknown. Check unknown by client ID before doing anything else"`
+	Code       string  `json:"code,omitempty"`
+	Message    string  `json:"message,omitempty"`
+	Estimate   *string `json:"estimated_value_usdt"`
+}
+type BatchResult struct {
+	Demo     bool        `json:"demo_trading"`
+	Results  []BatchItem `json:"results" jsonschema:"one result per input in the original order, acceptance is not a fill"`
+	Accepted int         `json:"accepted"`
+	Rejected int         `json:"rejected"`
+	Unknown  int         `json:"unknown"`
+}
+
+func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, in batchInput) (_ *mcp.CallToolResult, _ BatchResult, failure error) {
+	sent := false
+	defer s.auditRefusal("place_batch_orders", &sent, &failure)
+	var zero BatchResult
+	if len(in.Orders) < 1 || len(in.Orders) > okx.MaxBatchOrders {
+		return nil, zero, fmt.Errorf("expected 1 to %d orders", okx.MaxBatchOrders)
+	}
+	cfg, err := s.requireTradeKey(ctx)
+	if err != nil {
+		return nil, zero, err
+	}
+	req := make([]okx.OrderRequest, len(in.Orders))
+	out := BatchResult{Demo: s.opts.Demo, Results: make([]BatchItem, len(req))}
+	risk := new(big.Rat)
+	increasing := false
+	totals := map[string]*big.Rat{}
+	for i, item := range in.Orders {
+		order, err := s.prepareOrder(ctx, item, &cfg)
+		if err != nil {
+			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: %w", i, err)
+		}
+		increasing = increasing || order.increasesRisk()
+		req[i] = order.request
+		id := order.request.InstID
+		if order.result.LimitApplies {
+			if totals[id] == nil {
+				totals[id] = new(big.Rat)
+			}
+			if totals[id].Add(totals[id], order.value).Cmp(s.maxOrder()) > 0 {
+				return nil, zero, fmt.Errorf("combined value of orders for %s exceeds the per-order limit, batch not submitted", id)
+			}
+		}
+		loss, err := s.orderRisk(order, item.Plan)
+		if err != nil {
+			return nil, zero, fmt.Errorf("orders[%d]: %w", i, err)
+		}
+		if risk.Add(risk, loss).Cmp(s.riskCap()) > 0 {
+			return nil, zero, fmt.Errorf("combined risk exceeds batch limit")
+		}
+		out.Results[i] = BatchItem{Instrument: id, ClientID: req[i].ClOrdID, Estimate: order.result.EstimatedValueUSDT}
+	}
+	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
+		return nil, zero, err
+	}
+	sent = true
+	acks, err := s.ex.PlaceBatchOrders(ctx, req)
+	if err != nil {
+		var api *okx.APIError
+		if !okx.OutcomeUnknown(err) && !(errors.As(err, &api) && api.Status >= 500) {
+			return nil, zero, err
+		}
+		acks = nil
+	}
+	// Correlate by client ID. A missing or repeated ID cannot safely be
+	// attributed by its index after a partial response.
+	byID := map[string][]okx.OrderAck{}
+	for _, a := range acks {
+		byID[a.ClOrdID] = append(byID[a.ClOrdID], a)
+	}
+	for i := range out.Results {
+		r := &out.Results[i]
+		r.Status = "unknown"
+		if matches := byID[r.ClientID]; len(matches) == 1 {
+			a := matches[0]
+			r.Code = string(a.SCode)
+			if r.Code == "0" && a.OrdID != "" {
+				r.OrderID, r.Status = a.OrdID, "accepted"
+			} else if r.Code != "" && r.Code != "0" && !okx.OutcomeUnknown(&okx.APIError{Code: r.Code}) {
+				r.Status, r.Message = "rejected", a.SMsg
+			}
+		}
+		switch r.Status {
+		case "accepted":
+			out.Accepted++
+		case "rejected":
+			out.Rejected++
+		default:
+			out.Unknown++
+			r.Message = "Do not resubmit. Check get_order with this instrument and client_order_id."
+		}
+	}
+	return nil, out, nil
+}

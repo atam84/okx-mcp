@@ -1,0 +1,193 @@
+package main
+
+import (
+	_ "embed"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"okx-mcp/internal/mcpserver"
+)
+
+//go:embed VERSION
+var version string
+
+func init() { version = strings.TrimSpace(version) }
+
+type command struct {
+	name, summary, syntax, example string
+	run                            func([]string) error
+}
+
+// Keep dispatch, top-level help and examples together. Each command's
+// FlagSet supplies the actual option names, descriptions and defaults.
+func commands() []command {
+	return []command{
+		{"serve", "Start the local MCP server on stdin/stdout (read-only by default).", "[options]", "serve -hide-amounts", runServe},
+		{"mobile", "Serve four public tools over authenticated private HTTPS.", "-listen IP:PORT -cert FILE -key FILE -token-file FILE", "", runMobile},
+		{"books", "Stream, record or replay a Spot order book.", "-instrument PAIR [-record FILE | -replay FILE] [options]", "books -instrument BTC-USDT -updates 0", runBooks},
+		{"scan", "Watch Spot liquidity and report changes as JSON lines.", "-pairs PAIR[,PAIR...] [options]", "scan -pairs BTC-USDT,ETH-USDT -count 1", runScan},
+		{"alerts", "Notify locally when a Spot price crosses a threshold.", "-rules FILE -state FILE [-replay FILE | -interval DURATION] [options]", "alerts -rules examples/alerts.json -state alerts.json -replay examples/prices.json", runAlerts},
+		{"backtest", "Replay a Spot strategy offline and optionally export HTML.", "-input FILE|- [-dashboard FILE]", "backtest -input examples/backtest/up.json", runBacktest},
+		{"paper", "Replay a paper journal or append simulated events.", "-journal DIR [-input FILE|-]", "paper -journal state/paper -input examples/paper/entry.json", runPaper},
+		{"automate", "Simulate DCA, a grid or entry and exit rules.", "-input FILE [-watch DURATION -count N] [-journal FILE]", "automate -input examples/automation/dca.json", runAutomate},
+		{"config", "Locate configuration, caches and the system keychain entry.", "[paths] [-config-dir DIR] [-demo] [-json]", "config paths", runConfig},
+		{"setup", "Check and store an API key in the OS keychain.", "[-demo]", "setup -demo", runSetup},
+		{"status", "Check the configured key and its permissions.", "[-demo]", "status -demo", runStatus},
+		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
+		{"snapshot", "Export Trading balances to private JSON or CSV files.", "[-format json|csv|both] [-out DIR] [-demo]", "snapshot -format csv -demo", runSnapshot},
+		{"buckets", "Show or configure core and trading allocations.", "show|set [options]", "buckets show", runBuckets},
+		{"archive", "Sync fills with a read-only key or inspect a local archive.", "-file FILE [-market MARKET] [-since DATE] [-demo]\n       okx-mcp archive -file FILE -show", "archive -file spot.json -show", runArchive},
+		{"equity", "Track Trading equity in USD and separate external flows.", "-file FILE [-record [-demo] | -input FILE] [-svg FILE]", "equity -file series.json -input examples/equity.json -svg equity.svg", runEquity},
+		{"dashboard", "Create a private HTML report from a file or a read-only account.", "-out FILE (-input FILE | -account [-demo]) [-equity FILE] [-alerts FILE]", "dashboard -input examples/account.json -out portfolio.html", runDashboard},
+	}
+}
+
+func lookup(name string) (command, bool) {
+	for _, c := range commands() {
+		if c.name == name {
+			return c, true
+		}
+	}
+	return command{}, false
+}
+
+func printUsage(w io.Writer) {
+	fmt.Fprintf(w, "okx-mcp %s  |  OKX market data, simulation and account tools\n\n", version)
+	fmt.Fprintln(w, "Usage: okx-mcp <command> [options]")
+	fmt.Fprintln(w, "       okx-mcp help <command>   or   okx-mcp <command> --help")
+	for _, c := range commands() {
+		switch c.name {
+		case "serve":
+			fmt.Fprintln(w, "\nMCP servers")
+		case "books":
+			fmt.Fprintln(w, "\nPublic markets · no key")
+		case "backtest":
+			fmt.Fprintln(w, "\nSimulation · no key or real orders")
+		case "config":
+			fmt.Fprintln(w, "\nConfiguration and API keys")
+		case "snapshot":
+			fmt.Fprintln(w, "\nPortfolio and reports")
+		}
+		fmt.Fprintf(w, "  %-11s %s\n", c.name, c.summary)
+	}
+	fmt.Fprintln(w, `
+Help and version
+  help        Show this page, command options or 'help env'.
+  version     Print the build version.
+
+Try offline from the repository root
+  okx-mcp automate -input examples/automation/dca.json
+
+Trading is off by default. Use -demo with a separate demo key where supported.`)
+}
+
+func printCommandHelp(fs *flag.FlagSet) {
+	w := fs.Output()
+	c, _ := lookup(fs.Name())
+	switch fs.Name() {
+	case "buckets show":
+		c = command{name: fs.Name(), summary: "Read the local allocation file.", syntax: "[-file PATH] [-config-dir DIR]"}
+	case "buckets set":
+		c = command{name: fs.Name(), summary: "Update allocations. New trading assets require an account lookup.", syntax: "[options]", example: "buckets set -core BTC,ETH -trading USDT"}
+	}
+	fmt.Fprintf(w, "Usage: okx-mcp %s %s\n\n%s\n", c.name, c.syntax, c.summary)
+	switch c.name {
+	case "config":
+		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.")
+	case "serve":
+		fmt.Fprintln(w, "Public data and simulations work without an API key.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
+	case "mobile":
+		fmt.Fprintln(w, "Requires a private or loopback IP, TLS 1.3 and a private token file.\nOnly the /mcp endpoint is exposed. No OKX credentials are loaded.")
+	case "alerts", "automate":
+		fmt.Fprintln(w, "Replay input and public polling are separate modes.")
+	case "archive":
+		fmt.Fprintln(w, "Use -show alone with -file for offline access. Sync defaults to SPOT.")
+	}
+	fmt.Fprintln(w, "\nOptions")
+	fs.PrintDefaults()
+	if c.example != "" {
+		fmt.Fprintf(w, "\nExample\n  okx-mcp %s\n", c.example)
+	}
+}
+
+const environmentHelp = `Environment
+
+Credentials override the OS keychain. Supply all three together.
+  OKX_API_KEY           API key
+  OKX_API_SECRET        Secret key
+  OKX_API_PASSPHRASE    API passphrase
+
+Defaults for supported flags (explicit flags take precedence)
+  OKX_DEMO              Use demo credentials and simulated funds
+  OKX_ENABLE_TRADING    Register optional trading tools in serve
+  OKX_MAX_ORDER_USDT    Per-order value limit (default ` + mcpserver.DefaultMaxOrderUSDT + ` USDT)
+  OKX_HIDE_AMOUNTS      Hide account amounts in serve and block dashboard exports
+  Boolean values accepted as true: 1, true, yes.
+
+Local files and caches
+  OKX_CONFIG_DIR        Absolute base directory for buckets and risk state
+  OKX_BUCKETS_FILE      Core and trading allocations
+  OKX_CANDLES_DIR       Confirmed public Spot candles
+  OKX_BOOKS_DIR         Latest verified public MCP order book captures
+`
+
+func helpFlag(arg string) bool { return arg == "-h" || arg == "-help" || arg == "--help" }
+
+func dispatch(args []string) int {
+	if len(args) == 0 {
+		printUsage(os.Stderr)
+		return 2
+	}
+	name, rest := args[0], args[1:]
+	if name == "--config-paths" || name == "-config-paths" {
+		name = "config"
+	}
+	if name == "help" || helpFlag(name) {
+		switch {
+		case len(rest) == 0 || len(rest) == 1 && (rest[0] == "help" || helpFlag(rest[0])):
+			printUsage(os.Stdout)
+			return 0
+		case len(rest) == 1 && rest[0] == "env":
+			fmt.Print(environmentHelp)
+			return 0
+		case len(rest) == 1:
+			name, rest = rest[0], []string{"--help"}
+		case len(rest) == 2 && rest[0] == "config" && rest[1] == "paths":
+			name, rest = "config", []string{"--help"}
+		case len(rest) == 2 && rest[0] == "buckets" && (rest[1] == "show" || rest[1] == "set"):
+			name, rest = "buckets", []string{rest[1], "--help"}
+		default:
+			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | config paths | buckets show | buckets set | env]")
+			return 2
+		}
+	}
+	if name == "version" || name == "--version" || name == "-version" {
+		if len(rest) == 0 {
+			fmt.Println(version)
+			return 0
+		}
+		if len(rest) == 1 && helpFlag(rest[0]) {
+			fmt.Println("Usage: okx-mcp version\nPrint the build version.")
+			return 0
+		}
+		fmt.Fprintln(os.Stderr, "Usage: okx-mcp version")
+		return 2
+	}
+	c, ok := lookup(name)
+	if !ok {
+		fmt.Fprintf(os.Stderr, "Unknown command %q. Try 'okx-mcp help'.\n", name)
+		return 2
+	}
+	if err := c.run(rest); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		fmt.Fprintf(os.Stderr, "Error: %s\nTry 'okx-mcp help %s'.\n", err, name)
+		return 1
+	}
+	return 0
+}

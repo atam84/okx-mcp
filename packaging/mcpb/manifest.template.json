@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.3",
-  "name": "ro-binance-mcp",
-  "display_name": "Binance (read-only)",
+  "name": "okx-mcp",
+  "display_name": "OKX",
   "version": "__VERSION__",
-  "description": "Read-only access to your Binance balances, open orders, Futures positions and trade history.",
-  "long_description": "Runs locally and talks only to api.binance.com. Before reading any account data it checks with Binance that your API key has no trading, transfer or withdrawal permission, and refuses otherwise. Use an Ed25519 key (recommended; create one with `ro-binance-mcp keygen`) or a legacy HMAC key, created with only \"Enable Reading\".",
+  "description": "OKX market data, portfolio reports and offline Spot simulations with optional trading.",
+  "long_description": "Runs locally with read-only access by default. The extension requires API credentials. Withdrawal permissions are refused. Trading requires explicit opt-in and Trade permission. New exposure requires a risk plan and a drawdown check. Defaults include a 5 USDT planned loss limit and a 500 basis point drawdown threshold. Python execution, leverage changes and mobile serving are outside this extension configuration.",
   "author": {
     "name": "amine tamdy"
   },
@@ -15,22 +15,55 @@
       "command": "${__dirname}/server/__BINARY__",
       "args": ["serve"],
       "env": {
-        "BINANCE_API_KEY": "${user_config.api_key}",
-        "BINANCE_PRIVATE_KEY_FILE": "${user_config.private_key_file}",
-        "BINANCE_API_SECRET": "${user_config.api_secret}",
-        "RO_BINANCE_HIDE_AMOUNTS": "${user_config.hide_amounts}"
+        "OKX_API_KEY": "${user_config.api_key}",
+        "OKX_API_SECRET": "${user_config.api_secret}",
+        "OKX_API_PASSPHRASE": "${user_config.passphrase}",
+        "OKX_DEMO": "${user_config.demo}",
+        "OKX_ENABLE_TRADING": "${user_config.enable_trading}",
+        "OKX_MAX_ORDER_USDT": "${user_config.max_order_usdt}",
+        "OKX_HIDE_AMOUNTS": "${user_config.hide_amounts}"
       }
     }
   },
   "tools": [
-    { "name": "get_portfolio", "description": "Holdings across Spot and Funding, valued in USDT with allocation percentages" },
-    { "name": "get_spot_balances", "description": "Spot wallet balances (free and locked), valued in USDT" },
-    { "name": "get_funding_balances", "description": "Funding wallet balances, valued in USDT" },
-    { "name": "get_open_orders", "description": "Open Spot orders with fill status and distance from the market price" },
-    { "name": "get_futures_positions", "description": "USDⓈ-M Futures account, positions and open orders, including stop-loss and take-profit" },
-    { "name": "get_trade_history", "description": "Filled trades of one Spot or USDⓈ-M Futures pair, with a summary" },
+    { "name": "get_portfolio", "description": "Holdings across the Trading, Funding and Simple Earn Flexible accounts, valued in USDT" },
+    { "name": "get_trading_balances", "description": "Trading account balances with available, frozen and OKX's Spot average cost" },
+    { "name": "get_funding_balances", "description": "Funding account balances, valued in USDT" },
+    { "name": "get_funding_rate", "description": "Public perpetual funding forecast, settlement schedule and historical rates" },
+    { "name": "get_open_interest", "description": "Public perpetual swap and dated future open interest, historical observations and change" },
+    { "name": "get_open_orders", "description": "Open orders, including take-profit / stop-loss, trigger and trailing orders" },
+    { "name": "get_positions", "description": "Derivatives positions with liquidation distance and the account's margin ratio" },
+    { "name": "get_trade_history", "description": "Filled trades of the last 3 months, with a summary per instrument" },
+    { "name": "get_order", "description": "One order's current state" },
+    { "name": "list_skills", "description": "List 13 local analysis modules with JSON examples and configuration status" },
+    { "name": "run_skill", "description": "Run one offline JSON analysis when the local server has a trusted Python checkout configured" },
+    { "name": "get_instrument", "description": "An instrument's tick size, lot size, contract value and market price" },
+    { "name": "get_leverage", "description": "Read isolated linear perpetual leverage and limits for one position side" },
+    { "name": "set_leverage", "description": "Change isolated swap leverage after confirmation, only with trading and an explicit positive leverage ceiling" },
     { "name": "get_asset_price", "description": "Current USDT price of one asset (public market data)" },
-    { "name": "check_key_permissions", "description": "Check that the configured API key is read-only" }
+    { "name": "backtest_spot", "description": "Offline Spot strategy replay, costs and optional stress comparison" },
+    { "name": "simulate_spot_orders", "description": "In-memory fictional Spot order replay with partial fills, latency, expiry, fees and optional risk controls" },
+    { "name": "simulate_spot_portfolio", "description": "Offline fictional Spot balances, per-cycle reserves, isolated gains and a passive benchmark" },
+    { "name": "calculate_spot_profitability", "description": "Offline Spot cycle fees, net results, break-even prices and hypothetical expected value" },
+    { "name": "analyze_spot_regime", "description": "Spot market regime, hourly EMA, rolling VWAP, BTC context and simulation abstention reasons" },
+    { "name": "analyze_order_book", "description": "Simulate buy and sell liquidity, weighted prices and slippage on a public Spot USDT book" },
+    { "name": "get_order_book", "description": "Public Spot USDT order book levels from the OKX WebSocket or a local recording" },
+    { "name": "get_candles", "description": "Closed Spot USDT OHLCV candles for 1m, 5m and 1h, with gap detection and offline replay" },
+    { "name": "get_spot_indicators", "description": "Compute RSI, ATR, EMA, MACD and Bollinger Bands on consecutive closed Spot USDT candles at a chosen cutoff. Public history or local offline replay." },
+    { "name": "get_spot_levels", "description": "Find repeated local lows and highs on closed Spot USDT candles. Return nearby support and resistance zones, test counts and distance from the last close." },
+    { "name": "get_spot_movers", "description": "Rank public Spot USDT gainers and losers by rolling 24-hour percentage change, with an optional minimum quote volume. No account access." },
+    { "name": "scan_spot_liquidity", "description": "Screen Spot USDT pairs by volume, spread and liquidity at the best prices (public market data)" },
+    { "name": "check_key_permissions", "description": "What the API key may do and whether it is accepted" },
+    { "name": "get_buckets", "description": "Core and trading buckets with the trading bucket's weekly P&L" },
+    { "name": "place_order", "description": "New exposure requires a user-approved risk plan. Place a Spot or perpetual swap order (only when trading is enabled)" },
+    { "name": "amend_order", "description": "New exposure requires a user-approved risk plan. Change an open order's size or price (only when trading is enabled)" },
+    { "name": "cancel_order", "description": "Cancel an open order (only when trading is enabled)" },
+    { "name": "place_trailing_stop", "description": "Protect a Spot holding or reduce a linear swap position with a trailing stop. Specify a fractional callback or a price distance and optional activation price. Requires trading permission and confirmation." },
+    { "name": "place_trigger_order", "description": "New exposure requires a user-approved risk plan. Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Requires trading permission and confirmation." },
+    { "name": "place_batch_orders", "description": "New exposure requires a user-approved risk plan. Submit up to 20 regular orders in one request. Check each status and never resubmit a whole batch on partial success. Requires trading permission and confirmation." },
+    { "name": "place_tp_sl", "description": "Place a take-profit / stop-loss on a position or holding (only when trading is enabled)" },
+    { "name": "cancel_algo_order", "description": "Cancel a take-profit / stop-loss, trigger or trailing order (only when trading is enabled)" },
+    { "name": "close_position", "description": "Close a perpetual swap or futures position at market (only when trading is enabled)" }
   ],
   "compatibility": {
     "platforms": ["__PLATFORM__"]
@@ -38,28 +71,51 @@
   "user_config": {
     "api_key": {
       "type": "string",
-      "title": "Binance API key",
-      "description": "API key created on Binance with only \"Enable Reading\".",
+      "title": "OKX API key",
+      "description": "API key created on OKX with Read permission (and Trade only if you enable trading). Never with Withdraw.",
       "sensitive": true,
       "required": true
     },
-    "private_key_file": {
-      "type": "file",
-      "title": "Ed25519 private key file",
-      "description": "For Ed25519 keys (recommended): the ed25519-private.pem file written by `ro-binance-mcp keygen`. Leave empty for HMAC keys.",
-      "required": false
-    },
     "api_secret": {
       "type": "string",
-      "title": "HMAC secret key (legacy keys only)",
-      "description": "Only for HMAC keys generated by Binance. Leave empty when using an Ed25519 key file.",
+      "title": "OKX secret key",
+      "description": "The secret key OKX showed when the API key was created.",
       "sensitive": true,
+      "required": true
+    },
+    "passphrase": {
+      "type": "string",
+      "title": "OKX API passphrase",
+      "description": "The passphrase you chose when creating the API key.",
+      "sensitive": true,
+      "required": true
+    },
+    "demo": {
+      "type": "boolean",
+      "title": "Use OKX demo trading",
+      "description": "Simulated funds. Needs an API key created in OKX's demo-trading mode.",
+      "default": false,
+      "required": false
+    },
+    "enable_trading": {
+      "type": "boolean",
+      "title": "Allow Claude to place and cancel orders",
+      "description": "Adds the order tools. The API key then needs Trade permission. Off: Claude can only read, and keys with Trade permission are refused.",
+      "default": false,
+      "required": false
+    },
+    "max_order_usdt": {
+      "type": "number",
+      "title": "Maximum value per order (USDT)",
+      "description": "Largest estimated value of one Spot order, or one swap order that opens or adds to a position. Orders that only reduce a position are not limited.",
+      "default": 1000,
+      "min": 1,
       "required": false
     },
     "hide_amounts": {
       "type": "boolean",
       "title": "Hide amounts from Claude",
-      "description": "Send only prices and allocation percentages, never quantities, values or totals.",
+      "description": "Hide amounts in account reports. Order confirmations and user-supplied simulations can still show amounts.",
       "default": false,
       "required": false
     }

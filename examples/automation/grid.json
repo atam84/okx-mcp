@@ -1,0 +1,11 @@
+{
+  "market":{"asset":"ETH","tick_size":"1","lot_size":"0.001","min_size":"0.001"},
+  "budget_usdt":"100","fee_bps":"10",
+  "grid":{"levels":["1800","1900","2000"]},
+  "quotes":[
+    {"at_ms":1000,"bid":"1899","ask":"1900","bid_size":"1","ask_size":"1"},
+    {"at_ms":2000,"bid":"1799","ask":"1800","bid_size":"1","ask_size":"1"},
+    {"at_ms":3000,"bid":"1900","ask":"1901","bid_size":"1","ask_size":"1"},
+    {"at_ms":4000,"bid":"2000","ask":"2001","bid_size":"1","ask_size":"1"}
+  ]
+}

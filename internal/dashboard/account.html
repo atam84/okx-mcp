@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Vue du compte · OKX MCP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f6;color:#17343a;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1200px;margin:auto;padding:0 4%}
+header{background:#113638;color:white}
+header>div,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header>div{min-height:68px}
+.brand{font-weight:760;letter-spacing:.07em;display:flex;align-items:center;gap:12px}
+.brand svg{width:30px;height:30px}
+.tag,.pill{display:inline-block;padding:4px 11px;border-radius:20px;font-size:13px;font-weight:600}
+.tag{background:#2b5253;color:#c4fce1}
+.pill{background:#e2f6ed;color:#136043}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;margin:28px 0 0}
+h2{margin:0 0 15px;font-size:18px;letter-spacing:-.018em}
+h3{margin:0;font-size:14px;color:#51686c;font-weight:500}
+nav{justify-content:flex-start;gap:22px;flex-wrap:wrap;margin:22px 0}
+nav a{color:#116052;font-weight:650;text-decoration:none;border-bottom:2px solid #b4d2cc}
+nav a:hover,nav a:focus{border-color:#116052}
+p{margin:4px 0;color:#526a6e}
+.stats,.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+.grid{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:start}
+article,section{background:white;border:1px solid #dbe5e5;padding:22px;border-radius:16px;min-width:0;overflow-wrap:anywhere}
+article strong{display:block;font-size:clamp(24px,3vw,32px);letter-spacing:-.04em}
+article small{font-size:15px;font-weight:550;letter-spacing:0}
+article:first-child{background:#114e4a;color:white}
+article:first-child h3,article:first-child p{color:#c1e8e1}
+article p,.event p,footer,small{font-size:13px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:12px 14px;border-bottom:1px solid #e5ecee}
+th{font-size:13px;color:#526a6e;font-weight:550}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:first-child{font-weight:650}
+tr:last-child td{border-bottom:0}
+td:last-child,th:last-child{padding-right:0}
+.event{border-top:1px solid #e5ecee;padding:12px 0}
+.event:first-of-type{border:0}
+.feed{max-height:308px;overflow:auto}
+details{margin-top:12px}
+summary{cursor:pointer;color:#116052;font-weight:600}
+#performance svg{width:100%;display:block}
+#positions{margin:16px 0}
+footer{margin:24px 0;color:#526a6e}
+.warn{color:#854608;background:#fff2da;padding:10px;border-radius:8px}
+@media(max-width:850px){.grid{grid-template-columns:minmax(0,1fr)}.stats{gap:10px}article,section{padding:16px}}
+@media(max-width:650px){.stats{grid-template-columns:1fr 1fr}article:first-child{grid-column:1/-1}nav{font-size:14px;gap:10px 15px}article strong{font-size:22px}article:first-child strong{font-size:30px}article{padding:13px}#performance svg text{font-size:25px}th,td{padding:10px}.tag{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div><span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#b2f7d8"/><path stroke="#114e4a" stroke-width="3.5" d="M9 23V14M16 23V8M23 23V11"/></svg> OKX MCP</span><span class="tag">{{.Environment}} · Lecture seule</span></div></header>
+<main>
+<h1>Vue du compte</h1>
+<p>Instantané du {{.Date}} UTC</p>
+<nav aria-label="Sections"><a href="#portefeuille">Portefeuille</a><a href="#positions">Positions</a><a href="#performance">Performance</a><a href="#alertes">Alertes</a></nav>
+{{if or .Portfolio.PartialValuation .Portfolio.Warnings}}<p class="warn">Estimation partielle. Certains actifs ou portefeuilles n’ont pas pu être évalués.</p>{{end}}
+<div class="stats">
+<article><h3>Portefeuille estimé</h3><strong>{{.Portfolio.TotalEstimatedUSDT}} <small>USDT</small></strong><p>{{len .Portfolio.Holdings}} actifs · {{len .Positions}} position{{if gt (len .Positions) 1}}s{{end}}</p></article>
+<article><h3>Résultat Trading</h3>{{with .Latest}}<strong>{{.PnL}} <small>USD</small></strong><p>Hors apports et retraits</p>{{else}}<strong>—</strong><p>Série non fournie</p>{{end}}</article>
+<article><h3>Apports nets</h3>{{with .Latest}}<strong>{{.NetFlows}} <small>USD</small></strong><p>Sur la période suivie</p>{{else}}<strong>—</strong><p>Série non fournie</p>{{end}}</article>
+</div>
+<div class="grid">
+<section id="performance"><h2>Performance du compte Trading</h2>
+{{with .Latest}}<div class="scroll">{{$.Graph}}</div><p>Dernier relevé le {{date .At}} UTC</p>
+<details><summary>Détail des valeurs en USD</summary><div class="scroll"><table><thead><tr><th>Date UTC</th><th>Capital brut</th><th>Flux nets</th><th>Capital corrigé</th></tr></thead><tbody>
+{{range $.Timeline.Points}}<tr><td>{{date .At}}</td><td>{{.Value}}</td><td>{{.NetFlows}}</td><td>{{.Adjusted}}</td></tr>{{end}}</tbody></table></div></details>
+{{else}}<p>Ajouter une série locale avec <code>-equity</code> pour consulter la courbe.</p>{{end}}
+</section>
+<section id="alertes"><div class="line"><h2>Alertes de prix</h2><span class="pill">{{len .Events}}</span></div>
+<div class="feed">
+{{range .Events}}<div class="event"><div class="line"><b>{{.Pair}}</b><b>{{.Price}} USDT</b></div>
+<p>{{if eq .Direction "up"}}↗ Hausse{{else}}↘ Baisse{{end}} · Seuil de {{.Threshold}} USDT</p><p>{{date .At}} UTC · {{.ID}}</p></div>
+{{else}}<p>{{if .Alerts}}Aucun franchissement enregistré.{{else}}Aucun fichier d’alertes fourni.{{end}}</p>{{end}}</div>
+{{with .Alerts}}<details><summary>Seuils suivis ({{len .Rules}})</summary>{{range .Rules}}<p>{{.Pair}} {{if eq .Direction "up"}}↑{{else}}↓{{end}} {{.Threshold}}</p>{{end}}</details>{{end}}
+</section></div>
+<section id="portefeuille"><h2>Répartition du portefeuille</h2>
+<div class="scroll"><table><thead><tr><th>Actif</th><th>Quantité</th><th>Prix en USDT</th><th>Valeur en USDT</th><th>Part</th></tr></thead><tbody>
+{{range .Portfolio.Holdings}}<tr><td>{{.Asset}}</td><td>{{.Quantity}}</td><td>{{value .PriceUSDT}}</td><td>{{value .ValueUSDT}}</td><td>{{percent .AllocationPct}}</td></tr>{{else}}<tr><td colspan="5">Aucun actif recensé.</td></tr>{{end}}</tbody></table></div></section>
+<section id="positions"><h2>Positions ouvertes</h2>
+<div class="scroll"><table><thead><tr><th>Instrument</th><th>Sens</th><th>Taille</th><th>Prix moyen</th><th>Prix de marque</th><th>Résultat latent</th></tr></thead><tbody>
+{{range .Positions}}<tr><td>{{.InstID}}</td><td>{{.PosSide}}</td><td>{{.Pos}} {{if eq .InstType "MARGIN"}}{{.PosCcy}}{{else}}contrats{{end}}</td><td>{{.AvgPx}}</td><td>{{.MarkPx}}</td><td>{{.Upl}} {{.Ccy}}</td></tr>{{else}}<tr><td colspan="6">Aucune position ouverte.</td></tr>{{end}}</tbody></table></div></section>
+<footer>Fichier local privé · Aucune actualisation automatique · Les montants du portefeuille et du compte Trading couvrent des périmètres distincts.</footer>
+</main></body></html>

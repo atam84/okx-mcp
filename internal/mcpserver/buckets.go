@@ -12,14 +12,13 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"ro-binance-mcp/internal/binance"
-	"ro-binance-mcp/internal/buckets"
-	"ro-binance-mcp/internal/portfolio"
+	"okx-mcp/internal/buckets"
+	"okx-mcp/internal/okx"
 )
 
 const (
 	maxReportWeeks = 12
-	bucketsHint    = "run `ro-binance-mcp buckets set -core BTC,ETH -trading SOL,USDT` in a terminal to create it (the MCP server cannot change it)"
+	bucketsHint    = "run `okx-mcp buckets set -core BTC,ETH -trading SOL,USDT` in a terminal to create it (the MCP server cannot change it)"
 )
 
 // BucketAsset is one asset of a bucket.
@@ -60,7 +59,7 @@ type TradingPosition struct {
 	Since             string   `json:"since"`
 	OpeningQuantity   string   `json:"opening_quantity,omitempty"`
 	OpeningPriceUSDT  string   `json:"opening_price_usdt"`
-	Quantity          string   `json:"quantity,omitempty" jsonschema:"held now across Spot, Funding and Simple Earn Flexible"`
+	Quantity          string   `json:"quantity,omitempty" jsonschema:"held now across the Trading, Funding and Simple Earn Flexible accounts"`
 	TrackedQuantity   string   `json:"tracked_quantity,omitempty" jsonschema:"opening quantity plus buys minus sells since then"`
 	UntrackedQuantity string   `json:"untracked_quantity,omitempty" jsonschema:"held now minus tracked: Earn interest, deposits or Convert if positive, withdrawals or transfers if negative; not part of P&L"`
 	AvgCostUSDT       *string  `json:"avg_cost_usdt" jsonschema:"average cost of the tracked quantity, starting from the opening price"`
@@ -72,7 +71,7 @@ type TradingPosition struct {
 	ClosedOrders      int      `json:"closed_sell_orders"`
 	Wins              int      `json:"wins"`
 	PairsRead         []string `json:"pairs_read,omitempty"`
-	Incomplete        bool     `json:"incomplete,omitempty" jsonschema:"true when Binance's 1000 most recent trades of a pair did not reach back to the opening, so older trades are missing"`
+	Incomplete        bool     `json:"incomplete,omitempty" jsonschema:"true when trades since the opening are missing: the opening is older than OKX's 3-month trade history, or a pair has more than 1000 trades since it"`
 }
 
 // TradingPerformance is the trading bucket measured from its openings.
@@ -134,13 +133,13 @@ func registerBucketsTool(server *mcp.Server, s *service, annotations func(string
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_buckets",
 		Description: "Get the user's portfolio split into a long-term core bucket and a trading bucket, as the user configured " +
-			"locally with `ro-binance-mcp buckets set`: each bucket's value, share and assets, plus held assets in neither list. " +
+			"locally with `okx-mcp buckets set`: each bucket's value, share and assets, plus held assets in neither list. " +
 			"For the trading bucket it reports realized P&L per week (Monday to Sunday, UTC) against the weekly target, closed " +
 			"sell orders with wins and losses, fees, the stablecoin (cash) share, and per asset the average cost, unrealized P&L and " +
 			"quantity that came from outside trades. P&L is measured with average cost from each trading asset's opening position, " +
-			"priced when it joined the trading bucket, from its trades against USDT, USDC and FDUSD. Use this for questions about " +
+			"priced when it joined the trading bucket, from its Spot trades against USDT and USDC (OKX keeps 3 months of trades). Use this for questions about " +
 			"the core/trading split, weekly trading results or progress toward the weekly target. Read-only: it cannot change the split.",
-		Annotations: annotations("Binance core and trading buckets"),
+		Annotations: annotations("OKX core and trading buckets"),
 	}, s.getBuckets)
 }
 
@@ -149,27 +148,6 @@ func (s *service) bucketsFile() (string, error) {
 		return s.opts.BucketsFile, nil
 	}
 	return buckets.DefaultPath()
-}
-
-// loadPortfolio reads Spot and Funding and values them, with the market data used.
-func (s *service) loadPortfolio(ctx context.Context) (portfolio.Portfolio, marketData, error) {
-	account, err := s.ex.SpotAccount(ctx)
-	if err != nil {
-		return portfolio.Portfolio{}, marketData{}, fmt.Errorf("spot balances: %w", err)
-	}
-	funding, err := s.ex.FundingAssets(ctx)
-	if err != nil {
-		return portfolio.Portfolio{}, marketData{}, fmt.Errorf("funding balances: %w", err)
-	}
-	m, err := s.market(ctx)
-	if err != nil {
-		return portfolio.Portfolio{}, marketData{}, err
-	}
-	p, err := portfolio.BuildPortfolio([]portfolio.Wallet{
-		{Name: "spot", Balances: account.Balances},
-		{Name: "funding", Balances: funding},
-	}, m.graph, s.opts.Now())
-	return p, m, err
 }
 
 // heldAsset is one portfolio holding in numbers.
@@ -214,7 +192,7 @@ func (s *service) getBuckets(ctx context.Context, _ *mcp.CallToolRequest, _ noIn
 	if err != nil {
 		return nil, zero, err
 	}
-	if err := s.requireReadOnlyKey(ctx); err != nil {
+	if _, err := s.requireKey(ctx); err != nil {
 		return nil, zero, err
 	}
 	p, m, err := s.loadPortfolio(ctx)
@@ -282,7 +260,7 @@ func (s *service) tradingPerformance(ctx context.Context, cfg buckets.Config, he
 	notes := []string{
 		"Trading P&L uses average cost starting from each asset's opening position, priced when it joined the trading bucket; " +
 			"realized P&L includes fees, and a sale below the average cost counts as a loss",
-		"Only trades against USDT, USDC and FDUSD are read; coins moved by Convert, deposits, withdrawals or Earn interest are not trades " +
+		"Only Spot trades against USDT and USDC are read; coins moved by Convert, deposits, withdrawals or Earn interest are not trades " +
 			"and appear as untracked_quantity",
 	}
 	realized, unrealized, cash, opening := new(big.Rat), new(big.Rat), new(big.Rat), new(big.Rat)
@@ -364,10 +342,10 @@ func (s *service) tradingPerformance(ctx context.Context, cfg buckets.Config, he
 		t.Positions = append(t.Positions, pos)
 	}
 	if feesInOtherAssets {
-		notes = append(notes, "Fees paid in BNB or another asset are valued at today's price")
+		notes = append(notes, "Fees paid in another asset (such as OKB) are valued at today's price")
 	}
 	if t.Incomplete {
-		notes = append(notes, "Some pairs have more than 1000 trades since their opening; the oldest are missing, so P&L is incomplete")
+		notes = append(notes, "Some trades since the opening are missing (OKX keeps 3 months of trade history, and at most 1000 trades per pair are read), so P&L is incomplete")
 	}
 	if !since.IsZero() {
 		t.Since = since.UTC().Format(time.RFC3339)
@@ -399,70 +377,63 @@ func (s *service) tradingPerformance(ctx context.Context, cfg buckets.Config, he
 	return t, notes, nil
 }
 
-// tradingFills reads asset's trades against each stablecoin pair that exists,
-// keeping those after since, with amounts in USDT.
+// tradingFills reads asset's Spot trades against each stablecoin that has a
+// live instrument, from since onwards, with amounts in USDT. OKX keeps 3
+// months of trade history, and one call reads at most 1000 trades per pair.
 func (s *service) tradingFills(ctx context.Context, asset string, since time.Time, m marketData) ([]buckets.Fill, []string, bool, bool, error) {
 	var fills []buckets.Fill
 	pairs := []string{}
 	incomplete, otherFees := false, false
+	begin := since
+	if retained := s.opts.Now().AddDate(0, -tradeRetentionMonths, 0); since.Before(retained) {
+		begin, incomplete = retained, true
+	}
 	for _, q := range buckets.Stablecoins {
-		symbol := asset + q
-		if sym, ok := m.symbols[symbol]; !ok || sym.BaseAsset != asset || sym.QuoteAsset != q {
+		instID := asset + "-" + q
+		if inst, ok := m.spot[instID]; !ok || inst.BaseCcy != asset || inst.QuoteCcy != q {
 			continue
 		}
 		quoteRate, _, ok := m.graph.QuoteRate(q)
 		if !ok {
 			continue
 		}
-		trades, err := s.ex.SpotTrades(ctx, binance.TradeQuery{Symbol: symbol, Limit: binanceTradePage})
+		trades, complete, err := s.readFills(ctx, okx.FillQuery{InstType: okx.InstSpot, InstID: instID, Begin: begin}, nil)
 		if err != nil {
-			return nil, nil, false, false, fmt.Errorf("%s trades: %w", symbol, err)
+			return nil, nil, false, false, fmt.Errorf("%s trades: %w", instID, err)
 		}
-		pairs = append(pairs, symbol)
-		oldest := int64(0)
+		incomplete = incomplete || !complete
+		pairs = append(pairs, instID)
 		for _, tr := range trades {
-			msTime, err := strconv.ParseInt(strings.TrimSpace(string(tr.Time)), 10, 64)
+			msTime, err := strconv.ParseInt(strings.TrimSpace(string(tr.Ts)), 10, 64)
 			if err != nil {
 				continue
-			}
-			if oldest == 0 || msTime < oldest {
-				oldest = msTime
 			}
 			at := time.UnixMilli(msTime).UTC()
 			if !at.After(since) {
 				continue
 			}
-			qty, value, fee := decimal(tr.Qty), decimal(tr.QuoteQty), decimal(tr.Commission)
-			if qty == nil || qty.Sign() <= 0 {
+			qty, price := decimal(tr.FillSz), decimal(tr.FillPx)
+			if qty == nil || qty.Sign() <= 0 || price == nil {
 				continue
 			}
-			if value == nil || value.Sign() == 0 {
-				if p := decimal(tr.Price); p != nil {
-					value = new(big.Rat).Mul(p, qty)
-				}
-			}
-			if value == nil {
-				continue
-			}
-			f := buckets.Fill{Time: at, Order: symbol + "#" + string(tr.OrderID), Buy: isTrue(tr.IsBuyer), Qty: qty,
-				Value: new(big.Rat).Mul(value, quoteRate)}
-			if fee != nil && fee.Sign() > 0 {
-				switch tr.CommissionAsset {
+			f := buckets.Fill{Time: at, Order: instID + "#" + tr.OrdID, Buy: strings.EqualFold(tr.Side, "buy"), Qty: qty,
+				Value: mul(qty, price, quoteRate)}
+			// OKX reports a charged fee as negative and a rebate as positive.
+			if fee := decimal(tr.Fee); fee != nil && fee.Sign() != 0 {
+				paid := new(big.Rat).Neg(fee)
+				switch tr.FeeCcy {
 				case asset:
-					f.BaseFee = fee
+					f.BaseFee = paid
 				case q:
-					f.FeeUSDT = new(big.Rat).Mul(fee, quoteRate)
+					f.FeeUSDT = mul(paid, quoteRate)
 				default:
 					otherFees = true
-					if r, _, ok := m.graph.QuoteRate(tr.CommissionAsset); ok {
-						f.FeeUSDT = new(big.Rat).Mul(fee, r)
+					if r, _, ok := m.graph.QuoteRate(tr.FeeCcy); ok {
+						f.FeeUSDT = mul(paid, r)
 					}
 				}
 			}
 			fills = append(fills, f)
-		}
-		if len(trades) >= binanceTradePage && oldest > since.UnixMilli() {
-			incomplete = true
 		}
 	}
 	return fills, pairs, incomplete, otherFees, nil

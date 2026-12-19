@@ -1,0 +1,11 @@
+{
+  "initial":[{"asset":"SOL","price_usdt":"100","protected":"60","available":"20"},{"asset":"USDT","available":"2000"}],
+  "markets":[{"asset":"SOL","tick_size":"0.1","lot_size":"0.001","min_size":"0.01"}],
+  "sell_assets":["SOL"],
+  "plans":[{"id":"down","at_ms":100,"asset":"SOL","regime":"downtrend","quantity":"2","price":"100","fee_bps":"10","latency_ms":50}],
+  "events":[
+    {"id":"bid","at_ms":150,"kind":"bid","asset":"SOL","price":"100","quantity":"2"},
+    {"id":"dip","at_ms":200,"kind":"mark","asset":"SOL","price":"99"},
+    {"id":"ask","at_ms":250,"kind":"ask","asset":"SOL","price":"99","quantity":"3"}
+  ]
+}

@@ -1,53 +1,75 @@
-// Package credentials loads the Binance API key from environment variables
-// (used by MCP client config forms) or from the OS keychain (written by
-// `ro-binance-mcp setup`), never from plain config files.
+// Package credentials loads the OKX API key from environment variables (used
+// by MCP client config forms) or from the OS keychain (written by
+// `okx-mcp setup`), never from plain config files. Live and demo-trading keys
+// are stored separately, because OKX issues them separately.
 package credentials
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"runtime"
 	"strings"
 
 	"github.com/zalando/go-keyring"
 
-	"ro-binance-mcp/internal/binance"
+	"okx-mcp/internal/okx"
 )
 
 const (
-	EnvAPIKey         = "BINANCE_API_KEY"
-	EnvAPISecret      = "BINANCE_API_SECRET"
-	EnvPrivateKeyFile = "BINANCE_PRIVATE_KEY_FILE"
+	EnvAPIKey     = "OKX_API_KEY"
+	EnvAPISecret  = "OKX_API_SECRET"
+	EnvPassphrase = "OKX_API_PASSPHRASE"
 
-	keyringService = "ro-binance-mcp"
-	keyringUser    = "default"
-	maxKeyFileSize = 16 << 10
+	keyringService = "okx-mcp"
 )
 
-// ErrNotConfigured means neither the environment nor the keychain holds a key.
-var ErrNotConfigured = errors.New("no Binance API key configured: run `ro-binance-mcp setup`, or set " +
-	EnvAPIKey + " with " + EnvPrivateKeyFile + " (Ed25519) or " + EnvAPISecret + " (HMAC)")
+// KeychainEntry describes the service and user without reading a credential.
+func KeychainEntry(demo bool) string {
+	return keyringService + "/" + keyringUser(demo)
+}
+
+func keyringUser(demo bool) string {
+	if demo {
+		return "demo"
+	}
+	return "live"
+}
+
+// NotConfigured is the error for a missing key, with the command that fixes it.
+func NotConfigured(demo bool) error {
+	setup := "okx-mcp setup"
+	kind := "OKX API key"
+	if demo {
+		setup, kind = "okx-mcp setup -demo", "OKX demo-trading API key"
+	}
+	return fmt.Errorf("no %s configured: run `%s`, or set %s, %s and %s", kind, setup, EnvAPIKey, EnvAPISecret, EnvPassphrase)
+}
+
+// ErrNotConfigured matches the error of NotConfigured with errors.Is.
+var ErrNotConfigured = errors.New("no OKX API key configured")
+
+type notConfigured struct{ error }
+
+func (notConfigured) Is(target error) bool { return target == ErrNotConfigured }
 
 type Credentials struct {
-	Type          string `json:"type"`
-	APIKey        string `json:"api_key"`
-	Secret        string `json:"secret,omitempty"`
-	PrivateKeyPEM string `json:"private_key_pem,omitempty"`
+	APIKey     string `json:"api_key"`
+	Secret     string `json:"secret"`
+	Passphrase string `json:"passphrase"`
 	// Source is "environment" or "keychain"; it is not stored.
 	Source string `json:"-"`
 }
 
 // Load prefers the environment so a client's config form can override the
-// keychain, and falls back to the keychain otherwise.
-func Load() (Credentials, error) {
+// keychain, and falls back to the keychain entry for the mode otherwise.
+func Load(demo bool) (Credentials, error) {
 	c, found, err := fromEnv(os.Getenv)
 	if err != nil || found {
 		return c, err
 	}
-	return loadKeychain()
+	return loadKeychain(demo)
 }
 
 // envValue treats unexpanded placeholders such as "${user_config.api_key}" as
@@ -61,104 +83,54 @@ func envValue(getenv func(string) string, name string) string {
 }
 
 func fromEnv(getenv func(string) string) (Credentials, bool, error) {
-	key, secret, keyFile := envValue(getenv, EnvAPIKey), envValue(getenv, EnvAPISecret), envValue(getenv, EnvPrivateKeyFile)
-	if key == "" && secret == "" && keyFile == "" {
+	c := Credentials{APIKey: envValue(getenv, EnvAPIKey), Secret: envValue(getenv, EnvAPISecret),
+		Passphrase: envValue(getenv, EnvPassphrase), Source: "environment"}
+	if c.APIKey == "" && c.Secret == "" && c.Passphrase == "" {
 		return Credentials{}, false, nil
 	}
-	c := Credentials{APIKey: key, Source: "environment"}
-	switch {
-	case key == "":
-		return Credentials{}, true, fmt.Errorf("%s is not set", EnvAPIKey)
-	case secret != "" && keyFile != "":
-		return Credentials{}, true, fmt.Errorf("set only one of %s (Ed25519) or %s (HMAC)", EnvPrivateKeyFile, EnvAPISecret)
-	case keyFile != "":
-		pem, err := ReadPrivateKeyFile(keyFile)
-		if err != nil {
-			return Credentials{}, true, err
+	var missing []string
+	for _, v := range [][2]string{{EnvAPIKey, c.APIKey}, {EnvAPISecret, c.Secret}, {EnvPassphrase, c.Passphrase}} {
+		if v[1] == "" {
+			missing = append(missing, v[0])
 		}
-		c.Type, c.PrivateKeyPEM = binance.KeyTypeEd25519, string(pem)
-	case secret != "":
-		c.Type, c.Secret = binance.KeyTypeHMAC, secret
-	default:
-		return Credentials{}, true, fmt.Errorf("%s is set; also set %s (Ed25519) or %s (HMAC)", EnvAPIKey, EnvPrivateKeyFile, EnvAPISecret)
+	}
+	if len(missing) > 0 {
+		return Credentials{}, true, fmt.Errorf("set %s too: OKX keys need the API key, secret key and passphrase", strings.Join(missing, " and "))
 	}
 	return c, true, c.Validate()
 }
 
-// ReadPrivateKeyFile reads an Ed25519 PKCS#8 PEM file, refusing on Unix a file
-// that other users can read.
-func ReadPrivateKeyFile(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("open private key file: %w", err)
+func printable(name, value string) error {
+	if value == "" {
+		return fmt.Errorf("%s is empty", name)
 	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
+	for _, r := range value {
+		if r < 0x21 || r > 0x7e {
+			return fmt.Errorf("%s contains spaces or non-printable characters", name)
+		}
 	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("private key path is not a regular file")
-	}
-	if runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0 {
-		return nil, fmt.Errorf("private key file %s is accessible to other users; run chmod 600 on it", path)
-	}
-	data, err := io.ReadAll(io.LimitReader(f, maxKeyFileSize+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > maxKeyFileSize {
-		return nil, errors.New("private key file is too large")
-	}
-	if _, err := binance.ParseEd25519PrivateKey(data); err != nil {
-		return nil, err
-	}
-	return data, nil
+	return nil
 }
 
 func (c Credentials) Validate() error {
-	if c.APIKey == "" {
-		return errors.New("API key is empty")
-	}
-	for _, r := range c.APIKey {
-		if r < 0x21 || r > 0x7e {
-			return errors.New("API key contains spaces or non-printable characters")
-		}
-	}
-	switch c.Type {
-	case binance.KeyTypeEd25519:
-		_, err := binance.ParseEd25519PrivateKey([]byte(c.PrivateKeyPEM))
+	if err := printable("API key", c.APIKey); err != nil {
 		return err
-	case binance.KeyTypeHMAC:
-		if strings.TrimSpace(c.Secret) == "" {
-			return errors.New("HMAC secret is empty")
-		}
-		return nil
-	default:
-		return fmt.Errorf("unknown key type %q", c.Type)
 	}
+	if err := printable("secret key", c.Secret); err != nil {
+		return err
+	}
+	return printable("passphrase", c.Passphrase)
 }
 
-// Auth builds the signer for the binance client.
-func (c Credentials) Auth() (*binance.Auth, error) {
+// Auth returns what the okx client signs with.
+func (c Credentials) Auth() (*okx.Auth, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	var signer binance.Signer
-	var err error
-	if c.Type == binance.KeyTypeEd25519 {
-		signer, err = binance.NewEd25519Signer([]byte(c.PrivateKeyPEM))
-	} else {
-		signer, err = binance.NewHMACSigner(c.Secret)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &binance.Auth{APIKey: c.APIKey, Signer: signer}, nil
+	return &okx.Auth{APIKey: c.APIKey, Secret: c.Secret, Passphrase: c.Passphrase}, nil
 }
 
-// MaskedKey shows enough of the API key to recognise it on Binance's API
-// Management page.
+// MaskedKey shows enough of the API key to recognise it on OKX's API page.
 func (c Credentials) MaskedKey() string {
 	if len(c.APIKey) < 12 {
 		return "****"
@@ -174,24 +146,25 @@ func keychainError(err error) error {
 	return fmt.Errorf("OS keychain: %w%s", err, hint)
 }
 
-func loadKeychain() (Credentials, error) {
-	blob, err := keyring.Get(keyringService, keyringUser)
+func loadKeychain(demo bool) (Credentials, error) {
+	blob, err := keyring.Get(keyringService, keyringUser(demo))
 	if errors.Is(err, keyring.ErrNotFound) {
-		return Credentials{}, ErrNotConfigured
+		return Credentials{}, notConfigured{NotConfigured(demo)}
 	}
 	if err != nil {
 		return Credentials{}, keychainError(err)
 	}
 	var c Credentials
 	if err := json.Unmarshal([]byte(blob), &c); err != nil {
-		return Credentials{}, errors.New("OS keychain entry is corrupted; run `ro-binance-mcp setup` again")
+		return Credentials{}, errors.New("OS keychain entry is corrupted; run `okx-mcp setup` again")
 	}
 	c.Source = "keychain"
 	return c, c.Validate()
 }
 
-// Save stores the credentials in the OS keychain, replacing any previous key.
-func Save(c Credentials) error {
+// Save stores the credentials in the OS keychain, replacing any previous key
+// for the same mode.
+func Save(demo bool, c Credentials) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
@@ -199,15 +172,15 @@ func Save(c Credentials) error {
 	if err != nil {
 		return err
 	}
-	if err := keyring.Set(keyringService, keyringUser, string(blob)); err != nil {
+	if err := keyring.Set(keyringService, keyringUser(demo), string(blob)); err != nil {
 		return keychainError(err)
 	}
 	return nil
 }
 
-// Delete removes the stored key. It reports false if there was none.
-func Delete() (bool, error) {
-	err := keyring.Delete(keyringService, keyringUser)
+// Delete removes the stored key of one mode. It reports false if there was none.
+func Delete(demo bool) (bool, error) {
+	err := keyring.Delete(keyringService, keyringUser(demo))
 	if errors.Is(err, keyring.ErrNotFound) {
 		return false, nil
 	}

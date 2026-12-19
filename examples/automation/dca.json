@@ -1,0 +1,10 @@
+{
+  "market": {"asset":"ETH","tick_size":"0.1","lot_size":"0.001","min_size":"0.001"},
+  "budget_usdt":"50","fee_bps":"10",
+  "dca":{"start_ms":1700000000000,"interval_ms":86400000,"amount_usdt":"25"},
+  "quotes":[
+    {"at_ms":1700000000000,"bid":"1999","ask":"2000","bid_size":"1","ask_size":"1"},
+    {"at_ms":1700000001000,"bid":"2099","ask":"2100","bid_size":"1","ask_size":"1"},
+    {"at_ms":1700086400000,"bid":"1899","ask":"1900","bid_size":"1","ask_size":"1"}
+  ]
+}

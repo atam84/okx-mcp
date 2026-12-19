@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"ro-binance-mcp/internal/portfolio"
+	"okx-mcp/internal/portfolio"
 )
 
 func validateDirectory(dir string) error {
@@ -77,7 +77,7 @@ func safeCSV(s string) string {
 func CSV(path string, snap portfolio.Snapshot) error {
 	return secureWrite(path, func(w io.Writer) error {
 		csvWriter := csv.NewWriter(w)
-		header := []string{"generated_at", "scope", "asset", "free", "locked", "quantity", "price_usdt", "value_usdt", "conversion_path", "valued"}
+		header := []string{"generated_at", "scope", "asset", "available", "frozen", "quantity", "price_usdt", "value_usdt", "conversion_path", "valued"}
 		if err := csvWriter.Write(header); err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func CSV(path string, snap portfolio.Snapshot) error {
 			if p.ValueUSDT != nil {
 				value = *p.ValueUSDT
 			}
-			row := []string{snap.GeneratedAt.Format("2006-01-02T15:04:05Z07:00"), snap.Scope, p.Asset, p.Free, p.Locked, p.Quantity, rate, value, strings.Join(p.ConversionPath, " -> "), fmt.Sprint(p.Valued)}
+			row := []string{snap.GeneratedAt.Format("2006-01-02T15:04:05Z07:00"), snap.Scope, p.Asset, p.Available, p.Frozen, p.Quantity, rate, value, strings.Join(p.ConversionPath, " -> "), fmt.Sprint(p.Valued)}
 			for i := range row {
 				row[i] = safeCSV(row[i])
 			}
@@ -109,7 +109,7 @@ func Save(dir, format string, snap portfolio.Snapshot) ([]string, error) {
 	if err := validateDirectory(dir); err != nil {
 		return nil, err
 	}
-	basename := "spot-" + snap.GeneratedAt.UTC().Format("20060102T150405.000000000Z")
+	basename := snap.Scope + "-" + snap.GeneratedAt.UTC().Format("20060102T150405.000000000Z")
 	paths := []string{}
 	if format == "json" || format == "both" {
 		path := filepath.Join(dir, basename+".json")

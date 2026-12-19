@@ -1,0 +1,265 @@
+# Suivi du développement OKX MCP
+
+[Documentation](README.md) · [Simulation Spot](README.md#simulation-spot-hors-ligne) · [Cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md)
+
+[Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
+
+**Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
+
+**Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04), [détection du régime de marché](README.md#régime-de-marché-spot) (N05), [comptabilité du portefeuille fictif](README.md#portefeuille-fictif-spot) (N07), [courtier fictif avec journal local](README.md#courtier-fictif-et-journal-local) (N06) et [contrôles de risque du courtier fictif](README.md#contrôles-de-risque-du-courtier-fictif) (N08). Le suivi continu du carnet concerne une paire à la fois. La commande [scan](README.md#scanner-périodique-spot) surveille les paires choisies (F06).
+
+**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique · N12 comparaison quotidienne · N13 modèle probabiliste · N14 [tableau de bord et alertes](README.md#tableau-de-bord-et-alertes-de-simulation).
+
+**Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
+
+**Reprise du développement** — Les 24 fonctionnalités F et les 14 fonctionnalités N sont cochées. Aucune F à reprendre. EXT-07 conserve deux sujets hors liste à arbitrer, les modes de marge et l’ouverture de futures à échéance. Les tests de modification du compte passent uniquement par des doublures locales.
+
+**Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les notifications F20 restent locales. Les automatisations F13 à F15 s’exécutent uniquement en simulation. F23 a été testé en mémoire, sans déploiement.
+
+**Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les outils de trading et de réglage du levier restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
+
+## Comment tenir ce fichier
+
+- Utiliser un identifiant stable et un état parmi **À faire**, **En cours**, **Bloqué**, **Validé** et **À décider**. Pour un blocage, préciser la cause et la prochaine action.
+- À chaque livraison, noter la date, l’identifiant, les tests exécutés et le commit ou la PR dans le journal. Mettre à jour le [README](README.md) dès qu’une commande, un outil ou son comportement change.
+- Passer à **Validé** une fois le critère vérifié et la documentation à jour. Les priorités suivantes restent des propositions. Les noms des futurs outils MCP sont provisoires.
+- Cocher chaque fonctionnalité lorsque le comportement décrit est validé. Les références entre parenthèses renvoient aux tâches techniques des lots 1 à 4. Lorsqu’une tâche couvre plusieurs cases, suivre son avancement une seule fois dans le tableau du lot.
+
+## Fonctionnalités encore absentes
+
+### Marché
+
+- [x] **F01 · Bougies OHLCV multi-timeframes via MCP** — Consulter les prix d’ouverture, haut, bas, clôture et les volumes sur 1 min, 5 min et 1 h, avec indication des bougies clôturées. (MD-01)
+- [x] **F02 · Carnet d’ordres** — Afficher plusieurs niveaux de prix et les quantités disponibles à l’achat et à la vente, avec l’heure du relevé. (MD-02)
+- [x] **F03 · Open interest via MCP** — Consulter le volume de contrats encore ouverts par instrument dérivé, avec son unité et son évolution dans le temps. (EXT-02)
+- [x] **F04 · Taux de financement via MCP** — Obtenir le taux de financement des contrats perpétuels, la prochaine échéance et les taux précédents. (EXT-02)
+- [x] **F05 · Plus fortes hausses et baisses** — Classer les paires par variation de prix sur une période commune et filtrer par volume. (EXT-01)
+- [x] **F06 · Scanner automatique de cryptomonnaies** — Examiner périodiquement les paires sélectionnées et signaler celles qui entrent ou sortent des critères définis. (SC-04, EXT-01)
+
+### Analyse technique
+
+- [x] **F07 · Indicateurs techniques via MCP** — Calculer RSI, MACD, EMA, bandes de Bollinger et ATR sur les bougies clôturées de la période choisie. (MD-01, MD-05, EXT-01)
+- [x] **F08 · Supports et résistances automatiques** — Repérer les zones de prix testées à plusieurs reprises et indiquer leur distance au dernier prix. (MD-01, EXT-01)
+
+### Trading
+
+- [x] **F09 · Modification du levier** — Permettre de consulter puis de régler le levier d’un instrument compatible dans les limites autorisées. (EXT-07)
+- [x] **F10 · Création de trailing stops** — Créer un stop suiveur avec un écart de suivi et un prix d’activation facultatif. (EXT-07)
+- [x] **F11 · Ordres à déclenchement indépendants** — Définir un seuil de déclenchement et l’ordre à exécuter lorsqu’il est atteint, sans l’attacher à un ordre initial. (EXT-07)
+- [x] **F12 · Ordres multiples (batch orders)** — Soumettre un lot d’ordres et restituer le résultat de chaque ordre, y compris en cas de rejet partiel. (EXT-07)
+- [x] **F13 · DCA automatisé** — Programmer des achats réguliers avec une fréquence, un montant par achat et un budget total. (EXT-09)
+- [x] **F14 · Grid trading** — Définir une grille de prix, répartir le capital entre les niveaux et suivre les achats et ventes associés. (EXT-09)
+- [x] **F15 · Trading automatisé selon une stratégie** — Appliquer des règles d’entrée, de sortie et d’arrêt, puis journaliser les décisions et les exécutions. (EXT-09)
+
+### Risque
+
+- [x] **F16 · Blocage automatique selon le drawdown** — Suspendre les ordres qui augmentent le risque lorsque la baisse du capital dépasse le seuil défini, tout en permettant de réduire l’exposition. (EXT-08)
+- [x] **F17 · Contrôles pré-trade obligatoires** — Vérifier le plan, la taille et le budget de risque avant chaque nouvelle entrée, puis consigner le motif de tout refus. (EXT-08)
+
+### Performance
+
+- [x] **F18 · Historique local au-delà de trois mois** — Archiver les exécutions du compte au fil des synchronisations, éliminer les doublons et signaler les périodes manquantes. (EXT-04)
+- [x] **F19 · Courbe d’évolution du capital** — Tracer la valeur du compte dans le temps en distinguant la performance des apports et retraits. (EXT-04)
+
+### Surveillance
+
+- [x] **F20 · Alertes de prix et notifications** — Configurer des seuils par paire et notifier leur franchissement sans répéter la même alerte à chaque mise à jour. (EXT-05)
+- [x] **F21 · WebSocket en temps réel** — Recevoir les mises à jour du marché en continu, détecter les interruptions et resynchroniser les données à la reconnexion. (MD-02)
+
+### Interface et intégration
+
+- [x] **F22 · Tableau de bord Web** — Consulter le portefeuille, les positions, les performances et les alertes depuis une interface Web. (EXT-05)
+- [x] **F23 · Serveur MCP distant et accès mobile** — Permettre à un client mobile authentifié d’accéder à une sélection d’outils MCP depuis l’extérieur du poste local. (EXT-06)
+- [x] **F24 · Accès aux 13 Skills via MCP** — Rendre les 9 modules d’analyse et les 4 modules de recherche appelables depuis le serveur avec des entrées et sorties documentées. (EXT-03)
+
+## Nouvelles fonctionnalités envisageables
+
+Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md) concernent les données publiques et la simulation Spot. Les priorités reprennent celles de la proposition initiale.
+
+### Priorité haute
+
+- [x] **N01 · Scanner intelligent** — Filtrer les paires Spot USDT selon le volume, l’écart achat-vente et la liquidité disponible pour un montant donné. Expliquer chaque rejet. (SC-01 à SC-04)
+- [x] **N02 · Analyse du carnet** — Estimer la profondeur, le prix moyen d’exécution et le glissement pour la taille demandée dans les deux sens. (MD-02, MD-03)
+- [x] **N03 · Bougies multi-timeframes** — Aligner les bougies de 1 h pour le contexte, de 5 min pour la confirmation et de 1 min pour le déclenchement, sans utiliser de données futures. (MD-01, MD-05)
+- [x] **N04 · Calculateur de rentabilité** — Calculer le gain net en USDT ou en unités, le seuil de rachat et l’espérance après frais et coûts d’exécution. (MD-04)
+- [x] **N05 · Détection du régime de marché** — Identifier hausse, baisse, régime neutre ou choc à partir des EMA, du VWAP et du contexte BTC. Signaler les situations d’abstention. (MD-05)
+- [x] **N06 · Portefeuille virtuel** — Simuler les ordres, les exécutions partielles, les frais et les soldes dans un journal local persistant, sans accès au compte. (SIM-01, SIM-02)
+- [x] **N07 · Gestion intelligente du capital** — Répartir chaque actif entre socle protégé, capital disponible, réserve de rachat et gains isolés. Empêcher la réutilisation d’un montant réservé. (SIM-01)
+- [x] **N08 · Gestion dynamique du risque** — Limiter la taille et les expositions corrélées, appliquer les plafonds de pertes et suspendre les nouvelles entrées fictives en cas d’incident. (SIM-03)
+
+### Priorité moyenne
+
+- [x] **N09 · Scalping haussier simulé** — Simuler un achat puis une revente à l’objectif, à l’invalidation ou à l’échéance et mesurer le résultat net en USDT. (SIM-04)
+- [x] **N10 · Scalping baissier simulé** — Simuler la vente d’unités déjà détenues puis leur rachat avec le produit réservé. Mesurer le gain ou le déficit en unités du même actif. (SIM-04)
+- [x] **N11 · Backtesting réaliste** — Rejouer chronologiquement les stratégies avec frais, glissement, latence, exécutions partielles et ordres non exécutés. (MD-03, SIM-02, SIM-04, SIM-06)
+- [x] **N12 · Comparaison avec le HODL** — Comparer la valeur nette du portefeuille simulé à celle d’un témoin conservant les mêmes actifs initiaux, avec les mêmes flux externes aux mêmes dates. (SIM-05)
+
+### Priorité ultérieure
+
+- [x] **N13 · Modèle prédictif IA** — Estimer les probabilités d’exécution et de réussite, vérifier leur calibration et comparer les résultats aux règles simples sur des périodes inédites. (SIM-06)
+- [x] **N14 · Tableau de bord et alertes de simulation** — Visualiser les cycles, les coûts et l’écart au témoin. Signaler les dépassements de risque, les interruptions de données et les écarts comptables. (SIM-03, SIM-05, EXT-05)
+
+## Existant et écarts à combler
+
+| Élément vérifié | Réutilisation possible | Limite actuelle |
+|---|---|---|
+| [Serveur MCP](internal/mcpserver/server.go) | 28 outils de lecture, 9 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
+| [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
+| [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
+| [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
+| [Analyse du carnet](internal/orderbook/analysis.go) | Profondeur, prix moyen, glissement, reliquat et écart sur deux simulations indépendantes | Les prix calculés incluent déjà le glissement. Les commissions et la latence restent à modéliser |
+| [Calculateur MCP](internal/mcpserver/profitability.go) | Frais, gains nets, seuils d’équilibre des deux cycles et espérance | Prix fournis, exécutions complètes, probabilité hypothétique et aucun arrondi aux pas de marché |
+| [Régime de marché](internal/mcpserver/regime.go) | EMA 20/50 horaires, VWAP glissant, confirmation sur deux clôtures de 5 min et contexte BTC | L’écart, la latence et les incidents sont fournis par l’appelant. Le rejeu permet une confirmation sur les bougies de 1 min fournies |
+| [Portefeuille fictif](internal/simulation/portfolio.go) | Répartition par actif, réserves par cycle, gains isolés, flux externes et témoin passif | Chaque appel à `simulate_spot_portfolio` rejoue des mouvements nets fournis |
+| [Courtier](internal/simulation/broker.go) et [journal](internal/simulation/journal.go) | Ordres limités fictifs, liquidité partagée, commissions, expiration et reprise par identifiant | Liquidité fournie par événement. Persistance via la commande `paper` uniquement. Pas de simulation de la file réelle |
+| [Contrôles de risque](internal/simulation/risk.go) | Budgets, taille, groupes, pertes quotidiennes, baisse corrigée des flux, pause et arrêt d’urgence | Activation par `risk` à la création du scénario. Prix, incidents et soldes de rapprochement fournis par le scénario. Les contrôles du courtier fictif restent distincts de F16 et F17 |
+| [Rejeu](internal/simulation/strategy.go) et [tableau de bord](internal/dashboard/) | Cycles, coûts, témoin passif, stress, évaluation prédictive et alertes | Les plans et la liquidité sont fournis. Le rapport HTML représente un rejeu terminé |
+| [Poches du compte](internal/buckets/buckets.go) | Valorisation et suivi des catégories du portefeuille | Un actif du compte appartient à une seule catégorie. Le portefeuille fictif tient ses propres soldes séparément |
+| [9 modules d’analyse](skills/) et [4 de recherche](strategies/) | Journal, limites de pertes, taille, contexte de marché et évaluation | Une fonction hors ligne par module via `run_skill`. Les contrôles obligatoires F16 et F17 sont en Go |
+| [Historique Go](internal/mcpserver/candles.go) et [adaptateur Python](skills/trader-memory-core/scripts/okx_price_adapter.py) | Bougies intrajournalières 1 min, 5 min, 1 h via MCP et données journalières en Python | Le rejeu des bougies ne reconstitue pas la profondeur du carnet |
+
+## 1. Scanner de liquidité public
+
+| ID | État | Tâche | Critère de validation |
+|---|---|---|---|
+| SC-01 | Validé | Figer les cas du script dans des tests hors ligne et les inclure dans la collecte de tests | Les tailles 100, 500 et 2 000 USDT reproduisent les décisions du [tableau de référence](README.md#lire-les-trois-résultats). Une entrée invalide ne déclenche aucun accès réseau |
+| SC-02 | Validé | Ajouter les tailles au meilleur prix au [client Go](internal/okx/market.go) et croiser instruments et tickers | Seules les paires Spot USDT autorisées et actives avec règles connues sont admissibles. Aucun ajout d’URL privée ou publique nécessaire pour ce lot |
+| SC-03 | Validé | Calculer en décimal le volume, l’écart en pb et le minimum des deux côtés en USDT | Parité avec SC-01, seuils inclus. Expliquer les rejets pour données manquantes, dupliquées, périmées, futures ou carnet croisé. Vérifier l’âge depuis le champ `ts`, même si le cache est récent |
+| SC-04 | Validé | Exposer `scan_spot_liquidity` en lecture seule et documenter son contrat | Test MCP sans clé dans les deux modes du serveur. Une ligne par paire demandée avec heure UTC, mesures disponibles et motifs. Aucun appel privé. Une liste admissible vide est valide |
+
+**Vérifications** — [Référence Python](new-features-gpt/test_simulation_scalping_okx.py) · [Tests du scanner](internal/mcpserver/liquidity_test.go) · [Outils exposés par mode](internal/mcpserver/server_test.go) · [Routes autorisées inchangées](internal/okx/client_test.go)
+
+**Cas de référence** — À 500 USDT, ETH échoue au premier niveau avec 914,47 USDT pour 2 500 exigés. À 100 USDT, le minimum descend à 500 et le même relevé passe. Tester séparément le cas où toutes les paires échouent et celui où aucune donnée n’est exploitable. Ne pas classer ensemble les trois exemples historiques désynchronisés.
+
+## 2. Données de marché et calcul des coûts
+
+| ID | État | Tâche | Critère de validation |
+|---|---|---|---|
+| MD-01 | Validé | Bougies OHLCV 1 min, 5 min et 1 h, avec historique local | Vérifier pagination, ordre UTC, doublons et lacunes. Toute décision ignore les bougies encore ouvertes à cet instant |
+| MD-02 | Validé | Carnet de plusieurs niveaux et collecte WebSocket publique | Reconstituer un carnet depuis un instantané, bloquer la paire sur rupture de séquence et reprendre après resynchronisation. Rejouer le même flux hors ligne |
+| MD-03 | Validé | Mesurer profondeur, stabilité de l’écart et glissement à la taille demandée | Sur un carnet connu, retrouver le prix moyen pondéré pour chaque sens et signaler la quantité impossible à exécuter |
+| MD-04 | Validé | Rendre les deux cycles et l’espérance accessibles via un calculateur MCP hors ligne | Pour les paramètres du script, retrouver +4,040909 USDT, +0,04040909 unité, seuil de rachat 99,8001 et espérance −4 pb. Tester des frais asymétriques et un cycle déficitaire |
+| MD-05 | Validé | Calculer EMA 20/50, VWAP et régime par paire avec contexte BTC | Sur séries figées, identifier hausse, baisse, neutre et choc sans utiliser de données futures. Données insuffisantes ou choc bloquent toute nouvelle entrée fictive |
+
+## 3. Portefeuille fictif, risque et rejeu
+
+| ID | État | Tâche | Critère de validation |
+|---|---|---|---|
+| SIM-01 | Validé | Distinguer socle protégé, capital libre, réserves de rachat et gains isolés | Une même crypto peut être répartie entre les poches. Aucun solde réservé ou protégé ne peut être dépensé deux fois. Le témoin reçoit les mêmes flux externes |
+| SIM-02 | Validé | Créer un courtier local isolé et un journal persistant | Simuler latence, ordres partiels, expiration, frais par devise et arrondis sur les deux opérations. Rejouer un événement ou redémarrer ne modifie pas deux fois les soldes |
+| SIM-03 | Validé | Appliquer les limites indépendamment de la stratégie | Tester taille, exposition corrélée, pertes journalières, baisse depuis le sommet, série de pertes et arrêt d’urgence. Bloquer les entrées en cas d’écart comptable tout en suivant les cycles ouverts |
+| SIM-04 | Validé | Rejouer achat puis vente en hausse et vente puis rachat en baisse | Seuls les actifs autorisés et déjà disponibles peuvent être vendus. Tester objectif, invalidation, échéance, reliquat et rachat déficitaire. Journaliser aussi les abstentions |
+| SIM-05 | Validé | Comparer chaque jour le portefeuille fictif au témoin et à un achat programmé à budget égal | Afficher courbes, écart net, unités par actif, frais, glissement, pertes maximales et refus. Exprimer le résultat en USD uniquement si un taux horodaté est disponible |
+| SIM-06 | Validé | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
+
+SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk` dans `paper`, et systématiquement dans `backtest`. N11 couvre le rejeu et la sensibilité aux coûts. N13 évalue deux modèles probabilistes sur périodes distinctes. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
+
+## 4. Autres fonctionnalités à arbitrer
+
+Ces demandes restent dans la liste générale du projet, indépendamment de l’étude Spot.
+
+| ID | État | Fonctionnalités | Livraison et limites |
+|---|---|---|---|
+| EXT-01 | Validé | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | [Classement Spot USDT sur 24 h](README.md#hausses-et-baisses-spot) livré. Scanner périodique et [indicateurs](README.md#indicateurs-techniques-spot) livrés. [Zones de prix](README.md#supports-et-résistances-spot) sur pivots confirmés |
+| EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
+| EXT-03 | Validé | Exposition des 13 modules Python via MCP | [Catalogue et passerelle](README.md#modules-python-via-mcp) pour 13 fonctions hors ligne. Python local sur configuration explicite |
+| EXT-04 | Validé | Historique local du compte au-delà de trois mois et courbe de capital | [Archive](README.md#archive-locale-des-exécutions) par marché, recouvrement de 24 h et lacunes explicites. [Courbe en USD](README.md#courbe-du-capital-trading) corrigée des flux déclarés |
+| EXT-05 | Validé | Alertes de prix, notifications et tableau de bord Web | [Franchissements Spot](README.md#alertes-de-prix-locales) en JSONL avec signal sonore local facultatif. [Rapport Web](README.md#tableau-de-bord-web-local) sans serveur |
+| EXT-06 | Validé | Serveur MCP distant et accès mobile | [Accès mobile](README.md#accès-mobile-mcp-sur-réseau-privé) privé, TLS et jeton, quatre outils publics. Testé en mémoire uniquement |
+| EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. [Stops suiveurs](README.md#stops-suiveurs), [déclencheurs](README.md#ordres-à-déclenchement-indépendants) et [lots](README.md#ordres-groupés) livrés. Modes de marge et ouverture de futures à échéance à arbitrer |
+| EXT-08 | Validé | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | [Drawdown](README.md#blocage-des-entrées-selon-le-drawdown) sur valeur brute, échec fermé pour les entrées et réductions conservées. [Plan obligatoire](README.md#plan-obligatoire-avant-une-entrée) et journal des refus |
+| EXT-09 | Validé | DCA, grille et automatisation de stratégies | [DCA](README.md#dca-automatisé-en-simulation) simulé sur cotations horodatées, enveloppe de 50 USDT fictifs. [Grille](README.md#grille-spot-en-simulation) de 100 USDT fictifs. [Stratégie](README.md#stratégie-spot-et-journal-de-simulation) de 100 USDT fictifs avec journal. Simulation uniquement |
+
+## Journal de validation
+
+| Date | ID | État | Vérification et référence |
+|---|---|---|---|
+| 2026-12-18 | DOC-01 | Validé | Inventaire du code à partir de `64e4cef` et lecture des deux fichiers fournis dans `new-features-gpt/`. Documentation et suivi créés dans la copie de travail |
+| 2026-12-18 | EXP-01 | Validé | Exécution locale du script avec ses trois relevés, tailles 100, 500 et 2 000, prix d’achat 101 contre vente 100 et probabilité 70 %. Résultats consignés dans le README. Aucun appel à OKX |
+| 2026-12-18 | EXP-02 | Validé | Lecture d’un fichier JSON de test et rejet de trois cas sans données exploitables (liste vide, doublon, prix d’achat et de vente identiques). Liens locaux et commandes hors ligne du README vérifiés |
+| 2026-12-18 | EXP-03 | Validé | Tests Go ciblés réussis sur la base `64e4cef` avec `TestToolsDependOnTradingMode`, `TestMissingCredentialsStillAllowsPublicData` et `TestAllowlistIsExactlyTheReviewedSet` |
+| 2026-12-18 | DOC-02 | Validé | Ajout des deux listes de contrôle F01 à F24 et N01 à N14 avec descriptions et références aux tâches techniques. Aucune fonctionnalité cochée à ce stade |
+| 2026-12-18 | SC-01 | Validé | 10 tests hors ligne ajoutés à la collecte de [pytest](pytest.ini). Suite complète hors réseau avec 1 722 tests réussis et 30 avertissements de dépréciation |
+| 2026-12-18 | SC-02 à SC-04 | Validé | Parité avec les exemples Python, seuils inclusifs, données indisponibles et accès public dans les deux modes MCP. Compilation, `go vet ./...` et `go test -race -count=1 ./...` réussis |
+| 2026-12-18 | N01 | Validé | Essai du binaire local via MCP sur les données publiques OKX à 23 h 21 UTC, sans identifiants. Trois paires évaluées pour 500 USDT, une admise et deux rejetées pour liquidité insuffisante au premier niveau. |
+| 2026-12-18 | MD-01 · F01 · N03 | Validé | [Client public](internal/okx/candles_test.go) et [tests MCP](internal/mcpserver/candles_test.go) validés. Séries alignées sur une même heure, ordre UTC, clôture confirmée, doublons, trous, changement de jour, pagination et relecture sans réseau. N03 couvre l’alignement des données, MD-05 reste ouvert pour le régime de marché |
+| 2026-12-18 | MD-01 · Essai public | Validé | À 23 h 27 UTC, BTC-USDT a fourni 5 bougies sur chaque période, identiques après relecture locale depuis un nouveau processus. Fenêtre étendue à 310 bougies de 1 min sans lacune. Aucun appel privé. Compilation, tests Go avec détection des accès concurrents et `go vet` réussis. 1 722 tests Python réussis, 30 avertissements. |
+| 2026-12-18 | MD-02 · F02 · F21 | Validé | [Tests de flux](internal/orderbook/stream_test.go) et [tests MCP](internal/mcpserver/orderbook_test.go). Rupture de séquence, coupure, refus des incréments sans instantané, reconnexion, remplacement et suppression des niveaux, relecture hors ligne. Compilation, tests Go avec détection des accès concurrents, `go vet` et `go mod verify` réussis. 1 722 tests Python réussis, 30 avertissements |
+| 2026-12-18 | MD-02 · Essais publics | Validé | BTC-USDT sans clé. MCP sur 20 niveaux après dix mises à jour, relecture identique et vérification des cinq meilleurs niveaux. Terminal en production et en démo, 11 états reproduits à l’identique dans chaque environnement. Écrasement d’un fichier existant refusé. |
+| 2026-12-18 | MD-03 · N02 | Validé | [Tests de calcul](internal/orderbook/analysis_test.go) et [intégration MCP](internal/mcpserver/orderbook_test.go). Quantités de base et tailles USDT, bornes inclusives, dernier niveau partiel, carnet insuffisant, réinitialisation et secondes manquantes. Fenêtre synthétique complète de 1 800 secondes rejouée dans le terminal, 95ᵉ centile attendu et obtenu de 4 pb |
+| 2026-12-18 | MD-03 · Essai public | Validé | Même capture BTC-USDT vérifiée via MCP, relecture locale, terminal et calcul indépendant avec Decimal. Quatre tailles simulées, dont un cas incomplet des deux côtés. Aucun ordre ni lecture du compte. Compilation, tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python réussis, 30 avertissements. |
+| 2026-12-18 | SC-01 à SC-04 · MD-01 à MD-03 | Validé | Commit local `f5db340` sur `feature/okx-enhancements`. Six fonctionnalités validées et documentées |
+| 2026-12-18 | MD-04 · N04 | Validé | [Tests MCP](internal/mcpserver/profitability_test.go) hors ligne dans les deux modes, frais asymétriques, pertes, équilibre et probabilités limites. Exemple vérifié sur le binaire avec +4,040909 USDT, +0,04040909 unité, seuil de rachat 99,8001 et espérance −4 pb. Concordance avec le prototype Python sur 100 scénarios supplémentaires |
+| 2026-12-18 | MD-04 · Vérifications | Validé | Compilation, tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python hors réseau réussis. 30 avertissements de dépréciation dans `pandas_market_calendars` |
+| 2026-12-18 | MD-04 · N04 | Validé | Commit local `dc09aed` sur `feature/okx-enhancements` |
+| 2026-12-18 | MD-05 · N05 | Validé | [Tests MCP](internal/mcpserver/regime_test.go) sur séries fixes dans les deux modes. Hausse, baisse, neutralité, choc prioritaire, désaccord avec BTC, lacunes, volumes nuls, seuils et changement d’heure. F07 reste ouvert pour les autres indicateurs et périodes |
+| 2026-12-18 | MD-05 · Rejeu | Validé | ETH-USDT et BTC-USDT à 23 h 00 UTC sur historique public. EMA 20/50, variation sur trois heures et VWAP vérifiés avec Decimal aux deux clôtures. Régime neutre et abstention reproduits hors ligne dans un nouveau processus. Compilation, tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python réussis, 30 avertissements de dépréciation |
+| 2026-12-18 | MD-05 · N05 | Validé | Commit local `21a3e22` sur `feature/okx-enhancements` |
+| 2026-12-19 | SIM-01 · N07 | Validé | [Tests comptables](internal/simulation/portfolio_test.go) et [MCP](internal/mcpserver/simulation_test.go) dans les deux modes. Quatre poches sur un même actif, réserves simultanées, double emploi refusé, pertes, apports et retraits identiques au témoin. Couverture du paquet `internal/simulation` de 99,1 % |
+| 2026-12-19 | SIM-01 · Rejeu | Validé | [Exemple du README](README.md#portefeuille-fictif-spot) vérifié sur le binaire. Réserve de 499,5 USDT puis 0,04 SOL isolé, soit +4 USDT face au témoin. Comparaison indépendante avec Decimal sur 100 scénarios, 2 000 cycles et 2 000 mouvements externes. Compilation, tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python hors réseau réussis, 30 avertissements de dépréciation |
+| 2026-12-19 | SIM-01 · N07 | Validé | Commit local `b143d6b` sur `feature/okx-enhancements` |
+| 2026-12-19 | SIM-02 · N06 | Validé | [Tests du courtier](internal/simulation/broker_test.go) et [du journal](internal/simulation/journal_test.go). Latence, expiration, annulation, priorité prix-temps, liquidité partagée, frais en devise reçue ou jeton tiers, arrondis et deux sens de cycle. Doublons, concurrence, journal incomplet et reprise après exécution partielle |
+| 2026-12-19 | SIM-02 · Rejeu | Validé | [Lots d’exemple](examples/paper/) vérifiés sous Linux via MCP et plusieurs processus `paper`. Résultats identiques après renvoi des deux lots. 2 SOL vendus sur 5, rachat en deux exécutions, gain isolé de 0,00799 SOL et reliquat de 0,81 USDT. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python hors réseau réussis, 30 avertissements de dépréciation. Compilation croisée Windows amd64 et macOS arm64 |
+| 2026-12-19 | SIM-02 · N06 | Validé | Commit local `5a7bbb3` sur `feature/okx-enhancements` |
+| 2026-12-19 | SIM-03 · N08 | Validé | [Tests de risque](internal/simulation/risk_test.go) et [MCP](internal/mcpserver/simulation_test.go). Plafonds inclusifs, groupes corrélés, ordres partiels, jour UTC, baisse corrigée des flux, série de pertes, commission tierce, arrêt et rapprochement à 40 décimales. Les sorties restent actives. F16 et F17 restent ouverts pour le compte réel |
+| 2026-12-19 | SIM-03 · Rejeu | Validé | [Scénario d’arrêt](examples/paper/risk.json) reproduit via le binaire Linux et MCP après chacun des dix événements, avec redémarrage et renvoi du lot. Rejeu sans contrôles des anciens exemples vérifié. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python hors réseau réussis, 30 avertissements de dépréciation. Compilation croisée Windows amd64 et macOS arm64 |
+| 2026-12-19 | SIM-03 | Validé | Commit local `f744b0f` |
+| 2026-12-19 | N09 | Validé | Tests Go du simulateur et exemple CLI validés. Objectif, invalidation, échéance, latence, reliquat et abstentions. |
+| 2026-12-19 | N09 | Validé | Commit local `d08e2c2` |
+| 2026-12-19 | N10 | Validé | Exemple CLI et tests Go validés. Autorisation de vente, socle intact, rachat bénéficiaire ou déficitaire sans apport et interruption de flux. |
+| 2026-12-19 | N10 | Validé | Commit local `e6be0e7` |
+| 2026-12-19 | N11 | Validé | Exemple de stress validé via CLI, tests MCP hors ligne et tests Go. Bougie future et événements désordonnés refusés, liquidité partielle, glissement, frais et latence vérifiés. |
+| 2026-12-19 | N11 | Validé | Commit local `5bda8c1` |
+| 2026-12-19 | N12 | Validé | Tests CLI, Go et MCP. Deux jours UTC, flux en crypto et USDT, réserves ouvertes, frais, budget DCA et absence de données futures. |
+| 2026-12-19 | N12 | Validé | Commit local `0f92361` |
+| 2026-12-19 | N13 | Validé | Tests de séparation temporelle, purge, calibration et invariance des prédictions aux résultats de test. Sur 128 journées fictives, écart test aux avoirs passifs de +5,555855 USDT pour les règles et +0,353874 USDT avec filtrage. |
+| 2026-12-19 | N13 | Validé | Commit local `37dff83` |
+| 2026-12-19 | N14 | Validé | Go avec détection des courses, go vet, compilation Linux, Windows et macOS, 1 722 tests Python hors réseau. Résultats CLI et MCP identiques sur six exemples. Chromium sur ordinateur et mobile, sans requête externe, trois alertes vérifiées. Tests d’échappement des notes et de protection des fichiers existants. |
+| 2026-12-19 | N14 | Validé | Commit local `43e7fc3` |
+| 2026-12-19 | N11 · Précision | Validé | [Test de régression](internal/simulation/replay_test.go) sur le dernier lot à 20 décimales. Même exécution après stress nul ou après réduction de moitié lorsque la liquidité reste suffisante. |
+| 2026-12-19 | N11 · Précision | Validé | Commit local `efcf46f` |
+| 2026-12-19 | F03 | Validé | [Client public](internal/okx/open_interest_test.go) et [outil MCP](internal/mcpserver/open_interest_test.go). Deux modes du serveur sans clé, contrôle des unités, historique incomplet, doublons et base nulle. Vérification publique sur BTC-USDT-SWAP avec deux mesures horaires et calcul indépendant de la variation. |
+| 2026-12-19 | F03 | Validé | Commit local `897d3f8` |
+| 2026-12-19 | F04 | Validé | [Client public](internal/okx/funding_rate_test.go) et [outil MCP](internal/mcpserver/funding_rate_test.go). Prévision distincte du taux réalisé, taux signé ou absent, intervalle variable, rejet des doublons et échéances périmées. Vérification publique sur BTC-USDT-SWAP avec trois règlements. |
+| 2026-12-19 | EXT-02 · F03 et F04 | Validé | Vérification des paramètres par défaut via MCP sur ETH-USDT-SWAP et, pour F03, BTC-USD-261225. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Linux, Windows amd64 et macOS arm64. Manifeste conforme aux 22 outils de lecture et aux 6 outils de trading optionnels. |
+| 2026-12-19 | F04 | Validé | Commit local `95a26db` |
+| 2026-12-19 | F05 | Validé | [Tests MCP](internal/mcpserver/movers_test.go) sur seuil inclusif, égalités, précision décimale, données anciennes et paires récentes. Vérification publique sur 500 paires, recalcul indépendant des dix variations affichées. |
+| 2026-12-19 | F05 | Validé | Commit local `8cb9bd5` |
+| 2026-12-19 | F06 | Validé | [Tests avec horloge simulée](internal/mcpserver/watch_test.go) sur 11 contrôles, interruptions, reprise, annulation et erreurs de sortie. Deux contrôles publics sur BTC-USDT et ETH-USDT sans répétition. Tests Go ciblés avec détection des accès concurrents et go vet. |
+| 2026-12-19 | F06 | Validé | Commit local `84e4dfe` |
+| 2026-12-19 | F07 | Validé | [Tests MCP et calculs](internal/mcpserver/indicators_test.go) sur séries constantes, haussières et baissières, fenêtres invalides, lacunes et rejeu local. Dix valeurs vérifiées indépendamment en Python décimal sur 120 bougies BTC-USDT de cinq minutes. |
+| 2026-12-19 | F07 | Validé | Commit local `2e22294` |
+| 2026-12-19 | F08 | Validé | [Tests des zones](internal/mcpserver/levels_test.go) sur plateaux, seuil de regroupement, confirmation différée et prix dans la zone. Rejeu MCP hors ligne identique, distances contrôlées sur six zones BTC-USDT. Suite Go avec détection des accès concurrents et go vet. |
+| 2026-12-19 | F08 | Validé | Commit local `5e31249` |
+| 2026-12-19 | F09 | Validé | [Tests du client](internal/okx/leverage_test.go) et [tests MCP](internal/mcpserver/leverage_test.go) sur doublures locales. Plafonds, permissions, environnement, modes net et long/short, confirmation, valeur modifiée, absence de répétition automatique et relecture. Aucun changement de compte envoyé à OKX. |
+| 2026-12-19 | F09 · Validation | Validé | Suite Go avec détection des accès concurrents, go vet, go mod verify, compilation Linux, Windows amd64 et macOS arm64. Contrôle des 33 outils possibles dans le manifeste et des quatre combinaisons de permissions du serveur. |
+| 2026-12-19 | F09 | Validé | Commit local `3271f65` |
+| 2026-12-19 | F10 | Validé | [Tests du stop suiveur](internal/mcpserver/trailing_test.go) et [du client](internal/okx/algo_test.go). Ratio, distance, prix, plafond, permission, fermeture et absence de double envoi après erreur d’horloge. go vet réussi. |
+| 2026-12-19 | F10 | Validé | Commit local `d1a31ab` |
+| 2026-12-19 | F11 | Validé | [Tests du déclencheur](internal/mcpserver/trigger_test.go) en Spot et perpétuel. Contrôles des unités, du pas, du plafond au seuil, du type de prix et de la réduction. Tests de non-régression des ordres et go vet. |
+| 2026-12-19 | F11 | Validé | Commit local `53d75fa` |
+| 2026-12-19 | F12 | Validé | [Tests du lot](internal/mcpserver/batch_test.go) et [du client](internal/okx/batch_test.go) sur transport fictif. Signature, expiration, contrôles avant envoi, rejets partiels, identifiants absents ou dupliqués et incertitude réseau. Suite Go avec détection des accès concurrents et go vet. |
+| 2026-12-19 | F12 | Validé | Commit local `0baba9d` |
+| 2026-12-19 | F13 | Validé | DCA fictif sur cotations enregistrées ou publiques. Exemple hors ligne, intervalles, profondeur, lots, frais, doublons, budget et fraîcheur vérifiés avec `go test ./...` et `go vet ./...`. |
+| 2026-12-19 | F13 | Validé | Commit local `a2e2ab2` |
+| 2026-12-19 | F14 | Validé | Grille simulée, répartition par intervalle, priorité des sorties, profondeur, commissions, contrôles de prix et association des quatre exécutions de l’exemple vérifiés avec `go test ./...` et rejeu CLI. |
+| 2026-12-19 | F14 | Validé | Commit local `6821804` |
+| 2026-12-19 | F15 | Validé | Stratégie fictive, seuils et arrêt persistant, limite d’entrées, rejeu CLI et journal sans écrasement validés. `go test -race -count=1 ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F15 | Validé | Commit local `c63bc05` |
+| 2026-12-19 | F16 | Validé | Contrôle du sommet persistant par compte et environnement, seuil exact, rétablissement, données obsolètes, corruption, lot, déclenchement et réductions vérifiés sur doublures. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F16 | Validé | Commit local `09d2a97` |
+| 2026-12-19 | F17 | Validé | Plan, taille, cohérence du stop, coût, plafond agrégé et journal des refus vérifiés sur doublures. `go test ./...` et `go vet ./...` réussis, descriptions MCP et manifeste actualisés. |
+| 2026-12-19 | F17 | Validé | Commit local `5e35692` |
+| 2026-12-19 | F18 | Validé | Archive incrémentale par marché avec conservation sur 101 jours simulés, lacunes, déduplication, pagination, isolation des comptes et fichier inchangé après erreur. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F18 | Validé | Commit local `51931ca` |
+| 2026-12-19 | F19 | Validé | Série privée par compte, imports idempotents, flux aux bornes, correction exacte, exemple hors ligne et SVG valide sans écrasement. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F19 | Validé | Commit local `4a953f8` |
+| 2026-12-19 | F20 | Validé | Franchissements exacts à la hausse et à la baisse, absence de répétition, réarmement, redémarrage, fraîcheur, conflits, exemple CLI local. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F20 | Validé | Commit local `79e968f` |
+| 2026-12-19 | F22 | Validé | Rapport de compte hors ligne sur données fictives, HTML échappé, confidentialité et quatre vues vérifiés. `go test ./...`, `go vet ./...`, Chromium 390 et 1 380 px, aucune requête externe. |
+| 2026-12-19 | F22 | Validé | Commit local `5667184` |
+| 2026-12-19 | F23 | Validé | Transport mobile testé en mémoire par requêtes HTTPS simulées, initialisation, liste stricte, lecture factice, refus de compte et d’écriture, authentification et limites. `go test ./...`, `go vet ./...`, builds Windows amd64 et macOS arm64 réussis. Aucun déploiement. |
+| 2026-12-19 | F23 | Validé | Commit local `6bd8408` |
+| 2026-12-19 | F24 | Validé | Catalogue et appels locaux des 13 modules, entrées invalides, limites et démarrage sans Python vérifiés. Tests MCP en mémoire et par le binaire stdio. `go test -race -count=1 ./...`, `go vet ./...`, `go mod verify`, compilations Linux, Windows amd64 et macOS arm64 réussis. 1 722 tests Python hors réseau, 30 avertissements. Commit local `F24 Expose thirteen offline Python analyses through a bounded MCP bridge`. |
+| 2026-12-19 | 1.0.0-beta | Validé | Aide par commande et sous-commande, variables d’environnement et version intégrée. README français, exemples JSON, liens et 38 outils vérifiés. Tests Go avec détection des accès concurrents, `go vet` et `go mod verify` réussis. [Compilation locale et empreintes](README.md#compiler-la-distribution). |
+| 2026-12-19 | 1.0.0-beta | Validé | [Emplacements de configuration](README.md#emplacements-de-configuration) et binaire partagé entre Claude Code et Codex. `config paths` et `--config-paths` affichent les chemins en texte ou JSON sans consulter le trousseau. Priorité de `-config-dir`, `OKX_CONFIG_DIR` et des options propres aux poches vérifiée. Aide, tests Go avec détection des accès concurrents, `go vet` et `go mod verify` validés. |

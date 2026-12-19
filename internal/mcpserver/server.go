@@ -1,4 +1,5 @@
-// Package mcpserver exposes the read-only Binance portfolio as MCP tools.
+// Package mcpserver exposes the user's OKX account as MCP tools: read tools
+// always, and order tools when trading is enabled.
 package mcpserver
 
 import (
@@ -12,69 +13,104 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"ro-binance-mcp/internal/binance"
-	"ro-binance-mcp/internal/portfolio"
+	"okx-mcp/internal/okx"
+	"okx-mcp/internal/portfolio"
+	"okx-mcp/internal/simulation"
 )
 
 const (
-	symbolsTTL     = time.Hour
+	instrumentsTTL = time.Hour
 	pricesTTL      = 15 * time.Second
 	permissionsTTL = 10 * time.Minute
+	// DefaultMaxOrderUSDT is the per-order limit when none is configured.
+	DefaultMaxOrderUSDT = "1000"
 )
 
-const instructions = `Read-only access to the user's own Binance account: the Spot and Funding wallets valued in USDT,
-open Spot orders, USDⓈ-M Futures positions and open orders (including stop-loss and take-profit orders),
-the trade history of one Spot or USDⓈ-M Futures pair at a time, and the user's core (long-term) and trading buckets
-with the trading bucket's weekly P&L.
-The server verifies that the API key has no trading, transfer or withdrawal permission before reading any account data,
-and it cannot place, change or cancel orders.
-Values are estimates from last-traded prices, not executable quotes, and USDT is not USD.
-get_portfolio: ` + portfolio.NotIncluded + `.
-get_buckets: the user sets the split in a terminal with ` + "`ro-binance-mcp buckets set`" + `; this server cannot change it.
-Holdings, orders, positions and trades are sensitive financial data: fetch them only when the user asks, and do not repeat them in full unless asked.`
-
-// Exchange is the subset of the Binance client the tools use.
+// Exchange is the subset of the OKX client the tools use.
 type Exchange interface {
-	APIRestrictions(ctx context.Context) (binance.KeyPermissions, error)
-	SpotAccount(ctx context.Context) (binance.Account, error)
-	FundingAssets(ctx context.Context) ([]binance.Balance, error)
-	SpotOpenOrders(ctx context.Context) ([]binance.SpotOrder, error)
-	FuturesAccountInfo(ctx context.Context) (binance.FuturesAccount, error)
-	FuturesPositions(ctx context.Context) ([]binance.FuturesPosition, error)
-	FuturesOpenOrders(ctx context.Context) ([]binance.FuturesOrder, error)
-	FuturesOpenAlgoOrders(ctx context.Context) ([]binance.FuturesAlgoOrder, error)
-	SpotTrades(ctx context.Context, q binance.TradeQuery) ([]binance.SpotTrade, error)
-	FuturesTrades(ctx context.Context, q binance.TradeQuery) ([]binance.FuturesTrade, error)
-	Symbols(ctx context.Context) (binance.ExchangeInfo, error)
-	Prices(ctx context.Context) ([]binance.Ticker, error)
+	Leverage(ctx context.Context, id string) ([]okx.Leverage, error)
+	SetLeverage(ctx context.Context, id, side string, value int) (okx.Leverage, error)
+	AccountConfig(ctx context.Context) (okx.AccountConfig, error)
+	Balance(ctx context.Context) (okx.AccountBalance, error)
+	FundingBalances(ctx context.Context) ([]okx.FundingBalance, error)
+	SavingsBalances(ctx context.Context) ([]okx.SavingsBalance, error)
+	Positions(ctx context.Context) ([]okx.Position, error)
+	PendingOrders(ctx context.Context, after string) ([]okx.Order, error)
+	PendingAlgoOrders(ctx context.Context, ordType, after string) ([]okx.AlgoOrder, error)
+	OrderDetails(ctx context.Context, instID, ordID, clOrdID string) (okx.Order, error)
+	Fills(ctx context.Context, q okx.FillQuery) ([]okx.Fill, error)
+	Instruments(ctx context.Context, instType string) ([]okx.Instrument, error)
+	FundingRate(ctx context.Context, id string) (okx.FundingRate, error)
+	FundingRateHistory(ctx context.Context, id string, limit int) ([]okx.FundingRate, error)
+	OpenInterest(ctx context.Context, kind, id string) (okx.OpenInterest, error)
+	OpenInterestHistory(ctx context.Context, id, period string, limit int) ([]okx.OpenInterest, error)
+	HistoryCandles(ctx context.Context, instID, bar string, after int64, limit int) ([]okx.Candle, error)
+	Tickers(ctx context.Context, instType string) ([]okx.Ticker, error)
+	Ticker(ctx context.Context, instID string) (okx.Ticker, error)
+
+	PlaceBatchOrders(ctx context.Context, req []okx.OrderRequest) ([]okx.OrderAck, error)
+	PlaceOrder(ctx context.Context, r okx.OrderRequest) (okx.OrderAck, error)
+	AmendOrder(ctx context.Context, r okx.AmendRequest) (okx.OrderAck, error)
+	CancelOrder(ctx context.Context, r okx.CancelRequest) (okx.OrderAck, error)
+	PlaceAlgoOrder(ctx context.Context, r okx.AlgoOrderRequest) (okx.AlgoAck, error)
+	CancelAlgoOrder(ctx context.Context, r okx.CancelAlgoRequest) (okx.AlgoAck, error)
+	ClosePosition(ctx context.Context, r okx.ClosePositionRequest) (okx.ClosePositionAck, error)
 }
 
 type Options struct {
-	Version string
+	SkillsDir string
+	Version   string
 	// HideAmounts removes quantities, values and totals from account tools.
 	HideAmounts bool
 	// CredentialsErr, when set, is why account tools are unavailable (for
-	// example, setup has not been run). Price lookups still work.
+	// example, setup has not been run). Public market data still works.
 	CredentialsErr error
 	// BucketsFile is the core/trading split; empty means buckets.DefaultPath.
 	BucketsFile string
-	Now         func() time.Time
+	// Trading registers the order tools and accepts keys with Trade permission.
+	Trading     bool
+	MaxLeverage int
+	// MaxOrderUSDT caps the estimated value of every Spot order and every
+	// derivatives order that can open or increase a position. Nil means
+	// DefaultMaxOrderUSDT.
+	MaxOrderUSDT   *big.Rat
+	MaxRiskUSDT    *big.Rat
+	MaxDrawdownBps int
+	RiskDir        string
+	// Demo means the client talks to OKX demo trading.
+	Demo bool
+	Now  func() time.Time
+
+	// pageDelay spaces paged requests to stay inside OKX's rate limits.
+	pageDelay time.Duration
+}
+
+type instrumentSet struct {
+	byID map[string]okx.Instrument
+	at   time.Time
+}
+
+type priceSet struct {
+	byID map[string]*big.Rat
+	at   time.Time
 }
 
 type service struct {
 	ex   Exchange
 	opts Options
 
+	leverageMu  sync.Mutex
+	candleMu    sync.Mutex // serialize local history updates and public candle pagination
 	marketMu    sync.Mutex
-	symbols     []binance.Symbol
-	symbolsByID map[string]binance.Symbol
-	symbolsAt   time.Time
+	instruments map[string]*instrumentSet // by instrument type
+	prices      map[string]*priceSet      // last traded prices by instrument type
+	spotList    []okx.Instrument
+	spotTickers []okx.Ticker
 	graph       portfolio.Graph
-	lastPrices  map[string]*big.Rat
-	pricesAt    time.Time
 
 	permMu   sync.Mutex
 	permOKAt time.Time
+	config   okx.AccountConfig
 }
 
 type noInput struct{}
@@ -91,14 +127,64 @@ type PriceQuote struct {
 	GeneratedAt    time.Time `json:"generated_at"`
 }
 
-// New builds the MCP server. Every tool is read-only.
+func (s *service) instructions() string {
+	var b strings.Builder
+	b.WriteString(`Access to the user's own OKX account: the Trading, Funding and Simple Earn Flexible balances valued in USDT,
+open orders (including TP/SL, trigger and trailing-stop orders), derivatives positions with account margin, the trade
+history of the last 3 months, and the user's core (long-term) and trading buckets with the trading bucket's weekly P&L.
+The server checks the API key's permissions with OKX before using it: it never accepts a key with Withdraw permission,
+and accepts Trade permission only when trading is enabled.
+`)
+	if s.opts.Demo {
+		b.WriteString("This server is connected to OKX demo trading: balances and orders use simulated funds.\n")
+	}
+	if s.opts.Trading {
+		fmt.Fprintf(&b, `Trading is enabled: place_order, amend_order, cancel_order, place_trailing_stop, place_trigger_order, place_batch_orders, place_tp_sl, cancel_algo_order and close_position change
+the user's OKX account. Use them only when the user explicitly asks for that specific action. Before placing or amending an
+order, state the instrument, side, size, price and estimated value, and get the user's confirmation. Never retry a failed
+order on your own: when the outcome is unknown, check get_order or get_open_orders first. Every Spot order, and every
+derivatives order that can open or increase a position, is limited to %s USDT of estimated value; do not split an order to
+get around the limit. New exposure requires a user-approved plan with reason, max_size, invalidation_price, cost_bps and budget_usdt. Never invent a plan. Check the aggregate batch risk. Use get_instrument for lot size, tick size and contract value before sizing an order.
+`, portfolio.FormatDecimal(s.maxOrder(), 2))
+	} else {
+		b.WriteString("Trading is off: this server cannot place, change or cancel orders.\n")
+	}
+	if s.opts.Trading && s.opts.MaxLeverage > 0 {
+		b.WriteString("set_leverage changes isolated swap leverage. Read get_leverage first. Confirm environment, instrument, side, current and target values with the user. Never retry a change automatically.\n")
+	}
+	b.WriteString(`Values are estimates from last-traded prices, not executable quotes, and USDT is not USD.
+get_portfolio: ` + portfolio.NotIncluded + `.
+get_buckets: the user sets the split in a terminal with ` + "`okx-mcp buckets set`" + `; this server cannot change it.
+Holdings, orders, positions and trades are sensitive financial data: fetch them only when the user asks, and do not repeat them in full unless asked.`)
+	return b.String()
+}
+
+func (s *service) maxOrder() *big.Rat {
+	if s.opts.MaxOrderUSDT != nil && s.opts.MaxOrderUSDT.Sign() > 0 {
+		return s.opts.MaxOrderUSDT
+	}
+	n, _ := new(big.Rat).SetString(DefaultMaxOrderUSDT)
+	return n
+}
+
+// New builds the MCP server. The order tools exist only when opts.Trading is set.
 func New(ex Exchange, opts Options) *mcp.Server {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	s := &service{ex: ex, opts: opts}
-	server := mcp.NewServer(&mcp.Implementation{Name: "ro-binance", Title: "Binance (read-only)", Version: opts.Version},
-		&mcp.ServerOptions{Instructions: instructions})
+	if opts.pageDelay == 0 {
+		opts.pageDelay = 220 * time.Millisecond
+	}
+	s := &service{ex: ex, opts: opts, instruments: map[string]*instrumentSet{}, prices: map[string]*priceSet{}}
+	title := "OKX (read-only)"
+	if opts.Trading {
+		title = "OKX"
+	}
+	if opts.Demo {
+		title += ", demo trading"
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "okx", Title: title, Version: opts.Version},
+		&mcp.ServerOptions{Instructions: s.instructions()})
 	closedWorld := false
 	annotations := func(title string) *mcp.ToolAnnotations {
 		return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld}
@@ -106,118 +192,332 @@ func New(ex Exchange, opts Options) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_portfolio",
-		Description: "Get the user's Binance holdings across the Spot and Funding wallets, one row per asset, " +
-			"with quantity per wallet, USDT price, USDT value and share of the total, sorted by value. " +
+		Description: "Get the user's OKX holdings across the Trading, Funding and Simple Earn Flexible accounts, one row per asset, " +
+			"with quantity per account, USDT price, USDT value and share of the total, sorted by value. " +
 			"Assets with no USDT price route are listed in unpriced_assets and excluded from the total. " +
 			"Use this for questions about the overall portfolio, allocation or total value.",
-		Annotations: annotations("Binance portfolio"),
+		Annotations: annotations("OKX portfolio"),
 	}, s.getPortfolio)
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "get_spot_balances",
-		Description: "Get the user's Binance Spot wallet balances, split into free and locked (in open orders), valued in USDT.",
-		Annotations: annotations("Binance Spot balances"),
-	}, s.getSpotBalances)
+		Name: "get_trading_balances",
+		Description: "Get the user's OKX Trading account (the unified account used for Spot and derivatives) per currency: equity, " +
+			"available and frozen (in orders or margin) amounts, unrealized derivatives P&L, OKX's Spot average cost and " +
+			"unrealized Spot P&L, valued in USDT.",
+		Annotations: annotations("OKX trading balances"),
+	}, s.getTradingBalances)
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "get_funding_balances",
-		Description: "Get the user's Binance Funding wallet balances (the wallet used for P2P, Binance Pay and Gift Cards), " +
-			"split into free, locked, freeze and withdrawing, valued in USDT.",
-		Annotations: annotations("Binance Funding balances"),
+		Name:        "get_funding_balances",
+		Description: "Get the user's OKX Funding account balances (deposits, withdrawals, P2P), split into available and frozen, valued in USDT.",
+		Annotations: annotations("OKX funding balances"),
 	}, s.getFundingBalances)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_asset_price",
-		Description: "Get the current Binance last-traded price of one asset in USDT, routed through at most three Spot markets. " +
+		Description: "Get the current OKX last-traded price of one asset in USDT, routed through at most three Spot markets. " +
 			"Public market data: does not read the user's account.",
-		Annotations: annotations("Binance asset price"),
+		Annotations: annotations("OKX asset price"),
 	}, s.getAssetPrice)
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "scan_spot_liquidity",
+		Description: "Screen a list of Spot USDT pairs using public 24h volume, bid/ask spread and the smaller " +
+			"of the two best-price notionals (at least five times size_usdt). Returns one timestamped result per pair " +
+			"with reasons for rejection or unavailable data. A one-time prefilter, not a trading signal or execution guarantee. " +
+			"Does not read the user's account.",
+		Annotations: annotations("OKX Spot liquidity scan"),
+	}, s.scanSpotLiquidity)
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "check_key_permissions",
-		Description: "Check what the configured Binance API key is allowed to do. Account tools refuse to run unless the key " +
-			"is read-only. Use this when an account tool reports a permission or configuration problem.",
-		Annotations: annotations("Binance API key permissions"),
+		Description: "Check what the configured OKX API key may do (Read, Trade, Withdraw), whether this server accepts it, and the " +
+			"account and position modes. Use this when an account tool reports a permission or configuration problem.",
+		Annotations: annotations("OKX API key permissions"),
 	}, s.checkKeyPermissions)
-	registerTradingTools(server, s, annotations)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_open_interest",
+		Description: "Public OKX perpetual swap or expiry future open interest in contracts, coins and USD. Returns the current snapshot, chronological samples and the change from the oldest sample. No account access.",
+		Annotations: annotations("OKX open interest"),
+	}, s.getOpenInterest)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_funding_rate",
+		Description: "Read a perpetual swap's public funding forecast, upcoming settlement time and historical forecasts and realized rates. All rates are decimal fractions. Does not read the user's account.",
+		Annotations: annotations("OKX perpetual funding rate"),
+	}, s.getFundingRate)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_spot_movers",
+		Description: "Rank public Spot USDT gainers and losers by rolling 24-hour percentage change, with an optional minimum quote volume. No account access.",
+		Annotations: annotations("OKX Spot 24h movers"),
+	}, s.getSpotMovers)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_spot_indicators",
+		Description: "Compute RSI, ATR, EMA, MACD and Bollinger Bands on consecutive closed Spot USDT candles at a chosen cutoff. Public history or local offline replay.",
+		Annotations: annotations("OKX Spot technical indicators"),
+	}, s.getSpotIndicators)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_spot_levels",
+		Description: "Find repeated local lows and highs on closed Spot USDT candles. Return nearby support and resistance zones, test counts and distance from the last close.",
+		Annotations: annotations("OKX Spot support and resistance"),
+	}, s.getSpotLevels)
+	mcp.AddTool(server, &mcp.Tool{Name: "get_leverage", Description: "Read the current isolated leverage of a linear perpetual swap for one position side and its instrument limit.", Annotations: annotations("OKX isolated leverage")}, s.getLeverage)
+	registerOrderTools(server, s, annotations)
+	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_candles",
+		Description: "Get confirmed Spot USDT OHLCV candles at 1m, 5m and 1h, oldest first, using one as_of cutoff. " +
+			"Only completed periods are included. Check complete and missing_open_times before analysis. " +
+			"Public history is cached locally. Use offline for local replay without network access.",
+		Annotations: annotations("OKX Spot candles"),
+	}, s.getCandles)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "analyze_spot_regime",
+		Description: "Classify a Spot USDT pair using closed hourly EMA20/50, two 5m closes, rolling VWAP and BTC context. " +
+			"Public candle history or offline replay. Reports experimental simulation filters and abstention reasons. " +
+			"Spread, latency and incidents are caller observations only. Never a trade signal or order.",
+		Annotations: annotations("OKX Spot market regime"),
+	}, s.analyzeSpotRegime)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_order_book",
+		Description: "Get Spot USDT order book levels from the public OKX books WebSocket. Returns the last verified " +
+			"state for this call, with price and base quantity per side, timestamps, sequence and resynchronizations. " +
+			"Each successful live call saves a local capture. Offline replay is historical and must never be used as a live quote.",
+		Annotations: annotations("OKX Spot order book"),
+	}, s.getOrderBook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "analyze_order_book",
+		Description: "Simulate a Spot USDT buy and sell independently against the same public book. Supply exactly one " +
+			"of size_usdt or quantity. Reports visible depth, spread stability, filled size, average price and slippage. " +
+			"Check complete on each side. Estimates exclude fees, latency and order rounding. Never sends orders. " +
+			"Live calls save a capture, offline calls analyze historical data only.",
+		Annotations: annotations("OKX Spot depth and slippage"),
+	}, s.analyzeOrderBook)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "calculate_spot_profitability",
+		Description: "Offline Spot calculator for two independent full-fill scenarios: buy then sell for USDT, or sell held units then repurchase. " +
+			"Use effective fill prices including slippage. Reports leg fees, net changes and break-even prices. " +
+			"The separate binary expectation uses hypothetical probabilities and costs. State any illustrative defaults used. " +
+			"No market data, account access or order submission.",
+		Annotations: annotations("Spot cycle profitability"),
+	}, calculateSpotProfitability)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "simulate_spot_portfolio",
+		Description: "Replay a fictional Spot USDT portfolio against passive holdings with the same external flows. " +
+			"Provide initial allocations, shared final prices and ordered movements with amounts already net of fees. " +
+			"Tracks protected, available, cycle-reserved and isolated gains separately. " +
+			"Each call starts from scratch. No exchange, account access, order submission or persistence.",
+		Annotations: annotations("Simulated Spot portfolio"),
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in simulation.Scenario) (*mcp.CallToolResult, simulation.Report, error) {
+		report, err := simulation.Replay(in)
+		return nil, report, err
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "simulate_spot_orders",
+		Description: "Replay fictional Spot limit orders in memory with latency, expiration, fees and shared executable bid/ask quantities. " +
+			"Provide initial, markets and chronological events. Include risk: {} to enable experimental entry limits, " +
+			"loss monitoring and emergency halts. Omit risk to replay without these controls. " +
+			"Check risk.log for refusals. No persistent writes, account access, network or actual orders.",
+		Annotations: annotations("Simulated Spot orders"),
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in simulation.Batch) (*mcp.CallToolResult, simulation.BrokerReport, error) {
+		report, err := simulation.ReplayOrders(in)
+		return nil, report, err
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "backtest_spot",
+		Description: "Replay historical or synthetic Spot plans with risk checks, fees, partial fills and optional stress comparison. Supply time-ordered market events. No exchange, persistence or live orders.",
+		Annotations: annotations("Offline Spot backtest"),
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in simulation.Backtest) (*mcp.CallToolResult, simulation.BacktestReport, error) {
+		report, err := simulation.RunBacktest(in)
+		return nil, report, err
+	})
+	registerSkills(server, opts.SkillsDir, annotations)
+	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
+	if opts.Trading {
+		registerTradingTools(server, s)
+	}
 	return server
 }
 
-// requireReadOnlyKey is the gate in front of every account read. A passing
-// check is cached briefly; a failing one is re-checked on every call so a
-// key fixed on Binance starts working without a restart.
-func (s *service) requireReadOnlyKey(ctx context.Context) error {
+// requireKey is the gate in front of every account read. It returns the
+// account configuration. A passing check is cached briefly; a failing one is
+// re-checked on every call so a key fixed on OKX works without a restart.
+func (s *service) requireKey(ctx context.Context) (okx.AccountConfig, error) {
 	if s.opts.CredentialsErr != nil {
-		return s.opts.CredentialsErr
+		return okx.AccountConfig{}, s.opts.CredentialsErr
 	}
 	s.permMu.Lock()
 	defer s.permMu.Unlock()
 	if !s.permOKAt.IsZero() && s.opts.Now().Sub(s.permOKAt) < permissionsTTL {
-		return nil
+		return s.config, nil
 	}
-	perms, err := s.ex.APIRestrictions(ctx)
+	cfg, err := s.ex.AccountConfig(ctx)
 	if err != nil {
-		return fmt.Errorf("could not verify that the API key is read-only, so no account data was read: %w", err)
+		return okx.AccountConfig{}, fmt.Errorf("could not verify the API key's permissions, so no account data was read: %w", err)
 	}
-	return s.recordPermissions(perms)
+	if perms := s.recordPermissions(cfg); !perms.Accepted {
+		return okx.AccountConfig{}, fmt.Errorf("refusing to read account data: %s", perms.Summary)
+	}
+	return cfg, nil
+}
+
+// requireTradeKey re-reads the key's permissions and the account modes before
+// every order request, so an order is never sent on a stale check.
+func (s *service) requireTradeKey(ctx context.Context) (okx.AccountConfig, error) {
+	if s.opts.CredentialsErr != nil {
+		return okx.AccountConfig{}, s.opts.CredentialsErr
+	}
+	cfg, err := s.ex.AccountConfig(ctx)
+	if err != nil {
+		return okx.AccountConfig{}, fmt.Errorf("could not verify the API key's permissions, so nothing was sent: %w", err)
+	}
+	s.permMu.Lock()
+	perms := s.recordPermissions(cfg)
+	s.permMu.Unlock()
+	if !perms.Accepted {
+		return okx.AccountConfig{}, fmt.Errorf("refusing to trade: %s", perms.Summary)
+	}
+	if !perms.Trade {
+		return okx.AccountConfig{}, fmt.Errorf("refusing to trade: the API key has no Trade permission; enable Trade on the key at OKX, or use a key that has it")
+	}
+	return cfg, nil
 }
 
 // recordPermissions must be called with permMu held.
-func (s *service) recordPermissions(perms binance.KeyPermissions) error {
-	if !perms.ReadOnly {
+func (s *service) recordPermissions(cfg okx.AccountConfig) okx.KeyPermissions {
+	perms := okx.EvaluatePermissions(cfg, s.opts.Trading, s.opts.Demo)
+	if !perms.Accepted {
 		s.permOKAt = time.Time{}
-		return fmt.Errorf("refusing to read account data: %s", perms.Summary)
+		return perms
 	}
-	s.permOKAt = s.opts.Now()
-	return nil
+	s.permOKAt, s.config = s.opts.Now(), cfg
+	return perms
 }
 
-// marketData is a cached view of Spot market data. Its maps are replaced, never
-// modified, on refresh, so callers may read them without holding marketMu.
+// marketData is a cached view of Spot market data. Its maps are replaced,
+// never modified, on refresh, so callers may read them without a lock.
 type marketData struct {
-	graph   portfolio.Graph
-	symbols map[string]binance.Symbol // trading pairs by symbol, e.g. "BTCUSDT"
-	prices  map[string]*big.Rat       // last traded price by symbol
+	graph  portfolio.Graph
+	spot   map[string]okx.Instrument // by instrument ID, e.g. "BTC-USDT"
+	prices map[string]*big.Rat       // last traded Spot price by instrument ID
+}
+
+// instrumentsLocked returns one instrument type, cached; marketMu must be held.
+func (s *service) instrumentsLocked(ctx context.Context, instType string) (map[string]okx.Instrument, bool, error) {
+	now := s.opts.Now()
+	if set := s.instruments[instType]; set != nil && now.Sub(set.at) < instrumentsTTL {
+		return set.byID, false, nil
+	}
+	list, err := s.ex.Instruments(ctx, instType)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s instruments: %w", strings.ToLower(instType), err)
+	}
+	byID := make(map[string]okx.Instrument, len(list))
+	for _, inst := range list {
+		byID[inst.InstID] = inst
+	}
+	s.instruments[instType] = &instrumentSet{byID: byID, at: now}
+	if instType == okx.InstSpot {
+		s.spotList = list
+	}
+	return byID, true, nil
+}
+
+// pricesLocked returns the last traded prices of one instrument type, cached
+// briefly; marketMu must be held.
+func (s *service) pricesLocked(ctx context.Context, instType string) (map[string]*big.Rat, bool, error) {
+	now := s.opts.Now()
+	if set := s.prices[instType]; set != nil && now.Sub(set.at) < pricesTTL {
+		return set.byID, false, nil
+	}
+	tickers, err := s.ex.Tickers(ctx, instType)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s prices: %w", strings.ToLower(instType), err)
+	}
+	byID := make(map[string]*big.Rat, len(tickers))
+	for _, t := range tickers {
+		if p := decimal(t.Last); p != nil && p.Sign() > 0 {
+			byID[t.InstID] = p
+		}
+	}
+	s.prices[instType] = &priceSet{byID: byID, at: now}
+	if instType == okx.InstSpot {
+		s.spotTickers = tickers
+	}
+	return byID, true, nil
 }
 
 func (s *service) market(ctx context.Context) (marketData, error) {
 	s.marketMu.Lock()
 	defer s.marketMu.Unlock()
-	now := s.opts.Now()
-	symbolsStale := s.symbols == nil || now.Sub(s.symbolsAt) >= symbolsTTL
-	if symbolsStale {
-		info, err := s.ex.Symbols(ctx)
-		if err != nil {
-			return marketData{}, fmt.Errorf("trading pairs: %w", err)
-		}
-		byID := make(map[string]binance.Symbol, len(info.Symbols))
-		for _, sym := range info.Symbols {
-			byID[sym.Symbol] = sym
-		}
-		s.symbols, s.symbolsByID, s.symbolsAt = info.Symbols, byID, now
+	spot, freshInstruments, err := s.instrumentsLocked(ctx, okx.InstSpot)
+	if err != nil {
+		return marketData{}, err
 	}
-	if symbolsStale || s.graph == nil || now.Sub(s.pricesAt) >= pricesTTL {
-		tickers, err := s.ex.Prices(ctx)
-		if err != nil {
-			return marketData{}, fmt.Errorf("prices: %w", err)
-		}
-		prices := make(map[string]*big.Rat, len(tickers))
-		for _, t := range tickers {
-			if p, ok := new(big.Rat).SetString(strings.TrimSpace(t.Price)); ok && p.Sign() > 0 {
-				prices[t.Symbol] = p
-			}
-		}
-		s.graph, s.lastPrices, s.pricesAt = portfolio.MakeGraph(s.symbols, tickers), prices, now
+	prices, freshPrices, err := s.pricesLocked(ctx, okx.InstSpot)
+	if err != nil {
+		return marketData{}, err
 	}
-	return marketData{graph: s.graph, symbols: s.symbolsByID, prices: s.lastPrices}, nil
+	if s.graph == nil || freshInstruments || freshPrices {
+		s.graph = portfolio.MakeGraph(s.spotList, s.spotTickers)
+	}
+	return marketData{graph: s.graph, spot: spot, prices: prices}, nil
 }
 
-func (s *service) priceGraph(ctx context.Context) (portfolio.Graph, error) {
+// instrumentsOf returns the cached instruments of one type.
+func (s *service) instrumentsOf(ctx context.Context, instType string) (map[string]okx.Instrument, error) {
+	s.marketMu.Lock()
+	defer s.marketMu.Unlock()
+	byID, _, err := s.instrumentsLocked(ctx, instType)
+	return byID, err
+}
+
+// pricesOf returns the cached last traded prices of one instrument type.
+func (s *service) pricesOf(ctx context.Context, instType string) (map[string]*big.Rat, error) {
+	if instType == okx.InstSpot {
+		m, err := s.market(ctx)
+		return m.prices, err
+	}
+	s.marketMu.Lock()
+	defer s.marketMu.Unlock()
+	byID, _, err := s.pricesLocked(ctx, instType)
+	return byID, err
+}
+
+// loadPortfolio reads and values every account, with the market data used and
+// the trading account as read.
+func (s *service) loadPortfolio(ctx context.Context) (portfolio.Portfolio, marketData, error) {
+	trading, err := s.ex.Balance(ctx)
+	if err != nil {
+		return portfolio.Portfolio{}, marketData{}, fmt.Errorf("trading account: %w", err)
+	}
+	funding, err := s.ex.FundingBalances(ctx)
+	if err != nil {
+		return portfolio.Portfolio{}, marketData{}, fmt.Errorf("funding account: %w", err)
+	}
+	wallets := []portfolio.Wallet{
+		{Name: portfolio.TradingWallet, Balances: portfolio.TradingBalances(trading)},
+		{Name: portfolio.FundingWallet, Balances: portfolio.FundingBalances(funding)},
+	}
+	var warnings []string
+	if savings, err := s.ex.SavingsBalances(ctx); err != nil {
+		// Earn is not offered everywhere (nor in demo trading); the rest of
+		// the portfolio is still valid.
+		warnings = append(warnings, fmt.Sprintf("Simple Earn Flexible balances could not be read and are not in the total: %v", err))
+	} else {
+		wallets = append(wallets, portfolio.Wallet{Name: portfolio.SavingsWallet, Balances: portfolio.SavingsBalances(savings)})
+	}
 	m, err := s.market(ctx)
-	return m.graph, err
+	if err != nil {
+		return portfolio.Portfolio{}, marketData{}, err
+	}
+	p, err := portfolio.BuildPortfolio(wallets, m.graph, s.opts.Now())
+	if err != nil {
+		return portfolio.Portfolio{}, marketData{}, err
+	}
+	p.Warnings = append(p.Warnings, warnings...)
+	return p, m, nil
 }
 
 func (s *service) getPortfolio(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, portfolio.Portfolio, error) {
 	var zero portfolio.Portfolio
-	if err := s.requireReadOnlyKey(ctx); err != nil {
+	if _, err := s.requireKey(ctx); err != nil {
 		return nil, zero, err
 	}
 	p, _, err := s.loadPortfolio(ctx)
@@ -230,20 +530,20 @@ func (s *service) getPortfolio(ctx context.Context, _ *mcp.CallToolRequest, _ no
 	return nil, p, nil
 }
 
-func (s *service) walletSnapshot(ctx context.Context, scope string, fetch func(context.Context) ([]binance.Balance, error)) (*mcp.CallToolResult, portfolio.Snapshot, error) {
+func (s *service) walletSnapshot(ctx context.Context, scope string, fetch func(context.Context) ([]portfolio.Balance, error)) (*mcp.CallToolResult, portfolio.Snapshot, error) {
 	var zero portfolio.Snapshot
-	if err := s.requireReadOnlyKey(ctx); err != nil {
+	if _, err := s.requireKey(ctx); err != nil {
 		return nil, zero, err
 	}
 	balances, err := fetch(ctx)
 	if err != nil {
-		return nil, zero, fmt.Errorf("%s balances: %w", scope, err)
+		return nil, zero, fmt.Errorf("%s account: %w", scope, err)
 	}
-	graph, err := s.priceGraph(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return nil, zero, err
 	}
-	snap, err := portfolio.Build(scope, balances, graph, s.opts.Now())
+	snap, err := portfolio.Build(scope, balances, m.graph, s.opts.Now())
 	if err != nil {
 		return nil, zero, err
 	}
@@ -253,15 +553,18 @@ func (s *service) walletSnapshot(ctx context.Context, scope string, fetch func(c
 	return nil, snap, nil
 }
 
-func (s *service) getSpotBalances(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, portfolio.Snapshot, error) {
-	return s.walletSnapshot(ctx, "spot", func(ctx context.Context) ([]binance.Balance, error) {
-		account, err := s.ex.SpotAccount(ctx)
-		return account.Balances, err
+func (s *service) getTradingBalances(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, portfolio.Snapshot, error) {
+	return s.walletSnapshot(ctx, portfolio.TradingWallet, func(ctx context.Context) ([]portfolio.Balance, error) {
+		b, err := s.ex.Balance(ctx)
+		return portfolio.TradingBalances(b), err
 	})
 }
 
 func (s *service) getFundingBalances(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, portfolio.Snapshot, error) {
-	return s.walletSnapshot(ctx, "funding", s.ex.FundingAssets)
+	return s.walletSnapshot(ctx, portfolio.FundingWallet, func(ctx context.Context) ([]portfolio.Balance, error) {
+		f, err := s.ex.FundingBalances(ctx)
+		return portfolio.FundingBalances(f), err
+	})
 }
 
 var assetPattern = regexp.MustCompile(`^[\p{L}\p{N}]{1,20}$`)
@@ -269,32 +572,32 @@ var assetPattern = regexp.MustCompile(`^[\p{L}\p{N}]{1,20}$`)
 func (s *service) getAssetPrice(ctx context.Context, _ *mcp.CallToolRequest, in priceInput) (*mcp.CallToolResult, PriceQuote, error) {
 	asset := strings.ToUpper(strings.TrimSpace(in.Asset))
 	if !assetPattern.MatchString(asset) {
-		return nil, PriceQuote{}, fmt.Errorf("asset must be a Binance asset symbol such as BTC (letters and digits only)")
+		return nil, PriceQuote{}, fmt.Errorf("asset must be an asset symbol such as BTC (letters and digits only)")
 	}
-	graph, err := s.priceGraph(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return nil, PriceQuote{}, err
 	}
-	rate, path, ok := graph.QuoteRate(asset)
+	rate, path, ok := m.graph.QuoteRate(asset)
 	if !ok {
 		return nil, PriceQuote{}, fmt.Errorf("no USDT price for %s: it is not listed, not trading, or needs more than three Spot markets to reach USDT", asset)
 	}
 	return nil, PriceQuote{
 		Asset: asset, PriceUSDT: portfolio.FormatRate(rate), ConversionPath: path,
-		PriceSource: "Binance Spot last-traded ticker price", GeneratedAt: s.opts.Now().UTC(),
+		PriceSource: "OKX Spot last-traded price", GeneratedAt: s.opts.Now().UTC(),
 	}, nil
 }
 
-func (s *service) checkKeyPermissions(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, binance.KeyPermissions, error) {
+func (s *service) checkKeyPermissions(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, okx.KeyPermissions, error) {
 	if s.opts.CredentialsErr != nil {
-		return nil, binance.KeyPermissions{}, s.opts.CredentialsErr
+		return nil, okx.KeyPermissions{}, s.opts.CredentialsErr
 	}
-	perms, err := s.ex.APIRestrictions(ctx)
+	cfg, err := s.ex.AccountConfig(ctx)
 	if err != nil {
-		return nil, binance.KeyPermissions{}, err
+		return nil, okx.KeyPermissions{}, err
 	}
 	s.permMu.Lock()
-	_ = s.recordPermissions(perms)
+	perms := s.recordPermissions(cfg)
 	s.permMu.Unlock()
 	return nil, perms, nil
 }
