@@ -4,7 +4,7 @@
 
 Interrogez les marchés OKX depuis un client [MCP](https://modelcontextprotocol.io) ou le terminal. Le même binaire permet de rejouer des stratégies Spot hors ligne, de consulter un compte et de produire des rapports HTML locaux.
 
-[Installation](#installation) · [Commandes](#commandes) · [Connexion MCP](#connexion-mcp) · [Outils MCP](#outils-mcp) · [Sécurité](#sécurité-et-confidentialité) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
+[Installation](#installation) · [Configuration](#emplacements-de-configuration) · [Commandes](#commandes) · [Connexion MCP](#connexion-mcp) · [Outils MCP](#outils-mcp) · [Sécurité](#sécurité-et-confidentialité) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
 
 ## Premier essai sans clé
 
@@ -65,6 +65,7 @@ Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide so
 | `backtest -input FILE` | Rejeu chronologique. Ajouter `-dashboard FILE` pour un rapport HTML. |
 | `paper -journal DIR` | Relire le journal fictif. Ajouter `-input FILE` pour y inscrire des événements. |
 | `automate -input FILE` | Simuler un DCA, une grille ou une stratégie. `-watch` avec `-count` utilise des cotations publiques. |
+| `config paths` | Afficher le binaire, les fichiers locaux, les caches, le nom de l’entrée du trousseau et les chemins habituels des clients. |
 | `setup`, `status`, `forget` | Enregistrer, vérifier ou supprimer une clé locale. `-demo` sélectionne l’environnement de démonstration. |
 | `snapshot [-demo]` | Exporter les soldes Trading en JSON et CSV dans `./private-exports` ou le dossier `-out`. |
 | `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
@@ -72,6 +73,47 @@ Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide so
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
+
+## Emplacements de configuration
+
+```sh
+okx-mcp config paths
+okx-mcp --config-paths -json
+okx-mcp config paths -demo
+```
+
+Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer de fichiers, ouvrir le trousseau ni analyser les réglages de Claude Code ou de Codex. Un chemin affiché peut donc désigner un fichier qui n’existe pas encore. Les chemins des clients sont indicatifs.
+
+| Élément | Emplacement habituel sous Linux |
+|---|---|
+| Binaire commun aux deux clients | `~/.local/bin/okx-mcp` si installé comme indiqué plus haut |
+| Déclaration du serveur dans Codex | `~/.codex/config.toml` ou `$CODEX_HOME/config.toml` |
+| Déclaration Claude Code par projet | `~/.claude.json`, dans l’entrée du projet |
+| Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
+| Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
+| Caches publics | `~/.cache/okx-mcp/books/` et `~/.cache/okx-mcp/candles/`, séparés en `live` et `demo` |
+| Identifiants | Trousseau système, service `okx-mcp`, entrée `live` ou `demo`, sauf identifiants fournis par l’environnement |
+
+Pour choisir un autre dossier, passer `-config-dir` avec un chemin absolu à `config paths`, `serve`, `buckets show` ou `buckets set`. Cette option prime sur `OKX_CONFIG_DIR`, puis sur le dossier de configuration système. Pour les poches, `-file` sur les commandes `buckets` et ensuite `OKX_BUCKETS_FILE` sont prioritaires sur le chemin dérivé du dossier.
+
+```sh
+okx-mcp config paths -config-dir "$HOME/.config/okx-mcp"
+okx-mcp buckets show -config-dir "$HOME/.config/okx-mcp"
+```
+
+Le choix du dossier ne déplace ni les fichiers existants, ni les clés, ni les caches publics. **Avant de changer de dossier sur un compte déjà suivi, conserver et transférer tout le sous-dossier `risk`**. Un dossier vide démarre un nouveau suivi du sommet de capital. Utiliser le même dossier sur les deux clients pour conserver cette référence commune. Le programme ne charge pas de fichier global `config.yaml`.
+
+### Partager le même binaire
+
+Dans chaque client, indiquer le même chemin absolu pour `command`, par exemple `/home/utilisateur/.local/bin/okx-mcp`. Remplacer `utilisateur` par le nom du compte local. Les arguments de lancement restent propres à chaque client. Une configuration Codex en lecture seule peut donc coexister avec une configuration Claude Code différente. Les processus déjà lancés continuent à utiliser leur ancienne version jusqu’au redémarrage du serveur MCP.
+
+```toml
+[mcp_servers.okx]
+command = "/home/utilisateur/.local/bin/okx-mcp"
+args = ["serve", "-enable-trading=false"]
+```
+
+Une clé avec permission Trade peut réussir `okx-mcp status` et être refusée pour les lectures privées dans un serveur MCP en lecture seule. Utiliser une clé **Read** sans Trade pour ce serveur. Ne pas remplacer la clé partagée si un autre client en dépend.
 
 <a id="2-create-an-api-key"></a>
 ## Clé de compte
@@ -242,6 +284,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `OKX_ENABLE_TRADING` | Ajout des outils de trading dans `serve`, désactivé par défaut |
 | `OKX_MAX_ORDER_USDT` | Plafond estimé par ordre, 1 000 USDT par défaut |
 | `OKX_HIDE_AMOUNTS` | Masquage des montants du compte dans `serve` et blocage de l’export `dashboard` |
+| `OKX_CONFIG_DIR` | Dossier absolu des poches et du suivi du risque. Voir [Emplacements de configuration](#emplacements-de-configuration). |
 | `OKX_BUCKETS_FILE` | Fichier de répartition du portefeuille |
 | `OKX_BOOKS_DIR` | Dernières captures MCP vérifiées, par défaut `okx-mcp/books` dans le cache utilisateur |
 | `OKX_CANDLES_DIR` | Bougies Spot publiques, par défaut `okx-mcp/candles` dans le cache utilisateur |

@@ -34,6 +34,7 @@ func commands() []command {
 		{"backtest", "Replay a Spot strategy offline and optionally export HTML.", "-input FILE|- [-dashboard FILE]", "backtest -input examples/backtest/up.json", runBacktest},
 		{"paper", "Replay a paper journal or append simulated events.", "-journal DIR [-input FILE|-]", "paper -journal state/paper -input examples/paper/entry.json", runPaper},
 		{"automate", "Simulate DCA, a grid or entry and exit rules.", "-input FILE [-watch DURATION -count N] [-journal FILE]", "automate -input examples/automation/dca.json", runAutomate},
+		{"config", "Locate configuration, caches and the system keychain entry.", "[paths] [-config-dir DIR] [-demo] [-json]", "config paths", runConfig},
 		{"setup", "Check and store an API key in the OS keychain.", "[-demo]", "setup -demo", runSetup},
 		{"status", "Check the configured key and its permissions.", "[-demo]", "status -demo", runStatus},
 		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
@@ -66,8 +67,8 @@ func printUsage(w io.Writer) {
 			fmt.Fprintln(w, "\nPublic markets · no key")
 		case "backtest":
 			fmt.Fprintln(w, "\nSimulation · no key or real orders")
-		case "setup":
-			fmt.Fprintln(w, "\nAPI keys")
+		case "config":
+			fmt.Fprintln(w, "\nConfiguration and API keys")
 		case "snapshot":
 			fmt.Fprintln(w, "\nPortfolio and reports")
 		}
@@ -89,12 +90,14 @@ func printCommandHelp(fs *flag.FlagSet) {
 	c, _ := lookup(fs.Name())
 	switch fs.Name() {
 	case "buckets show":
-		c = command{name: fs.Name(), summary: "Read the local allocation file.", syntax: "[-file PATH]"}
+		c = command{name: fs.Name(), summary: "Read the local allocation file.", syntax: "[-file PATH] [-config-dir DIR]"}
 	case "buckets set":
 		c = command{name: fs.Name(), summary: "Update allocations. New trading assets require an account lookup.", syntax: "[options]", example: "buckets set -core BTC,ETH -trading USDT"}
 	}
 	fmt.Fprintf(w, "Usage: okx-mcp %s %s\n\n%s\n", c.name, c.syntax, c.summary)
 	switch c.name {
+	case "config":
+		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.")
 	case "serve":
 		fmt.Fprintln(w, "Public data and simulations work without an API key.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
 	case "mobile":
@@ -126,6 +129,7 @@ Defaults for supported flags (explicit flags take precedence)
   Boolean values accepted as true: 1, true, yes.
 
 Local files and caches
+  OKX_CONFIG_DIR        Absolute base directory for buckets and risk state
   OKX_BUCKETS_FILE      Core and trading allocations
   OKX_CANDLES_DIR       Confirmed public Spot candles
   OKX_BOOKS_DIR         Latest verified public MCP order book captures
@@ -139,6 +143,9 @@ func dispatch(args []string) int {
 		return 2
 	}
 	name, rest := args[0], args[1:]
+	if name == "--config-paths" || name == "-config-paths" {
+		name = "config"
+	}
 	if name == "help" || helpFlag(name) {
 		switch {
 		case len(rest) == 0 || len(rest) == 1 && (rest[0] == "help" || helpFlag(rest[0])):
@@ -149,10 +156,12 @@ func dispatch(args []string) int {
 			return 0
 		case len(rest) == 1:
 			name, rest = rest[0], []string{"--help"}
+		case len(rest) == 2 && rest[0] == "config" && rest[1] == "paths":
+			name, rest = "config", []string{"--help"}
 		case len(rest) == 2 && rest[0] == "buckets" && (rest[1] == "show" || rest[1] == "set"):
 			name, rest = "buckets", []string{rest[1], "--help"}
 		default:
-			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | buckets show | buckets set | env]")
+			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | config paths | buckets show | buckets set | env]")
 			return 2
 		}
 	}

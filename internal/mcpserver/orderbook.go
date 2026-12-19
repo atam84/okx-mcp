@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/orderbook"
 )
 
@@ -27,19 +28,11 @@ type bookOutput struct {
 }
 
 func bookPath(demo bool, instrument string) (string, error) {
-	dir := strings.TrimSpace(os.Getenv("OKX_BOOKS_DIR"))
-	if dir == "" {
-		base, err := os.UserCacheDir()
-		if err != nil {
-			return "", fmt.Errorf("set OKX_BOOKS_DIR for local order books: %w", err)
-		}
-		dir = filepath.Join(base, "okx-mcp", "books")
+	dir, err := localdata.MarketCache("books", demo)
+	if err != nil {
+		return "", err
 	}
-	mode := "live"
-	if demo {
-		mode = "demo"
-	}
-	return filepath.Join(dir, mode, instrument+".jsonl"), nil
+	return filepath.Join(dir, instrument+".jsonl"), nil
 }
 
 func (s *service) getOrderBook(ctx context.Context, _ *mcp.CallToolRequest, in bookInput) (*mcp.CallToolResult, bookOutput, error) {

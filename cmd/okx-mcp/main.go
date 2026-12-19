@@ -93,6 +93,7 @@ func checkReadKey(ctx context.Context, client *okx.Client) error {
 
 func runServe(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	dir := configDirFlag(fs)
 	hide := fs.Bool("hide-amounts", envBool(envHideAmounts), "hide quantities, values and totals; keep prices and allocation percentages")
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
@@ -106,6 +107,10 @@ func runServe(args []string) error {
 	}
 	maxOrder := fs.String("max-order-usdt", maxOrderDefault, "largest estimated value of one order that can open or add to a position, in USDT")
 	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	paths, err := serverPaths(*dir)
+	if err != nil {
 		return err
 	}
 	if *skillsDir != "" {
@@ -159,7 +164,7 @@ func runServe(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	server := mcpserver.New(client, mcpserver.Options{Version: version, HideAmounts: *hide, CredentialsErr: credErr,
+	server := mcpserver.New(client, mcpserver.Options{Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
 		Trading: *trading, MaxLeverage: *leverage, SkillsDir: *skillsDir, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err

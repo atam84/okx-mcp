@@ -20,6 +20,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"okx-mcp/internal/localdata"
 )
 
 // EnvFile overrides where the bucket file is kept.
@@ -56,15 +58,18 @@ type Config struct {
 
 // DefaultPath is $OKX_BUCKETS_FILE, or buckets.json in the user config
 // directory (okx-mcp/buckets.json).
-func DefaultPath() (string, error) {
+func DefaultPath() (string, error) { return PathIn("") }
+
+// PathIn keeps the more specific OKX_BUCKETS_FILE override, if present.
+func PathIn(dir string) (string, error) {
 	if p := strings.TrimSpace(os.Getenv(EnvFile)); p != "" {
 		return p, nil
 	}
-	base, err := os.UserConfigDir()
+	base, err := localdata.ConfigDir(dir)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "okx-mcp", "buckets.json"), nil
+	return filepath.Join(base, "buckets.json"), nil
 }
 
 var assetPattern = regexp.MustCompile(`^[\p{Lu}\p{N}]{1,20}$`)

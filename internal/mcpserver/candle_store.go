@@ -7,28 +7,21 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"time"
 
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/okx"
 )
 
 // The MCP caller cannot choose paths. Instrument and timeframe are validated
 // before this point. Keep demo and production archives independent.
 func candleDirectory(demo bool, instrument string) (string, error) {
-	dir := strings.TrimSpace(os.Getenv("OKX_CANDLES_DIR"))
-	if dir == "" {
-		base, err := os.UserCacheDir()
-		if err != nil {
-			return "", fmt.Errorf("set OKX_CANDLES_DIR for local history: %w", err)
-		}
-		dir = filepath.Join(base, "okx-mcp", "candles")
+	dir, err := localdata.MarketCache("candles", demo)
+	if err != nil {
+		return "", err
 	}
-	mode := "live"
-	if demo {
-		mode = "demo"
-	}
-	return filepath.Join(dir, mode, instrument), nil
+	return filepath.Join(dir, instrument), nil
 }
 
 const dayMS = int64(86400000)

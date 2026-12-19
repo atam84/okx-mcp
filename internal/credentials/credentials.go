@@ -25,6 +25,11 @@ const (
 	keyringService = "okx-mcp"
 )
 
+// KeychainEntry describes the service and user without reading a credential.
+func KeychainEntry(demo bool) string {
+	return keyringService + "/" + keyringUser(demo)
+}
+
 func keyringUser(demo bool) string {
 	if demo {
 		return "demo"

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/okx"
 )
 
@@ -18,11 +19,7 @@ func (s *service) riskDir() (string, error) {
 	if s.opts.RiskDir != "" {
 		return s.opts.RiskDir, nil
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "okx-mcp", "risk"), nil
+	return localdata.RiskDir("")
 }
 
 // Cash sales and exchange-enforced swap exits can only reduce inventory.

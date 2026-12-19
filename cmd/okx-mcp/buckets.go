@@ -15,8 +15,8 @@ import (
 )
 
 const bucketsUsage = `Usage:
-  okx-mcp buckets show [-file PATH]
-  okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart] [-file PATH]
+  okx-mcp buckets show [-file PATH] [-config-dir DIR]
+  okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart] [-file PATH] [-config-dir DIR]
 
 -core and -trading take comma-separated assets, such as BTC,ETH,SOL. A list you
 pass replaces that bucket. An asset moved to one bucket leaves the other.
@@ -43,20 +43,21 @@ func runBuckets(args []string) error {
 	return fmt.Errorf("unknown buckets command %q", args[0])
 }
 
-func bucketsPath(flagValue string) (string, error) {
+func bucketsPath(flagValue, dir string) (string, error) {
 	if flagValue != "" {
 		return flagValue, nil
 	}
-	return buckets.DefaultPath()
+	return buckets.PathIn(dir)
 }
 
 func runBucketsShow(args []string) error {
 	fs := flag.NewFlagSet("buckets show", flag.ContinueOnError)
+	dir := configDirFlag(fs)
 	file := fs.String("file", "", "bucket file (default: $"+buckets.EnvFile+" or the user config directory)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	path, err := bucketsPath(*file)
+	path, err := bucketsPath(*file, *dir)
 	if err != nil {
 		return err
 	}
@@ -100,6 +101,7 @@ func runBucketsSet(args []string) error {
 	trading := fs.String("trading", "", "trading assets, comma-separated; include stablecoins for the trading cash")
 	target := fs.String("weekly-target", "", "realized P&L to aim for each week, in USDT (empty string to remove)")
 	restart := fs.Bool("restart", false, "record a new opening position for every trading asset")
+	dir := configDirFlag(fs)
 	file := fs.String("file", "", "bucket file (default: $"+buckets.EnvFile+" or the user config directory)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -110,7 +112,7 @@ func runBucketsSet(args []string) error {
 		fmt.Print(bucketsUsage)
 		return errors.New("nothing to set")
 	}
-	path, err := bucketsPath(*file)
+	path, err := bucketsPath(*file, *dir)
 	if err != nil {
 		return err
 	}

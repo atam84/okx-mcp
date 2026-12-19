@@ -1,0 +1,127 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"okx-mcp/internal/buckets"
+	"okx-mcp/internal/credentials"
+	"okx-mcp/internal/localdata"
+)
+
+func configDirFlag(fs *flag.FlagSet) *string {
+	return fs.String("config-dir", "", "absolute directory for buckets and risk state (default: $OKX_CONFIG_DIR or the OS config directory under okx-mcp)")
+}
+
+type settingsPaths struct {
+	Dir     string `json:"config_dir"`
+	Buckets string `json:"buckets_file"`
+	Risk    string `json:"risk_dir"`
+}
+
+func settings(dir string) (settingsPaths, error) {
+	root, err := localdata.ConfigDir(dir)
+	if err != nil {
+		return settingsPaths{}, err
+	}
+	file, err := buckets.PathIn(root)
+	if err != nil {
+		return settingsPaths{}, err
+	}
+	risk, err := localdata.RiskDir(root)
+	if err != nil {
+		return settingsPaths{}, err
+	}
+	return settingsPaths{root, file, risk}, nil
+}
+
+func serverPaths(dir string) (settingsPaths, error) {
+	// Default resolution stays lazy for stdio clients without a home directory.
+	if dir == "" && strings.TrimSpace(os.Getenv(localdata.ConfigEnv)) == "" {
+		return settingsPaths{}, nil
+	}
+	return settings(dir)
+}
+
+type locations struct {
+	settingsPaths
+	Executable string `json:"executable"`
+	Books      string `json:"books_dir"`
+	Candles    string `json:"candles_dir"`
+	Keychain   string `json:"keychain_entry"`
+	Codex      string `json:"codex_config"`
+	Claude     string `json:"claude_config"`
+}
+
+// These are conventional client locations, not a scan of MCP registrations.
+func configPaths(dir string, demo bool) (locations, error) {
+	var result locations
+	var err error
+	result.settingsPaths, err = settings(dir)
+	if err != nil {
+		return result, err
+	}
+	result.Executable, err = os.Executable()
+	if err != nil {
+		return result, err
+	}
+	result.Books, err = localdata.MarketCache("books", demo)
+	if err != nil {
+		return result, err
+	}
+	result.Candles, err = localdata.MarketCache("candles", demo)
+	if err != nil {
+		return result, err
+	}
+	result.Keychain = credentials.KeychainEntry(demo)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return result, err
+	}
+	codex := os.Getenv("CODEX_HOME")
+	if codex == "" {
+		codex = filepath.Join(home, ".codex")
+	}
+	result.Codex = filepath.Join(codex, "config.toml")
+	result.Claude = filepath.Join(home, ".claude.json")
+	return result, nil
+}
+
+func runConfig(args []string) error {
+	if len(args) > 0 && args[0] == "paths" {
+		args = args[1:]
+	}
+	fs := flag.NewFlagSet("config", flag.ContinueOnError)
+	dir := configDirFlag(fs)
+	demo := fs.Bool("demo", envBool(envDemo), "show demo cache paths and keychain entry")
+	asJSON := fs.Bool("json", false, "print the paths as JSON")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	p, err := configPaths(*dir, *demo)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return json.NewEncoder(os.Stdout).Encode(p)
+	}
+	fmt.Printf(`Executable      %s
+Config dir      %s
+Buckets file    %s
+Risk state      %s
+Order books     %s
+Candles         %s
+OS keychain     %s (credentials in the environment take precedence)
+
+Client configuration (conventional paths)
+Codex           %s
+Claude Code     %s
+
+Paths may not exist yet. No files or credentials were read.
+`, p.Executable, p.Dir, p.Buckets, p.Risk, p.Books, p.Candles, p.Keychain, p.Codex, p.Claude)
+	return nil
+}
