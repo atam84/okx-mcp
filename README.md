@@ -337,6 +337,18 @@ une issue incertaine, par exemple si un identifiant manque ou apparaît deux foi
 En cas de réponse partielle, vérifiez les lignes incertaines avec `get_order`.
 Ne renvoyez jamais automatiquement le lot.
 
+## DCA automatisé en simulation
+
+```sh
+okx-mcp automate -input examples/automation/dca.json
+```
+
+[Programme d’exemple](examples/automation/dca.json) avec 50 USDT fictifs, par tranches de 25. `dca.start_ms` est une date Unix en millisecondes, `interval_ms` la durée d’une période et `amount_usdt` le plafond par achat. La première cotation exécutable de chaque période déclenche au maximum un achat. Les périodes manquées ne sont jamais rattrapées. Chaque achat consomme une tranche du budget programmé, même si l’arrondi au lot laisse des USDT sur le compte. Aucun achat partiel sur la dernière tranche.
+
+Chaque lancement initialise un portefeuille fictif indépendant, sans clé ni envoi d’ordre. Fournir les filtres Spot de la devise de base contre USDT dans `market`, le budget total dans `budget_usdt` et éventuellement `fee_bps` dans la devise reçue (zéro par défaut). Pour le rejeu, fournir 1 à 10 000 cotations chronologiques `quotes` avec prix et tailles en chaînes décimales. Un doublon exact est ignoré. Le courtier exige une quantité entièrement disponible au meilleur prix et applique les filtres du scénario. Une ligne JSON par décision indique la cotation, le motif et l’exécution éventuelle. La dernière contient le bilan, valorisé au dernier prix acheteur.
+
+Pour observer des cotations publiques, retirer `quotes` et ajouter par exemple `-watch 1m -count 60`. L’intervalle minimal est de 5 secondes et le nombre de relevés de 1 à 10 000. Une réponse incohérente ou vieille de plus de 15 secondes interrompt la simulation. Conserver la sortie et le programme pour reproduire un essai. Le redémarrage réinitialise le budget.
+
 ## Levier isolé des perpétuels
 
 `get_leverage` consulte le réglage d’un perpétuel linéaire USDT ou USDC en marge isolée.
