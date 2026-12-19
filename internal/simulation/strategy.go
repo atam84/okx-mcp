@@ -12,6 +12,7 @@ import (
 // Backtest contains only decisions and observations known at their timestamps.
 // The strategy owns the order stream. The caller cannot inject arbitrary fills.
 type Backtest struct {
+	Stress     *Stress      `json:"stress,omitempty"`
 	SellAssets []string     `json:"sell_assets,omitempty"`
 	Initial    []Allocation `json:"initial"`
 	Markets    []Market     `json:"markets"`
@@ -21,36 +22,44 @@ type Backtest struct {
 }
 
 type Plan struct {
-	ID        string `json:"id"`
-	AtMS      int64  `json:"at_ms"`
-	Asset     string `json:"asset"`
-	Regime    string `json:"regime"`
-	Price     string `json:"price"`
-	Quantity  string `json:"quantity"`
-	TargetBps int64  `json:"target_bps,omitempty"`
-	StopBps   int64  `json:"stop_bps,omitempty"`
-	HoldMS    int64  `json:"hold_ms,omitempty"`
-	TTLMS     int64  `json:"ttl_ms,omitempty"`
-	LatencyMS int64  `json:"latency_ms,omitempty"`
-	FeeBps    string `json:"fee_bps,omitempty"`
+	Minutes          []Minute `json:"minutes,omitempty"`
+	ExitToleranceBps int64    `json:"exit_tolerance_bps,omitempty"`
+	ID               string   `json:"id"`
+	AtMS             int64    `json:"at_ms"`
+	Asset            string   `json:"asset"`
+	Regime           string   `json:"regime"`
+	Price            string   `json:"price"`
+	Quantity         string   `json:"quantity"`
+	TargetBps        int64    `json:"target_bps,omitempty"`
+	StopBps          int64    `json:"stop_bps,omitempty"`
+	HoldMS           int64    `json:"hold_ms,omitempty"`
+	TTLMS            int64    `json:"ttl_ms,omitempty"`
+	LatencyMS        int64    `json:"latency_ms,omitempty"`
+	FeeBps           string   `json:"fee_bps,omitempty"`
 }
 
 type Attempt struct {
-	ID      string `json:"id"`
-	Asset   string `json:"asset"`
-	Regime  string `json:"regime"`
-	AtMS    int64  `json:"at_ms"`
-	EndMS   int64  `json:"end_ms"`
-	State   string `json:"state"`
-	Reason  string `json:"reason,omitempty"`
-	Trigger string `json:"trigger,omitempty"`
-	Target  string `json:"target,omitempty"`
-	Stop    string `json:"stop,omitempty"`
-	Unit    string `json:"unit,omitempty"`
-	Net     string `json:"net,omitempty"`
+	Filled       string `json:"filled,omitempty"`
+	ResultUSDT   string `json:"result_usdt,omitempty"`
+	FeesUSDT     string `json:"fees_usdt"`
+	SlippageUSDT string `json:"slippage_usdt"`
+	ID           string `json:"id"`
+	Asset        string `json:"asset"`
+	Regime       string `json:"regime"`
+	AtMS         int64  `json:"at_ms"`
+	EndMS        int64  `json:"end_ms"`
+	State        string `json:"state"`
+	Reason       string `json:"reason,omitempty"`
+	Trigger      string `json:"trigger,omitempty"`
+	Target       string `json:"target,omitempty"`
+	Stop         string `json:"stop,omitempty"`
+	Unit         string `json:"unit,omitempty"`
+	Net          string `json:"net,omitempty"`
 }
 
 type BacktestReport struct {
+	Summary  Statistics   `json:"summary"`
+	Stressed *Statistics  `json:"stressed,omitempty"`
 	Attempts []Attempt    `json:"attempts"`
 	Broker   BrokerReport `json:"broker"`
 }
@@ -68,6 +77,8 @@ type trade struct {
 }
 
 type strategy struct {
+	reference   map[string]*big.Rat
+	end         int64
 	sellAllowed map[string]bool
 	b           *broker
 	live        []*trade
@@ -89,7 +100,7 @@ func (p *Plan) normalize() error {
 		p.HoldMS = 300000
 	}
 	if p.TargetBps < 1 || p.TargetBps >= 10000 || p.StopBps < 1 || p.StopBps >= 10000 ||
-		p.LatencyMS < 0 || p.LatencyMS >= p.TTLMS || p.TTLMS > dayMS || p.HoldMS < p.TTLMS || p.HoldMS > dayMS {
+		p.ExitToleranceBps < 0 || p.ExitToleranceBps >= 10000 || p.LatencyMS < 0 || p.LatencyMS > dayMS*2 || p.TTLMS < 1 || p.TTLMS > dayMS || p.HoldMS < p.TTLMS || p.HoldMS > dayMS {
 		return fmt.Errorf("invalid barriers or timing for plan %q", p.ID)
 	}
 	if !identifier.MatchString(p.ID) || len(p.ID) > 48 || strings.HasPrefix(p.ID, "__") || p.AtMS < 0 || p.AtMS > 253402300799999-dayMS {
@@ -113,6 +124,20 @@ func (s *strategy) enter(p Plan) error {
 		row.Reason = "regime"
 		return nil
 	}
+	if p.LatencyMS >= p.TTLMS {
+		row.State = "unfilled"
+		row.Reason = "latency_exceeds_ttl"
+		row.EndMS = min(s.end, p.AtMS+p.TTLMS)
+		return nil
+	}
+	ok, err = confirmation(p)
+	if err != nil {
+		return fmt.Errorf("%s: %w", p.ID, err)
+	}
+	if !ok {
+		row.Reason = "minute_unconfirmed"
+		return nil
+	}
 	side, sign := "buy", int64(1)
 	if bear {
 		if !s.sellAllowed[p.Asset] {
@@ -131,6 +156,7 @@ func (s *strategy) enter(p Plan) error {
 		row.Reason = b.risk.log[len(b.risk.log)-1].Reason
 		return nil
 	}
+	s.reference[p.ID] = b.book.holdings[p.Asset].price
 	target := fraction(limit, 10000+sign*p.TargetBps)
 	stop := fraction(limit, 10000-sign*p.StopBps)
 	row.State, row.Target, row.Stop = "working", decimal(target), decimal(stop)
@@ -157,6 +183,9 @@ func (s *strategy) observe(a Action) error {
 			continue
 		}
 		if c.closed {
+			net := new(big.Rat).Sub(&c.recovered, c.principal)
+			net.Mul(net, b.book.holdings[c.spentAsset].price)
+			row.ResultUSDT = decimal(net.Add(net, new(big.Rat).Mul(c.held, b.book.holdings[c.heldAsset].price)))
 			row.State, row.Unit, row.Net = "closed", c.spentAsset, decimal(new(big.Rat).Sub(&c.recovered, c.principal))
 			continue
 		}
@@ -196,7 +225,9 @@ func (s *strategy) observe(a Action) error {
 			row.Reason = "exit_suspended"
 			continue
 		}
-		exit := Action{ID: "__exit_" + p.ID, Kind: "close", OrderID: p.ID, AtMS: b.now, Price: decimal(mark), TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
+		limit := multiple(fraction(mark, 10000-int64(direction)*p.ExitToleranceBps), b.rules[p.Asset].tick, direction > 0)
+		s.reference["__exit_"+p.ID] = mark
+		exit := Action{ID: "__exit_" + p.ID, Kind: "close", OrderID: p.ID, AtMS: b.now, Price: decimal(limit), TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
 		if _, err := b.appendEvents([]Action{exit}); err != nil {
 			row.Reason = err.Error()
 			continue
@@ -213,7 +244,7 @@ type point struct {
 	event Action
 }
 
-func RunBacktest(in Backtest) (BacktestReport, error) {
+func executeBacktest(in Backtest) (BacktestReport, error) {
 	var zero BacktestReport
 	if len(in.Plans) == 0 || len(in.Plans) > 10000 || len(in.Events) > 100000 {
 		return zero, fmt.Errorf("expected 1 to 10000 plans and at most 100000 events")
@@ -222,7 +253,7 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 	if err != nil {
 		return zero, err
 	}
-	s := strategy{b: b, sellAllowed: map[string]bool{}, report: BacktestReport{Attempts: make([]Attempt, 0, len(in.Plans))}}
+	s := strategy{b: b, reference: map[string]*big.Rat{}, sellAllowed: map[string]bool{}, report: BacktestReport{Attempts: make([]Attempt, 0, len(in.Plans))}}
 	for _, raw := range in.SellAssets {
 		asset := strings.ToUpper(strings.TrimSpace(raw))
 		if b.rules[asset].tick == nil {
@@ -249,13 +280,18 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 		if err := p.normalize(); err != nil {
 			return zero, err
 		}
+		fee, err := number(p.FeeBps, true)
+		if err != nil || fee.Cmp(big.NewRat(10000, 1)) >= 0 {
+			return zero, fmt.Errorf("invalid fee for %s", p.ID)
+		}
 		if ids[p.ID] {
 			return zero, fmt.Errorf("duplicate id %q", p.ID)
 		}
 		ids[p.ID] = true
 		end = max(end, p.AtMS)
 		points = append(points, point{at: p.AtMS, plan: &p, event: Action{ID: "__start_" + p.ID, AtMS: p.AtMS, Kind: "tick"}})
-		for prefix, offset := range map[string]int64{"__expiry_": p.TTLMS, "__deadline_": p.HoldMS} {
+		for j, offset := range []int64{p.TTLMS, p.HoldMS} {
+			prefix := []string{"__expiry_", "__deadline_"}[j]
 			at := p.AtMS + offset
 			points = append(points, point{at: at, event: Action{ID: prefix + p.ID, AtMS: at, Kind: "tick"}})
 		}
@@ -263,6 +299,7 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 	// At equal times market observations precede new plans. A plan cannot
 	// consume the liquidity that was already observed when it was made.
 	slices.SortStableFunc(points, func(x, y point) int { return cmp.Compare(x.at, y.at) })
+	s.end = end
 	for _, pt := range points {
 		if pt.at > end {
 			break
@@ -280,5 +317,6 @@ func RunBacktest(in Backtest) (BacktestReport, error) {
 		}
 	}
 	s.report.Broker = b.report()
+	s.summarize()
 	return s.report, nil
 }

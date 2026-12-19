@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For offline tools (`calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -162,6 +162,7 @@ Any client that launches local stdio servers works with:
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
+| [`backtest_spot`](#rejeu-des-stratégies-spot) | Offline chronological strategy replay, net results, execution costs and stress comparison. |
 | [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Replay fictional Spot orders in memory with shared liquidity, latency, partial fills, expiry, fees, portfolio balances and [optional risk controls](#contrôles-de-risque-du-courtier-fictif). No API key or file writes. |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Offline replay of fictional Spot balances, reserves and realized gains against a passive portfolio with identical external flows. No API key required. |
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
@@ -205,6 +206,7 @@ okx-mcp status [-demo]
 okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
+okx-mcp backtest -input FILE|-
 okx-mcp paper -journal DIR [-input FILE|-]
 okx-mcp buckets show
 okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
@@ -908,6 +910,29 @@ de reliquat. Aucun apport ne compense une perte. Une sortie suspendue à la suit
 ./okx-mcp backtest -input examples/backtest/down.json
 ```
 
+### Évaluer les coûts et les non-exécutions
+
+`backtest_spot` accepte les mêmes arguments JSON que la commande `backtest`. L’[exemple de stress](examples/backtest/stress.json)
+montre une entrée exécutée à hauteur de 1,5 SOL sur 2. La simulation de référence dégage
+0,8975518 USDT. Avec 50 ms de délai supplémentaire, l’offre arrive trop tôt et rien ne s’exécute.
+
+Le tableau `events` accepte les observations et flux du courtier, dans l’ordre, avec des identifiants
+uniques. Les niveaux `bid` et `ask` apportent chacun de la liquidité nouvelle à leur prix.
+`exit_tolerance_bps` élargit la limite de sortie au-delà du prix de déclenchement, de zéro par défaut.
+Un événement `mark` ne fournit jamais de liquidité. Pour tester les déclencheurs sur bougies,
+fournissez dans `minutes` du plan 21 à 600 bougies consécutives avec `end_ms`, `high`, `low`,
+`close` et `volume`, jusqu’à la dernière minute clôturée. La hausse requiert un repli vers
+l’EMA 20 puis une clôture au-dessus du haut précédent avec un volume supérieur à la médiane
+des 20 bougies antérieures. La baisse requiert un rebond vers l’EMA puis une clôture sous
+le bas précédent. En l’absence de bougies, le plan représente un signal fourni par l’appelant.
+
+`summary` compte les refus, non-exécutions et cycles ouverts ou clos. Le glissement signé
+compare chaque exécution au dernier prix de valorisation connu à la soumission. Un coût positif
+est défavorable. Les frais et le glissement figurent déjà dans le bilan. Les résultats des cycles
+clos incluent les reliquats valorisés à la clôture. Le bloc facultatif `stress` lance un second
+rejeu indépendant avec `extra_latency_ms`, `extra_fee_bps`, `adverse_bps` et `remove_liquidity_bps`.
+Les statistiques correspondantes figurent dans `stressed`.
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.
@@ -1006,7 +1031,7 @@ The tests cover:
 Layout:
 
 ```
-cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, paper, buckets, forget
+cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, backtest, paper, buckets, forget
 internal/simulation/   offline Spot ledger, simulated broker and local event journal
 internal/orderbook/    public WebSocket, order book reconstruction and offline replay
 internal/okx/          HTTP client, endpoint allowlist, signing, permission evaluation, order requests

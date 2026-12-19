@@ -276,6 +276,14 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		report, err := simulation.ReplayOrders(in)
 		return nil, report, err
 	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "backtest_spot",
+		Description: "Replay historical or synthetic Spot plans with risk checks, fees, partial fills and optional stress comparison. Supply time-ordered market events. No exchange, persistence or live orders.",
+		Annotations: annotations("Offline Spot backtest"),
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in simulation.Backtest) (*mcp.CallToolResult, simulation.BacktestReport, error) {
+		report, err := simulation.RunBacktest(in)
+		return nil, report, err
+	})
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {

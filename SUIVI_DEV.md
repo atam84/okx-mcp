@@ -8,9 +8,9 @@
 
 **Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04), [détection du régime de marché](README.md#régime-de-marché-spot) (N05), [comptabilité du portefeuille fictif](README.md#portefeuille-fictif-spot) (N07), [courtier fictif avec journal local](README.md#courtier-fictif-et-journal-local) (N06) et [contrôles de risque du courtier fictif](README.md#contrôles-de-risque-du-courtier-fictif) (N08). Le suivi continu du carnet concerne une paire à la fois. Le scanner périodique F06 reste ouvert.
 
-**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier.
+**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique.
 
-**Prochaine livraison proposée** — N11, rejeu chronologique avec analyse des coûts, exécutions et scénarios dégradés.
+**Prochaine livraison proposée** — N12, comparaison quotidienne avec conservation passive et achats programmés.
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
@@ -87,7 +87,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 - [x] **N09 · Scalping haussier simulé** — Simuler un achat puis une revente à l’objectif, à l’invalidation ou à l’échéance et mesurer le résultat net en USDT. (SIM-04)
 - [x] **N10 · Scalping baissier simulé** — Simuler la vente d’unités déjà détenues puis leur rachat avec le produit réservé. Mesurer le gain ou le déficit en unités du même actif. (SIM-04)
-- [ ] **N11 · Backtesting réaliste** — Rejouer chronologiquement les stratégies avec frais, glissement, latence, exécutions partielles et ordres non exécutés. (MD-03, SIM-02, SIM-04, SIM-06)
+- [x] **N11 · Backtesting réaliste** — Rejouer chronologiquement les stratégies avec frais, glissement, latence, exécutions partielles et ordres non exécutés. (MD-03, SIM-02, SIM-04, SIM-06)
 - [ ] **N12 · Comparaison avec le HODL** — Comparer la valeur nette du portefeuille simulé à celle d’un témoin conservant les mêmes actifs initiaux, avec les mêmes flux externes aux mêmes dates. (SIM-05)
 
 ### Priorité ultérieure
@@ -99,7 +99,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 19 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 20 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -147,7 +147,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 | SIM-05 | À faire | Comparer chaque jour le portefeuille fictif au témoin et à un achat programmé à budget égal | Afficher courbes, écart net, unités par actif, frais, glissement, pertes maximales et refus. Exprimer le résultat en USD uniquement si un taux horodaté est disponible |
 | SIM-06 | À faire | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
 
-SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk`. N11 reste ouvert pour le rejeu des stratégies et leur évaluation. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
+SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk`. N11 couvre le rejeu et la sensibilité aux coûts. N13 reste ouvert pour les modèles. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
 
 ## 4. Autres fonctionnalités à arbitrer
 
@@ -202,3 +202,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | N09 | Validé | Tests Go du simulateur et exemple CLI validés. Objectif, invalidation, échéance, latence, reliquat et abstentions. |
 | 2026-12-19 | N09 | Validé | Commit local `d08e2c2` |
 | 2026-12-19 | N10 | Validé | Exemple CLI et tests Go validés. Autorisation de vente, socle intact, rachat bénéficiaire ou déficitaire sans apport et interruption de flux. |
+| 2026-12-19 | N10 | Validé | Commit local `e6be0e7` |
+| 2026-12-19 | N11 | Validé | Exemple de stress validé via CLI, tests MCP hors ligne et tests Go. Bougie future et événements désordonnés refusés, liquidité partielle, glissement, frais et latence vérifiés. |

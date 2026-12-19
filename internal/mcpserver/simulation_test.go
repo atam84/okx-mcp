@@ -76,3 +76,18 @@ func TestRiskControlsMCP(t *testing.T) {
 		}
 	}
 }
+
+func TestBacktestSpotOffline(t *testing.T) {
+	ex := newFake()
+	cs := connect(t, ex, Options{CredentialsErr: errors.New("offline")})
+	args := map[string]any{
+		"initial": []simulation.Allocation{{Asset: "SOL", PriceUSDT: "100"}, {Asset: "USDT", Available: "10000"}},
+		"markets": []simulation.Market{{Asset: "SOL", TickSize: "0.1", LotSize: "0.1", MinSize: "0.1"}},
+		"plans":   []simulation.Plan{{ID: "a", Asset: "SOL", Regime: "uptrend", Quantity: "1", Price: "100"}},
+		"events":  []simulation.Action{{ID: "t", Kind: "tick", AtMS: 4000}},
+	}
+	r, msg := call[simulation.BacktestReport](t, cs, "backtest_spot", args)
+	if msg != "" || r.Summary.Unfilled != 1 || len(ex.calls) != 0 {
+		t.Fatalf("%s %+v", msg, r)
+	}
+}
