@@ -2,7 +2,9 @@
 
 [Documentation](README.md) · [Simulation Spot](README.md#simulation-spot-hors-ligne) · [Cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md)
 
-[Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
+[Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
+
+**Prochaine étape · G00 · À faire** — Préparer les tests de comparaison Python et Go. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -12,7 +14,7 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Les 24 fonctionnalités F et les 14 fonctionnalités N sont cochées. Aucune F à reprendre. EXT-07 conserve deux sujets hors liste à arbitrer, les modes de marge et l’ouverture de futures à échéance. Les tests de modification du compte passent uniquement par des doublures locales.
+**Bilan des listes F et N** — Les 24 fonctionnalités F et les 14 fonctionnalités N sont cochées. EXT-07 conserve deux sujets hors liste à arbitrer, les modes de marge et l’ouverture de futures à échéance. Les tests de modification du compte passent uniquement par des doublures locales.
 
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les notifications F20 restent locales. Les automatisations F13 à F15 s’exécutent uniquement en simulation. F23 a été testé en mémoire, sans déploiement.
 
@@ -24,6 +26,40 @@
 - À chaque livraison, noter la date, l’identifiant, les tests exécutés et le commit ou la PR dans le journal. Mettre à jour le [README](README.md) dès qu’une commande, un outil ou son comportement change.
 - Passer à **Validé** une fois le critère vérifié et la documentation à jour. Les priorités suivantes restent des propositions. Les noms des futurs outils MCP sont provisoires.
 - Cocher chaque fonctionnalité lorsque le comportement décrit est validé. Les références entre parenthèses renvoient aux tâches techniques des lots 1 à 4. Lorsqu’une tâche couvre plusieurs cases, suivre son avancement une seule fois dans le tableau du lot.
+
+## Migration des modules Python vers Go
+
+**Objectif** — Exécuter les 13 fonctions du [catalogue MCP](internal/mcpserver/skills.json) avec le seul binaire Go, sans Python, environnement virtuel ni copie du dépôt. F24 reste validée pour la [passerelle actuelle](scripts/mcp_skills.py). Le portage couvre les fonctions appelées par `run_skill`. Les commandes Python autonomes et le prototype `new-features-gpt/` restent hors périmètre.
+
+### Préparation
+
+- [ ] **G00 · Référence Python** — Enregistrer hors ligne les entrées, résultats et rejets des 13 fonctions à partir de données fictives. Couvrir chaque exemple du catalogue, les cas limites et les entrées invalides. Fixer les dates, décrire les éventuels champs variables et justifier les tolérances numériques par champ. Conserver une comparaison exacte pour les décisions, seuils et tailles arrondies.
+
+### Analyse et gestion du risque
+
+- [ ] **G01 · `crypto-regime-analyzer`** — Reproduire le score pondéré, la couverture et la zone de marché. Tester les composantes absentes et les bornes des scores.
+- [ ] **G02 · `drawdown-circuit-breaker`** — Calculer les pertes, les séries et la recommandation de suspension. Vérifier les seuils personnalisés et le changement de jour UTC.
+- [ ] **G03 · `position-sizer`** — Calculer la taille et le risque en Spot et perpétuel. Vérifier les deux sens, le stop ou l’ATR, la valeur du contrat et l’arrondi au lot.
+- [ ] **G04 · `pre-trade-discipline-gate`** — Évaluer chaque candidat et la décision globale. Tester les preuves manquantes et les dépassements de risque, sans autoriser d’ordre.
+- [ ] **G05 · `signal-postmortem`** — Regrouper la précision et les rendements par source. Vérifier le signe des positions courtes et les résultats manquants.
+- [ ] **G06 · `technical-analyst`** — Reconstituer le diagnostic hebdomadaire, la confiance et les niveaux de retournement. Vérifier les deux directions, la date de référence et l’historique insuffisant.
+- [ ] **G07 · `trade-performance-coach`** — Reproduire le bilan d’une opération, le verdict et les règles de la séance suivante avec ou sans justificatifs.
+- [ ] **G08 · `trader-memory-core`** — Valider une thèse selon le [schéma](skills/trader-memory-core/schemas/thesis.schema.json) et renvoyer son identifiant sans sauvegarde. Tester les champs obligatoires et les statuts invalides.
+- [ ] **G09 · `weekly-performance-digest`** — Produire les comptages, gains et pertes réalisés et statistiques de la semaine fournie. Tester les semaines vides et les résultats nuls.
+
+### Recherche
+
+- [ ] **G10 · `backtest-expert`** — Reproduire les scores, alertes et verdicts Spot et perpétuels. Vérifier les frais, le glissement, le financement et les coûts déjà inclus.
+- [ ] **G11 · `residual-edge-analyzer`** — Comparer les coefficients de régression et les diagnostics des résidus. Tester les séries mal alignées, les facteurs colinéaires et la limite de dix facteurs.
+- [ ] **G12 · `strategy-pivot-designer`** — Détecter la stagnation et reproduire la recommandation à partir des évaluations de G10. Vérifier les historiques courts et les seuils de déclenchement.
+- [ ] **G13 · `trade-hypothesis-ideator`** — Normaliser le contexte crypto, extraire les observations et classer les hypothèses fournies. Tester les entrées sans hypothèses et les fiches invalides.
+
+### Intégration et livraison
+
+- [ ] **G14 · Exécution native via MCP** — Relier les 13 fonctions aux [outils locaux](internal/mcpserver/skills.go). Préserver `list_skills`, `configured`, les noms, les exemples et le contrat `name` / `data` → `name` / `result`. Documenter l’activation explicite et la transition pour `-skills-dir`. Vérifier le refus des noms inconnus, les limites de 256 Kio en entrée et 1 Mio en sortie, le délai de 10 s, l’annulation et un seul appel simultané. Garder ces outils hors du serveur mobile.
+- [ ] **G15 · Binaire autonome** — Rejouer les 13 exemples via MCP stdio depuis un répertoire vide, sans Python ni dépôt. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les mentions de licence de [skills](skills/LICENSE) et [strategies](strategies/LICENSE). Examiner séparément le devenir des sources Python après validation des 13 portages.
+
+**Validation par étape** — Traiter les cases dans l’ordre. Pour chaque module, comparer les tests Go aux résultats de G00 et expliquer tout écart avant de cocher la case. Tester hors ligne sans clé, accès au compte, écriture dans les journaux ni ordre. Exécuter `go test ./...` et `go vet ./...`, puis `go test -race -count=1 ./...` et `go mod verify` pour l’intégration finale. Actualiser le README si le comportement change, le compteur, la prochaine étape et le journal. Faire un commit local par étape.
 
 ## Fonctionnalités encore absentes
 
@@ -263,3 +299,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F24 | Validé | Catalogue et appels locaux des 13 modules, entrées invalides, limites et démarrage sans Python vérifiés. Tests MCP en mémoire et par le binaire stdio. `go test -race -count=1 ./...`, `go vet ./...`, `go mod verify`, compilations Linux, Windows amd64 et macOS arm64 réussis. 1 722 tests Python hors réseau, 30 avertissements. Commit local `F24 Expose thirteen offline Python analyses through a bounded MCP bridge`. |
 | 2026-12-19 | 1.0.0-beta | Validé | Aide par commande et sous-commande, variables d’environnement et version intégrée. README français, exemples JSON, liens et 38 outils vérifiés. Tests Go avec détection des accès concurrents, `go vet` et `go mod verify` réussis. [Compilation locale et empreintes](README.md#compiler-la-distribution). |
 | 2026-12-19 | 1.0.0-beta | Validé | [Emplacements de configuration](README.md#emplacements-de-configuration) et binaire partagé entre Claude Code et Codex. `config paths` et `--config-paths` affichent les chemins en texte ou JSON sans consulter le trousseau. Priorité de `-config-dir`, `OKX_CONFIG_DIR` et des options propres aux poches vérifiée. Aide, tests Go avec détection des accès concurrents, `go vet` et `go mod verify` validés. |
+| 2026-12-19 | DOC-02 · Plan de migration | Validé | Étapes G00 à G15 définies depuis `main` (`e7fbe7a`). Concordance des 13 noms avec le catalogue, la passerelle et les répertoires, liens locaux du plan et 38 cases F/N vérifiés. Aucun portage commencé. Commit local `Document the migration of thirteen MCP skills to Go`. |
