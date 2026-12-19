@@ -58,7 +58,8 @@ type Exchange interface {
 }
 
 type Options struct {
-	Version string
+	SkillsDir string
+	Version   string
 	// HideAmounts removes quantities, values and totals from account tools.
 	HideAmounts bool
 	// CredentialsErr, when set, is why account tools are unavailable (for
@@ -325,6 +326,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		report, err := simulation.RunBacktest(in)
 		return nil, report, err
 	})
+	registerSkills(server, opts.SkillsDir, annotations)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {

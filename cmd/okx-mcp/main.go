@@ -44,7 +44,7 @@ Usage:
         Show which key is configured and check its permissions again.
   okx-mcp mobile -listen PRIVATE_IP:PORT -cert FILE -key FILE -token-file FILE
         Serve four public market tools over authenticated private HTTPS.
-  okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
+  okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-skills-dir DIR] [-hide-amounts]
         Run the MCP server on stdin/stdout (MCP clients start this). Without
         -enable-trading it has no order tools and refuses keys that can trade.
   okx-mcp dashboard -out FILE (-input FILE | -account [-demo]) [-equity FILE] [-alerts FILE]
@@ -176,6 +176,7 @@ func runServe(args []string) error {
 	hide := fs.Bool("hide-amounts", envBool(envHideAmounts), "hide quantities, values and totals; keep prices and allocation percentages")
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
+	skillsDir := fs.String("skills-dir", "", "trusted absolute checkout with a Python .venv for local offline analysis")
 	risk := fs.String("max-risk-usdt", mcpserver.DefaultRiskUSDT, "maximum planned loss per entry or batch, USDT")
 	drawdown := fs.Int("max-drawdown-bps", mcpserver.DefaultDrawdownBps, "suspend new exposure at this equity drawdown in basis points")
 	leverage := fs.Int("max-leverage", 0, "allow isolated linear swap leverage changes up to N, requires -enable-trading")
@@ -186,6 +187,11 @@ func runServe(args []string) error {
 	maxOrder := fs.String("max-order-usdt", maxOrderDefault, "largest estimated value of one order that can open or add to a position, in USDT")
 	if err := parseFlags(fs, args); err != nil {
 		return err
+	}
+	if *skillsDir != "" {
+		if err := mcpserver.CheckSkillsDir(*skillsDir); err != nil {
+			return err
+		}
 	}
 	if !regexp.MustCompile(`^[0-9]{1,20}(\.[0-9]{1,20})?$`).MatchString(*risk) {
 		return fmt.Errorf("-max-risk-usdt must be a positive decimal")
@@ -234,7 +240,7 @@ func runServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := mcpserver.New(client, mcpserver.Options{Version: version, HideAmounts: *hide, CredentialsErr: credErr,
-		Trading: *trading, MaxLeverage: *leverage, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
+		Trading: *trading, MaxLeverage: *leverage, SkillsDir: *skillsDir, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err
 	}

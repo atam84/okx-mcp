@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Intérêt ouvert](#intérêt-ouvert-des-contrats) · [Financement](#taux-de-financement-des-perpétuels) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Tableau de bord](#tableau-de-bord-et-alertes-de-simulation) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Modules Python](#modules-python-via-mcp) · [Automatisation simulée](#dca-automatisé-en-simulation) · [Compte](#tableau-de-bord-web-local) · [Mobile](#accès-mobile-mcp-sur-réseau-privé) · [Intérêt ouvert](#intérêt-ouvert-des-contrats) · [Financement](#taux-de-financement-des-perpétuels) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Tableau de bord](#tableau-de-bord-et-alertes-de-simulation) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -163,6 +163,8 @@ Any client that launches local stdio servers works with:
 | `get_trade_history` | Filled trades of the last 3 months for one instrument (`BTC-USDT`, `BTC-USDT-SWAP`) or a whole market (spot, swap, futures, margin, option), newest first, with a summary per instrument: buys and sells, quantities, average prices, fees, derivatives realized P&L |
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | [`get_leverage`](#levier-isolé-des-perpétuels) | Current isolated swap leverage for one position side, environment and ceilings. Requires a verified key. |
+| [`list_skills`](#modules-python-via-mcp) | List the 13 Python modules, inputs, example data, outputs and configuration status |
+| [`run_skill`](#modules-python-via-mcp) | Run one offline analysis on supplied JSON. Requires a trusted local checkout configured with `-skills-dir` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | [`get_funding_rate`](#taux-de-financement-des-perpétuels) | Public perpetual funding forecast, settlement times, historical forecasts and realized rates. |
 | [`get_open_interest`](#intérêt-ouvert-des-contrats) | Public open interest by perpetual swap or dated future, with historical changes in contracts. |
@@ -216,7 +218,7 @@ How values are computed:
 okx-mcp setup [-demo]
 okx-mcp status [-demo]
 okx-mcp mobile -listen PRIVATE_IP:PORT -cert FILE -key FILE -token-file FILE
-okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
+okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-skills-dir DIR] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
@@ -464,6 +466,53 @@ okx-mcp mobile -listen IP_PRIVÉE:PORT -cert CHAÎNE.pem -key CLÉ.pem -token-fi
 Prévoir une IP privée explicite joignable par le téléphone sur le même réseau ou via un VPN privé, un certificat TLS valide pour cette IP et reconnu par le téléphone, et une clé TLS privée. Le fichier de jeton local doit être privé (0600), contenir 32 octets aléatoires encodés en 64 caractères hexadécimaux et rester distinct des clés OKX. Le jeton est lu au lancement. Pour le révoquer, arrêter le service, changer le fichier et reconfigurer le client.
 
 Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) sans session en POST sur `https://IP_PRIVÉE:PORT/mcp` et l’en-tête `Authorization: Bearer <jeton>`. Les clients imposant OAuth interactif ou un en-tête navigateur `Origin` ne sont pas compatibles. Aucun paramètre d’URL, aucune adresse générique. Quatre requêtes simultanées et corps de 64 Kio maximum par requête. Réserver cet accès au réseau privé.
+
+## Modules Python via MCP
+
+Le serveur local fournit `list_skills` sans argument. Sa réponse inclut `configured` et les 13 entrées du [catalogue](internal/mcpserver/skills.json) avec nom, entrées, sortie et exemple JSON. L’exécution de `run_skill` exige une copie locale de confiance du projet et son environnement Python. Elle reste désactivée par défaut et absente du serveur mobile. Le binaire seul ne contient pas les scripts.
+
+Depuis la racine du projet, préparer une fois l’environnement avec Python 3.12 et les [dépendances](requirements-skills.txt), puis indiquer au serveur le chemin absolu de cette racine.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-skills.txt
+./okx-mcp serve -skills-dir "$PWD"
+```
+
+Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binaire, le catalogue et les scripts à la même révision. Chaque appel attend `name` et `data` et renvoie `name` et `result`. Voici un exemple pour `run_skill` à partir de deux résultats fictifs.
+
+```json
+{
+  "name": "weekly-performance-digest",
+  "data": {
+    "theses": [
+      {"outcome": {"pnl_dollars": 10, "pnl_pct": 1}},
+      {"outcome": {"pnl_dollars": -5, "pnl_pct": -0.5}}
+    ]
+  }
+}
+```
+
+| Module d’analyse | Contenu de `data` | Résultat principal |
+|---|---|---|
+| `crypto-regime-analyzer` | Scores et disponibilité des composantes dans `components` | Score composite, couverture, régime |
+| `drawdown-circuit-breaker` | `theses`, `account_size`, `as_of`, éventuellement `config` | Pertes, séries et recommandation sur le calendrier crypto UTC |
+| `position-sizer` | Instrument, capital, côté, entrée, lot et stop ou ATR | Taille arrondie et risque estimé |
+| `pre-trade-discipline-gate` | `candidates` et `as_of` | Décision par candidat et bilan, sans historique ni rapport externe |
+| `signal-postmortem` | `postmortems` avec origine, direction et rendement | Précision et rendement par source |
+| `technical-analyst` | `daily_bars`, `direction` et `as_of` | Diagnostic hebdomadaire ou historique insuffisant |
+| `trade-performance-coach` | `record` d’une opération | Évaluation du processus et règles de revue |
+| `trader-memory-core` | `thesis` selon le [schéma local](skills/trader-memory-core/schemas/thesis.schema.json) | Validation de la thèse et identifiant, sans sauvegarde |
+| `weekly-performance-digest` | `theses` déjà sélectionnées pour la semaine | Comptages, résultat réalisé et statistiques |
+
+| Module de recherche | Contenu de `data` | Résultat principal |
+|---|---|---|
+| `backtest-expert` | Statistiques de backtest crypto, taux en pourcentage | Score, coûts et signaux de fragilité |
+| `residual-edge-analyzer` | Rendements alignés dans `strategy_returns`, `factor_columns` et `factor_names` | Régression et diagnostics résiduels, 10 facteurs maximum |
+| `strategy-pivot-designer` | `history` avec identifiant et itérations évaluées | Stagnation, trajectoire et recommandation |
+| `trade-hypothesis-ideator` | Objectif crypto, contexte, contraintes, éventuellement `hypotheses` | Éléments observés et classement des cartes fournies |
+
+Chaque module expose la fonction décrite dans ce tableau. Aucun appel n’autorise un ordre. La [passerelle Python](scripts/mcp_skills.py) transmet les données par entrée standard dans un processus distinct sans variables OKX. Elle charge les modules et schémas du projet. Elle n’accepte aucune commande ni sélection de fichier par le client. Les accès réseau et écritures Python sont filtrés. Cette précaution suppose des scripts et dépendances de confiance. Ne pas envoyer de secrets. Un appel à la fois, 10 secondes maximum, 256 Kio d’entrée et 1 Mio de sortie. Les erreurs ne renvoient pas la trace Python.
 
 ## Levier isolé des perpétuels
 

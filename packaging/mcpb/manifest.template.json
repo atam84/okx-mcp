@@ -35,6 +35,8 @@
     { "name": "get_positions", "description": "Derivatives positions with liquidation distance and the account's margin ratio" },
     { "name": "get_trade_history", "description": "Filled trades of the last 3 months, with a summary per instrument" },
     { "name": "get_order", "description": "One order's current state" },
+    { "name": "list_skills", "description": "List 13 local analysis modules with JSON examples and configuration status" },
+    { "name": "run_skill", "description": "Run one offline JSON analysis when the local server has a trusted Python checkout configured" },
     { "name": "get_instrument", "description": "An instrument's tick size, lot size, contract value and market price" },
     { "name": "get_leverage", "description": "Read isolated linear perpetual leverage and limits for one position side" },
     { "name": "set_leverage", "description": "Change isolated swap leverage after confirmation, only with trading and an explicit positive leverage ceiling" },

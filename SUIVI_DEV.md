@@ -12,9 +12,9 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Prochaine étape F24 · Accès aux 13 Skills via MCP. Les tests de modification du compte passent uniquement par des doublures locales.
+**Reprise du développement** — Les 24 fonctionnalités F et les 14 fonctionnalités N sont cochées. Aucune F à reprendre. EXT-07 conserve deux sujets hors liste à arbitrer, les modes de marge et l’ouverture de futures à échéance. Les tests de modification du compte passent uniquement par des doublures locales.
 
-**Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
+**Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les notifications F20 restent locales. Les automatisations F13 à F15 s’exécutent uniquement en simulation. F23 a été testé en mémoire, sans déploiement.
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les outils de trading et de réglage du levier restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
@@ -70,7 +70,7 @@
 
 - [x] **F22 · Tableau de bord Web** — Consulter le portefeuille, les positions, les performances et les alertes depuis une interface Web. (EXT-05)
 - [x] **F23 · Serveur MCP distant et accès mobile** — Permettre à un client mobile authentifié d’accéder à une sélection d’outils MCP depuis l’extérieur du poste local. (EXT-06)
-- [ ] **F24 · Accès aux 13 Skills via MCP** — Rendre les 9 modules d’analyse et les 4 modules de recherche appelables depuis le serveur avec des entrées et sorties documentées. (EXT-03)
+- [x] **F24 · Accès aux 13 Skills via MCP** — Rendre les 9 modules d’analyse et les 4 modules de recherche appelables depuis le serveur avec des entrées et sorties documentées. (EXT-03)
 
 ## Nouvelles fonctionnalités envisageables
 
@@ -103,7 +103,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 26 outils de lecture, 9 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 28 outils de lecture, 9 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -112,10 +112,10 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 | [Régime de marché](internal/mcpserver/regime.go) | EMA 20/50 horaires, VWAP glissant, confirmation sur deux clôtures de 5 min et contexte BTC | L’écart, la latence et les incidents sont fournis par l’appelant. Le rejeu permet une confirmation sur les bougies de 1 min fournies |
 | [Portefeuille fictif](internal/simulation/portfolio.go) | Répartition par actif, réserves par cycle, gains isolés, flux externes et témoin passif | Chaque appel à `simulate_spot_portfolio` rejoue des mouvements nets fournis |
 | [Courtier](internal/simulation/broker.go) et [journal](internal/simulation/journal.go) | Ordres limités fictifs, liquidité partagée, commissions, expiration et reprise par identifiant | Liquidité fournie par événement. Persistance via la commande `paper` uniquement. Pas de simulation de la file réelle |
-| [Contrôles de risque](internal/simulation/risk.go) | Budgets, taille, groupes, pertes quotidiennes, baisse corrigée des flux, pause et arrêt d’urgence | Activation par `risk` à la création du scénario. Prix, incidents et soldes de rapprochement fournis par le scénario. Aucun blocage sur le compte réel |
+| [Contrôles de risque](internal/simulation/risk.go) | Budgets, taille, groupes, pertes quotidiennes, baisse corrigée des flux, pause et arrêt d’urgence | Activation par `risk` à la création du scénario. Prix, incidents et soldes de rapprochement fournis par le scénario. Les contrôles du courtier fictif restent distincts de F16 et F17 |
 | [Rejeu](internal/simulation/strategy.go) et [tableau de bord](internal/dashboard/) | Cycles, coûts, témoin passif, stress, évaluation prédictive et alertes | Les plans et la liquidité sont fournis. Le rapport HTML représente un rejeu terminé |
 | [Poches du compte](internal/buckets/buckets.go) | Valorisation et suivi des catégories du portefeuille | Un actif du compte appartient à une seule catégorie. Le portefeuille fictif tient ses propres soldes séparément |
-| [9 modules d’analyse](skills/) et [4 de recherche](strategies/) | Journal, limites de pertes, taille, contexte de marché et évaluation | Scripts indépendants. Les contrôles ne bloquent pas automatiquement `place_order` |
+| [9 modules d’analyse](skills/) et [4 de recherche](strategies/) | Journal, limites de pertes, taille, contexte de marché et évaluation | Une fonction hors ligne par module via `run_skill`. Les contrôles obligatoires F16 et F17 sont en Go |
 | [Historique Go](internal/mcpserver/candles.go) et [adaptateur Python](skills/trader-memory-core/scripts/okx_price_adapter.py) | Bougies intrajournalières 1 min, 5 min, 1 h via MCP et données journalières en Python | Le rejeu des bougies ne reconstitue pas la profondeur du carnet |
 
 ## 1. Scanner de liquidité public
@@ -158,11 +158,11 @@ SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des ex
 
 Ces demandes restent dans la liste générale du projet, indépendamment de l’étude Spot.
 
-| ID | État | Fonctionnalités | Première décision à prendre |
+| ID | État | Fonctionnalités | Livraison et limites |
 |---|---|---|---|
 | EXT-01 | Validé | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | [Classement Spot USDT sur 24 h](README.md#hausses-et-baisses-spot) livré. Scanner périodique et [indicateurs](README.md#indicateurs-techniques-spot) livrés. [Zones de prix](README.md#supports-et-résistances-spot) sur pivots confirmés |
 | EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
-| EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
+| EXT-03 | Validé | Exposition des 13 modules Python via MCP | [Catalogue et passerelle](README.md#modules-python-via-mcp) pour 13 fonctions hors ligne. Python local sur configuration explicite |
 | EXT-04 | Validé | Historique local du compte au-delà de trois mois et courbe de capital | [Archive](README.md#archive-locale-des-exécutions) par marché, recouvrement de 24 h et lacunes explicites. [Courbe en USD](README.md#courbe-du-capital-trading) corrigée des flux déclarés |
 | EXT-05 | Validé | Alertes de prix, notifications et tableau de bord Web | [Franchissements Spot](README.md#alertes-de-prix-locales) en JSONL avec signal sonore local facultatif. [Rapport Web](README.md#tableau-de-bord-web-local) sans serveur |
 | EXT-06 | Validé | Serveur MCP distant et accès mobile | [Accès mobile](README.md#accès-mobile-mcp-sur-réseau-privé) privé, TLS et jeton, quatre outils publics. Testé en mémoire uniquement |
@@ -259,3 +259,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F22 | Validé | Rapport de compte hors ligne sur données fictives, HTML échappé, confidentialité et quatre vues vérifiés. `go test ./...`, `go vet ./...`, Chromium 390 et 1 380 px, aucune requête externe. |
 | 2026-12-19 | F22 | Validé | Commit local `5667184` |
 | 2026-12-19 | F23 | Validé | Transport mobile testé en mémoire par requêtes HTTPS simulées, initialisation, liste stricte, lecture factice, refus de compte et d’écriture, authentification et limites. `go test ./...`, `go vet ./...`, builds Windows amd64 et macOS arm64 réussis. Aucun déploiement. |
+| 2026-12-19 | F23 | Validé | Commit local `6bd8408` |
+| 2026-12-19 | F24 | Validé | Catalogue et appels locaux des 13 modules, entrées invalides, limites et démarrage sans Python vérifiés. Tests MCP en mémoire et par le binaire stdio. `go test -race -count=1 ./...`, `go vet ./...`, `go mod verify`, compilations Linux, Windows amd64 et macOS arm64 réussis. 1 722 tests Python hors réseau, 30 avertissements. Commit local `F24 Expose thirteen offline Python analyses through a bounded MCP bridge`. |

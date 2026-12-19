@@ -1,0 +1,80 @@
+[
+  {
+    "name":"crypto-regime-analyzer",
+    "inputs":"components keyed by btc_trend, alt_breadth, dominance, funding, drawdown_vol or momentum_thrust. Supply numeric scores from 0 to 100 and data_available.",
+    "output":"Composite regime score, coverage and zone.",
+    "example":{"components":{"btc_trend":{"score":70,"data_available":true},"alt_breadth":{"score":60,"data_available":true},"dominance":{"score":55,"data_available":true},"funding":{"score":50,"data_available":true}}}
+  },
+  {
+    "name":"drawdown-circuit-breaker",
+    "inputs":"theses array, positive account_size, ISO as_of date, optional config with CircuitConfig thresholds. Uses UTC crypto days.",
+    "output":"Losses, streaks and suspension recommendation. Advisory only.",
+    "example":{"theses":[],"account_size":10000,"as_of":"2026-12-01"}
+  },
+  {
+    "name":"position-sizer",
+    "inputs":"CryptoSizingInputs including instrument, account_size, side (long or short), entry, stop or atr, lot_size and optional risk_pct. Perpetuals need contract_value.",
+    "output":"Rounded crypto size and risk estimates.",
+    "example":{"account_size":10000,"instrument":"BTC-USDT","side":"long","entry":60000,"stop":58000,"lot_size":0.00001,"risk_pct":0.1}
+  },
+  {
+    "name":"pre-trade-discipline-gate",
+    "inputs":"candidates array and ISO as_of date. No files or external reports, missing evidence may require review.",
+    "output":"Checklist per candidate and overall_decision. Does not authorize orders.",
+    "example":{"as_of":"2026-12-01","candidates":[{"symbol":"BTC-USDT","order_intent":"ENTRY_READY","entry_in_written_plan":true,"stop_predefined":true,"size_within_plan":true,"planned_risk_dollars":5,"actual_risk_dollars":6}]}
+  },
+  {
+    "name":"signal-postmortem",
+    "inputs":"postmortems with source_skill, outcome_category, predicted_direction and realized_returns.5d.",
+    "output":"Accuracy and direction-adjusted returns grouped by source skill.",
+    "example":{"postmortems":[{"source_skill":"example","outcome_category":"TRUE_POSITIVE","predicted_direction":"SHORT","realized_returns":{"5d":-0.02}}]}
+  },
+  {
+    "name":"technical-analyst",
+    "inputs":"daily_bars with ISO date and numeric open, high, low, close, volume. Set as_of and direction CROWDED_LONG or CROWDED_SHORT.",
+    "output":"Weekly price-action verdict, confidence and swing levels or insufficient data.",
+    "example":{"as_of":"2026-12-01","direction":"CROWDED_LONG","daily_bars":[{"date":"2026-11-01","open":100,"high":102,"low":98,"close":101,"volume":50}]}
+  },
+  {
+    "name":"trade-performance-coach",
+    "inputs":"record containing one trade and optional process, risk and execution evidence.",
+    "output":"Process review, verdict and next-session rules.",
+    "example":{"record":{"trade_id":"paper1","ticker":"BTC-USDT","entry_price":60000,"exit_price":60500,"stop_price":59000,"followed_plan":true}}
+  },
+  {
+    "name":"trader-memory-core",
+    "inputs":"thesis object following skills/trader-memory-core/schemas/thesis.schema.json.",
+    "output":"Validation result and thesis_id. Never stores a thesis.",
+    "example":{"thesis":{"thesis_id":"th_BTC_mean_20261201_abcd","ticker":"BTC","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z","thesis_type":"mean_reversion","status":"IDEA","status_history":[{"status":"IDEA","at":"2026-12-01T00:00:00Z","reason":"test"}],"thesis_statement":"Study a possible return to the mean.","origin":{"skill":"example","output_file":"example.json"}}}
+  },
+  {
+    "name":"weekly-performance-digest",
+    "inputs":"theses array of trades already selected for the week, with outcome.pnl_dollars and outcome.pnl_pct.",
+    "output":"Trade counts, realized P&L and weekly performance metrics.",
+    "example":{"theses":[{"outcome":{"pnl_dollars":10,"pnl_pct":1}},{"outcome":{"pnl_dollars":-5,"pnl_pct":-0.5}}]}
+  },
+  {
+    "name":"backtest-expert",
+    "inputs":"Crypto backtest summary. Rates in percent, losses as positive magnitudes. Use market crypto-spot or crypto-perp.",
+    "output":"Evaluation scores, red flags and verdict after trading costs.",
+    "example":{"market":"crypto-spot","total_trades":150,"win_rate":55,"avg_win_pct":2,"avg_loss_pct":1,"max_drawdown_pct":15,"years_tested":2,"num_parameters":3,"slippage_tested":true,"slippage_pct":0.05}
+  },
+  {
+    "name":"residual-edge-analyzer",
+    "inputs":"Aligned strategy_returns and factor_columns (one array per baseline), factor_names. At most 10 factors.",
+    "output":"OLS coefficients and residual diagnostics.",
+    "example":{"strategy_returns":[0.02,0.01,-0.03,0.04,0.02,0.01],"factor_names":["BTC"],"factor_columns":[[0.01,0.02,-0.02,0.03,0.01,0.01]]}
+  },
+  {
+    "name":"strategy-pivot-designer",
+    "inputs":"history with strategy_id and iterations containing eval records from backtest-expert.",
+    "output":"Stagnation triggers and pivot recommendation.",
+    "example":{"history":{"strategy_id":"demo","iterations":[{"eval":{"total_score":52,"dimensions":[{"name":"Expectancy","score":8}],"red_flags":[],"inputs":{"num_parameters":3}}}]}}
+  },
+  {
+    "name":"trade-hypothesis-ideator",
+    "inputs":"Crypto objective, strategy_context, constraints and market_context. Optional hypotheses array in the project's pass-two format.",
+    "output":"Extracted evidence and, when supplied, ranked hypothesis cards.",
+    "example":{"market":"crypto","objective":{"goal":"Measure costs","focus_area":"slippage"},"strategy_context":{"strategy_name":"sample","summary":"Paper strategy on BTC-USDT"},"constraints":{"execution_constraints":["Spot"],"risk_constraints":["Paper only"]},"market_context":{"summary":"Recorded quotes"}}
+  }
+]
