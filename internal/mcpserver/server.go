@@ -38,6 +38,8 @@ type Exchange interface {
 	OrderDetails(ctx context.Context, instID, ordID, clOrdID string) (okx.Order, error)
 	Fills(ctx context.Context, q okx.FillQuery) ([]okx.Fill, error)
 	Instruments(ctx context.Context, instType string) ([]okx.Instrument, error)
+	FundingRate(ctx context.Context, id string) (okx.FundingRate, error)
+	FundingRateHistory(ctx context.Context, id string, limit int) ([]okx.FundingRate, error)
 	OpenInterest(ctx context.Context, kind, id string) (okx.OpenInterest, error)
 	OpenInterestHistory(ctx context.Context, id, period string, limit int) ([]okx.OpenInterest, error)
 	HistoryCandles(ctx context.Context, instID, bar string, after int64, limit int) ([]okx.Candle, error)
@@ -221,6 +223,11 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Public OKX perpetual swap or expiry future open interest in contracts, coins and USD. Returns the current snapshot, chronological samples and the change from the oldest sample. No account access.",
 		Annotations: annotations("OKX open interest"),
 	}, s.getOpenInterest)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_funding_rate",
+		Description: "Read a perpetual swap's public funding forecast, upcoming settlement time and historical forecasts and realized rates. All rates are decimal fractions. Does not read the user's account.",
+		Annotations: annotations("OKX perpetual funding rate"),
+	}, s.getFundingRate)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)

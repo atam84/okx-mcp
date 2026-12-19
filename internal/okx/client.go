@@ -52,6 +52,8 @@ type endpoint struct {
 // keyed by method and path. There is no transfer, withdrawal, leverage,
 // account-setting, sub-account or Earn purchase/redemption endpoint here.
 var allowedEndpoints = map[string]endpoint{
+	"GET /api/v5/public/funding-rate":                        {},
+	"GET /api/v5/public/funding-rate-history":                {},
 	"GET /api/v5/rubik/stat/contracts/open-interest-history": {},
 
 	"GET /api/v5/public/time":               {},

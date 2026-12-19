@@ -37,6 +37,8 @@ func TestSignatureKnownVectors(t *testing.T) {
 func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 	// Adding an endpoint must be a deliberate, reviewed change to this test.
 	want := map[string]endpoint{
+		"GET /api/v5/public/funding-rate":                        {},
+		"GET /api/v5/public/funding-rate-history":                {},
 		"GET /api/v5/rubik/stat/contracts/open-interest-history": {},
 
 		"GET /api/v5/public/time":               {},

@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Intérêt ouvert](#intérêt-ouvert-des-contrats) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Tableau de bord](#tableau-de-bord-et-alertes-de-simulation) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Intérêt ouvert](#intérêt-ouvert-des-contrats) · [Financement](#taux-de-financement-des-perpétuels) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Backtest](#rejeu-des-stratégies-spot) · [Tableau de bord](#tableau-de-bord-et-alertes-de-simulation) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -26,8 +26,8 @@ Every order is limited to a maximum value you set. The server can never transfer
   - **Trade** is accepted only when the server runs with trading enabled. A read-only server holds a read-only key, so even a bug cannot trade.
   - A passing check is cached for 10 minutes for reads. A failing check is repeated on every call, so a key fixed on OKX works without a restart.
   - **Every order request re-checks the key** with OKX first, never relying on the cache.
-- **Fixed REST endpoint allowlist.** The REST client allows 22 method and path combinations on `openapi.okx.com`.
-  - **16 reads:** server time, instruments, all tickers and a single ticker, candlestick history, current and historical open interest, account config, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
+- **Fixed REST endpoint allowlist.** The REST client allows 24 method and path combinations on `openapi.okx.com`.
+  - **18 reads:** server time, instruments, all tickers and a single ticker, candlestick history, current and historical open interest, funding forecast and rate history, account config, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
   - **6 order writes, all `POST /api/v5/trade/…`:** `order`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
   - There is no transfer, withdrawal, leverage, account-setting, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
 - **Per-order value limit.** Every Spot order (buy or sell) and every swap order that can open or add to a position is valued in USDT before it is sent. The value is size × limit price, or the last price for market orders. Orders above `-max-order-usdt` (default 1000) are refused, and so are orders whose value can't be estimated.
@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -161,6 +161,7 @@ Any client that launches local stdio servers works with:
 | `get_trade_history` | Filled trades of the last 3 months for one instrument (`BTC-USDT`, `BTC-USDT-SWAP`) or a whole market (spot, swap, futures, margin, option), newest first, with a summary per instrument: buys and sells, quantities, average prices, fees, derivatives realized P&L |
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
+| [`get_funding_rate`](#taux-de-financement-des-perpétuels) | Public perpetual funding forecast, settlement times, historical forecasts and realized rates. |
 | [`get_open_interest`](#intérêt-ouvert-des-contrats) | Public open interest by perpetual swap or dated future, with historical changes in contracts. |
 | `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
 | [`backtest_spot`](#rejeu-des-stratégies-spot) | Offline chronological strategy replay, net results, execution costs and stress comparison. |
@@ -297,6 +298,28 @@ Les paires Spot et les options sont exclues de cet outil.
 Les deux lectures utilisent le [relevé courant OKX](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-open-interest)
 et l’[historique des contrats OKX](https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contract-open-interest-history).
 Une erreur de lecture remonte au client MCP.
+
+## Taux de financement des perpétuels
+
+L’outil MCP `get_funding_rate` lit les données publiques d’un perpétuel `SWAP`, sans clé
+ni accès au solde du compte de financement. Les futures à échéance et les paires Spot sont exclus.
+
+```json
+{"instrument":"BTC-USDT-SWAP","limit":3}
+```
+
+La [prévision publiée par OKX](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate)
+à l’instant `as_of` s’applique à l’échéance `funding_at`. Le champ facultatif
+`following_funding_at` désigne l’échéance suivante. L’intervalle entre règlements peut varier.
+L’outil refuse une prévision dont l’échéance est déjà passée.
+
+`limit` demande de 0 à 400 règlements passés, 12 par défaut. Zéro évite la lecture de
+l’[historique OKX](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate-history).
+Les lignes de `history` sont triées par date UTC croissante. Chacune sépare la prévision
+`forecast_rate` du taux appliqué `realized_rate`. Un taux absent reste omis.
+
+Les taux sont des fractions décimales signées sous forme de texte. Ainsi, `-0.0001`
+correspond à −0,01 %. Les heures de règlement sont en UTC.
 
 ## Carnet Spot et WebSocket
 

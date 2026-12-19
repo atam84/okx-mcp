@@ -10,6 +10,8 @@
 
 **Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique · N12 comparaison quotidienne · N13 modèle probabiliste · N14 [tableau de bord et alertes](README.md#tableau-de-bord-et-alertes-de-simulation).
 
+**Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
+
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
@@ -28,7 +30,7 @@
 - [x] **F01 · Bougies OHLCV multi-timeframes via MCP** — Consulter les prix d’ouverture, haut, bas, clôture et les volumes sur 1 min, 5 min et 1 h, avec indication des bougies clôturées. (MD-01)
 - [x] **F02 · Carnet d’ordres** — Afficher plusieurs niveaux de prix et les quantités disponibles à l’achat et à la vente, avec l’heure du relevé. (MD-02)
 - [x] **F03 · Open interest via MCP** — Consulter le volume de contrats encore ouverts par instrument dérivé, avec son unité et son évolution dans le temps. (EXT-02)
-- [ ] **F04 · Taux de financement via MCP** — Obtenir le taux de financement des contrats perpétuels, la prochaine échéance et les taux précédents. (EXT-02)
+- [x] **F04 · Taux de financement via MCP** — Obtenir le taux de financement des contrats perpétuels, la prochaine échéance et les taux précédents. (EXT-02)
 - [ ] **F05 · Plus fortes hausses et baisses** — Classer les paires par variation de prix sur une période commune et filtrer par volume. (EXT-01)
 - [ ] **F06 · Scanner automatique de cryptomonnaies** — Examiner périodiquement les paires sélectionnées et signaler celles qui entrent ou sortent des critères définis. (SC-04, EXT-01)
 
@@ -99,7 +101,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 21 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 22 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -157,7 +159,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | ID | État | Fonctionnalités | Première décision à prendre |
 |---|---|---|---|
 | EXT-01 | À décider | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | Définir l’univers, les fenêtres et les règles de classement |
-| EXT-02 | En cours | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. Taux de financement à traiter en F04 |
+| EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
 | EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
 | EXT-04 | À décider | Historique local du compte au-delà de trois mois et courbe de capital | Définir le point de départ, la conservation et la déduplication des imports |
 | EXT-05 | À décider | Alertes de prix, notifications et tableau de bord Web | Choisir les événements, les destinataires et les données visibles |
@@ -215,3 +217,6 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | N11 · Précision | Validé | [Test de régression](internal/simulation/replay_test.go) sur le dernier lot à 20 décimales. Même exécution après stress nul ou après réduction de moitié lorsque la liquidité reste suffisante. |
 | 2026-12-19 | N11 · Précision | Validé | Commit local `efcf46f` |
 | 2026-12-19 | F03 | Validé | [Client public](internal/okx/open_interest_test.go) et [outil MCP](internal/mcpserver/open_interest_test.go). Deux modes du serveur sans clé, contrôle des unités, historique incomplet, doublons et base nulle. Vérification publique sur BTC-USDT-SWAP avec deux mesures horaires et calcul indépendant de la variation. |
+| 2026-12-19 | F03 | Validé | Commit local `897d3f8` |
+| 2026-12-19 | F04 | Validé | [Client public](internal/okx/funding_rate_test.go) et [outil MCP](internal/mcpserver/funding_rate_test.go). Prévision distincte du taux réalisé, taux signé ou absent, intervalle variable, rejet des doublons et échéances périmées. Vérification publique sur BTC-USDT-SWAP avec trois règlements. |
+| 2026-12-19 | EXT-02 · F03 et F04 | Validé | Vérification des paramètres par défaut via MCP sur ETH-USDT-SWAP et, pour F03, BTC-USD-261225. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Linux, Windows amd64 et macOS arm64. Manifeste conforme aux 22 outils de lecture et aux 6 outils de trading optionnels. |

@@ -17,6 +17,9 @@ import (
 // fakeExchange serves a small account and records every request, so tests
 // can check both what was read and what would have been sent to OKX.
 type fakeExchange struct {
+	forecast    okx.FundingRate
+	settlements []okx.FundingRate
+
 	mu    sync.Mutex
 	calls map[string]int
 
@@ -334,4 +337,13 @@ func (f *fakeExchange) OpenInterest(_ context.Context, kind, id string) (okx.Ope
 func (f *fakeExchange) OpenInterestHistory(_ context.Context, id, period string, limit int) ([]okx.OpenInterest, error) {
 	f.count("OpenInterestHistory " + id + " " + period + " " + strconv.Itoa(limit))
 	return f.interestHistory, nil
+}
+
+func (f *fakeExchange) FundingRate(_ context.Context, id string) (okx.FundingRate, error) {
+	f.count("FundingRate " + id)
+	return f.forecast, nil
+}
+func (f *fakeExchange) FundingRateHistory(_ context.Context, id string, limit int) ([]okx.FundingRate, error) {
+	f.count("FundingRateHistory " + id + " " + strconv.Itoa(limit))
+	return f.settlements, nil
 }

@@ -29,6 +29,7 @@
     { "name": "get_portfolio", "description": "Holdings across the Trading, Funding and Simple Earn Flexible accounts, valued in USDT" },
     { "name": "get_trading_balances", "description": "Trading account balances with available, frozen and OKX's Spot average cost" },
     { "name": "get_funding_balances", "description": "Funding account balances, valued in USDT" },
+    { "name": "get_funding_rate", "description": "Public perpetual funding forecast, settlement schedule and historical rates" },
     { "name": "get_open_interest", "description": "Public perpetual swap and dated future open interest, historical observations and change" },
     { "name": "get_open_orders", "description": "Open orders, including take-profit / stop-loss, trigger and trailing orders" },
     { "name": "get_positions", "description": "Derivatives positions with liquidation distance and the account's margin ratio" },
