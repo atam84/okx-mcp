@@ -359,6 +359,16 @@ Le [scénario de grille](examples/automation/grid.json) emploie le [même format
 
 Chaque intervalle a au plus un cycle ouvert. Une seule décision par relevé, ventes prioritaires du bas vers le haut, puis achats du haut vers le bas. `buy_level` et `cycle` relient les deux opérations. La taille doit permettre une revente après frais. Les reliquats et gains restent isolés, les pertes diminuent le capital de l’intervalle concerné.
 
+## Stratégie Spot et journal de simulation
+
+```sh
+okx-mcp automate -input examples/automation/strategy.json -journal essai.jsonl
+```
+
+La [stratégie d’exemple](examples/automation/strategy.json) engage au plus 50 USDT fictifs sur 100 à la fois. `strategy.entry` est le prix vendeur maximal pour entrer, `target` le prix acheteur minimal pour sortir, `stop` le prix acheteur qui suspend définitivement les entrées de cet essai. Imposer `stop < entry < target`, une enveloppe `amount_usdt` et une limite `max_entries` de 1 à 10 000. Les gains restent à part. Une sortie faute de profondeur au stop reste prioritaire au prochain relevé même en cas de rebond. Son prix effectif peut différer du seuil. Vérifier les réserves restantes à la fin du scénario.
+
+Comme pour le [DCA](#dca-automatisé-en-simulation) et la [grille](#grille-spot-en-simulation), la sortie JSONL journalise chaque décision et chaque exécution fictive. `-journal` crée en plus un fichier local privé distinct, sans écrasement, avec le programme en première ligne, les décisions puis le bilan. L’absence de bilan indique une exécution interrompue ou incomplète.
+
 ## Levier isolé des perpétuels
 
 `get_leverage` consulte le réglage d’un perpétuel linéaire USDT ou USDC en marge isolée.

@@ -12,7 +12,7 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Prochaine étape F15 · Trading automatisé selon une stratégie. Les tests de modification du compte passent uniquement par des doublures locales.
+**Reprise du développement** — Prochaine étape F16 · Blocage automatique selon le drawdown. Les tests de modification du compte passent uniquement par des doublures locales.
 
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
@@ -49,7 +49,7 @@
 - [x] **F12 · Ordres multiples (batch orders)** — Soumettre un lot d’ordres et restituer le résultat de chaque ordre, y compris en cas de rejet partiel. (EXT-07)
 - [x] **F13 · DCA automatisé** — Programmer des achats réguliers avec une fréquence, un montant par achat et un budget total. (EXT-09)
 - [x] **F14 · Grid trading** — Définir une grille de prix, répartir le capital entre les niveaux et suivre les achats et ventes associés. (EXT-09)
-- [ ] **F15 · Trading automatisé selon une stratégie** — Appliquer des règles d’entrée, de sortie et d’arrêt, puis journaliser les décisions et les exécutions. (EXT-09)
+- [x] **F15 · Trading automatisé selon une stratégie** — Appliquer des règles d’entrée, de sortie et d’arrêt, puis journaliser les décisions et les exécutions. (EXT-09)
 
 ### Risque
 
@@ -168,7 +168,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | EXT-06 | À décider | Serveur MCP distant et accès mobile | Définir l’authentification et les outils autorisés à distance |
 | EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. [Stops suiveurs](README.md#stops-suiveurs), [déclencheurs](README.md#ordres-à-déclenchement-indépendants) et [lots](README.md#ordres-groupés) livrés. Modes de marge et ouverture de futures à échéance à arbitrer |
 | EXT-08 | À décider | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | Définir le comportement en cas de données absentes et préserver les sorties de réduction du risque |
-| EXT-09 | En cours | DCA, grille et automatisation de stratégies | [DCA](README.md#dca-automatisé-en-simulation) simulé sur cotations horodatées, enveloppe de 50 USDT fictifs. [Grille](README.md#grille-spot-en-simulation) de 100 USDT fictifs |
+| EXT-09 | Validé | DCA, grille et automatisation de stratégies | [DCA](README.md#dca-automatisé-en-simulation) simulé sur cotations horodatées, enveloppe de 50 USDT fictifs. [Grille](README.md#grille-spot-en-simulation) de 100 USDT fictifs. [Stratégie](README.md#stratégie-spot-et-journal-de-simulation) de 100 USDT fictifs avec journal. Simulation uniquement |
 
 ## Journal de validation
 
@@ -243,3 +243,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F13 | Validé | DCA fictif sur cotations enregistrées ou publiques. Exemple hors ligne, intervalles, profondeur, lots, frais, doublons, budget et fraîcheur vérifiés avec `go test ./...` et `go vet ./...`. |
 | 2026-12-19 | F13 | Validé | Commit local `a2e2ab2` |
 | 2026-12-19 | F14 | Validé | Grille simulée, répartition par intervalle, priorité des sorties, profondeur, commissions, contrôles de prix et association des quatre exécutions de l’exemple vérifiés avec `go test ./...` et rejeu CLI. |
+| 2026-12-19 | F14 | Validé | Commit local `6821804` |
+| 2026-12-19 | F15 | Validé | Stratégie fictive, seuils et arrêt persistant, limite d’entrées, rejeu CLI et journal sans écrasement validés. `go test -race -count=1 ./...` et `go vet ./...` réussis. |

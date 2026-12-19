@@ -8,12 +8,13 @@ import (
 
 // Program always starts with an isolated fictional USDT allocation.
 type Program struct {
-	Market Market    `json:"market"`
-	Budget string    `json:"budget_usdt"`
-	FeeBps string    `json:"fee_bps,omitempty"`
-	Grid   *Grid     `json:"grid,omitempty"`
-	DCA    *Schedule `json:"dca,omitempty"`
-	Quotes []Quote   `json:"quotes,omitempty"`
+	Strategy *StrategyRule `json:"strategy,omitempty"`
+	Market   Market        `json:"market"`
+	Budget   string        `json:"budget_usdt"`
+	FeeBps   string        `json:"fee_bps,omitempty"`
+	Grid     *Grid         `json:"grid,omitempty"`
+	DCA      *Schedule     `json:"dca,omitempty"`
+	Quotes   []Quote       `json:"quotes,omitempty"`
 }
 
 type Schedule struct {
@@ -42,11 +43,12 @@ type Decision struct {
 type prices struct{ bid, ask, bidSize, askSize *big.Rat }
 type automationRule func(Quote, prices) (Decision, error)
 type Automation struct {
-	b         *broker
-	base, fee string
-	last      Quote
-	count     int
-	step      automationRule
+	b           *broker
+	base, fee   string
+	last        Quote
+	count       int
+	requireExit bool
+	step        automationRule
 }
 
 func DecodeProgram(r io.Reader) (Program, error) {
@@ -66,13 +68,16 @@ func NewAutomation(p Program) (*Automation, error) {
 		return nil, err
 	}
 	a := &Automation{b: b, base: p.Market.Asset, fee: p.FeeBps}
+	a.requireExit = p.DCA == nil
 	switch {
-	case p.DCA != nil && p.Grid == nil:
+	case p.DCA != nil && p.Grid == nil && p.Strategy == nil:
 		a.step, err = a.dca(*p.DCA, budget)
-	case p.Grid != nil && p.DCA == nil:
+	case p.Grid != nil && p.DCA == nil && p.Strategy == nil:
 		a.step, err = a.grid(*p.Grid, budget)
+	case p.Grid == nil && p.DCA == nil && p.Strategy != nil:
+		a.step, err = a.strategy(*p.Strategy, budget)
 	default:
-		return nil, fmt.Errorf("require exactly one rule: dca or grid")
+		return nil, fmt.Errorf("require exactly one rule: dca, grid or strategy")
 	}
 	if err != nil {
 		return nil, err
@@ -122,7 +127,7 @@ func (a *Automation) execute(q Quote, p prices, amount *big.Rat, cycleID, reason
 	if cycleID == "" {
 		size = multiple(new(big.Rat).Quo(amount, p.ask), rules.lot, false)
 		depth = p.askSize
-		if reason != "scheduled" && !a.canExit(size) {
+		if a.requireExit && !a.canExit(size) {
 			return wait(q, "below_exit_minimum"), nil
 		}
 		o.Kind, o.Asset, o.Price, o.Quantity = "buy", a.base, q.Ask, decimal(size)

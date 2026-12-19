@@ -1,0 +1,13 @@
+{
+  "market":{"asset":"ETH","tick_size":"1","lot_size":"0.001","min_size":"0.001"},
+  "budget_usdt":"100","fee_bps":"10",
+  "strategy":{"entry":"1900","stop":"1800","target":"2000","amount_usdt":"50","max_entries":3},
+  "quotes":[
+    {"at_ms":1000,"bid":"1899","ask":"1900","bid_size":"1","ask_size":"1"},
+    {"at_ms":2000,"bid":"2000","ask":"2001","bid_size":"1","ask_size":"1"},
+    {"at_ms":3000,"bid":"1899","ask":"1900","bid_size":"1","ask_size":"1"},
+    {"at_ms":4000,"bid":"1790","ask":"1791","bid_size":"0","ask_size":"1"},
+    {"at_ms":5000,"bid":"1795","ask":"1796","bid_size":"1","ask_size":"1"},
+    {"at_ms":6000,"bid":"1850","ask":"1851","bid_size":"1","ask_size":"1"}
+  ]
+}

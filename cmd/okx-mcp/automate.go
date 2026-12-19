@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 
 func runAutomate(args []string) error {
 	fs := flag.NewFlagSet("automate", flag.ContinueOnError)
+	journal := fs.String("journal", "", "save simulation to a new private JSONL file")
 	input := fs.String("input", "", "Spot simulation JSON file")
 	watch := fs.Duration("watch", 0, "poll public Spot ticker instead of replay, minimum 5s")
 	count := fs.Int("count", 0, "number of public samples, 1 to 10000")
@@ -37,7 +39,28 @@ func runAutomate(args []string) error {
 	if err != nil {
 		return err
 	}
-	out := json.NewEncoder(os.Stdout)
+	if *watch == 0 {
+		if *count != 0 || len(p.Quotes) < 1 || len(p.Quotes) > 10000 {
+			return fmt.Errorf("replay requires 1 to 10000 quotes and no count")
+		}
+	} else if *watch < 5*time.Second || *count < 1 || *count > 10000 || len(p.Quotes) != 0 {
+		return fmt.Errorf("watch requires interval >= 5s, count 1 to 10000 and no recorded quotes")
+	}
+	var dst io.Writer = os.Stdout
+	if *journal != "" {
+		log, err := os.OpenFile(*journal, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err != nil {
+			return err
+		}
+		defer log.Close()
+		config := p
+		config.Quotes = nil
+		if err := json.NewEncoder(log).Encode(config); err != nil {
+			return err
+		}
+		dst = io.MultiWriter(log, os.Stdout)
+	}
+	out := json.NewEncoder(dst)
 	observe := func(q simulation.Quote) error {
 		d, err := a.Observe(q)
 		if err != nil {
@@ -46,18 +69,12 @@ func runAutomate(args []string) error {
 		return out.Encode(d)
 	}
 	if *watch == 0 {
-		if *count != 0 || len(p.Quotes) < 1 || len(p.Quotes) > 10000 {
-			return fmt.Errorf("replay requires 1 to 10000 quotes and no count")
-		}
 		for _, q := range p.Quotes {
 			if err := observe(q); err != nil {
 				return err
 			}
 		}
 	} else {
-		if *watch < 5*time.Second || *count < 1 || *count > 10000 || len(p.Quotes) != 0 {
-			return fmt.Errorf("watch requires interval >= 5s, count 1 to 10000 and no recorded quotes")
-		}
 		c, err := okx.NewProductionClient(okx.Options{})
 		if err != nil {
 			return err

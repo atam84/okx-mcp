@@ -50,7 +50,7 @@ Usage:
         Stream public Spot books as JSON lines, optionally recording or replaying offline.
   okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-size-usdt 500] [-min-volume-usdt 50000000] [-max-spread-bps 2]
         Watch public Spot liquidity, printing a JSON line on each state change.
-  okx-mcp automate -input FILE [-watch 1m -count N]
+  okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
         Simulate scheduled Spot decisions on recorded or public quotes, without keys.
   okx-mcp backtest -input FILE|- [-dashboard FILE]
         Run an offline Spot strategy against chronological market events.
