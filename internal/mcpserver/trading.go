@@ -277,25 +277,27 @@ func (t tpslSpec) checkTicks(inst okx.Instrument) error {
 }
 
 type placeOrderInput struct {
-	Instrument        string `json:"instrument" jsonschema:"OKX instrument ID: BTC-USDT for Spot, BTC-USDT-SWAP for a USDT-margined perpetual swap"`
-	Side              string `json:"side" jsonschema:"buy or sell"`
-	OrderType         string `json:"order_type" jsonschema:"market, limit, post_only (a limit order that only adds liquidity), fok (fill or kill) or ioc (immediate or cancel)"`
-	Size              string `json:"size" jsonschema:"Spot: quantity of the base asset (BTC in BTC-USDT), or of the quote asset for a market order with size_unit quote. Swaps: number of contracts; get_instrument gives the contract value"`
-	SizeUnit          string `json:"size_unit,omitempty" jsonschema:"Spot market orders only: base (default) or quote, for example to spend 100 USDT"`
-	Price             string `json:"price,omitempty" jsonschema:"limit price in the quote asset; required except for market orders"`
-	PositionSide      string `json:"position_side,omitempty" jsonschema:"swaps in long/short position mode only: long or short. buy+long opens or adds to a long, sell+long closes it; sell+short opens a short, buy+short closes it"`
-	MarginMode        string `json:"margin_mode,omitempty" jsonschema:"swaps only: cross (default) or isolated"`
-	ReduceOnly        bool   `json:"reduce_only,omitempty" jsonschema:"swaps in net position mode: the order may only reduce the position, never open or flip it"`
-	TakeProfitTrigger string `json:"take_profit_trigger_price,omitempty" jsonschema:"attach a take-profit that activates once this order fills (orders that open or add to a position only)"`
-	TakeProfitPrice   string `json:"take_profit_order_price,omitempty" jsonschema:"limit price when the take-profit triggers; omit for a market order"`
-	StopLossTrigger   string `json:"stop_loss_trigger_price,omitempty" jsonschema:"attach a stop-loss that activates once this order fills"`
-	StopLossPrice     string `json:"stop_loss_order_price,omitempty" jsonschema:"limit price when the stop-loss triggers; omit for a market order"`
-	TriggerPriceType  string `json:"trigger_price_type,omitempty" jsonschema:"price that triggers an attached take-profit or stop-loss: last (default), mark or index"`
+	Plan              *entryPlan `json:"plan,omitempty" jsonschema:"required for new or increased exposure. Must reflect the user-approved risk plan"`
+	Instrument        string     `json:"instrument" jsonschema:"OKX instrument ID: BTC-USDT for Spot, BTC-USDT-SWAP for a USDT-margined perpetual swap"`
+	Side              string     `json:"side" jsonschema:"buy or sell"`
+	OrderType         string     `json:"order_type" jsonschema:"market, limit, post_only (a limit order that only adds liquidity), fok (fill or kill) or ioc (immediate or cancel)"`
+	Size              string     `json:"size" jsonschema:"Spot: quantity of the base asset (BTC in BTC-USDT), or of the quote asset for a market order with size_unit quote. Swaps: number of contracts; get_instrument gives the contract value"`
+	SizeUnit          string     `json:"size_unit,omitempty" jsonschema:"Spot market orders only: base (default) or quote, for example to spend 100 USDT"`
+	Price             string     `json:"price,omitempty" jsonschema:"limit price in the quote asset; required except for market orders"`
+	PositionSide      string     `json:"position_side,omitempty" jsonschema:"swaps in long/short position mode only: long or short. buy+long opens or adds to a long, sell+long closes it; sell+short opens a short, buy+short closes it"`
+	MarginMode        string     `json:"margin_mode,omitempty" jsonschema:"swaps only: cross (default) or isolated"`
+	ReduceOnly        bool       `json:"reduce_only,omitempty" jsonschema:"swaps in net position mode: the order may only reduce the position, never open or flip it"`
+	TakeProfitTrigger string     `json:"take_profit_trigger_price,omitempty" jsonschema:"attach a take-profit that activates once this order fills (orders that open or add to a position only)"`
+	TakeProfitPrice   string     `json:"take_profit_order_price,omitempty" jsonschema:"limit price when the take-profit triggers; omit for a market order"`
+	StopLossTrigger   string     `json:"stop_loss_trigger_price,omitempty" jsonschema:"attach a stop-loss that activates once this order fills"`
+	StopLossPrice     string     `json:"stop_loss_order_price,omitempty" jsonschema:"limit price when the stop-loss triggers; omit for a market order"`
+	TriggerPriceType  string     `json:"trigger_price_type,omitempty" jsonschema:"price that triggers an attached take-profit or stop-loss: last (default), mark or index"`
 }
 
 var orderTypes = map[string]bool{"market": true, "limit": true, "post_only": true, "fok": true, "ioc": true}
 
 type preparedOrder struct {
+	ref     *big.Rat
 	request okx.OrderRequest
 	result  OrderResult
 	inst    okx.Instrument
@@ -472,13 +474,28 @@ func (s *service) prepareOrder(ctx context.Context, in placeOrderInput, checked 
 		result.Notes = append(result.Notes, "the attached take-profit / stop-loss becomes active once the order fills, and is dropped if it is canceled before any fill")
 	}
 	s.tradingNotes(&result, cfg, inst.InstType == okx.InstSpot)
-	return preparedOrder{request: req, result: result, inst: inst, cfg: cfg, value: value}, nil
+	return preparedOrder{ref: ref, request: req, result: result, inst: inst, cfg: cfg, value: value}, nil
 }
 
-func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in placeOrderInput) (*mcp.CallToolResult, OrderResult, error) {
+func (s *service) orderRisk(o preparedOrder, p *entryPlan) (*big.Rat, error) {
+	if !o.increasesRisk() {
+		return new(big.Rat), nil
+	}
+	var stops []okx.AttachedAlgo
+	for _, a := range o.request.AttachAlgoOrds {
+		stops = append(stops, okx.AttachedAlgo{SlTriggerPx: okx.Text(a.SlTriggerPx), SlOrdPx: okx.Text(a.SlOrdPx)})
+	}
+	return s.planRisk(p, o.inst, o.request.Side, decimal(okx.Text(o.request.Sz)), o.ref, o.value, stops...)
+}
+func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in placeOrderInput) (_ *mcp.CallToolResult, _ OrderResult, failure error) {
+	sent := false
+	defer s.auditRefusal("place_order", &sent, &failure)
 	var zero OrderResult
 	order, err := s.prepareOrder(ctx, in, nil)
 	if err != nil {
+		return nil, zero, err
+	}
+	if _, err = s.orderRisk(order, in.Plan); err != nil {
 		return nil, zero, err
 	}
 	req, result := order.request, order.result
@@ -486,6 +503,7 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 	if err := s.checkDrawdown(ctx, order.cfg.UID, order.increasesRisk()); err != nil {
 		return nil, zero, err
 	}
+	sent = true
 	ack, err := s.ex.PlaceOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("place the order", instID, req.ClOrdID, err)
@@ -496,14 +514,17 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 }
 
 type amendOrderInput struct {
-	Instrument    string `json:"instrument" jsonschema:"OKX instrument ID of the order"`
-	OrderID       string `json:"order_id,omitempty" jsonschema:"OKX order ID (ordId), from get_open_orders or place_order"`
-	ClientOrderID string `json:"client_order_id,omitempty" jsonschema:"client order ID; used when order_id is empty"`
-	NewSize       string `json:"new_size,omitempty" jsonschema:"new total size, including what has already filled, in the order's size unit"`
-	NewPrice      string `json:"new_price,omitempty" jsonschema:"new limit price"`
+	Plan          *entryPlan `json:"plan,omitempty" jsonschema:"required for new or increased exposure. Must reflect the user-approved risk plan"`
+	Instrument    string     `json:"instrument" jsonschema:"OKX instrument ID of the order"`
+	OrderID       string     `json:"order_id,omitempty" jsonschema:"OKX order ID (ordId), from get_open_orders or place_order"`
+	ClientOrderID string     `json:"client_order_id,omitempty" jsonschema:"client order ID; used when order_id is empty"`
+	NewSize       string     `json:"new_size,omitempty" jsonschema:"new total size, including what has already filled, in the order's size unit"`
+	NewPrice      string     `json:"new_price,omitempty" jsonschema:"new limit price"`
 }
 
-func (s *service) amendOrder(ctx context.Context, _ *mcp.CallToolRequest, in amendOrderInput) (*mcp.CallToolResult, OrderResult, error) {
+func (s *service) amendOrder(ctx context.Context, _ *mcp.CallToolRequest, in amendOrderInput) (_ *mcp.CallToolResult, _ OrderResult, failure error) {
+	sent := false
+	defer s.auditRefusal("amend_order", &sent, &failure)
 	var zero OrderResult
 	instID, ordID, clOrdID, err := parseOrderRef(orderInput{Instrument: in.Instrument, OrderID: in.OrderID, ClientOrderID: in.ClientOrderID})
 	if err != nil {
@@ -571,9 +592,17 @@ func (s *service) amendOrder(ctx context.Context, _ *mcp.CallToolRequest, in ame
 	oldSize := decimal(current.Sz)
 	shrinks := newSize != nil && oldSize != nil && newSize.Cmp(oldSize) < 0 && newPrice == nil
 	req := okx.AmendRequest{InstID: instID, OrdID: current.OrdID, NewSz: newSizeText, NewPx: newPriceText, ReqID: newClientOrderID()}
-	if err := s.checkDrawdown(ctx, cfg.UID, !shrinks && !reducing && !cashExit(cfg, current.TdMode, current.Side)); err != nil {
+	increasing := !shrinks && !reducing && !cashExit(cfg, current.TdMode, current.Side)
+	if increasing {
+		stops := append([]okx.AttachedAlgo{{SlTriggerPx: current.SlTriggerPx, SlOrdPx: current.SlOrdPx}}, current.AttachAlgoOrds...)
+		if _, err := s.planRisk(in.Plan, inst, current.Side, size, price, notionalUSDT(m.graph, inst, size, price, unit), stops...); err != nil {
+			return nil, zero, err
+		}
+	}
+	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
 		return nil, zero, err
 	}
+	sent = true
 	ack, err := s.ex.AmendOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("amend the order", instID, current.ClOrdID, err)
@@ -678,7 +707,9 @@ type tpslInput struct {
 	TriggerPriceType  string `json:"trigger_price_type,omitempty" jsonschema:"price that triggers: last (default), mark or index"`
 }
 
-func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpslInput) (*mcp.CallToolResult, OrderResult, error) {
+func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpslInput) (_ *mcp.CallToolResult, _ OrderResult, failure error) {
+	sent := false
+	defer s.auditRefusal("place_tp_sl", &sent, &failure)
 	var zero OrderResult
 	instID, err := parseInstrument(in.Instrument)
 	if err != nil {
@@ -794,9 +825,10 @@ func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpsl
 		}
 	}
 
-	if err := s.checkDrawdown(ctx, cfg.UID, inst.InstType == okx.InstSpot && !cashExit(cfg, req.TdMode, req.Side)); err != nil {
-		return nil, zero, err
+	if inst.InstType == okx.InstSpot && !cashExit(cfg, req.TdMode, req.Side) {
+		return nil, zero, fmt.Errorf("Spot protection requires cash mode without borrowing")
 	}
+	sent = true
 	ack, err := s.ex.PlaceAlgoOrder(ctx, req)
 	if err != nil {
 		return nil, zero, orderFailure("place the take-profit / stop-loss", instID, "", err)
@@ -912,12 +944,12 @@ func registerTradingTools(server *mcp.Server, s *service) {
 	}, s.placeTrailingStop)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "place_trigger_order",
-		Description: "Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Only after explicit user confirmation. This changes " + where + ".",
+		Description: "Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Each new exposure requires a user-approved plan. Only after explicit user confirmation. This changes " + where + ".",
 		Annotations: annotations("place trigger order"),
 	}, s.placeTriggerOrder)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "place_batch_orders",
-		Description: "Submit up to 20 regular orders in one request. Check each status and never resubmit a whole batch on partial success. Only after explicit user confirmation. This changes " + where + ".",
+		Description: "Submit up to 20 regular orders in one request. Check each status and never resubmit a whole batch on partial success. Each new exposure requires a user-approved plan. Only after explicit user confirmation. This changes " + where + ".",
 		Annotations: annotations("place batch orders"),
 	}, s.placeBatchOrders)
 	if s.opts.MaxLeverage > 0 {
@@ -928,14 +960,14 @@ func registerTradingTools(server *mcp.Server, s *service) {
 		Description: "Place a buy or sell order on " + where + ": Spot pairs (BTC-USDT) or linear perpetual swaps (BTC-USDT-SWAP), " +
 			"market, limit, post-only, FOK or IOC, optionally with a take-profit and stop-loss that activate when it fills. " +
 			"Sizes are in the base asset for Spot and in contracts for swaps (see get_instrument). Every Spot order and every swap " +
-			"order that opens or adds to a position is limited to " + limit + " USDT of estimated value. Only call this when the " +
+			"order that opens or adds to a position is limited to " + limit + " USDT of estimated value. New exposure requires a user-approved plan. Only call this when the " +
 			"user explicitly asked for this order and confirmed its details. Returns the order's state right after placing it.",
 		Annotations: annotations("Place OKX order"),
 	}, s.placeOrder)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "amend_order",
 		Description: "Change the size or limit price of an open order on " + where + ". The new size is the total, including " +
-			"what has filled. The per-order limit of " + limit + " USDT applies to the amended order. Only call this when the user asked for it.",
+			"what has filled. The per-order limit of " + limit + " USDT applies to the amended order. Changes that may increase exposure require a user-approved plan. Only call this when the user asked for it.",
 		Annotations: annotations("Amend OKX order"),
 	}, s.amendOrder)
 	mcp.AddTool(server, &mcp.Tool{
@@ -946,7 +978,7 @@ func registerTradingTools(server *mcp.Server, s *service) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "place_tp_sl",
 		Description: "Place a take-profit and/or stop-loss on " + where + " for an open perpetual swap position (closing part or all " +
-			"of it when triggered) or for a Spot holding (selling the given quantity). With both prices it is one-cancels-the-other. " +
+			"of it when triggered) or for a cash Spot holding without borrowing (selling the given quantity). With both prices it is one-cancels-the-other. " +
 			"Triggers are checked against the mark price (swaps) or last price (Spot). Only call this when the user asked for it.",
 		Annotations: annotations("Place OKX take-profit / stop-loss"),
 	}, s.placeTPSL)

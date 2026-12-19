@@ -31,6 +31,7 @@ Every order is limited to a maximum value you set. The server cannot transfer or
   - **7 order writes, all `POST /api/v5/trade/…`:** `order`, `batch-orders`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
   - **1 separately gated setting** via `POST /api/v5/account/set-leverage` for isolated linear swaps only. The client enforces the local ceiling and rejects writes by default.
   - There is no transfer, withdrawal, change of account or position mode, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
+- New exposure requires a [risk plan](#plan-obligatoire-avant-une-entrée) and a [drawdown check](#blocage-des-entrées-selon-le-drawdown).
 - **Per-order value limit.** Every Spot order (buy or sell) and every swap order that can open or add to a position is valued in USDT before it is sent. The value is size × limit price, or the last price for market orders. Orders above `-max-order-usdt` (default 1000) are refused, and so are orders whose value can't be estimated.
   - Orders that can only reduce a position are not limited, so a stop-out is never blocked: reduce-only orders in net mode, sell+long / buy+short in long/short mode, `place_tp_sl` on a position, and `close_position`.
   - The model is told not to split an order to get around the limit.
@@ -214,11 +215,12 @@ How values are computed:
 ```
 okx-mcp setup [-demo]
 okx-mcp status [-demo]
-okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-hide-amounts]
+okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
 okx-mcp backtest -input FILE|- [-dashboard FILE]
+okx-mcp automate -input FILE [-watch 1m -count N] [-journal FILE]
 okx-mcp paper -journal DIR [-input FILE|-]
 okx-mcp buckets show
 okx-mcp buckets set [-core LIST] [-trading LIST] [-weekly-target USDT] [-restart]
@@ -376,6 +378,22 @@ Le serveur local conserve la plus haute valeur en USD observée lors des contrô
 Sont contrôlés avant envoi les entrées ordinaires ou conditionnelles, les modifications potentiellement risquées, les lots entiers contenant une entrée et les augmentations de levier. Les annulations, clôtures, réductions garanties sur perpétuels, ventes Spot au comptant sans emprunt et diminutions strictes de taille sans changement de prix restent possibles sous les autres contraintes existantes. Le serveur ne modifie aucun ordre déjà ouvert.
 
 Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/risk`, séparément par compte et environnement. Une donnée absente, un `uTime` vieux de plus de 60 secondes ou en avance de plus de 5 secondes, un verrou occupé ou un sommet illisible bloque les entrées. Après un arrêt brutal, vérifier qu’aucun contrôle ne tourne avant de retirer un éventuel dossier vide `.lock`. Conserver le dossier du compte et son fichier `peak-usd` lors des migrations.
+
+## Plan obligatoire avant une entrée
+
+**Changement de format** pour les clients qui utilisent les outils optionnels. Les nouvelles entrées de `place_order`, `place_trigger_order`, chaque ligne d’entrée de `place_batch_orders` et les modifications potentiellement risquées de `amend_order` exigent désormais un objet `plan` validé par l’utilisateur. Les réductions décrites [plus haut](#blocage-des-entrées-selon-le-drawdown) restent possibles sans plan. La protection `place_tp_sl` sur Spot exige le mode comptant sans emprunt.
+
+| Champ du plan | Contrôle |
+|---|---|
+| `reason` | Motif de l’entrée, non vide, 500 octets maximum |
+| `max_size` | Plafond décimal de taille totale dans l’unité de l’ordre |
+| `invalidation_price` | Prix décimal au pas de cotation, inférieur à la référence pour un achat, supérieur pour une vente |
+| `cost_bps` | Frais et glissement aller-retour estimés, entier de 1 à 9 999 |
+| `budget_usdt` | Perte prévue maximale, décimal positif inférieur ou égal à `-max-risk-usdt` (5 par défaut) |
+
+La perte estimée vaut le notionnel USDT multiplié par la somme de la distance relative à l’invalidation et des coûts en fraction. La référence est la limite, le dernier prix pour le marché ou le seuil pour une exécution au marché différée. Un stop attaché doit correspondre à l’invalidation et son prix limite est retenu s’il est plus défavorable. Chaque ligne doit respecter son budget, et la somme des pertes estimées d’un lot doit rester sous le plafond du serveur. Le plan ne crée pas de stop. Les exécutions réelles peuvent s’écarter de l’estimation. Le plafond porte sur une demande et ne cumule pas les demandes successives.
+
+Les refus des contrôles locaux d’entrée sont consignés par catégorie dans `okx-mcp/risk/refusals.jsonl` sous le dossier de configuration utilisateur, avec l’heure, l’outil et l’environnement. Le plan reste local. Les erreurs de protocole avant le gestionnaire MCP et les réponses de la plateforme sont hors de ce journal.
 
 ## Levier isolé des perpétuels
 

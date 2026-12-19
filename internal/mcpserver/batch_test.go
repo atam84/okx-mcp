@@ -25,7 +25,7 @@ func TestBatchOutcomes(t *testing.T) {
 			ex.writeErr = &okx.TransportError{Reason: "timeout"}
 		}
 		cs := connect(t, ex, Options{Trading: true})
-		item := map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "0.001"}
+		item := map[string]any{"plan": testPlan("99000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "0.001"}
 		r, msg := call[BatchResult](t, cs, "place_batch_orders", map[string]any{"orders": []any{item, item}})
 		if msg != "" || len(r.Results) != 2 || r.Results[0].ClientID == r.Results[1].ClientID || ex.writes() != 1 || len(ex.batches) != 1 || ex.callCount("AccountConfig") != 1 {
 			t.Fatal(scenario, r, msg, ex.calls)
@@ -39,7 +39,7 @@ func TestBatchOutcomes(t *testing.T) {
 func TestBatchPreflight(t *testing.T) {
 	ex := newFake().tradeKey()
 	cs := connect(t, ex, Options{Trading: true})
-	item := map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "0.006"}
+	item := map[string]any{"plan": testPlan("99900"), "instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "0.006"}
 	for _, rows := range [][]any{{}, {item, item}, {item, map[string]any{"instrument": "bad"}}, make([]any, 21)} {
 		if _, msg := call[BatchResult](t, cs, "place_batch_orders", map[string]any{"orders": rows}); msg == "" || ex.writes() != 0 {
 			t.Fatal(msg, ex.calls)

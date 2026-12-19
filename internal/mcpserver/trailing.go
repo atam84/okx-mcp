@@ -121,10 +121,10 @@ func (s *service) placeTrailingStop(ctx context.Context, _ *mcp.CallToolRequest,
 	if req.Side == "sell" && spread != nil && spread.Cmp(ref) >= 0 {
 		return nil, zero, fmt.Errorf("callback_spread must be smaller than the starting price for a sell")
 	}
-	return s.submitStandalone(ctx, cfg, inst, req, size, ref, sizeUnit(inst.InstType, req.TgtCcy), reducing)
+	return s.submitStandalone(ctx, nil, cfg, inst, req, size, ref, sizeUnit(inst.InstType, req.TgtCcy), reducing)
 }
 
-func (s *service) submitStandalone(ctx context.Context, cfg okx.AccountConfig, inst okx.Instrument, req okx.AlgoOrderRequest, size, ref *big.Rat, unit string, reducing bool) (*mcp.CallToolResult, OrderResult, error) {
+func (s *service) submitStandalone(ctx context.Context, sent *bool, cfg okx.AccountConfig, inst okx.Instrument, req okx.AlgoOrderRequest, size, ref *big.Rat, unit string, reducing bool) (*mcp.CallToolResult, OrderResult, error) {
 	var zero OrderResult
 	m, err := s.market(ctx)
 	if err != nil {
@@ -137,6 +137,9 @@ func (s *service) submitStandalone(ctx context.Context, cfg okx.AccountConfig, i
 	}
 	if err := s.checkDrawdown(ctx, cfg.UID, !reducing && !cashExit(cfg, req.TdMode, req.Side)); err != nil {
 		return nil, zero, err
+	}
+	if sent != nil {
+		*sent = true
 	}
 	ack, err := s.ex.PlaceAlgoOrder(ctx, req)
 	if err != nil {

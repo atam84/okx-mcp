@@ -73,6 +73,7 @@ type Options struct {
 	// derivatives order that can open or increase a position. Nil means
 	// DefaultMaxOrderUSDT.
 	MaxOrderUSDT   *big.Rat
+	MaxRiskUSDT    *big.Rat
 	MaxDrawdownBps int
 	RiskDir        string
 	// Demo means the client talks to OKX demo trading.
@@ -142,7 +143,7 @@ the user's OKX account. Use them only when the user explicitly asks for that spe
 order, state the instrument, side, size, price and estimated value, and get the user's confirmation. Never retry a failed
 order on your own: when the outcome is unknown, check get_order or get_open_orders first. Every Spot order, and every
 derivatives order that can open or increase a position, is limited to %s USDT of estimated value; do not split an order to
-get around the limit. Use get_instrument for lot size, tick size and contract value before sizing an order.
+get around the limit. New exposure requires a user-approved plan with reason, max_size, invalidation_price, cost_bps and budget_usdt. Never invent a plan. Check the aggregate batch risk. Use get_instrument for lot size, tick size and contract value before sizing an order.
 `, portfolio.FormatDecimal(s.maxOrder(), 2))
 	} else {
 		b.WriteString("Trading is off: this server cannot place, change or cancel orders.\n")

@@ -11,19 +11,22 @@ import (
 )
 
 type triggerInput struct {
-	Instrument   string `json:"instrument"`
-	Side         string `json:"side" jsonschema:"buy or sell"`
-	Size         string `json:"size" jsonschema:"base quantity for Spot except quote amount for Spot market buys, contracts for swaps"`
-	SizeUnit     string `json:"size_unit,omitempty" jsonschema:"quote is required for a Spot market buy, otherwise omit or use base"`
-	Trigger      string `json:"trigger_price"`
-	Source       string `json:"trigger_price_type,omitempty" jsonschema:"last (default), mark or index. Spot only supports last"`
-	Execution    string `json:"order_price" jsonschema:"explicit market or positive limit price"`
-	PositionSide string `json:"position_side,omitempty"`
-	MarginMode   string `json:"margin_mode,omitempty"`
-	ReduceOnly   bool   `json:"reduce_only,omitempty"`
+	Plan         *entryPlan `json:"plan,omitempty" jsonschema:"required for new or increased exposure. Must reflect the user-approved risk plan"`
+	Instrument   string     `json:"instrument"`
+	Side         string     `json:"side" jsonschema:"buy or sell"`
+	Size         string     `json:"size" jsonschema:"base quantity for Spot except quote amount for Spot market buys, contracts for swaps"`
+	SizeUnit     string     `json:"size_unit,omitempty" jsonschema:"quote is required for a Spot market buy, otherwise omit or use base"`
+	Trigger      string     `json:"trigger_price"`
+	Source       string     `json:"trigger_price_type,omitempty" jsonschema:"last (default), mark or index. Spot only supports last"`
+	Execution    string     `json:"order_price" jsonschema:"explicit market or positive limit price"`
+	PositionSide string     `json:"position_side,omitempty"`
+	MarginMode   string     `json:"margin_mode,omitempty"`
+	ReduceOnly   bool       `json:"reduce_only,omitempty"`
 }
 
-func (s *service) placeTriggerOrder(ctx context.Context, _ *mcp.CallToolRequest, in triggerInput) (*mcp.CallToolResult, OrderResult, error) {
+func (s *service) placeTriggerOrder(ctx context.Context, _ *mcp.CallToolRequest, in triggerInput) (_ *mcp.CallToolResult, _ OrderResult, failure error) {
+	sent := false
+	defer s.auditRefusal("place_trigger_order", &sent, &failure)
 	var zero OrderResult
 	id, err := parseInstrument(in.Instrument)
 	if err != nil {
@@ -75,5 +78,18 @@ func (s *service) placeTriggerOrder(ctx context.Context, _ *mcp.CallToolRequest,
 	}
 	r := prepared.request
 	req := okx.AlgoOrderRequest{InstID: id, OrdType: "trigger", AlgoClOrdID: r.ClOrdID, Side: r.Side, TdMode: r.TdMode, PosSide: r.PosSide, Sz: r.Sz, ReduceOnly: r.ReduceOnly, TriggerPx: text, TriggerPxType: source, OrderPx: priceText}
-	return s.submitStandalone(ctx, prepared.cfg, prepared.inst, req, size, ref, sizeUnit(prepared.inst.InstType, r.TgtCcy), !prepared.result.LimitApplies)
+	if prepared.increasesRisk() {
+		if priceText == "-1" {
+			prepared.ref = trigger
+			m, err := s.market(ctx)
+			if err != nil {
+				return nil, zero, err
+			}
+			prepared.value = notionalUSDT(m.graph, prepared.inst, size, trigger, sizeUnit(prepared.inst.InstType, r.TgtCcy))
+		}
+		if _, err = s.orderRisk(prepared, in.Plan); err != nil {
+			return nil, zero, err
+		}
+	}
+	return s.submitStandalone(ctx, &sent, prepared.cfg, prepared.inst, req, size, ref, sizeUnit(prepared.inst.InstType, r.TgtCcy), !prepared.result.LimitApplies)
 }

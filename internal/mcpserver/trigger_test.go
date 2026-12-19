@@ -9,7 +9,7 @@ import (
 
 func TestTriggerOrder(t *testing.T) {
 	ex, do := tradingSession(t, newFake().tradeKey(), Options{})
-	args := map[string]any{"instrument": "BTC-USDT", "side": "buy", "size": "0.01", "trigger_price": "99000", "order_price": "98000"}
+	args := map[string]any{"plan": testPlan("97900"), "instrument": "BTC-USDT", "side": "buy", "size": "0.01", "trigger_price": "99000", "order_price": "98000"}
 	r, msg := do("place_trigger_order", args)
 	if msg != "" || r.Order.TriggerPrice != "99000" || r.Order.Price != "98000" || *r.EstimatedValueUSDT != "990" || len(ex.placed) != 0 {
 		t.Fatal(r, msg)

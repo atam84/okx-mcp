@@ -12,7 +12,7 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
-**Reprise du développement** — Prochaine étape F17 · Contrôles pré-trade obligatoires. Les tests de modification du compte passent uniquement par des doublures locales.
+**Reprise du développement** — Prochaine étape F18 · Historique local au-delà de trois mois. Les tests de modification du compte passent uniquement par des doublures locales.
 
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
@@ -54,7 +54,7 @@
 ### Risque
 
 - [x] **F16 · Blocage automatique selon le drawdown** — Suspendre les ordres qui augmentent le risque lorsque la baisse du capital dépasse le seuil défini, tout en permettant de réduire l’exposition. (EXT-08)
-- [ ] **F17 · Contrôles pré-trade obligatoires** — Vérifier le plan, la taille et le budget de risque avant chaque nouvelle entrée, puis consigner le motif de tout refus. (EXT-08)
+- [x] **F17 · Contrôles pré-trade obligatoires** — Vérifier le plan, la taille et le budget de risque avant chaque nouvelle entrée, puis consigner le motif de tout refus. (EXT-08)
 
 ### Performance
 
@@ -167,7 +167,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | EXT-05 | À décider | Alertes de prix, notifications et tableau de bord Web | Choisir les événements, les destinataires et les données visibles |
 | EXT-06 | À décider | Serveur MCP distant et accès mobile | Définir l’authentification et les outils autorisés à distance |
 | EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. [Stops suiveurs](README.md#stops-suiveurs), [déclencheurs](README.md#ordres-à-déclenchement-indépendants) et [lots](README.md#ordres-groupés) livrés. Modes de marge et ouverture de futures à échéance à arbitrer |
-| EXT-08 | En cours | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | [Drawdown](README.md#blocage-des-entrées-selon-le-drawdown) sur valeur brute, échec fermé pour les entrées et réductions conservées |
+| EXT-08 | Validé | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | [Drawdown](README.md#blocage-des-entrées-selon-le-drawdown) sur valeur brute, échec fermé pour les entrées et réductions conservées. [Plan obligatoire](README.md#plan-obligatoire-avant-une-entrée) et journal des refus |
 | EXT-09 | Validé | DCA, grille et automatisation de stratégies | [DCA](README.md#dca-automatisé-en-simulation) simulé sur cotations horodatées, enveloppe de 50 USDT fictifs. [Grille](README.md#grille-spot-en-simulation) de 100 USDT fictifs. [Stratégie](README.md#stratégie-spot-et-journal-de-simulation) de 100 USDT fictifs avec journal. Simulation uniquement |
 
 ## Journal de validation
@@ -247,3 +247,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F15 | Validé | Stratégie fictive, seuils et arrêt persistant, limite d’entrées, rejeu CLI et journal sans écrasement validés. `go test -race -count=1 ./...` et `go vet ./...` réussis. |
 | 2026-12-19 | F15 | Validé | Commit local `c63bc05` |
 | 2026-12-19 | F16 | Validé | Contrôle du sommet persistant par compte et environnement, seuil exact, rétablissement, données obsolètes, corruption, lot, déclenchement et réductions vérifiés sur doublures. `go test ./...` et `go vet ./...` réussis. |
+| 2026-12-19 | F16 | Validé | Commit local `09d2a97` |
+| 2026-12-19 | F17 | Validé | Plan, taille, cohérence du stop, coût, plafond agrégé et journal des refus vérifiés sur doublures. `go test ./...` et `go vet ./...` réussis, descriptions MCP et manifeste actualisés. |

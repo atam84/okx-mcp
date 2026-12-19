@@ -50,7 +50,7 @@ func TestDrawdownBlocksOnlyNewExposure(t *testing.T) {
 	opts := Options{Trading: true, RiskDir: t.TempDir()}
 	ex := newFake().tradeKey()
 	cs := connect(t, ex, opts)
-	item := map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "0.001"}
+	item := map[string]any{"plan": testPlan("99000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "0.001"}
 	if _, msg := call[OrderResult](t, cs, "place_order", item); msg != "" {
 		t.Fatal(msg)
 	}
@@ -61,7 +61,7 @@ func TestDrawdownBlocksOnlyNewExposure(t *testing.T) {
 	if _, msg := call[BatchResult](t, cs, "place_batch_orders", map[string]any{"orders": []any{item, item}}); !strings.Contains(msg, "drawdown") {
 		t.Fatal(msg)
 	}
-	if _, msg := call[OrderResult](t, cs, "place_trigger_order", map[string]any{"instrument": "BTC-USDT", "side": "buy", "trigger_price": "90000", "order_price": "89900", "size": "0.001"}); !strings.Contains(msg, "drawdown") {
+	if _, msg := call[OrderResult](t, cs, "place_trigger_order", map[string]any{"plan": testPlan("89800"), "instrument": "BTC-USDT", "side": "buy", "trigger_price": "90000", "order_price": "89900", "size": "0.001"}); !strings.Contains(msg, "drawdown") {
 		t.Fatal(msg)
 	}
 	if ex.writes() != 1 {

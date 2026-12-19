@@ -31,7 +31,9 @@ type BatchResult struct {
 	Unknown  int         `json:"unknown"`
 }
 
-func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, in batchInput) (*mcp.CallToolResult, BatchResult, error) {
+func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, in batchInput) (_ *mcp.CallToolResult, _ BatchResult, failure error) {
+	sent := false
+	defer s.auditRefusal("place_batch_orders", &sent, &failure)
 	var zero BatchResult
 	if len(in.Orders) < 1 || len(in.Orders) > okx.MaxBatchOrders {
 		return nil, zero, fmt.Errorf("expected 1 to %d orders", okx.MaxBatchOrders)
@@ -42,6 +44,7 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 	}
 	req := make([]okx.OrderRequest, len(in.Orders))
 	out := BatchResult{Demo: s.opts.Demo, Results: make([]BatchItem, len(req))}
+	risk := new(big.Rat)
 	increasing := false
 	totals := map[string]*big.Rat{}
 	for i, item := range in.Orders {
@@ -60,11 +63,19 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 				return nil, zero, fmt.Errorf("combined value of orders for %s exceeds the per-order limit, batch not submitted", id)
 			}
 		}
+		loss, err := s.orderRisk(order, item.Plan)
+		if err != nil {
+			return nil, zero, fmt.Errorf("orders[%d]: %w", i, err)
+		}
+		if risk.Add(risk, loss).Cmp(s.riskCap()) > 0 {
+			return nil, zero, fmt.Errorf("combined risk exceeds batch limit")
+		}
 		out.Results[i] = BatchItem{Instrument: id, ClientID: req[i].ClOrdID, Estimate: order.result.EstimatedValueUSDT}
 	}
 	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
 		return nil, zero, err
 	}
+	sent = true
 	acks, err := s.ex.PlaceBatchOrders(ctx, req)
 	if err != nil {
 		var api *okx.APIError

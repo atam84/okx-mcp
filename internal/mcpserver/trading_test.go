@@ -19,7 +19,7 @@ func tradingSession(t *testing.T, ex *fakeExchange, opts Options) (*fakeExchange
 
 func TestPlaceSpotLimitOrder(t *testing.T) {
 	ex, do := tradingSession(t, newFake().tradeKey(), Options{})
-	r, errText := do("place_order", map[string]any{"instrument": "btc-usdt", "side": "BUY", "order_type": "limit", "size": "0.001", "price": "95000"})
+	r, errText := do("place_order", map[string]any{"plan": testPlan("94000"), "instrument": "btc-usdt", "side": "BUY", "order_type": "limit", "size": "0.001", "price": "95000"})
 	if errText != "" {
 		t.Fatal(errText)
 	}
@@ -40,7 +40,7 @@ func TestPlaceSpotLimitOrder(t *testing.T) {
 	if ex.callCount("AccountConfig") != 1 {
 		t.Fatalf("calls %v", ex.calls)
 	}
-	if _, errText := do("place_order", map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"}); errText != "" {
+	if _, errText := do("place_order", map[string]any{"plan": testPlan("94000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"}); errText != "" {
 		t.Fatal(errText)
 	}
 	if ex.callCount("AccountConfig") != 2 {
@@ -50,7 +50,7 @@ func TestPlaceSpotLimitOrder(t *testing.T) {
 
 func TestSpotMarketOrderUnits(t *testing.T) {
 	ex, do := tradingSession(t, newFake().tradeKey(), Options{})
-	r, errText := do("place_order", map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "100", "size_unit": "quote"})
+	r, errText := do("place_order", map[string]any{"plan": testPlan("99000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "market", "size": "100", "size_unit": "quote"})
 	if errText != "" {
 		t.Fatal(errText)
 	}
@@ -106,7 +106,7 @@ func TestLongShortPositionMode(t *testing.T) {
 	if _, errText := do("place_order", map[string]any{"instrument": "ETH-USDT-SWAP", "side": "buy", "order_type": "limit", "size": "1", "price": "2200"}); !strings.Contains(errText, "position_side long or short") {
 		t.Fatalf("expected a position_side error, got %q", errText)
 	}
-	r, errText := do("place_order", map[string]any{"instrument": "ETH-USDT-SWAP", "side": "buy", "order_type": "limit", "size": "1",
+	r, errText := do("place_order", map[string]any{"plan": testPlan("2190"), "instrument": "ETH-USDT-SWAP", "side": "buy", "order_type": "limit", "size": "1",
 		"price": "2200", "position_side": "long", "margin_mode": "isolated"})
 	if errText != "" || ex.placed[0].PosSide != "long" || ex.placed[0].TdMode != "isolated" || !r.LimitApplies || *r.EstimatedValueUSDT != "220" {
 		t.Fatalf("open long %+v %+v %s", ex.placed, r, errText)
@@ -148,7 +148,7 @@ func TestOrderRulesAreCheckedBeforeSending(t *testing.T) {
 
 func TestAttachedTakeProfitAndStopLoss(t *testing.T) {
 	ex, do := tradingSession(t, newFake().tradeKey(), Options{})
-	base := map[string]any{"instrument": "BTC-USDT-SWAP", "side": "buy", "order_type": "limit", "size": "0.05", "price": "95000"}
+	base := map[string]any{"plan": testPlan("90000"), "instrument": "BTC-USDT-SWAP", "side": "buy", "order_type": "limit", "size": "0.05", "price": "95000"}
 	with := func(extra map[string]any) map[string]any {
 		out := map[string]any{}
 		for k, v := range base {
@@ -219,7 +219,7 @@ func TestSpotModeCannotTradeSwaps(t *testing.T) {
 	}
 	ex.config.AcctLv = okx.AcctMultiCurrency
 	ex.config.AutoLoan = "true"
-	r, errText := do("place_order", map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"})
+	r, errText := do("place_order", map[string]any{"plan": testPlan("94000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"})
 	if errText != "" || ex.placed[0].TdMode != "cross" || !strings.Contains(strings.Join(r.Notes, " "), "borrows automatically") {
 		t.Fatalf("multi-currency Spot order %+v %+v %s", ex.placed, r, errText)
 	}
@@ -227,7 +227,7 @@ func TestSpotModeCannotTradeSwaps(t *testing.T) {
 
 func TestFailedOrdersAreNeverRetried(t *testing.T) {
 	ex, do := tradingSession(t, newFake().tradeKey(), Options{})
-	args := map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"}
+	args := map[string]any{"plan": testPlan("94000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"}
 
 	ex.writeErr = &okx.TransportError{Path: "/api/v5/trade/order", Reason: "request failed (check network/TLS): timeout"}
 	_, errText := do("place_order", args)
@@ -250,7 +250,7 @@ func TestAmendOrder(t *testing.T) {
 	ex.details["5"] = okx.Order{InstType: okx.InstSpot, InstID: "BTC-USDT", OrdID: "5", ClOrdID: "mcpabc", Side: "buy", OrdType: "limit",
 		State: "partially_filled", Px: "95000", Sz: "0.004", AccFillSz: "0.001"}
 	ex, do := tradingSession(t, ex, Options{})
-	r, errText := do("amend_order", map[string]any{"instrument": "BTC-USDT", "order_id": "5", "new_price": "96000"})
+	r, errText := do("amend_order", map[string]any{"plan": testPlan("95000"), "instrument": "BTC-USDT", "order_id": "5", "new_price": "96000"})
 	if errText != "" {
 		t.Fatal(errText)
 	}
@@ -388,7 +388,7 @@ func TestUnknownCloseOutcome(t *testing.T) {
 
 func TestDemoTradingIsLabelled(t *testing.T) {
 	_, do := tradingSession(t, newFake().tradeKey(), Options{Demo: true})
-	r, errText := do("place_order", map[string]any{"instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"})
+	r, errText := do("place_order", map[string]any{"plan": testPlan("94000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "limit", "size": "0.001", "price": "95000"})
 	if errText != "" || !r.DemoTrading {
 		t.Fatalf("demo result %+v %s", r, errText)
 	}
