@@ -228,6 +228,11 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Read a perpetual swap's public funding forecast, upcoming settlement time and historical forecasts and realized rates. All rates are decimal fractions. Does not read the user's account.",
 		Annotations: annotations("OKX perpetual funding rate"),
 	}, s.getFundingRate)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_spot_movers",
+		Description: "Rank public Spot USDT gainers and losers by rolling 24-hour percentage change, with an optional minimum quote volume. No account access.",
+		Annotations: annotations("OKX Spot 24h movers"),
+	}, s.getSpotMovers)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)

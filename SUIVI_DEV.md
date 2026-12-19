@@ -31,7 +31,7 @@
 - [x] **F02 · Carnet d’ordres** — Afficher plusieurs niveaux de prix et les quantités disponibles à l’achat et à la vente, avec l’heure du relevé. (MD-02)
 - [x] **F03 · Open interest via MCP** — Consulter le volume de contrats encore ouverts par instrument dérivé, avec son unité et son évolution dans le temps. (EXT-02)
 - [x] **F04 · Taux de financement via MCP** — Obtenir le taux de financement des contrats perpétuels, la prochaine échéance et les taux précédents. (EXT-02)
-- [ ] **F05 · Plus fortes hausses et baisses** — Classer les paires par variation de prix sur une période commune et filtrer par volume. (EXT-01)
+- [x] **F05 · Plus fortes hausses et baisses** — Classer les paires par variation de prix sur une période commune et filtrer par volume. (EXT-01)
 - [ ] **F06 · Scanner automatique de cryptomonnaies** — Examiner périodiquement les paires sélectionnées et signaler celles qui entrent ou sortent des critères définis. (SC-04, EXT-01)
 
 ### Analyse technique
@@ -101,7 +101,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 22 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 23 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -158,7 +158,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 
 | ID | État | Fonctionnalités | Première décision à prendre |
 |---|---|---|---|
-| EXT-01 | À décider | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | Définir l’univers, les fenêtres et les règles de classement |
+| EXT-01 | En cours | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | [Classement Spot USDT sur 24 h](README.md#hausses-et-baisses-spot) livré. Scanner et analyse à suivre |
 | EXT-02 | Validé | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. [Financement](README.md#taux-de-financement-des-perpétuels) des perpétuels, jusqu’à 400 règlements |
 | EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
 | EXT-04 | À décider | Historique local du compte au-delà de trois mois et courbe de capital | Définir le point de départ, la conservation et la déduplication des imports |
@@ -220,3 +220,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F03 | Validé | Commit local `897d3f8` |
 | 2026-12-19 | F04 | Validé | [Client public](internal/okx/funding_rate_test.go) et [outil MCP](internal/mcpserver/funding_rate_test.go). Prévision distincte du taux réalisé, taux signé ou absent, intervalle variable, rejet des doublons et échéances périmées. Vérification publique sur BTC-USDT-SWAP avec trois règlements. |
 | 2026-12-19 | EXT-02 · F03 et F04 | Validé | Vérification des paramètres par défaut via MCP sur ETH-USDT-SWAP et, pour F03, BTC-USD-261225. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Linux, Windows amd64 et macOS arm64. Manifeste conforme aux 22 outils de lecture et aux 6 outils de trading optionnels. |
+| 2026-12-19 | F04 | Validé | Commit local `95a26db` |
+| 2026-12-19 | F05 | Validé | [Tests MCP](internal/mcpserver/movers_test.go) sur seuil inclusif, égalités, précision décimale, données anciennes et paires récentes. Vérification publique sur 500 paires, recalcul indépendant des dix variations affichées. |

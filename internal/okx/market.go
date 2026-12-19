@@ -28,6 +28,7 @@ type Instrument struct {
 	MaxLmtSz Text   `json:"maxLmtSz"`
 	MaxMktSz Text   `json:"maxMktSz"`
 	Lever    Text   `json:"lever"`
+	ListTime Text   `json:"listTime"`
 	ExpTime  Text   `json:"expTime"`
 	// State is "live" for normal trading; also suspend, preopen, test,
 	// rebase or post_only.

@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_spot_movers`, `get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -172,6 +172,7 @@ Any client that launches local stdio servers works with:
 | [`get_order_book`](#carnet-spot-et-websocket) | Public Spot USDT bids and asks, up to 400 levels per side with sequence checks, UTC timestamps and offline replay. Works without a key. |
 | [`analyze_spot_regime`](#régime-de-marché-spot) | Spot regime, hourly EMA20/50, rolling VWAP, BTC context and reasons to abstain from simulated entries. Public candles or offline replay, no API key required. |
 | [`get_candles`](#bougies-ohlcv-spot) | Confirmed Spot USDT candles at 1m, 5m and 1h with a common cutoff, gap detection and offline replay. Works without a key. |
+| [`get_spot_movers`](#hausses-et-baisses-spot) | Rank Spot USDT gainers and losers over 24 hours with a minimum turnover filter. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | One-time Spot USDT screen by 24h quote volume, spread and size available at the best bid and ask. Includes reasons per pair. Works without a key. |
 | `check_key_permissions` | What the key may do, whether this server accepts it, and the account and position modes |
 | `get_buckets` | The portfolio split into core, trading and unassigned buckets, with the trading bucket's weekly P&L. See [Core and trading buckets](#core-and-trading-buckets) |
@@ -587,6 +588,23 @@ Les valeurs en points de base sont des chaînes décimales positives ou nulles. 
 est admise. Un dépassement de l’amplitude sur la dernière clôture de la paire ou de BTC déclenche
 `shock`. Un dépassement sur l’avant-dernière clôture impose d’attendre deux clôtures sans choc.
 Pour tester une interruption sans accès réseau, appelez l’outil avec `{"instrument":"BTC-USDT","incident":true}`.
+
+## Hausses et baisses Spot
+
+L’outil MCP `get_spot_movers` classe les paires Spot USDT actives sur les 24 heures glissantes
+de chaque relevé. Il lit les instruments et les tickers publics en deux requêtes groupées.
+
+```json
+{"limit":5,"min_volume_24h_usdt":"100000"}
+```
+
+Le seuil de volume est inclusif et vaut zéro par défaut. `limit` s’applique séparément aux
+hausses et aux baisses, de 1 à 50, avec 10 par défaut. Le tri utilise la variation exacte
+`100 × (last / open_24h − 1)` et départage les égalités par identifiant croissant.
+Les cours stables sont comptés dans `unchanged`. Les compteurs `excluded` expliquent les
+exclusions, y compris les données anciennes et les cotations de moins de 24 h lorsque leur
+date est fournie. Chaque ligne porte son horodatage UTC. Les mêmes tolérances temporelles
+que pour le scanner de liquidité s’appliquent.
 
 ## Scanner de liquidité Spot
 

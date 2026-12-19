@@ -88,27 +88,8 @@ func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest,
 	}
 	out.MinLevelUSDT = portfolio.FormatDecimal(limits.level, 20)
 
-	// Fetch both public lists once per scan. The portfolio cache can retain
-	// stale quotes or instrument states and its ID maps collapse duplicates.
-	instruments, err := s.ex.Instruments(ctx, okx.InstSpot)
-	if err != nil {
-		return nil, out, fmt.Errorf("spot instruments: %w", err)
-	}
-	tickers, err := s.ex.Tickers(ctx, okx.InstSpot)
-	if err != nil {
-		return nil, out, fmt.Errorf("spot tickers: %w", err)
-	}
-	for i := range instruments {
-		if row := rows[instruments[i].InstID]; row != nil {
-			row.duplicate = row.instrument != nil
-			row.instrument = &instruments[i]
-		}
-	}
-	for i := range tickers {
-		if row := rows[tickers[i].InstID]; row != nil {
-			row.duplicate = row.duplicate || row.ticker != nil
-			row.ticker = &tickers[i]
-		}
+	if err := s.loadSpotRows(ctx, rows); err != nil {
+		return nil, out, err
 	}
 	out.GeneratedAt = s.opts.Now().UTC()
 	for i := range out.Results {
@@ -130,9 +111,39 @@ func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest,
 	return nil, out, nil
 }
 
-// measure returns a data-quality failure separately from threshold rejections.
-// Only a complete, fresh observation may be compared with the limits.
-func (row spotObservation) measure(result *LiquidityResult, limits liquidityLimits, now time.Time) string {
+// loadSpotRows populates an explicit selection or discovers all Spot USDT pairs.
+func (s *service) loadSpotRows(ctx context.Context, rows map[string]*spotObservation) error {
+	// Fetch both public lists once per scan. The portfolio cache can retain
+	// stale quotes or instrument states and its ID maps collapse duplicates.
+	instruments, err := s.ex.Instruments(ctx, okx.InstSpot)
+	if err != nil {
+		return fmt.Errorf("spot instruments: %w", err)
+	}
+	tickers, err := s.ex.Tickers(ctx, okx.InstSpot)
+	if err != nil {
+		return fmt.Errorf("spot tickers: %w", err)
+	}
+	all := len(rows) == 0
+	for i := range instruments {
+		id := instruments[i].InstID
+		if all && spotUSDTPair.MatchString(id) && id != "USDT-USDT" && rows[id] == nil {
+			rows[id] = &spotObservation{}
+		}
+		if row := rows[instruments[i].InstID]; row != nil {
+			row.duplicate = row.instrument != nil
+			row.instrument = &instruments[i]
+		}
+	}
+	for i := range tickers {
+		if row := rows[tickers[i].InstID]; row != nil {
+			row.duplicate = row.duplicate || row.ticker != nil
+			row.ticker = &tickers[i]
+		}
+	}
+	return nil
+}
+
+func (row spotObservation) validate(result *LiquidityResult, now time.Time) string {
 	inst, quote := row.instrument, row.ticker
 	switch {
 	case row.duplicate:
@@ -171,6 +182,17 @@ func (row spotObservation) measure(result *LiquidityResult, limits liquidityLimi
 		return "invalid_volume"
 	}
 	result.Volume24hUSDT = string(quote.VolCcy24h)
+	return ""
+}
+
+// measure returns a data-quality failure separately from threshold rejections.
+// Only a complete, fresh observation may be compared with the limits.
+func (row spotObservation) measure(result *LiquidityResult, limits liquidityLimits, now time.Time) string {
+	if reason := row.validate(result, now); reason != "" {
+		return reason
+	}
+	quote := row.ticker
+	volume := marketDecimal(result.Volume24hUSDT)
 	bid, ask := marketDecimal(string(quote.BidPx)), marketDecimal(string(quote.AskPx))
 	bidSz, askSz := marketDecimal(string(quote.BidSz)), marketDecimal(string(quote.AskSz))
 	for _, value := range []*big.Rat{bid, ask, bidSz, askSz} {
