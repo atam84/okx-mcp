@@ -8,7 +8,9 @@
 
 **Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04), [détection du régime de marché](README.md#régime-de-marché-spot) (N05), [comptabilité du portefeuille fictif](README.md#portefeuille-fictif-spot) (N07), [courtier fictif avec journal local](README.md#courtier-fictif-et-journal-local) (N06) et [contrôles de risque du courtier fictif](README.md#contrôles-de-risque-du-courtier-fictif) (N08). Le suivi continu du carnet concerne une paire à la fois. Le scanner périodique F06 reste ouvert.
 
-**Prochaine livraison proposée** — SIM-04, rejeu des cycles haussiers et baissiers avec objectifs, invalidations, échéances et journal des abstentions (N09 et N10).
+**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier.
+
+**Prochaine livraison proposée** — N10, vente d’unités disponibles puis rachat avec le produit réservé.
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
@@ -83,7 +85,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 ### Priorité moyenne
 
-- [ ] **N09 · Scalping haussier simulé** — Simuler un achat puis une revente à l’objectif, à l’invalidation ou à l’échéance et mesurer le résultat net en USDT. (SIM-04)
+- [x] **N09 · Scalping haussier simulé** — Simuler un achat puis une revente à l’objectif, à l’invalidation ou à l’échéance et mesurer le résultat net en USDT. (SIM-04)
 - [ ] **N10 · Scalping baissier simulé** — Simuler la vente d’unités déjà détenues puis leur rachat avec le produit réservé. Mesurer le gain ou le déficit en unités du même actif. (SIM-04)
 - [ ] **N11 · Backtesting réaliste** — Rejouer chronologiquement les stratégies avec frais, glissement, latence, exécutions partielles et ordres non exécutés. (MD-03, SIM-02, SIM-04, SIM-06)
 - [ ] **N12 · Comparaison avec le HODL** — Comparer la valeur nette du portefeuille simulé à celle d’un témoin conservant les mêmes actifs initiaux, avec les mêmes flux externes aux mêmes dates. (SIM-05)
@@ -141,7 +143,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 | SIM-01 | Validé | Distinguer socle protégé, capital libre, réserves de rachat et gains isolés | Une même crypto peut être répartie entre les poches. Aucun solde réservé ou protégé ne peut être dépensé deux fois. Le témoin reçoit les mêmes flux externes |
 | SIM-02 | Validé | Créer un courtier local isolé et un journal persistant | Simuler latence, ordres partiels, expiration, frais par devise et arrondis sur les deux opérations. Rejouer un événement ou redémarrer ne modifie pas deux fois les soldes |
 | SIM-03 | Validé | Appliquer les limites indépendamment de la stratégie | Tester taille, exposition corrélée, pertes journalières, baisse depuis le sommet, série de pertes et arrêt d’urgence. Bloquer les entrées en cas d’écart comptable tout en suivant les cycles ouverts |
-| SIM-04 | À faire | Rejouer achat puis vente en hausse et vente puis rachat en baisse | Seuls les actifs autorisés et déjà disponibles peuvent être vendus. Tester objectif, invalidation, échéance, reliquat et rachat déficitaire. Journaliser aussi les abstentions |
+| SIM-04 | En cours | Rejouer achat puis vente en hausse et vente puis rachat en baisse | Seuls les actifs autorisés et déjà disponibles peuvent être vendus. Tester objectif, invalidation, échéance, reliquat et rachat déficitaire. Journaliser aussi les abstentions |
 | SIM-05 | À faire | Comparer chaque jour le portefeuille fictif au témoin et à un achat programmé à budget égal | Afficher courbes, écart net, unités par actif, frais, glissement, pertes maximales et refus. Exprimer le résultat en USD uniquement si un taux horodaté est disponible |
 | SIM-06 | À faire | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
 
@@ -196,3 +198,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | SIM-02 · N06 | Validé | Commit local `5a7bbb3` sur `feature/okx-enhancements` |
 | 2026-12-19 | SIM-03 · N08 | Validé | [Tests de risque](internal/simulation/risk_test.go) et [MCP](internal/mcpserver/simulation_test.go). Plafonds inclusifs, groupes corrélés, ordres partiels, jour UTC, baisse corrigée des flux, série de pertes, commission tierce, arrêt et rapprochement à 40 décimales. Les sorties restent actives. F16 et F17 restent ouverts pour le compte réel |
 | 2026-12-19 | SIM-03 · Rejeu | Validé | [Scénario d’arrêt](examples/paper/risk.json) reproduit via le binaire Linux et MCP après chacun des dix événements, avec redémarrage et renvoi du lot. Rejeu sans contrôles des anciens exemples vérifié. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify` et 1 722 tests Python hors réseau réussis, 30 avertissements de dépréciation. Compilation croisée Windows amd64 et macOS arm64 |
+| 2026-12-19 | SIM-03 | Validé | Commit local `f744b0f` |
+| 2026-12-19 | N09 | Validé | Tests Go du simulateur et exemple CLI validés. Objectif, invalidation, échéance, latence, reliquat et abstentions. |

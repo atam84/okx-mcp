@@ -867,6 +867,34 @@ de référence est multiplié par le rapport des valeurs après et avant le flux
 le pourcentage de baisse. Après un franchissement, il faut repasser sous le seuil et consigner
 une reprise. Les séries de pertes tiennent compte des reliquats et des commissions en jeton tiers.
 
+## Rejeu des stratégies Spot
+
+La commande `backtest` simule des décisions horodatées, sans clé ni accès réseau.
+Elle active systématiquement les [contrôles de risque](#contrôles-de-risque-du-courtier-fictif).
+Lancez l’[exemple haussier](examples/backtest/up.json) depuis la racine du dépôt.
+
+```bash
+go build -trimpath -o okx-mcp ./cmd/okx-mcp
+./okx-mcp backtest -input examples/backtest/up.json
+```
+
+Le scénario définit `initial`, `markets`, éventuellement `risk`, puis des `plans` et des `events`.
+Chaque plan donne un identifiant unique, une heure en millisecondes, un actif, un régime déjà connu,
+une quantité de base et un prix limite. Les identifiants de plan sont limités à 48 caractères.
+Le préfixe `__` est réservé au moteur. Les événements du courtier décrivent les observations du
+marché et les flux. Seule la stratégie crée les ordres. À heure égale, les observations précèdent les plans.
+
+Avec `uptrend`, le moteur achète puis demande la revente des unités nettes à la première
+valorisation `mark` qui atteint l’objectif ou l’invalidation, ou à l’échéance au dernier prix connu.
+Les seuils partent de la limite arrondie. Les paramètres par défaut sont `target_bps` de 60,
+`stop_bps` de 40, `hold_ms` de 300 000 depuis le plan et `ttl_ms` de 3 000 par ordre.
+Les frais `fee_bps` et la latence `latency_ms` valent zéro si omis. Précisez-les pour chaque plan.
+Une sortie annule le reliquat d’entrée et attend ensuite de la liquidité après latence.
+Le rejeu s’arrête à la dernière heure fournie. Ajoutez un `tick` pour faire avancer l’horloge.
+
+`attempts` indique les abstentions, déclencheurs, cycles ouverts et résultats réalisés.
+`broker` détaille ordres, exécutions, risque et soldes. L’exemple réalise +1,596202 USDT après frais.
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.

@@ -1,0 +1,258 @@
+package simulation
+
+import (
+	"cmp"
+	"fmt"
+	"io"
+	"math/big"
+	"slices"
+	"strings"
+)
+
+// Backtest contains only decisions and observations known at their timestamps.
+// The strategy owns the order stream. The caller cannot inject arbitrary fills.
+type Backtest struct {
+	Initial []Allocation `json:"initial"`
+	Markets []Market     `json:"markets"`
+	Risk    RiskLimits   `json:"risk,omitempty"`
+	Plans   []Plan       `json:"plans"`
+	Events  []Action     `json:"events"`
+}
+
+type Plan struct {
+	ID        string `json:"id"`
+	AtMS      int64  `json:"at_ms"`
+	Asset     string `json:"asset"`
+	Regime    string `json:"regime"`
+	Price     string `json:"price"`
+	Quantity  string `json:"quantity"`
+	TargetBps int64  `json:"target_bps,omitempty"`
+	StopBps   int64  `json:"stop_bps,omitempty"`
+	HoldMS    int64  `json:"hold_ms,omitempty"`
+	TTLMS     int64  `json:"ttl_ms,omitempty"`
+	LatencyMS int64  `json:"latency_ms,omitempty"`
+	FeeBps    string `json:"fee_bps,omitempty"`
+}
+
+type Attempt struct {
+	ID      string `json:"id"`
+	Asset   string `json:"asset"`
+	Regime  string `json:"regime"`
+	AtMS    int64  `json:"at_ms"`
+	EndMS   int64  `json:"end_ms"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+	Trigger string `json:"trigger,omitempty"`
+	Target  string `json:"target,omitempty"`
+	Stop    string `json:"stop,omitempty"`
+	Unit    string `json:"unit,omitempty"`
+	Net     string `json:"net,omitempty"`
+}
+
+type BacktestReport struct {
+	Attempts []Attempt    `json:"attempts"`
+	Broker   BrokerReport `json:"broker"`
+}
+
+func DecodeBacktest(r io.Reader) (Backtest, error) {
+	var in Backtest
+	err := decode(r, &in)
+	return in, err
+}
+
+type trade struct {
+	plan         Plan
+	attempt      *Attempt
+	target, stop *big.Rat
+}
+
+type strategy struct {
+	b      *broker
+	live   []*trade
+	report BacktestReport
+}
+
+func (p *Plan) normalize() error {
+	p.Asset = strings.ToUpper(strings.TrimSpace(p.Asset))
+	if p.TargetBps == 0 {
+		p.TargetBps = 60
+	}
+	if p.StopBps == 0 {
+		p.StopBps = 40
+	}
+	if p.TTLMS == 0 {
+		p.TTLMS = 3000
+	}
+	if p.HoldMS == 0 {
+		p.HoldMS = 300000
+	}
+	if p.TargetBps < 1 || p.TargetBps >= 10000 || p.StopBps < 1 || p.StopBps >= 10000 ||
+		p.LatencyMS < 0 || p.LatencyMS >= p.TTLMS || p.TTLMS > dayMS || p.HoldMS < p.TTLMS || p.HoldMS > dayMS {
+		return fmt.Errorf("invalid barriers or timing for plan %q", p.ID)
+	}
+	if !identifier.MatchString(p.ID) || len(p.ID) > 48 || strings.HasPrefix(p.ID, "__") || p.AtMS < 0 || p.AtMS > 253402300799999-dayMS {
+		return fmt.Errorf("invalid plan id or time")
+	}
+	return nil
+}
+
+func (s *strategy) enter(p Plan) error {
+	b := s.b
+	rule, ok := b.rules[p.Asset]
+	price, err := number(p.Price, false)
+	if !ok || err != nil {
+		return fmt.Errorf("plan %s requires a declared market and positive limit", p.ID)
+	}
+	a := Attempt{ID: p.ID, Asset: p.Asset, Regime: p.Regime, AtMS: p.AtMS, EndMS: p.AtMS, State: "abstained"}
+	s.report.Attempts = append(s.report.Attempts, a)
+	row := &s.report.Attempts[len(s.report.Attempts)-1]
+	if p.Regime != "uptrend" {
+		row.Reason = "regime"
+		return nil
+	}
+	limit := multiple(price, rule.tick, false)
+	order := Action{ID: p.ID, AtMS: p.AtMS, Kind: "buy", Asset: p.Asset, Quantity: p.Quantity, Price: p.Price, TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
+	if _, err := b.appendEvents([]Action{order}); err != nil {
+		row.Reason = err.Error()
+		return nil
+	}
+	if b.active[p.ID] == nil {
+		row.Reason = b.risk.log[len(b.risk.log)-1].Reason
+		return nil
+	}
+	target := fraction(limit, 10000+p.TargetBps)
+	stop := fraction(limit, 10000-p.StopBps)
+	row.State, row.Target, row.Stop = "working", decimal(target), decimal(stop)
+	s.live = append(s.live, &trade{plan: p, attempt: row, target: target, stop: stop})
+	return nil
+}
+
+// A mark triggers a limit exit. It supplies no liquidity, so only a
+// subsequent observation after latency can execute the order.
+func (s *strategy) observe(a Action) error {
+	b := s.b
+	active := s.live[:0]
+	for _, t := range s.live {
+		p, row := t.plan, t.attempt
+		row.EndMS = b.now
+		c, o := b.book.cycles[p.ID], b.active[p.ID]
+		if c == nil {
+			if o == nil {
+				row.State = "unfilled"
+				row.Reason = "entry_inactive"
+			} else {
+				active = append(active, t)
+			}
+			continue
+		}
+		if c.closed {
+			row.State, row.Unit, row.Net = "closed", c.spentAsset, decimal(new(big.Rat).Sub(&c.recovered, c.principal))
+			continue
+		}
+		row.State = "open"
+		if row.Trigger != "" {
+			if o == nil {
+				row.Reason = "exit_unfilled"
+			} else {
+				active = append(active, t)
+			}
+			continue
+		}
+		mark := b.book.holdings[p.Asset].price
+		switch {
+		case b.now >= p.AtMS+p.HoldMS:
+			row.Trigger = "deadline"
+		case a.Kind != "mark" || !strings.EqualFold(strings.TrimSpace(a.Asset), p.Asset):
+		case mark.Cmp(t.stop) <= 0:
+			row.Trigger = "stop"
+		case mark.Cmp(t.target) >= 0:
+			row.Trigger = "target"
+		}
+		if row.Trigger == "" {
+			active = append(active, t)
+			continue
+		}
+		if o != nil {
+			if _, err := b.appendEvents([]Action{{ID: "__cancel_" + p.ID, Kind: "cancel", OrderID: p.ID, AtMS: b.now}}); err != nil {
+				return err
+			}
+		}
+		exit := Action{ID: "__exit_" + p.ID, Kind: "close", OrderID: p.ID, AtMS: b.now, Price: decimal(mark), TTLMS: p.TTLMS, LatencyMS: p.LatencyMS, FeeBps: p.FeeBps}
+		if _, err := b.appendEvents([]Action{exit}); err != nil {
+			row.Reason = err.Error()
+			continue
+		}
+		active = append(active, t)
+	}
+	s.live = active
+	return nil
+}
+
+type point struct {
+	at    int64
+	plan  *Plan
+	event Action
+}
+
+func RunBacktest(in Backtest) (BacktestReport, error) {
+	var zero BacktestReport
+	if len(in.Plans) == 0 || len(in.Plans) > 10000 || len(in.Events) > 100000 {
+		return zero, fmt.Errorf("expected 1 to 10000 plans and at most 100000 events")
+	}
+	b, err := newBroker(in.Initial, in.Markets, &in.Risk)
+	if err != nil {
+		return zero, err
+	}
+	s := strategy{b: b, report: BacktestReport{Attempts: make([]Attempt, 0, len(in.Plans))}}
+	var points []point
+	ids := map[string]bool{}
+	var end int64
+	for i, e := range in.Events {
+		if e.AtMS < end || ids[e.ID] || strings.HasPrefix(e.ID, "__") {
+			return zero, fmt.Errorf("invalid event sequence at %d", i)
+		}
+		switch e.Kind {
+		case "buy", "sell", "close", "cancel":
+			return zero, fmt.Errorf("strategy owns all orders")
+		}
+		ids[e.ID] = true
+		end = e.AtMS
+		points = append(points, point{at: e.AtMS, event: e})
+	}
+	for _, p := range in.Plans {
+		if err := p.normalize(); err != nil {
+			return zero, err
+		}
+		if ids[p.ID] {
+			return zero, fmt.Errorf("duplicate id %q", p.ID)
+		}
+		ids[p.ID] = true
+		end = max(end, p.AtMS)
+		points = append(points, point{at: p.AtMS, plan: &p, event: Action{ID: "__start_" + p.ID, AtMS: p.AtMS, Kind: "tick"}})
+		for prefix, offset := range map[string]int64{"__expiry_": p.TTLMS, "__deadline_": p.HoldMS} {
+			at := p.AtMS + offset
+			points = append(points, point{at: at, event: Action{ID: prefix + p.ID, AtMS: at, Kind: "tick"}})
+		}
+	}
+	// At equal times market observations precede new plans. A plan cannot
+	// consume the liquidity that was already observed when it was made.
+	slices.SortStableFunc(points, func(x, y point) int { return cmp.Compare(x.at, y.at) })
+	for _, pt := range points {
+		if pt.at > end {
+			break
+		}
+		if _, err := b.appendEvents([]Action{pt.event}); err != nil {
+			return zero, fmt.Errorf("%s: %w", pt.event.ID, err)
+		}
+		if err := s.observe(pt.event); err != nil {
+			return zero, err
+		}
+		if pt.plan != nil {
+			if err := s.enter(*pt.plan); err != nil {
+				return zero, err
+			}
+		}
+	}
+	s.report.Broker = b.report()
+	return s.report, nil
+}
