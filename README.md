@@ -949,6 +949,36 @@ tenir dans la trésorerie libre initiale. Un retrait impossible à reproduire in
 Les soldes finaux de cet exemple sont 8 396,596202 USDT en gestion simulée, 8 395 en conservation
 passive et 8 374,82 avec achats programmés.
 
+### Évaluation prédictive hors échantillon
+
+Le bloc `model` fixe deux dates en millisecondes, `calibration_ms` puis `test_ms`.
+L’entraînement précède la première, la calibration occupe la période intermédiaire et le test
+commence à la seconde. Les plans dont l’horizon maximal déborde sur la période suivante sont
+écartés. Le générateur ci-dessous crée 128 journées **synthétiques** pour tester cette séparation.
+
+```bash
+python3 examples/backtest/model.py | ./okx-mcp backtest -input -
+```
+
+Deux régressions logistiques régularisées utilisent la direction, le rapport limite/prix, le montant,
+les frais, la part de latence dans la validité, les seuils et l’horizon connus au départ.
+Le moteur ajuste la normalisation sur l’entraînement et calibre chaque score par une seconde
+régression sur la période intermédiaire. Chaque ajustement exige au moins quatre observations
+étiquetées et les deux issues. Une entrée même partielle compte comme exécutée. La réussite
+correspond à un résultat positif en USDT pour les cycles clos. Les issues inconnues sont exclues
+du calcul concerné. Les abstentions initiales restent hors de l’échantillon.
+
+Sur le test, `execution` et `success_if_closed` comparent le score de Brier à celui de la fréquence
+historique par régime avec lissage de Laplace. Un score plus bas indique une erreur moindre.
+Les classes de probabilité non vides donnent leur fréquence observée et un intervalle de Wilson
+à 95 %. Les séries peuvent être corrélées, ces intervalles sont indicatifs.
+
+Un rejeu indépendant conserve les occasions admissibles dont les deux probabilités atteignent
+50 %. `reference_test_excess_usdt` et `filtered_test_excess_usdt` mesurent la variation de l’écart
+au témoin pendant le test. `results_by_regime` détaille les cycles clos initiés sur cette période.
+Dans [l’exemple synthétique](examples/backtest/model.py), le filtre fait moins bien que les règles
+simples. Le modèle ne pilote aucun ordre et ne modifie pas le portefeuille de référence.
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.

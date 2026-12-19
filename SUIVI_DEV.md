@@ -8,9 +8,9 @@
 
 **Livré dans la branche** — [Scanner de liquidité Spot](README.md#scanner-de-liquidité-spot) (N01), [bougies clôturées avec heure de référence commune](README.md#bougies-ohlcv-spot) (F01, N03), [carnet Spot avec suivi WebSocket et rejeu](README.md#carnet-spot-et-websocket) (F02, F21), [analyse de la profondeur et du glissement](README.md#profondeur-et-glissement) (N02), [calculateur de rentabilité](README.md#rentabilité-des-cycles-spot) (N04), [détection du régime de marché](README.md#régime-de-marché-spot) (N05), [comptabilité du portefeuille fictif](README.md#portefeuille-fictif-spot) (N07), [courtier fictif avec journal local](README.md#courtier-fictif-et-journal-local) (N06) et [contrôles de risque du courtier fictif](README.md#contrôles-de-risque-du-courtier-fictif) (N08). Le suivi continu du carnet concerne une paire à la fois. Le scanner périodique F06 reste ouvert.
 
-**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique · N12 comparaison quotidienne.
+**Développement des priorités moyenne et ultérieure** — [Rejeu Spot](README.md#rejeu-des-stratégies-spot) · N09 cycle haussier · N10 cycle baissier · N11 backtest chronologique · N12 comparaison quotidienne · N13 modèle probabiliste.
 
-**Prochaine livraison proposée** — N13, estimation et calibration des probabilités sur périodes séparées.
+**Prochaine livraison proposée** — N14, tableau de bord local et alertes de simulation.
 
 **Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
@@ -92,7 +92,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 ### Priorité ultérieure
 
-- [ ] **N13 · Modèle prédictif IA** — Estimer les probabilités d’exécution et de réussite, vérifier leur calibration et comparer les résultats aux règles simples sur des périodes inédites. (SIM-06)
+- [x] **N13 · Modèle prédictif IA** — Estimer les probabilités d’exécution et de réussite, vérifier leur calibration et comparer les résultats aux règles simples sur des périodes inédites. (SIM-06)
 - [ ] **N14 · Tableau de bord et alertes de simulation** — Visualiser les cycles, les coûts et l’écart au témoin. Signaler les dépassements de risque, les interruptions de données et les écarts comptables. (SIM-03, SIM-05, EXT-05)
 
 ## Existant et écarts à combler
@@ -145,9 +145,9 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 | SIM-03 | Validé | Appliquer les limites indépendamment de la stratégie | Tester taille, exposition corrélée, pertes journalières, baisse depuis le sommet, série de pertes et arrêt d’urgence. Bloquer les entrées en cas d’écart comptable tout en suivant les cycles ouverts |
 | SIM-04 | Validé | Rejouer achat puis vente en hausse et vente puis rachat en baisse | Seuls les actifs autorisés et déjà disponibles peuvent être vendus. Tester objectif, invalidation, échéance, reliquat et rachat déficitaire. Journaliser aussi les abstentions |
 | SIM-05 | Validé | Comparer chaque jour le portefeuille fictif au témoin et à un achat programmé à budget égal | Afficher courbes, écart net, unités par actif, frais, glissement, pertes maximales et refus. Exprimer le résultat en USD uniquement si un taux horodaté est disponible |
-| SIM-06 | À faire | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
+| SIM-06 | Validé | Évaluer les règles simples puis un éventuel modèle prédictif | Séparer chronologiquement entraînement, calibration et test final. Mesurer l’effet des délais, des coûts et des non-exécutions. Publier les résultats par régime, y compris si aucun modèle ne surpasse le témoin |
 
-SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk`. N11 couvre le rejeu et la sensibilité aux coûts. N13 reste ouvert pour les modèles. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
+SIM-01 rejoue les mouvements fournis en mémoire. SIM-02 ajoute le calcul des exécutions et le rejeu persistant. SIM-03 contrôle les entrées fictives lorsque le scénario définit `risk`. N11 couvre le rejeu et la sensibilité aux coûts. N13 évalue deux modèles probabilistes sur périodes distinctes. Le rejeu réaliste de SIM-04 demande les données de MD-01 à MD-03, les règles de MD-05 et les contrôles de SIM-01 à SIM-03. Une simulation continue sur flux public vient après la validation du rejeu. Aucune étape ne bascule automatiquement vers un compte réel.
 
 ## 4. Autres fonctionnalités à arbitrer
 
@@ -206,3 +206,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | N11 | Validé | Exemple de stress validé via CLI, tests MCP hors ligne et tests Go. Bougie future et événements désordonnés refusés, liquidité partielle, glissement, frais et latence vérifiés. |
 | 2026-12-19 | N11 | Validé | Commit local `5bda8c1` |
 | 2026-12-19 | N12 | Validé | Tests CLI, Go et MCP. Deux jours UTC, flux en crypto et USDT, réserves ouvertes, frais, budget DCA et absence de données futures. |
+| 2026-12-19 | N12 | Validé | Commit local `0f92361` |
+| 2026-12-19 | N13 | Validé | Tests de séparation temporelle, purge, calibration et invariance des prédictions aux résultats de test. Sur 128 journées fictives, écart test aux avoirs passifs de +5,555855 USDT pour les règles et +0,353874 USDT avec filtrage. |

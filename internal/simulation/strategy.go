@@ -12,6 +12,7 @@ import (
 // Backtest contains only decisions and observations known at their timestamps.
 // The strategy owns the order stream. The caller cannot inject arbitrary fills.
 type Backtest struct {
+	Model      *ModelSplit  `json:"model,omitempty"`
 	DCA        *DCA         `json:"dca,omitempty"`
 	Stress     *Stress      `json:"stress,omitempty"`
 	SellAssets []string     `json:"sell_assets,omitempty"`
@@ -40,6 +41,8 @@ type Plan struct {
 }
 
 type Attempt struct {
+	inputs       []float64
+	horizon      int64
 	Filled       string `json:"filled,omitempty"`
 	ResultUSDT   string `json:"result_usdt,omitempty"`
 	FeesUSDT     string `json:"fees_usdt"`
@@ -59,11 +62,13 @@ type Attempt struct {
 }
 
 type BacktestReport struct {
-	Daily    []Day        `json:"daily"`
-	Summary  Statistics   `json:"summary"`
-	Stressed *Statistics  `json:"stressed,omitempty"`
-	Attempts []Attempt    `json:"attempts"`
-	Broker   BrokerReport `json:"broker"`
+	Model     *ModelReport `json:"model,omitempty"`
+	testStart *big.Rat
+	Daily     []Day        `json:"daily"`
+	Summary   Statistics   `json:"summary"`
+	Stressed  *Statistics  `json:"stressed,omitempty"`
+	Attempts  []Attempt    `json:"attempts"`
+	Broker    BrokerReport `json:"broker"`
 }
 
 func DecodeBacktest(r io.Reader) (Backtest, error) {
@@ -121,6 +126,8 @@ func (s *strategy) enter(p Plan) error {
 	a := Attempt{ID: p.ID, Asset: p.Asset, Regime: p.Regime, AtMS: p.AtMS, EndMS: p.AtMS, State: "abstained"}
 	s.report.Attempts = append(s.report.Attempts, a)
 	row := &s.report.Attempts[len(s.report.Attempts)-1]
+	row.inputs = features(p, b.book.holdings[p.Asset].price)
+	row.horizon = p.AtMS + p.HoldMS + p.TTLMS
 	bear := p.Regime == "downtrend"
 	if !bear && p.Regime != "uptrend" {
 		row.Reason = "regime"
@@ -310,6 +317,9 @@ func executeBacktest(in Backtest) (BacktestReport, error) {
 	for _, pt := range points {
 		if pt.at > end {
 			break
+		}
+		if in.Model != nil && s.report.testStart == nil && pt.at >= in.Model.TestMS {
+			s.report.testStart = new(big.Rat).Set(b.risk.gap)
 		}
 		if cmpDaily.date != "" && cmpDaily.date != utcDay(pt.at) {
 			cmpDaily.snapshot(&s)

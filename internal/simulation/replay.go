@@ -86,6 +86,9 @@ func confirmation(p Plan) (bool, error) {
 
 func RunBacktest(in Backtest) (BacktestReport, error) {
 	out, err := executeBacktest(in)
+	if err == nil && in.Model != nil {
+		out.Model, err = compareModel(in, out)
+	}
 	if err != nil || in.Stress == nil {
 		return out, err
 	}
