@@ -13,7 +13,7 @@ import (
 )
 
 var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_spot", "calculate_spot_profitability", "check_key_permissions", "get_asset_price", "get_buckets", "get_candles", "get_funding_balances", "get_funding_rate", "get_instrument",
-	"get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_portfolio", "get_positions", "get_spot_movers", "get_trade_history", "get_trading_balances", "scan_spot_liquidity", "simulate_spot_orders", "simulate_spot_portfolio"}
+	"get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_portfolio", "get_positions", "get_spot_indicators", "get_spot_movers", "get_trade_history", "get_trading_balances", "scan_spot_liquidity", "simulate_spot_orders", "simulate_spot_portfolio"}
 
 var tradingTools = []string{"amend_order", "cancel_algo_order", "cancel_order", "close_position", "place_order", "place_tp_sl"}
 

@@ -216,17 +216,11 @@ func candleRangeBps(bar ClosedCandle) *big.Rat {
 // EMA starts at the simple average of the first period closes. Keep
 // comparisons exact even when two values round to the same display price.
 func hourlyEMA(hours []ClosedCandle, period int) *big.Rat {
-	ema := new(big.Rat)
-	for _, h := range hours[:period] {
-		ema.Add(ema, marketDecimal(h.Close))
+	values := make([]*big.Rat, len(hours))
+	for i, h := range hours {
+		values[i] = marketDecimal(h.Close)
 	}
-	ema.Quo(ema, big.NewRat(int64(period), 1))
-	alpha := big.NewRat(2, int64(period+1))
-	for _, h := range hours[period:] {
-		delta := new(big.Rat).Sub(marketDecimal(h.Close), ema)
-		ema.Add(ema, delta.Mul(delta, alpha))
-	}
-	return ema
+	return emaLast(values, period)
 }
 
 func checkRegime(hours, bars []ClosedCandle) (regimeCheck, bool) {

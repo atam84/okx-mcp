@@ -71,7 +71,7 @@ Put the binary on your `PATH`:
 
 ## 2. Create an API key
 
-For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_spot_movers`, `get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
+For offline tools (`backtest_spot`, `calculate_spot_profitability`, `simulate_spot_portfolio`, `simulate_spot_orders`) or public data (`get_spot_indicators`, `get_spot_movers`, `get_funding_rate`, `get_open_interest`, `analyze_spot_regime`, `analyze_order_book`, `get_order_book`, `get_candles`, `scan_spot_liquidity`, `get_instrument`, `get_asset_price`), skip to [Connect an AI client](#3-connect-an-ai-client).
 
 ```bash
 okx-mcp setup          # live account
@@ -173,6 +173,7 @@ Any client that launches local stdio servers works with:
 | [`analyze_spot_regime`](#régime-de-marché-spot) | Spot regime, hourly EMA20/50, rolling VWAP, BTC context and reasons to abstain from simulated entries. Public candles or offline replay, no API key required. |
 | [`get_candles`](#bougies-ohlcv-spot) | Confirmed Spot USDT candles at 1m, 5m and 1h with a common cutoff, gap detection and offline replay. Works without a key. |
 | [`get_spot_movers`](#hausses-et-baisses-spot) | Rank Spot USDT gainers and losers over 24 hours with a minimum turnover filter. |
+| [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR and Bollinger Bands from consecutive closed Spot candles. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | One-time Spot USDT screen by 24h quote volume, spread and size available at the best bid and ask. Includes reasons per pair. Works without a key. |
 | `check_key_permissions` | What the key may do, whether this server accepts it, and the account and position modes |
 | `get_buckets` | The portfolio split into core, trading and unassigned buckets, with the trading bucket's weekly P&L. See [Core and trading buckets](#core-and-trading-buckets) |
@@ -633,6 +634,31 @@ La sortie contient une ligne JSON horodatée par événement, avec les mesures e
 Les observations inchangées restent silencieuses. Un échec réseau compte comme une tentative
 et le scanner réessaie au prochain contrôle. Si la dernière requête d’une série bornée échoue,
 la commande signale une erreur. L’état de surveillance reste en mémoire jusqu’à l’arrêt.
+
+## Indicateurs techniques Spot
+
+L’outil MCP `get_spot_indicators` renvoie les dernières valeurs calculées sur une série
+de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut) ou `1h`,
+avec 50 à 600 bougies consécutives, 120 par défaut.
+
+```json
+{"instrument":"BTC-USDT","timeframe":"5m","limit":120}
+```
+
+`window` indique la première ouverture, la dernière clôture UTC et son cours. Utilisez
+`window.end` comme `as_of` et ajoutez `"offline":true` pour reproduire le calcul depuis
+le cache. Une série incomplète déclenche une erreur avec la première lacune.
+
+| Indicateur | Calcul |
+|---|---|
+| RSI 14 | Gains et pertes lissés selon Wilder sur les variations de clôture. Une série constante donne 50 |
+| ATR 14 | Lissage de Wilder sur le plus grand écart entre le haut, le bas et la clôture précédente |
+| EMA 20 et 50 | Moyenne simple initiale puis pondération exponentielle de coefficient 2 / (période + 1) |
+| MACD | EMA 12 moins EMA 26, signal EMA 9 des différences disponibles, histogramme égal à MACD moins signal |
+| Bandes de Bollinger | Moyenne des 20 dernières clôtures, plus ou moins deux écarts types de population |
+
+Les valeurs sont arrondies à 24 décimales au maximum. La taille de la fenêtre détermine
+l’initialisation des moyennes et peut donc modifier les valeurs lissées.
 
 ## Scanner de liquidité Spot
 

@@ -233,6 +233,11 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Rank public Spot USDT gainers and losers by rolling 24-hour percentage change, with an optional minimum quote volume. No account access.",
 		Annotations: annotations("OKX Spot 24h movers"),
 	}, s.getSpotMovers)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_spot_indicators",
+		Description: "Compute RSI, ATR, EMA, MACD and Bollinger Bands on consecutive closed Spot USDT candles at a chosen cutoff. Public history or local offline replay.",
+		Annotations: annotations("OKX Spot technical indicators"),
+	}, s.getSpotIndicators)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)

@@ -45,6 +45,7 @@
     { "name": "analyze_order_book", "description": "Simulate buy and sell liquidity, weighted prices and slippage on a public Spot USDT book" },
     { "name": "get_order_book", "description": "Public Spot USDT order book levels from the OKX WebSocket or a local recording" },
     { "name": "get_candles", "description": "Closed Spot USDT OHLCV candles for 1m, 5m and 1h, with gap detection and offline replay" },
+    { "name": "get_spot_indicators", "description": "Compute RSI, ATR, EMA, MACD and Bollinger Bands on consecutive closed Spot USDT candles at a chosen cutoff. Public history or local offline replay." },
     { "name": "get_spot_movers", "description": "Rank public Spot USDT gainers and losers by rolling 24-hour percentage change, with an optional minimum quote volume. No account access." },
     { "name": "scan_spot_liquidity", "description": "Screen Spot USDT pairs by volume, spread and liquidity at the best prices (public market data)" },
     { "name": "check_key_permissions", "description": "What the API key may do and whether it is accepted" },
