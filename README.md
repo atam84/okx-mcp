@@ -189,6 +189,7 @@ Any client that launches local stdio servers works with:
 | `place_order` | Buy or sell a Spot pair or a linear perpetual swap: market, limit, post-only, FOK or IOC. Sizes are in the base asset for Spot (or the quote asset for a market buy with `size_unit: quote`) and in contracts for swaps. Optional take-profit / stop-loss activates when the order fills. Returns the order's state right after placing it |
 | `amend_order` | Change an open order's size (the new total, including what has filled) or limit price |
 | `cancel_order` | Cancel an open regular order |
+| [`place_trailing_stop`](#stops-suiveurs) | Protect a cash Spot holding or reduce an open linear swap position by a fixed size. |
 | `place_tp_sl` | Take-profit and/or stop-loss (one-cancels-the-other when both) that closes part or all of a swap position, or sells a quantity of a Spot holding |
 | `cancel_algo_order` | Cancel a take-profit / stop-loss, trigger or trailing order |
 | `close_position` | Close a whole perpetual swap or futures position at market, optionally cancelling pending close orders |
@@ -285,6 +286,24 @@ Set them in the MCP client's server config (`env` block), not in your shell prof
 | `51121` | Size isn't a multiple of the lot size (see `get_instrument`) |
 
 If a tool says *"refusing to read account data"* or *"refusing to trade"*, the key's permissions don't match the server's mode. Run `okx-mcp status` to see what each mode accepts, then change the key on OKX or the server's flags.
+
+## Stops suiveurs
+
+L’outil optionnel `place_trailing_stop` utilise un [ordre algorithmique OKX](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order).
+Après confirmation explicite, renseignez `instrument` et `size`, puis choisissez un seul écart.
+
+- `callback_ratio` est une fraction positive inférieure à 1. La valeur `0.02` représente 2 %.
+- `callback_spread` est un écart de prix positif aligné sur le pas du marché.
+
+Sans `activation_price`, le suivi commence immédiatement. Pour différer le suivi, le serveur
+exige un prix supérieur au dernier cours pour une vente, inférieur pour un achat.
+En Spot au comptant, la taille est une quantité de base à vendre. Le plafond en USDT utilise
+le prix d’activation ou le dernier cours. Le montant final peut différer de cette estimation.
+
+Sur un perpétuel linéaire, la taille fixe en contrats ne doit pas dépasser la position ouverte.
+`position_side` et `margin_mode` permettent de la sélectionner. Le serveur déduit le sens de fermeture.
+`algo_id` permet de retrouver l’ordre avec `get_open_orders` et de l’annuler avec `cancel_algo_order`.
+L’accusé de réception ne confirme aucune exécution.
 
 ## Levier isolé des perpétuels
 

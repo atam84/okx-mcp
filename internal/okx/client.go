@@ -293,7 +293,7 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 	}
 	err := c.do(ctx, method, path, ep, query, payload, out)
 	var apiErr *APIError
-	if path != leveragePath && ep.signed && errors.As(err, &apiErr) && apiErr.Code == "50102" {
+	if !ep.write && ep.signed && errors.As(err, &apiErr) && apiErr.Code == "50102" {
 		// The clock drifted since the last sync. OKX rejected the request
 		// before processing it, so resyncing and resending is safe.
 		if err := c.syncServerTime(ctx); err != nil {

@@ -114,15 +114,17 @@ func (c *Client) CancelOrder(ctx context.Context, r CancelRequest) (OrderAck, er
 	return orderAck(path, response)
 }
 
-// AlgoOrderRequest is POST /api/v5/trade/order-algo for a TP/SL order:
-// ordType conditional (one of TP or SL) or oco (both).
+// AlgoOrderRequest is POST /api/v5/trade/order-algo for a standalone algo order.
 type AlgoOrderRequest struct {
-	InstID  string `json:"instId"`
-	TdMode  string `json:"tdMode"`
-	Side    string `json:"side"`
-	PosSide string `json:"posSide,omitempty"`
-	OrdType string `json:"ordType"`
-	Sz      string `json:"sz,omitempty"`
+	CallbackRatio  string `json:"callbackRatio,omitempty"`
+	CallbackSpread string `json:"callbackSpread,omitempty"`
+	ActivePx       string `json:"activePx,omitempty"`
+	InstID         string `json:"instId"`
+	TdMode         string `json:"tdMode"`
+	Side           string `json:"side"`
+	PosSide        string `json:"posSide,omitempty"`
+	OrdType        string `json:"ordType"`
+	Sz             string `json:"sz,omitempty"`
 	// CloseFraction "1" closes the whole position when triggered (derivatives).
 	CloseFraction   string `json:"closeFraction,omitempty"`
 	AlgoClOrdID     string `json:"algoClOrdId,omitempty"`
@@ -148,7 +150,7 @@ func algoAck(path string, items []AlgoAck) (AlgoAck, error) {
 	return ack(path, items, func(a AlgoAck) (Text, string) { return a.SCode, a.SMsg })
 }
 
-// PlaceAlgoOrder places a TP/SL order.
+// PlaceAlgoOrder places one standalone algo order.
 func (c *Client) PlaceAlgoOrder(ctx context.Context, r AlgoOrderRequest) (AlgoAck, error) {
 	const path = "/api/v5/trade/order-algo"
 	var response []AlgoAck

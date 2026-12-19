@@ -72,7 +72,7 @@ type OrderResult struct {
 	Instrument         string     `json:"instrument"`
 	OrderID            string     `json:"order_id,omitempty"`
 	ClientOrderID      string     `json:"client_order_id,omitempty" jsonschema:"set by this server; get_order accepts it"`
-	AlgoID             string     `json:"algo_id,omitempty" jsonschema:"for TP/SL orders; cancel_algo_order takes it"`
+	AlgoID             string     `json:"algo_id,omitempty" jsonschema:"for algorithmic orders; cancel_algo_order takes it"`
 	EstimatedValueUSDT *string    `json:"estimated_value_usdt" jsonschema:"size at the limit or trigger price, or the last price for market orders, in USDT"`
 	OrderLimitUSDT     string     `json:"order_limit_usdt" jsonschema:"the server's per-order value limit"`
 	LimitApplies       bool       `json:"limit_applies" jsonschema:"false for orders that can only reduce or close a position"`
@@ -868,6 +868,11 @@ func registerTradingTools(server *mcp.Server, s *service) {
 	if s.opts.Demo {
 		where = "the user's OKX demo-trading account (simulated funds)"
 	}
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "place_trailing_stop",
+		Description: "Protect a Spot holding or reduce a linear swap position with a trailing stop. Specify a fractional callback or a price distance and optional activation price. Only after explicit user confirmation. This changes " + where + ".",
+		Annotations: annotations("place trailing stop"),
+	}, s.placeTrailingStop)
 	if s.opts.MaxLeverage > 0 {
 		mcp.AddTool(server, &mcp.Tool{Name: "set_leverage", Description: "Change isolated leverage for one linear swap on " + where + ". Only after get_leverage and explicit user confirmation of the environment, instrument, side and change. Never retry automatically.", Annotations: annotations("Change OKX isolated leverage")}, s.setLeverage)
 	}

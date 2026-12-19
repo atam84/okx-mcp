@@ -56,6 +56,7 @@
     { "name": "place_order", "description": "Place a Spot or perpetual swap order (only when trading is enabled)" },
     { "name": "amend_order", "description": "Change an open order's size or price (only when trading is enabled)" },
     { "name": "cancel_order", "description": "Cancel an open order (only when trading is enabled)" },
+    { "name": "place_trailing_stop", "description": "Protect a Spot holding or reduce a linear swap position with a trailing stop. Specify a fractional callback or a price distance and optional activation price. Requires trading permission and confirmation." },
     { "name": "place_tp_sl", "description": "Place a take-profit / stop-loss on a position or holding (only when trading is enabled)" },
     { "name": "cancel_algo_order", "description": "Cancel a take-profit / stop-loss, trigger or trailing order (only when trading is enabled)" },
     { "name": "close_position", "description": "Close a perpetual swap or futures position at market (only when trading is enabled)" }
