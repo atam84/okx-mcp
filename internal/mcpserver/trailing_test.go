@@ -13,7 +13,7 @@ func TestTrailingCash(t *testing.T) {
 		t.Fatal(r, msg)
 	}
 	req := ex.algoPlaced[0]
-	if req.OrdType != "move_order_stop" || req.TgtCcy != "base_ccy" || req.Side != "sell" || req.CallbackSpread != "" || req.TdMode != "cash" {
+	if req.OrdType != "move_order_stop" || req.TgtCcy != "" || req.Side != "sell" || req.CallbackSpread != "" || req.TdMode != "cash" {
 		t.Fatal(req)
 	}
 	for k, v := range map[string]string{"callback_spread": "1", "callback_ratio": "1", "size": "0.02", "activation_price": "99999", "position_side": "long", "instrument": "BTC-USD-SWAP"} {

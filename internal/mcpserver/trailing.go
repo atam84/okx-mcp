@@ -80,7 +80,7 @@ func (s *service) placeTrailingStop(ctx context.Context, _ *mcp.CallToolRequest,
 		if mode != "" || side != "" || spotTradeMode(cfg) != "cash" {
 			return nil, zero, fmt.Errorf("Spot trailing stops require cash mode without position or margin options")
 		}
-		req.TdMode, req.TgtCcy = "cash", "base_ccy"
+		req.TdMode = "cash"
 	case okx.InstSwap:
 		if cfg.AcctLv == okx.AcctSpot {
 			return nil, zero, fmt.Errorf("cannot protect a swap in Spot account mode")
@@ -121,17 +121,17 @@ func (s *service) placeTrailingStop(ctx context.Context, _ *mcp.CallToolRequest,
 	if req.Side == "sell" && spread != nil && spread.Cmp(ref) >= 0 {
 		return nil, zero, fmt.Errorf("callback_spread must be smaller than the starting price for a sell")
 	}
-	return s.submitStandalone(ctx, cfg, inst, req, size, ref, reducing)
+	return s.submitStandalone(ctx, cfg, inst, req, size, ref, sizeUnit(inst.InstType, req.TgtCcy), reducing)
 }
 
-func (s *service) submitStandalone(ctx context.Context, cfg okx.AccountConfig, inst okx.Instrument, req okx.AlgoOrderRequest, size, ref *big.Rat, reducing bool) (*mcp.CallToolResult, OrderResult, error) {
+func (s *service) submitStandalone(ctx context.Context, cfg okx.AccountConfig, inst okx.Instrument, req okx.AlgoOrderRequest, size, ref *big.Rat, unit string, reducing bool) (*mcp.CallToolResult, OrderResult, error) {
 	var zero OrderResult
 	m, err := s.market(ctx)
 	if err != nil {
 		return nil, zero, err
 	}
 	result := s.newResult("placed", inst.InstID)
-	unit := sizeUnit(inst.InstType, req.TgtCcy)
+
 	if err := s.checkLimit(&result, notionalUSDT(m.graph, inst, size, ref, unit), reducing); err != nil {
 		return nil, zero, err
 	}
@@ -143,7 +143,7 @@ func (s *service) submitStandalone(ctx context.Context, cfg okx.AccountConfig, i
 		return nil, zero, fmt.Errorf("unverified acknowledgement for %s, check get_open_orders before any retry", req.AlgoClOrdID)
 	}
 	result.AlgoID, result.ClientOrderID = ack.AlgoID, req.AlgoClOrdID
-	result.Order = &OrderView{Kind: "algo", State: "accepted", Instrument: req.InstID, InstrumentType: inst.InstType, OrderID: ack.AlgoID, ClientOrderID: req.AlgoClOrdID, Type: req.OrdType, Side: req.Side, PositionSide: req.PosSide, TradeMode: req.TdMode, Size: req.Sz, SizeUnit: unit, ReduceOnly: req.ReduceOnly, ActivePrice: req.ActivePx, CallbackRatio: req.CallbackRatio, CallbackSpread: req.CallbackSpread}
+	result.Order = &OrderView{Kind: "algo", State: "accepted", Instrument: req.InstID, InstrumentType: inst.InstType, OrderID: ack.AlgoID, ClientOrderID: req.AlgoClOrdID, Type: req.OrdType, Side: req.Side, PositionSide: req.PosSide, TradeMode: req.TdMode, Size: req.Sz, SizeUnit: unit, ReduceOnly: req.ReduceOnly, TriggerPrice: req.TriggerPx, TriggerPriceType: req.TriggerPxType, Price: orderPrice(okx.Text(req.OrderPx)), ActivePrice: req.ActivePx, CallbackRatio: req.CallbackRatio, CallbackSpread: req.CallbackSpread}
 	result.Notes = append(result.Notes, "Accepted by OKX. The estimate is not a guaranteed fill price. Check get_open_orders for current status.")
 	s.tradingNotes(&result, cfg, inst.InstType == okx.InstSpot)
 	return nil, result, nil

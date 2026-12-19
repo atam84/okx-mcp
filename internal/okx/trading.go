@@ -116,6 +116,9 @@ func (c *Client) CancelOrder(ctx context.Context, r CancelRequest) (OrderAck, er
 
 // AlgoOrderRequest is POST /api/v5/trade/order-algo for a standalone algo order.
 type AlgoOrderRequest struct {
+	TriggerPx      string `json:"triggerPx,omitempty"`
+	TriggerPxType  string `json:"triggerPxType,omitempty"`
+	OrderPx        string `json:"orderPx,omitempty"`
 	CallbackRatio  string `json:"callbackRatio,omitempty"`
 	CallbackSpread string `json:"callbackSpread,omitempty"`
 	ActivePx       string `json:"activePx,omitempty"`

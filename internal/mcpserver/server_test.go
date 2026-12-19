@@ -17,7 +17,7 @@ var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_
 
 var leverageTools = []string{"set_leverage"}
 
-var tradingTools = []string{"amend_order", "cancel_algo_order", "cancel_order", "close_position", "place_order", "place_tp_sl", "place_trailing_stop"}
+var tradingTools = []string{"amend_order", "cancel_algo_order", "cancel_order", "close_position", "place_order", "place_tp_sl", "place_trailing_stop", "place_trigger_order"}
 
 func TestToolsDependOnTradingMode(t *testing.T) {
 	for _, opts := range []Options{{}, {Trading: true}, {MaxLeverage: 3}, {Trading: true, MaxLeverage: 3}} {

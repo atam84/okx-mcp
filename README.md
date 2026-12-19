@@ -190,6 +190,7 @@ Any client that launches local stdio servers works with:
 | `amend_order` | Change an open order's size (the new total, including what has filled) or limit price |
 | `cancel_order` | Cancel an open regular order |
 | [`place_trailing_stop`](#stops-suiveurs) | Protect a cash Spot holding or reduce an open linear swap position by a fixed size. |
+| [`place_trigger_order`](#ordres-à-déclenchement-indépendants) | Submit a separate Spot or linear swap trigger with a market or limit execution price. |
 | `place_tp_sl` | Take-profit and/or stop-loss (one-cancels-the-other when both) that closes part or all of a swap position, or sells a quantity of a Spot holding |
 | `cancel_algo_order` | Cancel a take-profit / stop-loss, trigger or trailing order |
 | `close_position` | Close a whole perpetual swap or futures position at market, optionally cancelling pending close orders |
@@ -304,6 +305,22 @@ Sur un perpétuel linéaire, la taille fixe en contrats ne doit pas dépasser la
 `position_side` et `margin_mode` permettent de la sélectionner. Le serveur déduit le sens de fermeture.
 `algo_id` permet de retrouver l’ordre avec `get_open_orders` et de l’annuler avec `cancel_algo_order`.
 L’accusé de réception ne confirme aucune exécution.
+
+## Ordres à déclenchement indépendants
+
+`place_trigger_order` crée un [ordre algorithmique indépendant](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order)
+avec `instrument`, `side`, `size`, `trigger_price` et `order_price`. Ce dernier champ doit indiquer
+une limite positive ou le mot `market`. L’outil ne place aucun ordre parent.
+
+En Spot, la source du seuil est `last`. Pour un achat Spot au marché, fournissez explicitement
+`size_unit` égal à `quote` et le montant à dépenser en devise de cotation. Les autres ordres Spot
+utilisent la quantité de base. Sur perpétuel linéaire, la taille compte les contrats. Les mêmes
+règles de position et de réduction que pour `place_order` s’appliquent. La source
+`trigger_price_type` peut aussi être `mark` ou `index`.
+
+Le serveur vérifie le plafond sur la limite ou le cours courant, puis sur la valeur au seuil
+en retenant le plus haut des deux prix pour un ordre limité. L’acceptation du déclencheur
+ne garantit ni le prix ni l’exécution. Vérifiez l’état avec `get_open_orders`.
 
 ## Levier isolé des perpétuels
 

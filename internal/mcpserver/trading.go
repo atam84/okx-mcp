@@ -295,32 +295,41 @@ type placeOrderInput struct {
 
 var orderTypes = map[string]bool{"market": true, "limit": true, "post_only": true, "fok": true, "ioc": true}
 
-func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in placeOrderInput) (*mcp.CallToolResult, OrderResult, error) {
-	var zero OrderResult
+type preparedOrder struct {
+	request okx.OrderRequest
+	result  OrderResult
+	inst    okx.Instrument
+	cfg     okx.AccountConfig
+	value   *big.Rat
+}
+
+// Validation and estimation only. A batch shares the permission check for its one write.
+func (s *service) prepareOrder(ctx context.Context, in placeOrderInput, checked *okx.AccountConfig) (preparedOrder, error) {
+	var zero preparedOrder
 	instID, err := parseInstrument(in.Instrument)
 	if err != nil {
-		return nil, zero, err
+		return zero, err
 	}
 	side := strings.ToLower(strings.TrimSpace(in.Side))
 	if side != "buy" && side != "sell" {
-		return nil, zero, fmt.Errorf("side must be buy or sell")
+		return zero, fmt.Errorf("side must be buy or sell")
 	}
 	ordType := strings.ToLower(strings.TrimSpace(in.OrderType))
 	if !orderTypes[ordType] {
-		return nil, zero, fmt.Errorf("order_type must be market, limit, post_only, fok or ioc")
+		return zero, fmt.Errorf("order_type must be market, limit, post_only, fok or ioc")
 	}
 	size, sizeText, err := positiveDecimal("size", in.Size)
 	if err != nil {
-		return nil, zero, err
+		return zero, err
 	}
 	var price *big.Rat
 	var priceText string
 	if ordType == "market" {
 		if strings.TrimSpace(in.Price) != "" {
-			return nil, zero, fmt.Errorf("a market order takes no price; use a limit order to set one")
+			return zero, fmt.Errorf("a market order takes no price; use a limit order to set one")
 		}
 	} else if price, priceText, err = positiveDecimal("price", in.Price); err != nil {
-		return nil, zero, fmt.Errorf("%w (required for %s orders)", err, ordType)
+		return zero, fmt.Errorf("%w (required for %s orders)", err, ordType)
 	}
 	unit := strings.ToLower(strings.TrimSpace(in.SizeUnit))
 	switch unit {
@@ -328,25 +337,30 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 		unit = unitBase
 	case unitBase, unitQuote:
 	default:
-		return nil, zero, fmt.Errorf("size_unit must be base or quote")
+		return zero, fmt.Errorf("size_unit must be base or quote")
 	}
 	tpsl, err := parseTPSL(in.TakeProfitTrigger, in.TakeProfitPrice, in.StopLossTrigger, in.StopLossPrice, in.TriggerPriceType)
 	if err != nil {
-		return nil, zero, err
+		return zero, err
 	}
 	marginMode := strings.ToLower(strings.TrimSpace(in.MarginMode))
 	posSide := strings.ToLower(strings.TrimSpace(in.PositionSide))
 
-	cfg, err := s.requireTradeKey(ctx)
-	if err != nil {
-		return nil, zero, err
+	var cfg okx.AccountConfig
+	if checked == nil {
+		cfg, err = s.requireTradeKey(ctx)
+		if err != nil {
+			return zero, err
+		}
+	} else {
+		cfg = *checked
 	}
 	inst, err := s.tradableInstrument(ctx, instID)
 	if err != nil {
-		return nil, zero, err
+		return zero, err
 	}
 	if inst.State == "post_only" && ordType != "post_only" {
-		return nil, zero, fmt.Errorf("%s accepts only post_only orders right now", instID)
+		return zero, fmt.Errorf("%s accepts only post_only orders right now", instID)
 	}
 
 	req := okx.OrderRequest{InstID: instID, Side: side, OrdType: ordType, Sz: sizeText, Px: priceText, ClOrdID: newClientOrderID()}
@@ -354,11 +368,11 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 	switch inst.InstType {
 	case okx.InstSpot:
 		if marginMode != "" || posSide != "" || in.ReduceOnly {
-			return nil, zero, fmt.Errorf("margin_mode, position_side and reduce_only apply to swaps only")
+			return zero, fmt.Errorf("margin_mode, position_side and reduce_only apply to swaps only")
 		}
 		req.TdMode = spotTradeMode(cfg)
 		if unit == unitQuote && ordType != "market" {
-			return nil, zero, fmt.Errorf("size_unit quote is only for market orders; a limit order's size is in %s", inst.BaseCcy)
+			return zero, fmt.Errorf("size_unit quote is only for market orders; a limit order's size is in %s", inst.BaseCcy)
 		}
 		if ordType == "market" {
 			req.TgtCcy, req.BanAmend = "base_ccy", true
@@ -367,14 +381,14 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 			}
 		}
 		if tpsl.any() && side != "buy" {
-			return nil, zero, fmt.Errorf("on Spot, a take-profit or stop-loss can be attached to a buy order only; to protect a holding use place_tp_sl")
+			return zero, fmt.Errorf("on Spot, a take-profit or stop-loss can be attached to a buy order only; to protect a holding use place_tp_sl")
 		}
 	case okx.InstSwap:
 		if cfg.AcctLv == okx.AcctSpot {
-			return nil, zero, fmt.Errorf("the account is in Spot mode, which cannot trade perpetual swaps; switch to Futures mode (or a margin mode) on OKX first")
+			return zero, fmt.Errorf("the account is in Spot mode, which cannot trade perpetual swaps; switch to Futures mode (or a margin mode) on OKX first")
 		}
 		if unit != unitBase {
-			return nil, zero, fmt.Errorf("swap sizes are in contracts; size_unit applies to Spot market orders only")
+			return zero, fmt.Errorf("swap sizes are in contracts; size_unit applies to Spot market orders only")
 		}
 		switch marginMode {
 		case "", "cross":
@@ -382,52 +396,53 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 		case "isolated":
 			req.TdMode = "isolated"
 		default:
-			return nil, zero, fmt.Errorf("margin_mode must be cross or isolated")
+			return zero, fmt.Errorf("margin_mode must be cross or isolated")
 		}
 		if longShort(cfg) {
 			if posSide != "long" && posSide != "short" {
-				return nil, zero, fmt.Errorf("the account is in long/short position mode: pass position_side long or short " +
+				return zero, fmt.Errorf("the account is in long/short position mode: pass position_side long or short " +
 					"(buy+long opens a long and sell+long closes it; sell+short opens a short and buy+short closes it)")
 			}
 			req.PosSide = posSide
 			reducing = (side == "sell" && posSide == "long") || (side == "buy" && posSide == "short")
 			if in.ReduceOnly && !reducing {
-				return nil, zero, fmt.Errorf("in long/short mode an order reduces a position when it is sell+long or buy+short; this one opens or adds")
+				return zero, fmt.Errorf("in long/short mode an order reduces a position when it is sell+long or buy+short; this one opens or adds")
 			}
 		} else {
 			if posSide != "" && posSide != "net" {
-				return nil, zero, fmt.Errorf("the account is in net position mode: leave position_side empty and use reduce_only to only reduce a position")
+				return zero, fmt.Errorf("the account is in net position mode: leave position_side empty and use reduce_only to only reduce a position")
 			}
 			req.ReduceOnly, reducing = in.ReduceOnly, in.ReduceOnly
 		}
 		if tpsl.any() && reducing {
-			return nil, zero, fmt.Errorf("attach a take-profit or stop-loss to an order that opens or adds to a position; for an open position use place_tp_sl")
+			return zero, fmt.Errorf("attach a take-profit or stop-loss to an order that opens or adds to a position; for an open position use place_tp_sl")
 		}
 	}
 	if unit == unitBase {
 		if err := checkSize(inst, size, "size"); err != nil {
-			return nil, zero, err
+			return zero, err
 		}
 	}
 	if price != nil {
 		if err := checkTick(inst, price, "price"); err != nil {
-			return nil, zero, err
+			return zero, err
 		}
 	}
 
 	m, err := s.market(ctx)
 	if err != nil {
-		return nil, zero, err
+		return zero, err
 	}
 	ref := price
 	if ref == nil {
 		if ref, err = s.lastPrice(ctx, instID); err != nil {
-			return nil, zero, err
+			return zero, err
 		}
 	}
 	result := s.newResult("placed", instID)
-	if err := s.checkLimit(&result, notionalUSDT(m.graph, inst, size, ref, unit), reducing); err != nil {
-		return nil, zero, err
+	value := notionalUSDT(m.graph, inst, size, ref, unit)
+	if err := s.checkLimit(&result, value, reducing); err != nil {
+		return zero, err
 	}
 	if tpsl.any() {
 		refName := "limit price"
@@ -435,10 +450,10 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 			refName = "last price"
 		}
 		if err := tpsl.checkDirection(side == "buy", ref, refName); err != nil {
-			return nil, zero, err
+			return zero, err
 		}
 		if err := tpsl.checkTicks(inst); err != nil {
-			return nil, zero, err
+			return zero, err
 		}
 		attach := okx.AttachAlgoRequest{TpTriggerPx: tpsl.tpText, TpOrdPx: tpsl.tpOrdPrice, SlTriggerPx: tpsl.slText, SlOrdPx: tpsl.slOrdPrice}
 		if tpsl.tp != nil {
@@ -450,12 +465,6 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 		req.AttachAlgoOrds = []okx.AttachAlgoRequest{attach}
 	}
 
-	ack, err := s.ex.PlaceOrder(ctx, req)
-	if err != nil {
-		return nil, zero, orderFailure("place the order", instID, req.ClOrdID, err)
-	}
-	result.OrderID, result.ClientOrderID = ack.OrdID, req.ClOrdID
-	s.attachOrderState(ctx, &result, instID, ack.OrdID, "")
 	if ordType == "market" {
 		result.Notes = append(result.Notes, "a market order fills at the prices available; the estimated value used the last price")
 	}
@@ -463,6 +472,23 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 		result.Notes = append(result.Notes, "the attached take-profit / stop-loss becomes active once the order fills, and is dropped if it is canceled before any fill")
 	}
 	s.tradingNotes(&result, cfg, inst.InstType == okx.InstSpot)
+	return preparedOrder{request: req, result: result, inst: inst, cfg: cfg, value: value}, nil
+}
+
+func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in placeOrderInput) (*mcp.CallToolResult, OrderResult, error) {
+	var zero OrderResult
+	order, err := s.prepareOrder(ctx, in, nil)
+	if err != nil {
+		return nil, zero, err
+	}
+	req, result := order.request, order.result
+	instID := req.InstID
+	ack, err := s.ex.PlaceOrder(ctx, req)
+	if err != nil {
+		return nil, zero, orderFailure("place the order", instID, req.ClOrdID, err)
+	}
+	result.OrderID, result.ClientOrderID = ack.OrdID, req.ClOrdID
+	s.attachOrderState(ctx, &result, instID, ack.OrdID, "")
 	return nil, result, nil
 }
 
@@ -873,6 +899,11 @@ func registerTradingTools(server *mcp.Server, s *service) {
 		Description: "Protect a Spot holding or reduce a linear swap position with a trailing stop. Specify a fractional callback or a price distance and optional activation price. Only after explicit user confirmation. This changes " + where + ".",
 		Annotations: annotations("place trailing stop"),
 	}, s.placeTrailingStop)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "place_trigger_order",
+		Description: "Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Only after explicit user confirmation. This changes " + where + ".",
+		Annotations: annotations("place trigger order"),
+	}, s.placeTriggerOrder)
 	if s.opts.MaxLeverage > 0 {
 		mcp.AddTool(server, &mcp.Tool{Name: "set_leverage", Description: "Change isolated leverage for one linear swap on " + where + ". Only after get_leverage and explicit user confirmation of the environment, instrument, side and change. Never retry automatically.", Annotations: annotations("Change OKX isolated leverage")}, s.setLeverage)
 	}

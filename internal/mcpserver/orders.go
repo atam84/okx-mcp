@@ -21,40 +21,41 @@ const (
 // OrderView is one order: a regular order, or an algo order (TP/SL, trigger
 // or trailing stop).
 type OrderView struct {
-	Kind            string  `json:"kind" jsonschema:"order for regular orders; algo for TP/SL (conditional, oco), trigger and trailing-stop orders"`
-	Instrument      string  `json:"instrument"`
-	InstrumentType  string  `json:"instrument_type" jsonschema:"SPOT, MARGIN, SWAP, FUTURES or OPTION"`
-	OrderID         string  `json:"order_id" jsonschema:"the ordId of a regular order or the algoId of an algo order; use it to amend or cancel"`
-	ClientOrderID   string  `json:"client_order_id,omitempty"`
-	Side            string  `json:"side"`
-	PositionSide    string  `json:"position_side,omitempty" jsonschema:"net, long or short (derivatives)"`
-	Type            string  `json:"type"`
-	State           string  `json:"state"`
-	TradeMode       string  `json:"trade_mode,omitempty" jsonschema:"cash, cross or isolated"`
-	Price           string  `json:"price,omitempty" jsonschema:"limit price; empty for market orders"`
-	Size            string  `json:"size,omitempty"`
-	SizeUnit        string  `json:"size_unit,omitempty" jsonschema:"base (base asset), quote (quote asset) or contracts"`
-	Filled          string  `json:"filled,omitempty"`
-	FilledPct       *string `json:"filled_pct"`
-	AvgFillPrice    string  `json:"avg_fill_price,omitempty"`
-	Fee             string  `json:"fee,omitempty" jsonschema:"fees paid so far (positive), or a rebate (negative)"`
-	FeeAsset        string  `json:"fee_asset,omitempty"`
-	TriggerPrice    string  `json:"trigger_price,omitempty" jsonschema:"trigger order: the price that submits the order"`
-	TakeProfit      string  `json:"take_profit_trigger,omitempty" jsonschema:"for a regular order, an attached take-profit that activates when the order fills"`
-	TakeProfitPrice string  `json:"take_profit_order_price,omitempty" jsonschema:"-1 means a market order"`
-	StopLoss        string  `json:"stop_loss_trigger,omitempty" jsonschema:"for a regular order, an attached stop-loss that activates when the order fills"`
-	StopLossPrice   string  `json:"stop_loss_order_price,omitempty" jsonschema:"-1 means a market order"`
-	CallbackRatio   string  `json:"callback_ratio,omitempty" jsonschema:"trailing stop: callback as a fraction, 0.05 is 5%"`
-	CallbackSpread  string  `json:"callback_spread,omitempty" jsonschema:"trailing stop: callback as a price distance"`
-	ActivePrice     string  `json:"activation_price,omitempty"`
-	ReduceOnly      bool    `json:"reduce_only"`
-	ClosePosition   bool    `json:"close_position" jsonschema:"true when the order closes the whole position when triggered"`
-	ValueUSDT       *string `json:"remaining_value_usdt" jsonschema:"estimated USDT value of the unfilled size at the order's price or trigger; null when it cannot be estimated"`
-	MarketPrice     *string `json:"market_price" jsonschema:"last traded price of the instrument"`
-	DistancePct     *string `json:"distance_from_market_pct" jsonschema:"distance of the limit or trigger price from the market price, in percent; negative means below"`
-	TakeProfitPct   *string `json:"take_profit_distance_pct" jsonschema:"distance of the take-profit trigger from the market price, in percent"`
-	StopLossPct     *string `json:"stop_loss_distance_pct" jsonschema:"distance of the stop-loss trigger from the market price, in percent"`
-	CreatedAt       string  `json:"created_at,omitempty"`
+	Kind             string  `json:"kind" jsonschema:"order for regular orders; algo for TP/SL (conditional, oco), trigger and trailing-stop orders"`
+	Instrument       string  `json:"instrument"`
+	InstrumentType   string  `json:"instrument_type" jsonschema:"SPOT, MARGIN, SWAP, FUTURES or OPTION"`
+	OrderID          string  `json:"order_id" jsonschema:"the ordId of a regular order or the algoId of an algo order; use it to amend or cancel"`
+	ClientOrderID    string  `json:"client_order_id,omitempty"`
+	Side             string  `json:"side"`
+	PositionSide     string  `json:"position_side,omitempty" jsonschema:"net, long or short (derivatives)"`
+	Type             string  `json:"type"`
+	State            string  `json:"state"`
+	TradeMode        string  `json:"trade_mode,omitempty" jsonschema:"cash, cross or isolated"`
+	Price            string  `json:"price,omitempty" jsonschema:"limit price; empty for market orders"`
+	Size             string  `json:"size,omitempty"`
+	SizeUnit         string  `json:"size_unit,omitempty" jsonschema:"base (base asset), quote (quote asset) or contracts"`
+	Filled           string  `json:"filled,omitempty"`
+	FilledPct        *string `json:"filled_pct"`
+	AvgFillPrice     string  `json:"avg_fill_price,omitempty"`
+	Fee              string  `json:"fee,omitempty" jsonschema:"fees paid so far (positive), or a rebate (negative)"`
+	FeeAsset         string  `json:"fee_asset,omitempty"`
+	TriggerPriceType string  `json:"trigger_price_type,omitempty"`
+	TriggerPrice     string  `json:"trigger_price,omitempty" jsonschema:"trigger order: the price that submits the order"`
+	TakeProfit       string  `json:"take_profit_trigger,omitempty" jsonschema:"for a regular order, an attached take-profit that activates when the order fills"`
+	TakeProfitPrice  string  `json:"take_profit_order_price,omitempty" jsonschema:"-1 means a market order"`
+	StopLoss         string  `json:"stop_loss_trigger,omitempty" jsonschema:"for a regular order, an attached stop-loss that activates when the order fills"`
+	StopLossPrice    string  `json:"stop_loss_order_price,omitempty" jsonschema:"-1 means a market order"`
+	CallbackRatio    string  `json:"callback_ratio,omitempty" jsonschema:"trailing stop: callback as a fraction, 0.05 is 5%"`
+	CallbackSpread   string  `json:"callback_spread,omitempty" jsonschema:"trailing stop: callback as a price distance"`
+	ActivePrice      string  `json:"activation_price,omitempty"`
+	ReduceOnly       bool    `json:"reduce_only"`
+	ClosePosition    bool    `json:"close_position" jsonschema:"true when the order closes the whole position when triggered"`
+	ValueUSDT        *string `json:"remaining_value_usdt" jsonschema:"estimated USDT value of the unfilled size at the order's price or trigger; null when it cannot be estimated"`
+	MarketPrice      *string `json:"market_price" jsonschema:"last traded price of the instrument"`
+	DistancePct      *string `json:"distance_from_market_pct" jsonschema:"distance of the limit or trigger price from the market price, in percent; negative means below"`
+	TakeProfitPct    *string `json:"take_profit_distance_pct" jsonschema:"distance of the take-profit trigger from the market price, in percent"`
+	StopLossPct      *string `json:"stop_loss_distance_pct" jsonschema:"distance of the stop-loss trigger from the market price, in percent"`
+	CreatedAt        string  `json:"created_at,omitempty"`
 
 	reference *big.Rat
 	remaining *big.Rat
@@ -135,13 +136,16 @@ func algoOrderView(o okx.AlgoOrder) OrderView {
 		Kind: "algo", Instrument: o.InstID, InstrumentType: o.InstType, OrderID: o.AlgoID, ClientOrderID: o.AlgoClOrdID,
 		Side: o.Side, PositionSide: o.PosSide, Type: o.OrdType, State: o.State, TradeMode: o.TdMode,
 		Price: positiveText(o.OrdPx), Size: positiveText(o.Sz), SizeUnit: sizeUnit(o.InstType, o.TgtCcy),
-		TriggerPrice: positiveText(o.TriggerPx), TakeProfit: positiveText(o.TpTriggerPx), TakeProfitPrice: orderPrice(o.TpOrdPx),
+		TriggerPrice: positiveText(o.TriggerPx), TriggerPriceType: o.TriggerPxType, TakeProfit: positiveText(o.TpTriggerPx), TakeProfitPrice: orderPrice(o.TpOrdPx),
 		StopLoss: positiveText(o.SlTriggerPx), StopLossPrice: orderPrice(o.SlOrdPx),
 		CallbackRatio: positiveText(o.CallbackRatio), CallbackSpread: positiveText(o.CallbackSpread), ActivePrice: positiveText(o.ActivePx),
 		ReduceOnly: isTrue(o.ReduceOnly), ClosePosition: string(o.CloseFraction) == "1", CreatedAt: millisToRFC3339(o.CTime),
 	}
 	if o.OrdType == "trigger" {
 		v.Price = orderPrice(o.OrdPx)
+		if o.InstType == okx.InstSpot && o.Side == "buy" && o.OrdPx == "-1" && o.TgtCcy == "" {
+			v.SizeUnit = unitQuote
+		}
 	}
 	v.remaining = decimal(o.Sz)
 	v.reference = firstPositive(decimal(o.TriggerPx), decimal(o.MoveTriggerPx), decimal(o.SlTriggerPx), decimal(o.TpTriggerPx))
