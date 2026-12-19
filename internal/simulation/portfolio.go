@@ -260,8 +260,7 @@ func (l *ledger) settle(c *cycle, received *big.Rat) {
 	l.settled = append(l.settled, Settlement{CycleID: c.id, Instrument: c.base + "-USDT", Asset: c.spentAsset, Net: decimal(net)})
 }
 
-func (l *ledger) report() Report {
-	out := Report{OpenCycles: []Reserve{}, ClosedCycles: l.settled}
+func (l *ledger) reservations() map[string]*big.Rat {
 	reserved := make(map[string]*big.Rat)
 	for _, asset := range l.assets {
 		reserved[asset] = new(big.Rat).Set(&l.holdings[asset].locked)
@@ -273,16 +272,31 @@ func (l *ledger) report() Report {
 		r := reserved[c.heldAsset]
 		r.Add(r, c.held)
 		reserved[c.spentAsset].Add(reserved[c.spentAsset], &c.recovered)
+	}
+	return reserved
+}
+
+func (h *holding) total(reserved *big.Rat) *big.Rat {
+	total := new(big.Rat).Add(h.protected, h.available)
+	total.Add(total, reserved)
+	total.Add(total, &h.gains)
+	return total.Add(total, &h.residual)
+}
+
+func (l *ledger) report() Report {
+	out := Report{OpenCycles: []Reserve{}, ClosedCycles: l.settled}
+	reserved := l.reservations()
+	for _, c := range l.opened {
+		if c.closed {
+			continue
+		}
 		out.OpenCycles = append(out.OpenCycles, Reserve{CycleID: c.id, Instrument: c.base + "-USDT", PrincipalAsset: c.spentAsset,
 			Principal: decimal(c.principal), ReservedAsset: c.heldAsset, Reserved: decimal(c.held), Recovered: nonzero(&c.recovered)})
 	}
 	var managed, passive big.Rat
 	for _, asset := range l.assets {
 		h, r := l.holdings[asset], reserved[asset]
-		total := new(big.Rat).Add(h.protected, h.available)
-		total.Add(total, r)
-		total.Add(total, &h.gains)
-		total.Add(total, &h.residual)
+		total := h.total(r)
 		managed.Add(&managed, new(big.Rat).Mul(total, h.price))
 		passive.Add(&passive, new(big.Rat).Mul(h.passive, h.price))
 		out.Balances = append(out.Balances, Balance{Asset: asset, PriceUSDT: decimal(h.price), Protected: decimal(h.protected),

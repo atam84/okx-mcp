@@ -1,0 +1,22 @@
+{
+  "initial": [
+    {"asset": "SOL", "protected": "60", "available": "20", "price_usdt": "100"},
+    {"asset": "USDT", "available": "2000"}
+  ],
+  "markets": [
+    {"asset": "SOL", "group": "alts", "tick_size": "0.1", "lot_size": "0.01", "min_size": "0.02"}
+  ],
+  "risk": {},
+  "events": [
+    {"id": "too-large", "at_ms": 0, "kind": "sell", "asset": "SOL", "quantity": "6", "price": "100", "ttl_ms": 3000},
+    {"id": "sale", "at_ms": 1, "kind": "sell", "asset": "SOL", "quantity": "4", "price": "100", "ttl_ms": 3000},
+    {"id": "partial", "at_ms": 50, "kind": "bid", "asset": "SOL", "quantity": "2", "price": "100"},
+    {"id": "stop", "at_ms": 75, "kind": "halt", "note": "Exercice de suspension après exécution partielle"},
+    {"id": "blocked", "at_ms": 76, "kind": "buy", "asset": "SOL", "quantity": "1", "price": "100", "ttl_ms": 3000},
+    {"id": "repurchase", "at_ms": 80, "kind": "close", "order_id": "sale", "price": "100", "ttl_ms": 3000},
+    {"id": "ask", "at_ms": 100, "kind": "ask", "asset": "SOL", "quantity": "2", "price": "100"},
+    {"id": "balance-sol", "at_ms": 105, "kind": "reconcile", "asset": "SOL", "quantity": "80"},
+    {"id": "balance-usdt", "at_ms": 106, "kind": "reconcile", "asset": "USDT", "quantity": "2000"},
+    {"id": "restart", "at_ms": 110, "kind": "resume", "note": "Les deux soldes correspondent au journal et le cycle est clos"}
+  ]
+}

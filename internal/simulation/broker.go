@@ -11,12 +11,14 @@ import (
 // Batch is shared by the in-memory MCP tool and the local paper journal.
 // The first batch defines immutable initial balances and instrument rules.
 type Batch struct {
-	Initial []Allocation `json:"initial,omitempty" jsonschema:"initial fictional balances and fixed USDT valuation prices, required for a new simulation"`
+	Risk    *RiskLimits  `json:"risk,omitempty" jsonschema:"supply an empty object for experimental risk limits. Omit for legacy unrestricted replay"`
+	Initial []Allocation `json:"initial,omitempty" jsonschema:"initial fictional balances and starting USDT valuation prices, required for a new simulation"`
 	Markets []Market     `json:"markets,omitempty" jsonschema:"one set of Spot USDT filters per simulated base asset"`
 	Events  []Action     `json:"events,omitempty" jsonschema:"chronological events, identical IDs replay once"`
 }
 
 type Market struct {
+	Group    string `json:"group,omitempty" jsonschema:"correlated assets share a single cycle slot, defaults to asset"`
 	Asset    string `json:"asset"`
 	TickSize string `json:"tick_size"`
 	LotSize  string `json:"lot_size"`
@@ -25,12 +27,13 @@ type Market struct {
 }
 
 type Action struct {
+	Note      string `json:"note,omitempty" jsonschema:"explanation for a risk halt or documented resume"`
 	ID        string `json:"id" jsonschema:"unique event ID, also order ID for buy, sell or close"`
 	AtMS      int64  `json:"at_ms" jsonschema:"nondecreasing simulated time in milliseconds"`
-	Kind      string `json:"kind" jsonschema:"buy, sell, close, cancel, bid, ask, tick, deposit or withdraw"`
+	Kind      string `json:"kind" jsonschema:"buy, sell, close, cancel, bid, ask, tick, deposit, withdraw, mark, halt, feed_lost, unknown_order, reconcile or resume"`
 	Asset     string `json:"asset,omitempty" jsonschema:"base symbol for entry orders and liquidity, currency for external flows"`
 	OrderID   string `json:"order_id,omitempty" jsonschema:"entry ID for close, target order ID for cancel"`
-	Price     string `json:"price,omitempty" jsonschema:"limit price for orders or exact price for a bid or ask"`
+	Price     string `json:"price,omitempty" jsonschema:"valuation for mark, limit price for orders or exact price for a bid or ask"`
 	Quantity  string `json:"quantity,omitempty" jsonschema:"base units for entry orders or fresh liquidity, currency units for flows, omitted for close"`
 	LatencyMS int64  `json:"latency_ms,omitempty"`
 	TTLMS     int64  `json:"ttl_ms,omitempty" jsonschema:"required order lifetime from submission, exclusive end, maximum one day"`
@@ -39,11 +42,12 @@ type Action struct {
 }
 
 type BrokerReport struct {
-	AtMS       int64   `json:"at_ms"`
-	EventCount int     `json:"event_count"`
-	Portfolio  Report  `json:"portfolio"`
-	Orders     []Order `json:"orders"`
-	Fills      []Fill  `json:"fills"`
+	Risk       *RiskReport `json:"risk,omitempty"`
+	AtMS       int64       `json:"at_ms"`
+	EventCount int         `json:"event_count"`
+	Portfolio  Report      `json:"portfolio"`
+	Orders     []Order     `json:"orders"`
+	Fills      []Fill      `json:"fills"`
 }
 
 type Order struct {
@@ -74,11 +78,12 @@ type Fill struct {
 type filters struct{ tick, lot, min, max *big.Rat }
 type pending struct {
 	Order
-	limit, left, feeRate *big.Rat
-	feeAsset             string
-	exit                 bool
+	limit, left, feeRate, original *big.Rat
+	feeAsset                       string
+	exit                           bool
 }
 type broker struct {
+	risk   *riskState
 	book   *ledger
 	rules  map[string]filters
 	orders []*pending
@@ -88,7 +93,7 @@ type broker struct {
 	seen   map[string]Action
 }
 
-func newBroker(initial []Allocation, markets []Market) (*broker, error) {
+func newBroker(initial []Allocation, markets []Market, limits *RiskLimits) (*broker, error) {
 	if len(initial) == 0 || len(initial) > 100 || len(markets) == 0 || len(markets) > 100 {
 		return nil, fmt.Errorf("supply 1 to 100 initial allocations and markets")
 	}
@@ -108,6 +113,12 @@ func newBroker(initial []Allocation, markets []Market) (*broker, error) {
 			return nil, fmt.Errorf("markets[%d]: expected a unique declared base asset and valid positive tick_size, lot_size, min_size and optional max_size", i)
 		}
 		b.rules[asset] = filters{tick, lot, minimum, maximum}
+	}
+	if limits != nil {
+		b.risk, err = newRiskState(*limits, markets, l)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return b, nil
 }
@@ -182,6 +193,9 @@ func (b *broker) submit(a Action) error {
 		return fmt.Errorf("require 0 <= fee_bps < 10000 and fee_asset received or a declared third currency")
 	}
 	if !exit {
+		if b.risk != nil && !b.risk.admit(b, a, size, price) {
+			return nil
+		}
 		h := b.book.holdings[spend]
 		lock := cost(side, size, price)
 		if lock.Cmp(h.available) > 0 {
@@ -192,7 +206,7 @@ func (b *broker) submit(a Action) error {
 	}
 	o := &pending{Order: Order{ID: a.ID, CycleID: id, Asset: asset, Side: side, Limit: decimal(price), Quantity: decimal(size),
 		ReadyMS: b.now + a.LatencyMS, ExpiresMS: b.now + a.TTLMS, Status: "open"},
-		limit: price, left: size, feeRate: fee.Quo(fee, big.NewRat(10000, 1)), feeAsset: feeAsset, exit: exit}
+		limit: price, left: size, original: new(big.Rat).Set(size), feeRate: fee.Quo(fee, big.NewRat(10000, 1)), feeAsset: feeAsset, exit: exit}
 	b.orders = append(b.orders, o)
 	b.active[id] = o
 	return nil
@@ -216,6 +230,9 @@ func (b *broker) finish(o *pending, status string) {
 		// visible and isolated, never reuse it as working capital.
 		h := b.book.holdings[c.heldAsset]
 		h.residual.Add(&h.residual, c.held)
+		if b.risk != nil {
+			b.risk.settle(b, c)
+		}
 		b.book.settle(c, &c.recovered)
 	}
 }
@@ -250,6 +267,9 @@ func (b *broker) fill(o *pending, eventID string, qty, price *big.Rat) error {
 			return fmt.Errorf("insufficient available %s for commission", o.feeAsset)
 		}
 		free.Sub(free, fee)
+		if b.risk != nil {
+			b.risk.charge(o.CycleID, fee, b.book.holdings[o.feeAsset].price)
+		}
 	}
 	c := b.book.cycles[o.CycleID]
 	if !o.exit {
@@ -312,6 +332,12 @@ func (b *broker) match(a Action) error {
 		if qty.Sign() == 0 {
 			break
 		}
+		if b.active[o.CycleID] != o {
+			continue
+		}
+		if b.risk != nil && !o.exit && !b.risk.checkPending(b, o, a.ID, price) {
+			continue
+		}
 		part := new(big.Rat).Set(qty)
 		if part.Cmp(o.left) > 0 {
 			part.Set(o.left)
@@ -320,6 +346,9 @@ func (b *broker) match(a Action) error {
 			return err
 		}
 		qty.Sub(qty, part)
+		if b.risk != nil {
+			b.risk.update(b, a.ID, false)
+		}
 	}
 	return nil
 }
@@ -328,6 +357,9 @@ func (b *broker) apply(a Action) error {
 	if !identifier.MatchString(a.ID) || a.AtMS < b.now || a.AtMS > 253402300799999 {
 		return fmt.Errorf("invalid id or out-of-order at_ms")
 	}
+	if b.risk != nil && a.AtMS/dayMS != b.now/dayMS {
+		b.risk.startDay()
+	}
 	b.now = a.AtMS
 	for _, o := range b.active {
 		if o.ExpiresMS <= b.now {
@@ -335,6 +367,9 @@ func (b *broker) apply(a Action) error {
 		}
 	}
 	a.Asset = strings.ToUpper(strings.TrimSpace(a.Asset))
+	if a.Note != "" && a.Kind != "halt" && a.Kind != "resume" && a.Kind != "feed_lost" && a.Kind != "unknown_order" {
+		return fmt.Errorf("unexpected note")
+	}
 	switch a.Kind {
 	case "buy", "sell", "close":
 		return b.submit(a)
@@ -364,6 +399,11 @@ func (b *broker) apply(a Action) error {
 		return fmt.Errorf("unexpected order_id")
 	}
 	switch a.Kind {
+	case "mark", "halt", "resume", "feed_lost", "unknown_order", "reconcile":
+		if b.risk == nil {
+			return fmt.Errorf("risk events require risk configuration in the first batch")
+		}
+		return b.risk.control(b, a)
 	case "ask", "bid":
 		return b.match(a)
 	case "deposit", "withdraw":
@@ -388,6 +428,9 @@ func (b *broker) appendEvents(events []Action) ([]Action, error) {
 		if err := b.apply(a); err != nil {
 			return nil, fmt.Errorf("events[%d]: %w", i, err)
 		}
+		if b.risk != nil {
+			b.risk.update(b, a.ID, a.Kind == "deposit" || a.Kind == "withdraw")
+		}
 		b.seen[a.ID] = a
 		fresh = append(fresh, a)
 	}
@@ -404,6 +447,9 @@ func (b *broker) report() BrokerReport {
 		}
 		out.Orders = append(out.Orders, row)
 	}
+	if b.risk != nil {
+		out.Risk = b.risk.report(b)
+	}
 	return out
 }
 
@@ -411,7 +457,7 @@ func ReplayOrders(in Batch) (BrokerReport, error) {
 	if len(in.Events) > 1000 {
 		return BrokerReport{}, fmt.Errorf("at most 1000 events per batch")
 	}
-	b, err := newBroker(in.Initial, in.Markets)
+	b, err := newBroker(in.Initial, in.Markets, in.Risk)
 	if err != nil {
 		return BrokerReport{}, err
 	}

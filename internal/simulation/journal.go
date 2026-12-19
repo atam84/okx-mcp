@@ -108,6 +108,7 @@ func Paper(dir string, input *Batch) (BrokerReport, error) {
 	var b *broker
 	var initial []Allocation
 	var markets []Market
+	var limits *RiskLimits
 	seq := 1
 	for _, file := range files {
 		if strings.HasPrefix(file.Name(), ".paper-tmp-") {
@@ -131,11 +132,12 @@ func Paper(dir string, input *Batch) (BrokerReport, error) {
 		}
 		if seq == 1 {
 			initial, markets = rec.Batch.Initial, rec.Batch.Markets
-			b, err = newBroker(initial, markets)
+			limits = rec.Batch.Risk
+			b, err = newBroker(initial, markets, limits)
 			if err != nil {
 				return zero, err
 			}
-		} else if len(rec.Batch.Initial) != 0 || len(rec.Batch.Markets) != 0 || len(rec.Batch.Events) == 0 {
+		} else if rec.Batch.Risk != nil || len(rec.Batch.Initial) != 0 || len(rec.Batch.Markets) != 0 || len(rec.Batch.Events) == 0 {
 			return zero, fmt.Errorf("unexpected configuration or empty journal record %s", file.Name())
 		}
 		fresh, err := b.appendEvents(rec.Batch.Events)
@@ -153,13 +155,14 @@ func Paper(dir string, input *Batch) (BrokerReport, error) {
 	if input != nil {
 		rec := record{Version: 1, Sequence: seq}
 		if b == nil {
-			b, err = newBroker(input.Initial, input.Markets)
+			b, err = newBroker(input.Initial, input.Markets, input.Risk)
 			if err != nil {
 				return zero, err
 			}
+			rec.Batch.Risk = input.Risk
 			rec.Batch.Initial, rec.Batch.Markets = input.Initial, input.Markets
-		} else if (input.Initial != nil && !slices.Equal(initial, input.Initial)) || (input.Markets != nil && !slices.Equal(markets, input.Markets)) {
-			return zero, fmt.Errorf("initial allocations and market rules cannot change during replay")
+		} else if (input.Risk != nil && (limits == nil || *limits != *input.Risk)) || (input.Initial != nil && !slices.Equal(initial, input.Initial)) || (input.Markets != nil && !slices.Equal(markets, input.Markets)) {
+			return zero, fmt.Errorf("initial allocations, market rules and risk limits cannot change during replay")
 		}
 		rec.Batch.Events, err = b.appendEvents(input.Events)
 		if err != nil {

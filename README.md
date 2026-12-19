@@ -1,6 +1,6 @@
 # okx-mcp
 
-[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
+[Installation](#1-install) · [Outils MCP](#tools) · [Carnet Spot](#carnet-spot-et-websocket) · [Profondeur et glissement](#profondeur-et-glissement) · [Bougies Spot](#bougies-ohlcv-spot) · [Régime de marché](#régime-de-marché-spot) · [Scanner Spot](#scanner-de-liquidité-spot) · [Rentabilité des cycles Spot](#rentabilité-des-cycles-spot) · [Portefeuille fictif](#portefeuille-fictif-spot) · [Courtier fictif](#courtier-fictif-et-journal-local) · [Risque simulé](#contrôles-de-risque-du-courtier-fictif) · [Simulation Spot hors ligne](#simulation-spot-hors-ligne) · [Suivi du développement](SUIVI_DEV.md)
 
 A local [MCP](https://modelcontextprotocol.io) server that gives AI clients (Claude Code, Claude Desktop, Codex CLI and other MCP clients) access to your OKX account. It runs on your computer as a single binary for Linux, Windows or macOS, uses `openapi.okx.com` for REST, and connects to `ws.okx.com` or `wspap.okx.com` for public order books on demand.
 
@@ -162,7 +162,7 @@ Any client that launches local stdio servers works with:
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | `get_asset_price` | Current USDT price of one asset (public data; works without a key) |
-| [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Replay fictional Spot orders in memory with shared liquidity, latency, partial fills, expiry, fees and portfolio balances. No API key or file writes. |
+| [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Replay fictional Spot orders in memory with shared liquidity, latency, partial fills, expiry, fees, portfolio balances and [optional risk controls](#contrôles-de-risque-du-courtier-fictif). No API key or file writes. |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Offline replay of fictional Spot balances, reserves and realized gains against a passive portfolio with identical external flows. No API key required. |
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Offline Spot cycle fees, net USDT or base units, break-even prices and a separate expected value based on hypothetical outcomes. No API key required. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Simulated buy and sell fills, visible depth, average prices, slippage and spread statistics for a Spot USDT pair. No API key required. |
@@ -774,7 +774,7 @@ d’attente réelle ni la probabilité d’exécution.
 Chaque ordre peut fixer `fee_bps` entre 0 inclus et 10 000 exclus, avec zéro par défaut.
 À chaque exécution, le courtier arrondit la commission au supérieur à 18 décimales et la déduit de
 l’actif reçu. Pour la payer avec un troisième jeton, indiquez son symbole dans `fee_asset` et déclarez
-son solde disponible et son prix fixe en USDT dans `initial`. Un solde insuffisant fait échouer le lot.
+son solde disponible et son prix initial en USDT dans `initial`. Un solde insuffisant fait échouer le lot.
 
 Le rapport présente les ordres dans `orders`, les exécutions et commissions dans `fills` et le bilan
 dans `portfolio`. Pendant une sortie partielle, `recovered` reste réservé. Après la sortie, un reliquat
@@ -789,6 +789,83 @@ Chaque lot valide est publié en une fois. Les événements identiques déjà en
 Un identifiant réutilisé avec un contenu différent, un retour en arrière de l’horloge ou un fichier
 illisible interrompt le traitement. En cas de conflit entre deux écritures, rejouez le même lot
 avec les mêmes identifiants. Conservez les fichiers numérotés ensemble et dans leur ordre d’origine.
+
+## Contrôles de risque du courtier fictif
+
+Ajoutez **`"risk": {}`** au premier lot de `paper` ou au scénario de `simulate_spot_orders` pour
+activer les contrôles. Sans ce champ, les anciens scénarios conservent leur comportement et
+aucune des limites ci-dessous ne s’applique. Les paramètres du journal restent fixes après
+l’initialisation. Utilisez un nouveau dossier pour changer de configuration. Ces contrôles
+concernent uniquement le courtier fictif. Ils n’interviennent jamais dans les ordres réels.
+
+### Reproduire un arrêt d’urgence
+
+Depuis la racine du dépôt, exécutez le [scénario de contrôle](examples/paper/risk.json).
+
+```bash
+./okx-mcp paper -journal state/exemple-risque -input examples/paper/risk.json
+./okx-mcp paper -journal state/exemple-risque
+```
+
+Avec 10 000 USDT de valeur initiale, la vente de 6 SOL à 100 dépasse le plafond de 500 USDT.
+Le courtier la refuse et accepte ensuite une vente de 4 SOL. Après exécution de 2 SOL, `halt`
+annule le reliquat et bloque une nouvelle entrée. Le rachat des 2 SOL vendus reste possible.
+Le scénario vérifie ensuite les deux soldes et consigne la reprise. Le portefeuille retrouve
+80 SOL et 2 000 USDT dans cet exemple sans frais.
+
+`risk.log` conserve les motifs des refus, annulations, suspensions et reprises par identifiant
+d’événement. Un refus de risque laisse le rejeu continuer. Une erreur de format ou de comptabilité
+invalide toujours le lot. Vérifiez aussi `risk.blocks` pour les suspensions globales,
+`risk.assets` pour les pauses par actif et `risk.active_cycles` pour les engagements en cours.
+
+### Paramètres expérimentaux
+
+Ces nombres entiers proviennent des hypothèses du [cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md).
+Les champs omis ou à zéro dans `risk` reprennent la valeur par défaut. Un point de base (pb) vaut 0,01 %.
+
+| Champ | Défaut | Effet |
+|---|---:|---|
+| `max_size_bps` | 500 | Limite chaque cycle à 5 % de la valeur courante du portefeuille |
+| `budget_bps` | 5 | Plafonne la perte estimée par cycle à 0,05 % du portefeuille |
+| `stress_bps` | 70 | Modélise le mouvement défavorable et les coûts de sortie en proportion du montant engagé |
+| `max_cycles` | 2 | Compte les ordres d’entrée en attente et les cycles ouverts jusqu’à leur règlement |
+| `daily_loss_bps` | 50 | Suspend les entrées dès une perte tactique de 0,5 % de la valeur de début de journée UTC |
+| `drawdown_bps` | 500 | Suspend les entrées dès une baisse de 5 % depuis le sommet corrigé des flux |
+| `loss_streak` | 3 | Déclenche une pause après trois cycles déficitaires consécutifs sur le même actif |
+| `pause_ms` | 1 800 000 | Maintient la pause pendant 30 minutes de temps simulé |
+
+Indiquez le même `group` dans les lignes de `markets` des actifs corrélés. Chaque groupe accepte
+un seul cycle à la fois. Par défaut, chaque actif constitue son propre groupe. Une entrée
+partiellement exécutée puis expirée conserve sa place jusqu’au règlement du cycle.
+
+Après arrondi, le courtier multiplie la quantité par le plus élevé du prix limite et du dernier
+prix de valorisation. À l’exécution, il tient également compte du prix proposé. Il refuse les
+montants supérieurs au plafond ou dont la perte sous stress dépasse le budget. Par exemple,
+500 USDT à 70 pb représentent 3,50 USDT de perte estimée pour un budget de 5 USDT.
+Une simulation peut dépasser cette estimation. Les limites sont réévaluées sur les entrées
+encore actives. Les sorties restent soumises aux réserves, aux règles de marché et à la liquidité.
+
+### Suivre les pertes et reprendre
+
+Les événements de contrôle ont aussi un `id` et un `at_ms`. L’horloge et les prix sont fournis
+par le scénario. Le courtier ne surveille aucun flux externe.
+
+| `kind` | Champs et comportement |
+|---|---|
+| `mark` | Actualise `price` en USDT pour `asset` dans les deux portefeuilles. Les événements `bid` et `ask` servent aux exécutions et ne changent pas cette valorisation. |
+| `halt`, `feed_lost`, `unknown_order` | Suspend les entrées et annule leurs reliquats, sans liquider les avoirs ni annuler les sorties. Une `note` peut préciser la cause. |
+| `reconcile` | Compare `quantity` au total de `asset`, réserves et reliquats inclus. Un écart suspend les entrées sans modifier les soldes. Chaque actif en écart doit ensuite être vérifié avec succès. |
+| `resume` | Demande la levée des suspensions avec une `note` obligatoire. Un écart non résolu, la limite quotidienne ou une baisse toujours au seuil empêchent la reprise. La pause par actif suit sa propre échéance. |
+
+Le résultat tactique quotidien (`daily_tactical_usdt`) mesure la variation de l’écart entre
+le portefeuille géré et le témoin, cycles ouverts inclus. La dernière valorisation connue avant
+le premier événement du jour sert de référence. Les journées suivent les bornes UTC de `at_ms`.
+La suspension quotidienne reste active jusqu’au jour suivant.
+
+Le calcul de `drawdown_bps` inclut le socle protégé. Lors d’un apport ou retrait, le sommet
+de référence est multiplié par le rapport des valeurs après et avant le flux, pour conserver
+le pourcentage de baisse. Après un franchissement, il faut repasser sous le seuil et consigner
+une reprise. Les séries de pertes tiennent compte des reliquats et des commissions en jeton tiers.
 
 ## Simulation Spot hors ligne
 

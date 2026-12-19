@@ -268,7 +268,9 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "simulate_spot_orders",
 		Description: "Replay fictional Spot limit orders in memory with latency, expiration, fees and shared executable bid/ask quantities. " +
-			"Provide initial, markets and chronological events. No persistent writes, account access, network or actual orders.",
+			"Provide initial, markets and chronological events. Include risk: {} to enable experimental entry limits, " +
+			"loss monitoring and emergency halts. Omit risk to replay without these controls. " +
+			"Check risk.log for refusals. No persistent writes, account access, network or actual orders.",
 		Annotations: annotations("Simulated Spot orders"),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in simulation.Batch) (*mcp.CallToolResult, simulation.BrokerReport, error) {
 		report, err := simulation.ReplayOrders(in)

@@ -56,3 +56,23 @@ func TestSimulateSpotOrdersOffline(t *testing.T) {
 		}
 	}
 }
+
+func TestRiskControlsMCP(t *testing.T) {
+	for _, trading := range []bool{true, false} {
+		ex := newFake()
+		cs := connect(t, ex, Options{Trading: trading, CredentialsErr: errors.New("offline")})
+		args := map[string]any{
+			"initial": []simulation.Allocation{{Asset: "SOL", PriceUSDT: "100", Available: "20"}},
+			"markets": []simulation.Market{{Asset: "SOL", TickSize: "0.1", LotSize: "0.01", MinSize: "0.01"}},
+			"risk":    map[string]any{},
+			"events": []simulation.Action{
+				{ID: "halt", AtMS: 1, Kind: "halt"},
+				{ID: "sale", AtMS: 2, Kind: "sell", Asset: "SOL", Price: "100", Quantity: "1", TTLMS: 10},
+			},
+		}
+		out, msg := call[simulation.BrokerReport](t, cs, "simulate_spot_orders", args)
+		if msg != "" || out.Risk == nil || len(out.Risk.Log) != 2 || out.Risk.Log[1].Reason != "halt" || len(out.Orders) > 0 || len(ex.calls) > 0 {
+			t.Fatalf("risk gate: %+v %s %v", out, msg, ex.calls)
+		}
+	}
+}
