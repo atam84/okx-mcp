@@ -38,6 +38,8 @@ type Exchange interface {
 	OrderDetails(ctx context.Context, instID, ordID, clOrdID string) (okx.Order, error)
 	Fills(ctx context.Context, q okx.FillQuery) ([]okx.Fill, error)
 	Instruments(ctx context.Context, instType string) ([]okx.Instrument, error)
+	OpenInterest(ctx context.Context, kind, id string) (okx.OpenInterest, error)
+	OpenInterestHistory(ctx context.Context, id, period string, limit int) ([]okx.OpenInterest, error)
 	HistoryCandles(ctx context.Context, instID, bar string, after int64, limit int) ([]okx.Candle, error)
 	Tickers(ctx context.Context, instType string) ([]okx.Ticker, error)
 	Ticker(ctx context.Context, instID string) (okx.Ticker, error)
@@ -214,6 +216,11 @@ func New(ex Exchange, opts Options) *mcp.Server {
 			"account and position modes. Use this when an account tool reports a permission or configuration problem.",
 		Annotations: annotations("OKX API key permissions"),
 	}, s.checkKeyPermissions)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_open_interest",
+		Description: "Public OKX perpetual swap or expiry future open interest in contracts, coins and USD. Returns the current snapshot, chronological samples and the change from the oldest sample. No account access.",
+		Annotations: annotations("OKX open interest"),
+	}, s.getOpenInterest)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)

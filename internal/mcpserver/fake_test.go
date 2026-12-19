@@ -20,21 +20,23 @@ type fakeExchange struct {
 	mu    sync.Mutex
 	calls map[string]int
 
-	config      okx.AccountConfig
-	balance     okx.AccountBalance
-	funding     []okx.FundingBalance
-	savings     []okx.SavingsBalance
-	savingsErr  error
-	positions   []okx.Position
-	orders      []okx.Order
-	algo        map[string][]okx.AlgoOrder
-	algoErr     error
-	instruments map[string][]okx.Instrument
-	tickers     map[string][]okx.Ticker
-	candles     func(string, string, int64, int) ([]okx.Candle, error)
-	fills       func(q okx.FillQuery) []okx.Fill
-	fillQueries []okx.FillQuery
-	details     map[string]okx.Order // by ordId or clOrdId
+	config          okx.AccountConfig
+	balance         okx.AccountBalance
+	funding         []okx.FundingBalance
+	savings         []okx.SavingsBalance
+	savingsErr      error
+	positions       []okx.Position
+	orders          []okx.Order
+	algo            map[string][]okx.AlgoOrder
+	algoErr         error
+	instruments     map[string][]okx.Instrument
+	tickers         map[string][]okx.Ticker
+	interest        okx.OpenInterest
+	interestHistory []okx.OpenInterest
+	candles         func(string, string, int64, int) ([]okx.Candle, error)
+	fills           func(q okx.FillQuery) []okx.Fill
+	fillQueries     []okx.FillQuery
+	details         map[string]okx.Order // by ordId or clOrdId
 
 	placed       []okx.OrderRequest
 	amended      []okx.AmendRequest
@@ -323,4 +325,13 @@ func raw(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) 
 	}
 	out, _ := json.Marshal(res)
 	return string(out)
+}
+
+func (f *fakeExchange) OpenInterest(_ context.Context, kind, id string) (okx.OpenInterest, error) {
+	f.count("OpenInterest " + kind + " " + id)
+	return f.interest, nil
+}
+func (f *fakeExchange) OpenInterestHistory(_ context.Context, id, period string, limit int) ([]okx.OpenInterest, error) {
+	f.count("OpenInterestHistory " + id + " " + period + " " + strconv.Itoa(limit))
+	return f.interestHistory, nil
 }

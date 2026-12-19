@@ -27,7 +27,7 @@
 
 - [x] **F01 · Bougies OHLCV multi-timeframes via MCP** — Consulter les prix d’ouverture, haut, bas, clôture et les volumes sur 1 min, 5 min et 1 h, avec indication des bougies clôturées. (MD-01)
 - [x] **F02 · Carnet d’ordres** — Afficher plusieurs niveaux de prix et les quantités disponibles à l’achat et à la vente, avec l’heure du relevé. (MD-02)
-- [ ] **F03 · Open interest via MCP** — Consulter le volume de contrats encore ouverts par instrument dérivé, avec son unité et son évolution dans le temps. (EXT-02)
+- [x] **F03 · Open interest via MCP** — Consulter le volume de contrats encore ouverts par instrument dérivé, avec son unité et son évolution dans le temps. (EXT-02)
 - [ ] **F04 · Taux de financement via MCP** — Obtenir le taux de financement des contrats perpétuels, la prochaine échéance et les taux précédents. (EXT-02)
 - [ ] **F05 · Plus fortes hausses et baisses** — Classer les paires par variation de prix sur une période commune et filtrer par volume. (EXT-01)
 - [ ] **F06 · Scanner automatique de cryptomonnaies** — Examiner périodiquement les paires sélectionnées et signaler celles qui entrent ou sortent des critères définis. (SC-04, EXT-01)
@@ -99,7 +99,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 20 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 21 outils de lecture et 6 outils optionnels de trading | Le scanner public traite une liste de paires à la demande, sans surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -157,7 +157,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | ID | État | Fonctionnalités | Première décision à prendre |
 |---|---|---|---|
 | EXT-01 | À décider | Plus fortes hausses et baisses, scanner périodique, RSI, MACD, bandes de Bollinger, ATR, supports et résistances | Définir l’univers, les fenêtres et les règles de classement |
-| EXT-02 | À décider | Open interest et taux de financement via MCP | Choisir les contrats et les historiques concernés |
+| EXT-02 | En cours | Open interest et taux de financement via MCP | [Intérêt ouvert](README.md#intérêt-ouvert-des-contrats) des perpétuels et futures à échéance, jusqu’à 100 points. Taux de financement à traiter en F04 |
 | EXT-03 | À décider | Exposition des 13 modules Python via MCP | Définir pour chaque module les entrées, les sorties et les accès aux fichiers ou au réseau |
 | EXT-04 | À décider | Historique local du compte au-delà de trois mois et courbe de capital | Définir le point de départ, la conservation et la déduplication des imports |
 | EXT-05 | À décider | Alertes de prix, notifications et tableau de bord Web | Choisir les événements, les destinataires et les données visibles |
@@ -213,3 +213,5 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | N14 | Validé | Go avec détection des courses, go vet, compilation Linux, Windows et macOS, 1 722 tests Python hors réseau. Résultats CLI et MCP identiques sur six exemples. Chromium sur ordinateur et mobile, sans requête externe, trois alertes vérifiées. Tests d’échappement des notes et de protection des fichiers existants. |
 | 2026-12-19 | N14 | Validé | Commit local `43e7fc3` |
 | 2026-12-19 | N11 · Précision | Validé | [Test de régression](internal/simulation/replay_test.go) sur le dernier lot à 20 décimales. Même exécution après stress nul ou après réduction de moitié lorsque la liquidité reste suffisante. |
+| 2026-12-19 | N11 · Précision | Validé | Commit local `efcf46f` |
+| 2026-12-19 | F03 | Validé | [Client public](internal/okx/open_interest_test.go) et [outil MCP](internal/mcpserver/open_interest_test.go). Deux modes du serveur sans clé, contrôle des unités, historique incomplet, doublons et base nulle. Vérification publique sur BTC-USDT-SWAP avec deux mesures horaires et calcul indépendant de la variation. |
