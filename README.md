@@ -215,6 +215,7 @@ How values are computed:
 ```
 okx-mcp setup [-demo]
 okx-mcp status [-demo]
+okx-mcp mobile -listen PRIVATE_IP:PORT -cert FILE -key FILE -token-file FILE
 okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
@@ -449,6 +450,20 @@ okx-mcp dashboard -input examples/account.json -equity demo-capital.json -alerts
 Ouvrir `compte.html` directement dans le navigateur. L’[exemple](examples/account.json) est fictif. Les quatre vues présentent les avoirs valorisés en USDT, les positions ouvertes, le capital Trading en USD corrigé des flux et les franchissements récents. La courbe dispose d’un tableau dépliable. Les fichiers `-equity` et `-alerts` sont facultatifs et peuvent avoir des dates différentes.
 
 Pour produire un instantané de compte, remplacer `-input FILE` par `-account` avec une clé de lecture seule et éventuellement `-demo`. La série doit appartenir au même compte et au même environnement. L’option `OKX_HIDE_AMOUNTS=true` bloque la génération. Le fichier contient des montants privés, sans clé ni identifiant de position. Choisir un nouveau nom à chaque export. Le rapport ne lance aucun serveur et n’effectue aucune requête ni actualisation en arrière-plan.
+
+## Accès mobile MCP sur réseau privé
+
+La sous-commande distincte `mobile` est inactive par défaut. Elle expose uniquement `get_asset_price`, `get_instrument`, `get_open_interest` et `get_funding_rate`. Elle ne charge aucune clé OKX et n’hérite ni des outils de compte, ni des options de trading, ni des modules Python.
+
+Interface de configuration, sans installation de service ni ouverture automatique de port.
+
+```text
+okx-mcp mobile -listen IP_PRIVÉE:PORT -cert CHAÎNE.pem -key CLÉ.pem -token-file JETON
+```
+
+Prévoir une IP privée explicite joignable par le téléphone sur le même réseau ou via un VPN privé, un certificat TLS valide pour cette IP et reconnu par le téléphone, et une clé TLS privée. Le fichier de jeton local doit être privé (0600), contenir 32 octets aléatoires encodés en 64 caractères hexadécimaux et rester distinct des clés OKX. Le jeton est lu au lancement. Pour le révoquer, arrêter le service, changer le fichier et reconfigurer le client.
+
+Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) sans session en POST sur `https://IP_PRIVÉE:PORT/mcp` et l’en-tête `Authorization: Bearer <jeton>`. Les clients imposant OAuth interactif ou un en-tête navigateur `Origin` ne sont pas compatibles. Aucun paramètre d’URL, aucune adresse générique. Quatre requêtes simultanées et corps de 64 Kio maximum par requête. Réserver cet accès au réseau privé.
 
 ## Levier isolé des perpétuels
 

@@ -42,6 +42,8 @@ Usage:
         Store an OKX API key in the OS keychain after checking its permissions.
   okx-mcp status [-demo]
         Show which key is configured and check its permissions again.
+  okx-mcp mobile -listen PRIVATE_IP:PORT -cert FILE -key FILE -token-file FILE
+        Serve four public market tools over authenticated private HTTPS.
   okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-max-drawdown-bps N] [-max-risk-usdt N] [-hide-amounts]
         Run the MCP server on stdin/stdout (MCP clients start this). Without
         -enable-trading it has no order tools and refuses keys that can trade.
@@ -94,7 +96,7 @@ func main() {
 		os.Exit(2)
 	}
 	commands := map[string]func([]string) error{
-		"serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot, "archive": runArchive, "equity": runEquity, "dashboard": runDashboard,
+		"mobile": runMobile, "serve": runServe, "setup": runSetup, "status": runStatus, "snapshot": runSnapshot, "archive": runArchive, "equity": runEquity, "dashboard": runDashboard,
 		"forget": runForget, "buckets": runBuckets, "books": runBooks, "scan": runScan, "alerts": runAlerts, "paper": runPaper, "backtest": runBacktest, "automate": runAutomate,
 	}
 	switch name := os.Args[1]; name {
