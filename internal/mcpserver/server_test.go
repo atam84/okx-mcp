@@ -12,14 +12,17 @@ import (
 	"okx-mcp/internal/portfolio"
 )
 
-var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_spot", "calculate_spot_profitability", "check_key_permissions", "get_asset_price", "get_buckets", "get_candles", "get_funding_balances", "get_funding_rate", "get_instrument",
+var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_spot", "calculate_spot_profitability", "check_key_permissions", "get_asset_price", "get_buckets", "get_candles", "get_funding_balances", "get_funding_rate", "get_instrument", "get_leverage",
 	"get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_portfolio", "get_positions", "get_spot_indicators", "get_spot_levels", "get_spot_movers", "get_trade_history", "get_trading_balances", "scan_spot_liquidity", "simulate_spot_orders", "simulate_spot_portfolio"}
+
+var leverageTools = []string{"set_leverage"}
 
 var tradingTools = []string{"amend_order", "cancel_algo_order", "cancel_order", "close_position", "place_order", "place_tp_sl"}
 
 func TestToolsDependOnTradingMode(t *testing.T) {
-	for _, trading := range []bool{false, true} {
-		cs := connect(t, newFake(), Options{Trading: trading})
+	for _, opts := range []Options{{}, {Trading: true}, {MaxLeverage: 3}, {Trading: true, MaxLeverage: 3}} {
+		trading := opts.Trading
+		cs := connect(t, newFake(), opts)
 		res, err := cs.ListTools(context.Background(), nil)
 		if err != nil {
 			t.Fatal(err)
@@ -30,7 +33,7 @@ func TestToolsDependOnTradingMode(t *testing.T) {
 			if tool.OutputSchema == nil {
 				t.Errorf("%s has no output schema", tool.Name)
 			}
-			writes := slices.Contains(tradingTools, tool.Name)
+			writes := slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
 			a := tool.Annotations
 			if a == nil || a.ReadOnlyHint == writes || (writes && (a.DestructiveHint == nil || !*a.DestructiveHint)) {
 				t.Errorf("%s annotations %+v", tool.Name, a)
@@ -40,6 +43,9 @@ func TestToolsDependOnTradingMode(t *testing.T) {
 		want := slices.Clone(readTools)
 		if trading {
 			want = append(want, tradingTools...)
+			if opts.MaxLeverage > 0 {
+				want = append(want, leverageTools...)
+			}
 			slices.Sort(want)
 		}
 		if !slices.Equal(names, want) {

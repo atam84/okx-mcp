@@ -17,6 +17,9 @@ import (
 // fakeExchange serves a small account and records every request, so tests
 // can check both what was read and what would have been sent to OKX.
 type fakeExchange struct {
+	leverage        []okx.Leverage
+	leverageChanges []okx.Leverage
+
 	forecast    okx.FundingRate
 	settlements []okx.FundingRate
 
@@ -118,7 +121,7 @@ func (f *fakeExchange) callCount(name string) int {
 func (f *fakeExchange) writes() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.placed) + len(f.amended) + len(f.canceled) + len(f.algoPlaced) + len(f.algoCanceled) + len(f.closed)
+	return len(f.leverageChanges) + len(f.placed) + len(f.amended) + len(f.canceled) + len(f.algoPlaced) + len(f.algoCanceled) + len(f.closed)
 }
 
 func (f *fakeExchange) AccountConfig(context.Context) (okx.AccountConfig, error) {
@@ -346,4 +349,18 @@ func (f *fakeExchange) FundingRate(_ context.Context, id string) (okx.FundingRat
 func (f *fakeExchange) FundingRateHistory(_ context.Context, id string, limit int) ([]okx.FundingRate, error) {
 	f.count("FundingRateHistory " + id + " " + strconv.Itoa(limit))
 	return f.settlements, nil
+}
+
+func (f *fakeExchange) Leverage(ctx context.Context, id string) ([]okx.Leverage, error) {
+	f.count("Leverage")
+	return f.leverage, nil
+}
+func (f *fakeExchange) SetLeverage(ctx context.Context, id, side string, value int) (okx.Leverage, error) {
+	f.count("SetLeverage")
+	r := okx.Leverage{InstID: id, Side: side, Mode: "isolated", Value: strconv.Itoa(value)}
+	f.leverageChanges = append(f.leverageChanges, r)
+	if f.writeErr == nil {
+		f.leverage = []okx.Leverage{r}
+	}
+	return r, f.writeErr
 }

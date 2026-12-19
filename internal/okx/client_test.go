@@ -41,6 +41,8 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 		"GET /api/v5/public/funding-rate-history":                {},
 		"GET /api/v5/rubik/stat/contracts/open-interest-history": {},
 
+		"GET /api/v5/account/leverage-info":     {signed: true},
+		"POST /api/v5/account/set-leverage":     {signed: true, write: true},
 		"GET /api/v5/public/time":               {},
 		"GET /api/v5/public/open-interest":      {},
 		"GET /api/v5/public/instruments":        {},
@@ -68,10 +70,8 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 	}
 	for key, ep := range allowedEndpoints {
 		method, path, _ := strings.Cut(key, " ")
-		// Every request that can change the account is a POST to /trade/ and is
-		// gated by the trading switch; nothing reaches funding transfers or
-		// withdrawals.
-		if (method == http.MethodPost) != ep.write || (ep.write && !strings.HasPrefix(path, "/api/v5/trade/")) {
+		// The isolated leverage setting is the sole non-order write.
+		if (method == http.MethodPost) != ep.write || (ep.write && (!ep.signed || (!strings.HasPrefix(path, "/api/v5/trade/") && path != leveragePath))) {
 			t.Errorf("%s: write=%v", key, ep.write)
 		}
 		if strings.Contains(path, "withdraw") || strings.Contains(path, "transfer") {
@@ -87,7 +87,7 @@ func TestUnlistedEndpointIsNeverSent(t *testing.T) {
 	c := newClient(server.URL, server.Client(), Options{Auth: testAuth, Trading: true})
 	for _, req := range [][2]string{
 		{http.MethodPost, "/api/v5/asset/withdrawal"}, {http.MethodPost, "/api/v5/asset/transfer"},
-		{http.MethodPost, "/api/v5/account/set-leverage"}, {http.MethodPost, "/api/v5/trade/batch-orders"},
+		{http.MethodPost, "/api/v5/account/set-position-mode"}, {http.MethodPost, "/api/v5/trade/batch-orders"},
 		{http.MethodPost, "/api/v5/finance/savings/purchase-redempt"}, {http.MethodDelete, "/api/v5/trade/order"},
 		{http.MethodGet, "/api/v5/trade/cancel-order"},
 	} {

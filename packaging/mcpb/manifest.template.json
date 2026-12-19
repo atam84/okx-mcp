@@ -36,6 +36,8 @@
     { "name": "get_trade_history", "description": "Filled trades of the last 3 months, with a summary per instrument" },
     { "name": "get_order", "description": "One order's current state" },
     { "name": "get_instrument", "description": "An instrument's tick size, lot size, contract value and market price" },
+    { "name": "get_leverage", "description": "Read isolated linear perpetual leverage and limits for one position side" },
+    { "name": "set_leverage", "description": "Change isolated swap leverage after confirmation, only with trading and an explicit positive leverage ceiling" },
     { "name": "get_asset_price", "description": "Current USDT price of one asset (public market data)" },
     { "name": "backtest_spot", "description": "Offline Spot strategy replay, costs and optional stress comparison" },
     { "name": "simulate_spot_orders", "description": "In-memory fictional Spot order replay with partial fills, latency, expiry, fees and optional risk controls" },

@@ -868,6 +868,9 @@ func registerTradingTools(server *mcp.Server, s *service) {
 	if s.opts.Demo {
 		where = "the user's OKX demo-trading account (simulated funds)"
 	}
+	if s.opts.MaxLeverage > 0 {
+		mcp.AddTool(server, &mcp.Tool{Name: "set_leverage", Description: "Change isolated leverage for one linear swap on " + where + ". Only after get_leverage and explicit user confirmation of the environment, instrument, side and change. Never retry automatically.", Annotations: annotations("Change OKX isolated leverage")}, s.setLeverage)
+	}
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "place_order",
 		Description: "Place a buy or sell order on " + where + ": Spot pairs (BTC-USDT) or linear perpetual swaps (BTC-USDT-SWAP), " +

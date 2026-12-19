@@ -12,9 +12,11 @@
 
 **Marchés dérivés** — F03 [intérêt ouvert](README.md#intérêt-ouvert-des-contrats) et F04 [taux de financement](README.md#taux-de-financement-des-perpétuels) sont disponibles en lecture seule sans clé.
 
+**Reprise du développement** — F05 à F09 terminées. Prochaine étape F10, création de stops suiveurs. Les tests de modification du compte passent uniquement par des doublures locales.
+
 **Bilan** — Les six fonctionnalités N09 à N14 sont validées en simulation. Les alertes externes et le suivi en direct restent dans le périmètre distinct de la section 4.
 
-**Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les six outils de trading existants restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
+**Périmètre de l’étude** — Spot contre USDT, données publiques ou enregistrées, inventaire fictif, sans clé, emprunt, levier ni transmission d’ordre. Les outils de trading et de réglage du levier restent séparés du simulateur. Le critère de recherche est l’écart net face à la conservation des mêmes actifs avec les mêmes apports et retraits.
 
 ## Comment tenir ce fichier
 
@@ -41,7 +43,7 @@
 
 ### Trading
 
-- [ ] **F09 · Modification du levier** — Permettre de consulter puis de régler le levier d’un instrument compatible dans les limites autorisées. (EXT-07)
+- [x] **F09 · Modification du levier** — Permettre de consulter puis de régler le levier d’un instrument compatible dans les limites autorisées. (EXT-07)
 - [ ] **F10 · Création de trailing stops** — Créer un stop suiveur avec un écart de suivi et un prix d’activation facultatif. (EXT-07)
 - [ ] **F11 · Ordres à déclenchement indépendants** — Définir un seuil de déclenchement et l’ordre à exécuter lorsqu’il est atteint, sans l’attacher à un ordre initial. (EXT-07)
 - [ ] **F12 · Ordres multiples (batch orders)** — Soumettre un lot d’ordres et restituer le résultat de chaque ordre, y compris en cas de rejet partiel. (EXT-07)
@@ -101,7 +103,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 25 outils de lecture et 6 outils optionnels de trading | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 26 outils de lecture, 6 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -164,7 +166,7 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | EXT-04 | À décider | Historique local du compte au-delà de trois mois et courbe de capital | Définir le point de départ, la conservation et la déduplication des imports |
 | EXT-05 | À décider | Alertes de prix, notifications et tableau de bord Web | Choisir les événements, les destinataires et les données visibles |
 | EXT-06 | À décider | Serveur MCP distant et accès mobile | Définir l’authentification et les outils autorisés à distance |
-| EXT-07 | À décider | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | Étudier séparément les nouvelles permissions et les limites du client Go |
+| EXT-07 | En cours | Création de trailing stops et d’ordres à déclenchement, ordres groupés, levier, mode de marge et futures à échéance | [Levier isolé](README.md#levier-isolé-des-perpétuels) des perpétuels linéaires livré. Ordres et autres modes à traiter séparément |
 | EXT-08 | À décider | Contrôles préalables obligatoires et blocage selon les pertes sur les outils de trading existants | Définir le comportement en cas de données absentes et préserver les sorties de réduction du risque |
 | EXT-09 | À décider | DCA, grille et automatisation de stratégies | Définir un protocole de simulation et un budget d’essai pour chaque stratégie avant toute autre intégration |
 
@@ -228,3 +230,6 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | F07 | Validé | [Tests MCP et calculs](internal/mcpserver/indicators_test.go) sur séries constantes, haussières et baissières, fenêtres invalides, lacunes et rejeu local. Dix valeurs vérifiées indépendamment en Python décimal sur 120 bougies BTC-USDT de cinq minutes. |
 | 2026-12-19 | F07 | Validé | Commit local `2e22294` |
 | 2026-12-19 | F08 | Validé | [Tests des zones](internal/mcpserver/levels_test.go) sur plateaux, seuil de regroupement, confirmation différée et prix dans la zone. Rejeu MCP hors ligne identique, distances contrôlées sur six zones BTC-USDT. Suite Go avec détection des accès concurrents et go vet. |
+| 2026-12-19 | F08 | Validé | Commit local `5e31249` |
+| 2026-12-19 | F09 | Validé | [Tests du client](internal/okx/leverage_test.go) et [tests MCP](internal/mcpserver/leverage_test.go) sur doublures locales. Plafonds, permissions, environnement, modes net et long/short, confirmation, valeur modifiée, absence de répétition automatique et relecture. Aucun changement de compte envoyé à OKX. |
+| 2026-12-19 | F09 · Validation | Validé | Suite Go avec détection des accès concurrents, go vet, go mod verify, compilation Linux, Windows amd64 et macOS arm64. Contrôle des 33 outils possibles dans le manifeste et des quatre combinaisons de permissions du serveur. |

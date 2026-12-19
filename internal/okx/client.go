@@ -41,21 +41,22 @@ const (
 
 type endpoint struct {
 	signed bool
-	// write marks endpoints that place, amend or cancel orders or close
-	// positions. They are refused unless trading is enabled.
+	// write marks orders, position closes and the optional leverage setting.
 	write bool
 	// expiry sends the expTime header.
 	expiry bool
 }
 
 // allowedEndpoints is the complete set of requests this program can make,
-// keyed by method and path. There is no transfer, withdrawal, leverage,
-// account-setting, sub-account or Earn purchase/redemption endpoint here.
+// keyed by method and path. There is no transfer, withdrawal, general
+// account configuration, sub-account or Earn purchase/redemption endpoint here.
 var allowedEndpoints = map[string]endpoint{
 	"GET /api/v5/public/funding-rate":                        {},
 	"GET /api/v5/public/funding-rate-history":                {},
 	"GET /api/v5/rubik/stat/contracts/open-interest-history": {},
 
+	"GET /api/v5/account/leverage-info":     {signed: true},
+	"POST /api/v5/account/set-leverage":     {signed: true, write: true},
 	"GET /api/v5/public/time":               {},
 	"GET /api/v5/public/open-interest":      {},
 	"GET /api/v5/public/instruments":        {},
@@ -102,15 +103,18 @@ type Options struct {
 	Demo bool
 	// Trading allows the order endpoints.
 	Trading bool
+	// MaxLeverage separately permits isolated linear swap settings when positive.
+	MaxLeverage int
 }
 
 type Client struct {
-	http    *http.Client
-	baseURL string
-	auth    *Auth
-	demo    bool
-	trading bool
-	now     func() time.Time
+	http        *http.Client
+	baseURL     string
+	auth        *Auth
+	demo        bool
+	trading     bool
+	maxLeverage int
+	now         func() time.Time
 
 	mu           sync.Mutex
 	offsetMillis int64
@@ -133,7 +137,7 @@ func NewProductionClient(opts Options) (*Client, error) {
 }
 
 func newClient(baseURL string, httpClient *http.Client, opts Options) *Client {
-	return &Client{http: httpClient, baseURL: baseURL, auth: opts.Auth, demo: opts.Demo, trading: opts.Trading, now: time.Now}
+	return &Client{http: httpClient, baseURL: baseURL, auth: opts.Auth, demo: opts.Demo, trading: opts.Trading, maxLeverage: opts.MaxLeverage, now: time.Now}
 }
 
 // HasCredentials reports whether signed (account) endpoints can be called.
@@ -267,6 +271,11 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 	if ep.write && !c.trading {
 		return ErrTradingDisabled
 	}
+	if path == leveragePath {
+		if err := c.validateLeverage(body); err != nil {
+			return err
+		}
+	}
 	var payload []byte
 	if body != nil {
 		var err error
@@ -284,7 +293,7 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 	}
 	err := c.do(ctx, method, path, ep, query, payload, out)
 	var apiErr *APIError
-	if ep.signed && errors.As(err, &apiErr) && apiErr.Code == "50102" {
+	if path != leveragePath && ep.signed && errors.As(err, &apiErr) && apiErr.Code == "50102" {
 		// The clock drifted since the last sync. OKX rejected the request
 		// before processing it, so resyncing and resending is safe.
 		if err := c.syncServerTime(ctx); err != nil {

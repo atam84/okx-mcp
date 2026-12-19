@@ -28,6 +28,8 @@ const (
 
 // Exchange is the subset of the OKX client the tools use.
 type Exchange interface {
+	Leverage(ctx context.Context, id string) ([]okx.Leverage, error)
+	SetLeverage(ctx context.Context, id, side string, value int) (okx.Leverage, error)
 	AccountConfig(ctx context.Context) (okx.AccountConfig, error)
 	Balance(ctx context.Context) (okx.AccountBalance, error)
 	FundingBalances(ctx context.Context) ([]okx.FundingBalance, error)
@@ -64,7 +66,8 @@ type Options struct {
 	// BucketsFile is the core/trading split; empty means buckets.DefaultPath.
 	BucketsFile string
 	// Trading registers the order tools and accepts keys with Trade permission.
-	Trading bool
+	Trading     bool
+	MaxLeverage int
 	// MaxOrderUSDT caps the estimated value of every Spot order and every
 	// derivatives order that can open or increase a position. Nil means
 	// DefaultMaxOrderUSDT.
@@ -91,6 +94,7 @@ type service struct {
 	ex   Exchange
 	opts Options
 
+	leverageMu  sync.Mutex
 	candleMu    sync.Mutex // serialize local history updates and public candle pagination
 	marketMu    sync.Mutex
 	instruments map[string]*instrumentSet // by instrument type
@@ -139,6 +143,9 @@ get around the limit. Use get_instrument for lot size, tick size and contract va
 `, portfolio.FormatDecimal(s.maxOrder(), 2))
 	} else {
 		b.WriteString("Trading is off: this server cannot place, change or cancel orders.\n")
+	}
+	if s.opts.Trading && s.opts.MaxLeverage > 0 {
+		b.WriteString("set_leverage changes isolated swap leverage. Read get_leverage first. Confirm environment, instrument, side, current and target values with the user. Never retry a change automatically.\n")
 	}
 	b.WriteString(`Values are estimates from last-traded prices, not executable quotes, and USDT is not USD.
 get_portfolio: ` + portfolio.NotIncluded + `.
@@ -243,6 +250,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Find repeated local lows and highs on closed Spot USDT candles. Return nearby support and resistance zones, test counts and distance from the last close.",
 		Annotations: annotations("OKX Spot support and resistance"),
 	}, s.getSpotLevels)
+	mcp.AddTool(server, &mcp.Tool{Name: "get_leverage", Description: "Read the current isolated leverage of a linear perpetual swap for one position side and its instrument limit.", Annotations: annotations("OKX isolated leverage")}, s.getLeverage)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)

@@ -17,7 +17,7 @@ It reads your **Trading**, **Funding** and **Simple Earn Flexible** balances and
 - place and cancel take-profit / stop-loss orders on a position or holding
 - close positions
 
-Every order is limited to a maximum value you set. The server can never transfer or withdraw funds, change leverage or account settings, or touch sub-accounts.
+Every order is limited to a maximum value you set. The server cannot transfer or withdraw funds or access sub-accounts. Changing isolated swap leverage requires a separate positive `-max-leverage` ceiling in addition to trading access.
 
 ## Security model
 
@@ -26,10 +26,11 @@ Every order is limited to a maximum value you set. The server can never transfer
   - **Trade** is accepted only when the server runs with trading enabled. A read-only server holds a read-only key, so even a bug cannot trade.
   - A passing check is cached for 10 minutes for reads. A failing check is repeated on every call, so a key fixed on OKX works without a restart.
   - **Every order request re-checks the key** with OKX first, never relying on the cache.
-- **Fixed REST endpoint allowlist.** The REST client allows 24 method and path combinations on `openapi.okx.com`.
-  - **18 reads:** server time, instruments, all tickers and a single ticker, candlestick history, current and historical open interest, funding forecast and rate history, account config, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
+- **Fixed REST endpoint allowlist.** The REST client allows 26 method and path combinations on `openapi.okx.com`.
+  - **19 reads:** server time, instruments, all tickers and a single ticker, candlestick history, current and historical open interest, funding forecast and rate history, account config, isolated leverage, balance, positions, funding balance, savings balance, order details, open orders, open algo orders and fills history.
   - **6 order writes, all `POST /api/v5/trade/…`:** `order`, `amend-order`, `cancel-order`, `order-algo`, `cancel-algos` and `close-position`. The client itself refuses these unless it was built with trading enabled.
-  - There is no transfer, withdrawal, leverage, account-setting, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
+  - **1 separately gated setting** via `POST /api/v5/account/set-leverage` for isolated linear swaps only. The client enforces the local ceiling and rejects writes by default.
+  - There is no transfer, withdrawal, change of account or position mode, sub-account or Earn purchase/redemption endpoint. A test fails if the list changes.
 - **Per-order value limit.** Every Spot order (buy or sell) and every swap order that can open or add to a position is valued in USDT before it is sent. The value is size × limit price, or the last price for market orders. Orders above `-max-order-usdt` (default 1000) are refused, and so are orders whose value can't be estimated.
   - Orders that can only reduce a position are not limited, so a stop-out is never blocked: reduce-only orders in net mode, sell+long / buy+short in long/short mode, `place_tp_sl` on a position, and `close_position`.
   - The model is told not to split an order to get around the limit.
@@ -160,6 +161,7 @@ Any client that launches local stdio servers works with:
 | `get_positions` | Derivatives and margin positions: direction, size in contracts and in the base asset, entry/mark/break-even/liquidation price, distance to liquidation, leverage, margin, unrealized and realized P&L, funding fees. Also the account's equity, margin and margin ratio, and the open orders on those instruments |
 | `get_trade_history` | Filled trades of the last 3 months for one instrument (`BTC-USDT`, `BTC-USDT-SWAP`) or a whole market (spot, swap, futures, margin, option), newest first, with a summary per instrument: buys and sells, quantities, average prices, fees, derivatives realized P&L |
 | `get_order` | One order's current state by `order_id` or `client_order_id` |
+| [`get_leverage`](#levier-isolé-des-perpétuels) | Current isolated swap leverage for one position side, environment and ceilings. Requires a verified key. |
 | `get_instrument` | Tick size, lot size, minimum size, contract value, max leverage, last/bid/ask price and the minimum order value in USDT (public data; works without a key) |
 | [`get_funding_rate`](#taux-de-financement-des-perpétuels) | Public perpetual funding forecast, settlement times, historical forecasts and realized rates. |
 | [`get_open_interest`](#intérêt-ouvert-des-contrats) | Public open interest by perpetual swap or dated future, with historical changes in contracts. |
@@ -183,6 +185,7 @@ Any client that launches local stdio servers works with:
 
 | Tool | What it does |
 |---|---|
+| [`set_leverage`](#levier-isolé-des-perpétuels) | Change one isolated linear swap leverage setting. Requires an explicit positive `-max-leverage` and user confirmation. |
 | `place_order` | Buy or sell a Spot pair or a linear perpetual swap: market, limit, post-only, FOK or IOC. Sizes are in the base asset for Spot (or the quote asset for a market buy with `size_unit: quote`) and in contracts for swaps. Optional take-profit / stop-loss activates when the order fills. Returns the order's state right after placing it |
 | `amend_order` | Change an open order's size (the new total, including what has filled) or limit price |
 | `cancel_order` | Cancel an open regular order |
@@ -208,7 +211,7 @@ How values are computed:
 ```
 okx-mcp setup [-demo]
 okx-mcp status [-demo]
-okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-hide-amounts]
+okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-max-leverage N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
 okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
@@ -282,6 +285,35 @@ Set them in the MCP client's server config (`env` block), not in your shell prof
 | `51121` | Size isn't a multiple of the lot size (see `get_instrument`) |
 
 If a tool says *"refusing to read account data"* or *"refusing to trade"*, the key's permissions don't match the server's mode. Run `okx-mcp status` to see what each mode accepts, then change the key on OKX or the server's flags.
+
+## Levier isolé des perpétuels
+
+`get_leverage` consulte le réglage d’un perpétuel linéaire USDT ou USDC en marge isolée.
+Le serveur prend en charge les comptes en mode Futures ou marge multidevise.
+Indiquez `net` en mode net, `long` ou `short` en mode long/short.
+
+```json
+{"instrument":"BTC-USDT-SWAP","position_side":"net"}
+```
+
+Le résultat distingue la valeur actuelle, le maximum de l’instrument, le plafond local et
+l’environnement (`demo` ou `live`). Par défaut, le plafond local est nul et le serveur
+n’expose pas `set_leverage`. L’activation exige à la fois le trading et l’option de lancement
+`-max-leverage N` avec un entier strictement positif. Le plafond des ordres en USDT reste indépendant.
+La configuration MCPB par défaut laisse cette modification désactivée.
+
+Avant une modification, faites confirmer par l’utilisateur l’environnement, le contrat, le côté,
+le levier actuel et la cible. `set_leverage` reprend `instrument` et `position_side`, puis attend
+`environment`, `expected_leverage` (texte), `leverage` (entier positif) et `confirmed` (booléen).
+Le serveur vérifie à nouveau les permissions de la clé et la valeur courante. Il refuse une
+cible dépassant l’un des deux plafonds. OKX peut appliquer des restrictions supplémentaires.
+Une cible déjà en place ne déclenche aucune écriture.
+
+Le serveur relit le réglage après la réponse. Un autre client peut modifier le levier entre les
+lectures. Si le résultat reste incertain, vérifiez-le avec `get_leverage` avant toute autre action.
+Les tests d’écriture utilisent uniquement des réponses simulées.
+
+Références OKX · [Consultation](https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-leverage) · [Modification](https://www.okx.com/docs-v5/en/#trading-account-rest-api-set-leverage)
 
 ## Intérêt ouvert des contrats
 
