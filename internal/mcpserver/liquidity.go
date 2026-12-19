@@ -15,7 +15,7 @@ import (
 	"okx-mcp/internal/portfolio"
 )
 
-type liquidityInput struct {
+type LiquidityInput struct {
 	Pairs            []string `json:"pairs" jsonschema:"1 to 100 distinct Spot USDT pairs to check, for example BTC-USDT and SOL-USDT"`
 	SizeUSDT         string   `json:"size_usdt,omitempty" jsonschema:"positive decimal notional in USDT, default 500"`
 	MinVolume24hUSDT string   `json:"min_volume_24h_usdt,omitempty" jsonschema:"minimum 24h quote volume in USDT, default 50000000"`
@@ -53,21 +53,30 @@ type spotObservation struct {
 	duplicate  bool
 }
 
-func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest, in liquidityInput) (*mcp.CallToolResult, LiquidityScan, error) {
+func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest, in LiquidityInput) (*mcp.CallToolResult, LiquidityScan, error) {
+	out, limits, err := liquidityRequest(in)
+	if err != nil {
+		return nil, out, err
+	}
+	err = s.fillLiquidity(ctx, &out, limits)
+	return nil, out, err
+}
+
+func liquidityRequest(in LiquidityInput) (LiquidityScan, liquidityLimits, error) {
 	var out LiquidityScan
 	if len(in.Pairs) == 0 || len(in.Pairs) > 100 {
-		return nil, out, fmt.Errorf("provide 1 to 100 Spot USDT pairs")
+		return out, liquidityLimits{}, fmt.Errorf("provide 1 to 100 Spot USDT pairs")
 	}
-	rows := make(map[string]*spotObservation, len(in.Pairs))
+	seen := map[string]bool{}
 	for _, pair := range in.Pairs {
 		id := strings.ToUpper(strings.TrimSpace(pair))
 		if !spotUSDTPair.MatchString(id) || id == "USDT-USDT" {
-			return nil, out, fmt.Errorf("expected a Spot USDT pair such as BTC-USDT, got %q", pair)
+			return out, liquidityLimits{}, fmt.Errorf("expected a Spot USDT pair such as BTC-USDT, got %q", pair)
 		}
-		if rows[id] != nil {
-			return nil, out, fmt.Errorf("duplicate pair %s", id)
+		if seen[id] {
+			return out, liquidityLimits{}, fmt.Errorf("duplicate pair %s", id)
 		}
-		rows[id] = &spotObservation{}
+		seen[id] = true
 		out.Results = append(out.Results, LiquidityResult{Instrument: id, Reasons: []string{}})
 	}
 
@@ -76,7 +85,7 @@ func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest,
 	out.MaxSpreadBps = cmp.Or(strings.TrimSpace(in.MaxSpreadBps), "2")
 	size := marketDecimal(out.SizeUSDT)
 	if size == nil || size.Sign() <= 0 {
-		return nil, out, fmt.Errorf("size_usdt must be a positive decimal")
+		return out, liquidityLimits{}, fmt.Errorf("size_usdt must be a positive decimal")
 	}
 	limits := liquidityLimits{
 		volume: marketDecimal(out.MinVolume24hUSDT),
@@ -84,12 +93,20 @@ func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest,
 		level:  mul(size, big.NewRat(5, 1)),
 	}
 	if limits.volume == nil || limits.spread == nil {
-		return nil, out, fmt.Errorf("min_volume_24h_usdt and max_spread_bps must be non-negative decimals")
+		return out, liquidityLimits{}, fmt.Errorf("min_volume_24h_usdt and max_spread_bps must be non-negative decimals")
 	}
 	out.MinLevelUSDT = portfolio.FormatDecimal(limits.level, 20)
 
+	return out, limits, nil
+}
+
+func (s *service) fillLiquidity(ctx context.Context, out *LiquidityScan, limits liquidityLimits) error {
+	rows := make(map[string]*spotObservation, len(out.Results))
+	for _, row := range out.Results {
+		rows[row.Instrument] = &spotObservation{}
+	}
 	if err := s.loadSpotRows(ctx, rows); err != nil {
-		return nil, out, err
+		return err
 	}
 	out.GeneratedAt = s.opts.Now().UTC()
 	for i := range out.Results {
@@ -108,7 +125,7 @@ func (s *service) scanSpotLiquidity(ctx context.Context, _ *mcp.CallToolRequest,
 			result.Status = "rejected"
 		}
 	}
-	return nil, out, nil
+	return nil
 }
 
 // loadSpotRows populates an explicit selection or discovers all Spot USDT pairs.

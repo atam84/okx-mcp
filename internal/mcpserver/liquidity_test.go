@@ -130,7 +130,7 @@ func TestScanSpotLiquidityUnavailable(t *testing.T) {
 		ex.instruments[okx.InstSpot] = []okx.Instrument{i}
 		ex.tickers[okx.InstSpot] = []okx.Ticker{q}
 		s := service{ex: ex, opts: Options{Now: func() time.Time { return testNow }}}
-		_, scan, err := s.scanSpotLiquidity(t.Context(), nil, liquidityInput{Pairs: []string{"BTC-USDT"}})
+		_, scan, err := s.scanSpotLiquidity(t.Context(), nil, LiquidityInput{Pairs: []string{"BTC-USDT"}})
 		if err != nil || len(scan.Results) != 1 {
 			t.Fatalf("%s: %+v %v", tc.reason, scan, err)
 		}

@@ -208,6 +208,7 @@ okx-mcp setup [-demo]
 okx-mcp status [-demo]
 okx-mcp serve [-demo] [-enable-trading] [-max-order-usdt N] [-hide-amounts]
 okx-mcp snapshot [-format json|csv|both] [-out DIR] [-demo]   # Trading account balances to private files
+okx-mcp scan -pairs BTC-USDT,ETH-USDT [-interval 1m] [-count 0] [-demo]
 okx-mcp books -instrument BTC-USDT [-demo] [-depth N] [-updates N] [-record FILE | -replay FILE [-analyze-usdt N]]
 okx-mcp backtest -input FILE|- [-dashboard FILE]
 okx-mcp paper -journal DIR [-input FILE|-]
@@ -605,6 +606,33 @@ Les cours stables sont comptés dans `unchanged`. Les compteurs `excluded` expli
 exclusions, y compris les données anciennes et les cotations de moins de 24 h lorsque leur
 date est fournie. Chaque ligne porte son horodatage UTC. Les mêmes tolérances temporelles
 que pour le scanner de liquidité s’appliquent.
+
+## Scanner périodique Spot
+
+La commande `scan` surveille de 1 à 100 paires avec les [filtres de liquidité](#scanner-de-liquidité-spot).
+Elle utilise les données publiques, sans charger les clés du compte.
+
+```bash
+./okx-mcp scan -pairs BTC-USDT,ETH-USDT,SOL-USDT -interval 30s -count 10
+```
+
+Le premier contrôle est immédiat. Le délai après chaque contrôle vaut une minute par défaut,
+avec un minimum de cinq secondes. `-count 0` (par défaut) continue jusqu’à Ctrl+C.
+Les options `-size-usdt 500`, `-min-volume-usdt 50000000` et `-max-spread-bps 2` règlent les seuils.
+`-demo` sélectionne les données de démonstration.
+
+La sortie contient une ligne JSON horodatée par événement, avec les mesures et motifs dans `result`.
+
+| `kind` | Signification |
+|---|---|
+| `initial` | Première décision exploitable pour la paire |
+| `entered` ou `exited` | La paire satisfait désormais les critères ou cesse de les satisfaire |
+| `unavailable` | Données absentes, invalides ou indisponibles. La décision précédente est conservée |
+| `recovered` | Retour de données valides avec la même décision. Si elle a changé, seule la transition est émise |
+
+Les observations inchangées restent silencieuses. Un échec réseau compte comme une tentative
+et le scanner réessaie au prochain contrôle. Si la dernière requête d’une série bornée échoue,
+la commande signale une erreur. L’état de surveillance reste en mémoire jusqu’à l’arrêt.
 
 ## Scanner de liquidité Spot
 
@@ -1166,7 +1194,7 @@ The tests cover:
 Layout:
 
 ```
-cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, backtest, paper, buckets, forget
+cmd/okx-mcp/           CLI: serve, setup, status, snapshot, books, scan, backtest, paper, buckets, forget
 internal/simulation/   offline Spot ledger, broker, replay, benchmarks and predictive evaluation
 internal/dashboard/    standalone HTML reports for Spot simulations
 internal/orderbook/    public WebSocket, order book reconstruction and offline replay
