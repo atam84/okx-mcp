@@ -4,6 +4,8 @@
 
 Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Prévoir la version de Go indiquée dans [go.mod](../go.mod), `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
 
+[Compiler les 14 plugins en une commande](#compiler-tous-les-plugins)
+
 ## Compiler un plugin
 
 [`build-plugin.sh`](build-plugin.sh) attend exactement deux arguments. **Indiquer l’identifiant du plugin et le chemin absolu du répertoire parent.** Le script ajoute lui-même l’identifiant au chemin.
@@ -96,28 +98,36 @@ Exemple facultatif avec `jq` et une CLI `okx-mcp` installée. Ce bloc ajoute `we
 )
 ```
 
-## Compiler tous les plugins ou créer des ZIP
+## Compiler tous les plugins
 
-Pour compiler tous les plugins Go du dépôt pour la machine actuelle, utiliser un seul nouveau répertoire parent. Cette opération n’exécute et n’approuve aucun plugin.
+[`build-all-plugins.sh`](build-all-plugins.sh) détecte chaque module `plugins/*/go.mod` et appelle `build-plugin.sh` pour chacun. Depuis la racine, lancer le script sans argument pour créer les 14 paquets de la plateforme actuelle dans `build/all-plugins/`.
+
+```bash
+scripts/build-all-plugins.sh
+go run ./cmd/okx-mcp plugins list -plugins-dir "$PWD/build/all-plugins"
+```
+
+Chaque paquet se trouve dans son propre répertoire, par exemple `build/all-plugins/count-samples/`. Les nouveaux plugins apparaissent avec le statut `Disabled`. Le script ne les exécute pas et ne modifie aucune approbation.
+
+**Pour recompiler ou choisir la destination**, passer un seul argument, le chemin absolu du répertoire parent. Le script vérifie les conflits avant de compiler. Si un sous-répertoire portant le nom d’un plugin existe déjà, il s’arrête. Si une compilation échoue, aucun paquet de ce lot n’est copié dans la destination.
 
 ```bash
 (
   set -eu
   mkdir -p build
   out=$(mktemp -d "$PWD/build/all-plugins.XXXXXXXX")
-  for mod in plugins/*/go.mod; do
-    dir=$(dirname "$mod")
-    scripts/build-plugin.sh "$(basename "$dir")" "$out"
-  done
-  go run ./cmd/okx-mcp plugins list -plugins-dir "$out"
+  scripts/build-all-plugins.sh "$out"
+  go run ./cmd/okx-mcp plugins doctor -plugins-dir "$out"
 )
 ```
 
-Pour cibler une autre plateforme, préciser `GOOS` et `GOARCH` avant la commande. Vérifier ou exécuter ensuite le paquet sur la machine cible.
+Pour compiler les 14 plugins pour Windows ARM64, choisir une sortie distincte. Vérifier les paquets sur la machine cible.
 
 ```bash
-GOOS=windows GOARCH=arm64 scripts/build-plugin.sh count-samples "$PWD/build/windows-arm64"
+GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"
 ```
+
+## Créer les ZIP d’un plugin
 
 Pour la distribution, [`package-plugin.sh`](package-plugin.sh) lance les tests du module et `go vet`, puis produit six ZIP pour Linux, macOS et Windows en amd64 et arm64. **Son deuxième argument désigne le nouveau répertoire de sortie lui-même.** Le script le crée et y place directement les ZIP et `SHA256SUMS`.
 

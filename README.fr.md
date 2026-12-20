@@ -575,7 +575,7 @@ Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTT
 
 ## Plugins locaux
 
-Le [guide des scripts](scripts/README.fr.md) explique comment compiler un ou tous les plugins, vérifier le répertoire de sortie et créer les six ZIP d’un plugin.
+Depuis la racine, lancer `scripts/build-all-plugins.sh` pour compiler les 14 plugins dans `build/all-plugins/`. Le [guide des scripts](scripts/README.fr.md#compiler-tous-les-plugins) détaille les chemins, les vérifications et la création des ZIP.
 
 Depuis le dépôt, utiliser `go run ./cmd/okx-mcp plugins list` pour tester la version en développement. Avec un binaire compilé depuis cette branche, les commandes suivantes fonctionnent hors ligne.
 
@@ -690,7 +690,7 @@ Pour comparer les paquets Go aux références sans Python, lancer `go test -coun
 
 ### Vérifier la distribution modulaire
 
-Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile ensuite les plugins séparément, compare leurs licences, les valide et les approuve dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
+Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile les 14 plugins en une commande, vérifie leur détection et le refus d’écrasement, puis valide les licences et approuve les 13 plugins du catalogue dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
 
 Depuis la racine, avec Go 1.26, Bash, sed et sha256sum, lancer les contrôles suivants. Sous Linux, l’exécution des plugins nécessite aussi `/usr/bin/prlimit`. Vérifier que le test stdio est exécuté et ne porte pas la mention `SKIP`.
 

@@ -4,6 +4,8 @@
 
 Run these commands in **Bash from the repository root**, where `go.mod`, `plugins/` and `scripts/` are visible. If you are in `scripts/`, first run `cd ..`. Use the Go toolchain in [go.mod](../go.mod), `sed` and `sha256sum`. ZIP packaging also needs `unzip`. Go may download dependencies on the first build.
 
+[Build all 14 plugins with one command](#build-all-plugins)
+
 ## Build one plugin
 
 [`build-plugin.sh`](build-plugin.sh) takes exactly two arguments. **Pass the plugin ID and the absolute path of the parent directory.** The script adds the ID to the path.
@@ -96,28 +98,36 @@ Optional example with `jq` and an installed `okx-mcp` CLI. This adds `weekly-per
 )
 ```
 
-## Build all plugins or create ZIPs
+## Build all plugins
 
-To build every local Go plugin for the current machine, use one fresh parent directory. This does not run or approve the plugins.
+[`build-all-plugins.sh`](build-all-plugins.sh) discovers each `plugins/*/go.mod` and calls `build-plugin.sh` for each module. Run it from the repository root with no arguments to build all 14 packages for the current platform under `build/all-plugins/`.
+
+```bash
+scripts/build-all-plugins.sh
+go run ./cmd/okx-mcp plugins list -plugins-dir "$PWD/build/all-plugins"
+```
+
+Each package has its own directory, for example `build/all-plugins/count-samples/`. New plugins start `Disabled`. The script never executes plugins or changes approvals.
+
+**To rebuild or choose a destination**, pass one argument, the absolute parent directory. The script checks for conflicts before building. It stops if a plugin directory already exists. If any compilation fails, the batch stays out of the destination.
 
 ```bash
 (
   set -eu
   mkdir -p build
   out=$(mktemp -d "$PWD/build/all-plugins.XXXXXXXX")
-  for mod in plugins/*/go.mod; do
-    dir=$(dirname "$mod")
-    scripts/build-plugin.sh "$(basename "$dir")" "$out"
-  done
-  go run ./cmd/okx-mcp plugins list -plugins-dir "$out"
+  scripts/build-all-plugins.sh "$out"
+  go run ./cmd/okx-mcp plugins doctor -plugins-dir "$out"
 )
 ```
 
-For a single different target, prefix the build with `GOOS` and `GOARCH`. Inspect or run the resulting package on the target system.
+To build all 14 plugins for Windows ARM64, use a separate destination. Verify the packages on the target system.
 
 ```bash
-GOOS=windows GOARCH=arm64 scripts/build-plugin.sh count-samples "$PWD/build/windows-arm64"
+GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"
 ```
+
+## Create ZIPs for one plugin
 
 For distribution, [`package-plugin.sh`](package-plugin.sh) runs the module tests and `go vet`, then builds six ZIPs for Linux, macOS and Windows on amd64 and arm64. **Its second argument is the new output directory itself.** The script creates it and places the ZIPs and `SHA256SUMS` directly inside.
 

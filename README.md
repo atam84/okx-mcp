@@ -360,7 +360,7 @@ Use a trusted certificate for the specified IP and a private token file with mod
 
 ## Local plugins
 
-The [scripts guide](scripts/README.md) shows how to build one or all plugins, verify the output directory and create the six ZIPs for a plugin.
+Run `scripts/build-all-plugins.sh` from the repository root to build all 14 plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
 
 The executable and its plugin packages are distributed separately. The core scans direct subdirectories of the configured plugin directory. It never installs or approves packages during discovery. Use `go run ./cmd/okx-mcp plugins list` to inspect the checkout’s CLI without replacing an installed binary.
 
@@ -840,7 +840,7 @@ With Bash, sed and sha256sum installed, run the [stdio integration test](interna
 go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
 ```
 
-It starts the core alone in an empty directory, then builds and approves the 13 plugins separately in temporary paths. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
+It starts the core alone in an empty directory, then builds all 14 plugins, checks discovery and overwrite protection, and approves the 13 catalog plugins in a temporary configuration. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
 
 ### Replay reference cases
 
