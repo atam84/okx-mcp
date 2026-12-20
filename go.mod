@@ -2,7 +2,7 @@ module okx-mcp
 
 go 1.26.0
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 require (
 	github.com/atam84/okx-mcp/sdk/go v0.0.0
@@ -10,7 +10,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/zalando/go-keyring v0.2.8
-	golang.org/x/mod v0.33.0
+	golang.org/x/mod v0.40.0
 	golang.org/x/term v0.47.0
 )
 

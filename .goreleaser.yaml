@@ -1,0 +1,40 @@
+version: 2
+project_name: okx-mcp
+dist: build/goreleaser
+snapshot:
+  version_template: "{{ .Env.OKX_RELEASE_VERSION }}"
+builds:
+  - main: ./cmd/okx-mcp
+    binary: okx-mcp
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "okx-mcp-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    files: [LICENSE, README.md, README.fr.md]
+nfpms:
+  - package_name: okx-mcp
+    file_name_template: "okx-mcp-{{ .Version }}-linux-{{ .Arch }}"
+    formats: [deb, rpm]
+    bindir: /usr/bin
+    homepage: https://github.com/atam84/okx-mcp
+    maintainer: Amine Tamdy
+    description: Local MCP server and CLI for OKX market data and simulations.
+    license: MIT
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/okx-mcp/LICENSE
+      - src: README.md
+        dst: /usr/share/doc/okx-mcp/README.md
+      - src: README.fr.md
+        dst: /usr/share/doc/okx-mcp/README.fr.md
+changelog:
+  disable: true
+release:
+  disable: true

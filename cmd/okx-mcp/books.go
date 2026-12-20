@@ -48,7 +48,8 @@ func runBooks(args []string) error {
 	encoder := json.NewEncoder(os.Stdout)
 	emit := func(v orderbook.View) error { return encoder.Encode(v) }
 	if *replay != "" {
-		file, err := os.Open(*replay)
+		var file *os.File
+		file, err = os.Open(*replay)
 		if err != nil {
 			return err
 		}

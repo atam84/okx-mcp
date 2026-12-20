@@ -1,5 +1,12 @@
 # okx-mcp
 
+[![CI](https://github.com/atam84/okx-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atam84/okx-mcp/actions/workflows/ci.yml)
+[![Security](https://github.com/atam84/okx-mcp/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/atam84/okx-mcp/actions/workflows/security.yml)
+[![Release](https://github.com/atam84/okx-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/atam84/okx-mcp/actions/workflows/release.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![GitHub Releases](https://img.shields.io/github/v/release/atam84/okx-mcp?include_prereleases)](https://github.com/atam84/okx-mcp/releases)
+
 **English** · [Français](README.fr.md) · **1.0.0-beta** · Linux, macOS and Windows · [MIT](#license)
 
 **okx-mcp** is a local [Model Context Protocol](https://modelcontextprotocol.io) server and command-line application written in Go. Use it to inspect OKX markets, review account balances and positions, replay Spot strategies, generate local reports and run independent analysis plugins.
@@ -78,6 +85,22 @@ The last command simulates two purchases of up to 25 USDT each, printing a JSON 
 
 <a id="1-install"></a>
 ## Installation
+
+### Install a release
+
+Use a matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
+
+For a portable Linux amd64 installation from a verified release, set `VERSION` to the published version without the leading `v`. Run these commands from the repository with the downloads in the current directory.
+
+```sh
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
+scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
+"$HOME/.local/bin/okx-mcp" --version
+```
+
+The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
+
+### Build from source
 
 Pick the executable for the machine that runs the MCP server. The [build scripts](#build-and-test) produce these files.
 
@@ -853,6 +876,20 @@ scripts/package-mcpb.sh 1.0.0-beta
 ## Project status
 
 See the [development log](SUIVI_DEV.md) for completed work, validations and open decisions. The [French reference](README.fr.md) includes the full parameter tables and detailed numerical examples for the simulation tools.
+
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on branch pushes and pull requests. It checks formatting, module integrity, vet, lint and race tests across the core, SDK and all plugins, then cross-compiles six targets. In a clean checkout with the Go toolchain from `go.mod` and golangci-lint v2, run `scripts/ci/check.sh`. The exact Linux amd64 tool versions and checksums are in [tools.lock](scripts/ci/tools.lock).
+
+The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
+
+From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, individual plugin ZIPs, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) checks every unpacked executable. It refuses existing build directories and cannot publish.
+
+### Publish a version
+
+Pull requests and manual CI runs build a disposable snapshot and test installation and rollback. Only a version tag such as `v1.0.0-beta.1` on a commit reachable from `main` starts the [release workflow](.github/workflows/release.yml). The tag determines the core version. Plugins retain their own versions. Tags with a prerelease suffix create a GitHub prerelease.
+
+The publication job waits for CI, security and packaging. It verifies the checksums, attests the files and creates a GitHub release with generated notes. It has no installation or deployment step. See [CHANGELOG.md](CHANGELOG.md) for migration notes.
 
 ## License
 
