@@ -604,6 +604,7 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [backtest-expert](plugins/backtest-expert/) | 1.0.0 | Scores et résistance aux coûts du Spot et des perpétuels, 12 références |
 | [residual-edge-analyzer](plugins/residual-edge-analyzer/) | 1.0.0 | Régression à 1–10 facteurs et diagnostics des résidus, 13 références |
 | [strategy-pivot-designer](plugins/strategy-pivot-designer/) | 1.0.0 | Stagnation et alertes de coût ou de risque, 11 références |
+| [trade-hypothesis-ideator](plugins/trade-hypothesis-ideator/) | 1.0.0 | Extraction et classement stable des hypothèses, 12 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 

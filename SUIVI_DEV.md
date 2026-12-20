@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G13 · À faire** — Porter en Go le classement de `trade-hypothesis-ideator`. **12/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · G14 · À faire** — Relier les treize plugins aux outils MCP locaux `list_skills` et `run_skill`. **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -85,7 +85,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 - [x] **G10 · `backtest-expert`** — Reproduire les scores, alertes et verdicts Spot et perpétuels. Vérifier les frais, le glissement, le financement et les coûts déjà inclus.
 - [x] **G11 · `residual-edge-analyzer`** — Comparer les coefficients de régression et les diagnostics des résidus. Tester les séries mal alignées, les facteurs colinéaires et la limite de dix facteurs.
 - [x] **G12 · `strategy-pivot-designer`** — Détecter la stagnation et reproduire la recommandation à partir des évaluations de G10. Vérifier les historiques courts et les seuils de déclenchement.
-- [ ] **G13 · `trade-hypothesis-ideator`** — Normaliser le contexte crypto, extraire les observations et classer les hypothèses fournies. Tester les entrées sans hypothèses et les fiches invalides.
+- [x] **G13 · `trade-hypothesis-ideator`** — Normaliser le contexte crypto, extraire les observations et classer les hypothèses fournies. Tester les entrées sans hypothèses et les fiches invalides.
 
 ### Intégration et livraison
 
@@ -368,3 +368,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | G10 | Validé | [Plugin Go `backtest-expert`](plugins/backtest-expert/) 1.0.0. 12 références et 300 évaluations synthétiques sans écart. Seuils décimaux, frais par côté, financement au prorata, coûts inclus, priorité des décisions. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G10 Port backtest grading and friction stress checks to Go`. |
 | 2026-12-20 | G11 | Validé | [Plugin Go `residual-edge-analyzer`](plugins/residual-edge-analyzer/) 1.0.0. 13 références et 40 séries synthétiques à 1–10 facteurs dans la tolérance de G00. Contrôle analytique orthogonal et refus des séries mal alignées ou colinéaires. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G11 Port residual diagnostics and Newey-West regression to Go`. |
 | 2026-12-20 | G12 | Validé | [Plugin Go `strategy-pivot-designer`](plugins/strategy-pivot-designer/) 1.0.0. 11 références et 150 historiques d’évaluations Python de G10 sans écart hors horodatage. Tests des seuils stricts, de la chronologie et des priorités. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G12 Detect stagnation from backtest histories in a Go plugin`. |
+| 2026-12-20 | G13 | Validé | [Plugin Go `trade-hypothesis-ideator`](plugins/trade-hypothesis-ideator/) 1.0.0. 12 références sans écart, extraction seule et classement stable. Comparaison sur les 401 niveaux de preuve par centièmes entre 1 et 5. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G13 Extract crypto context and rank supplied hypothesis cards in Go`. |
