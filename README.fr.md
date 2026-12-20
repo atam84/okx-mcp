@@ -1719,10 +1719,10 @@ passive et 8 374,82 avec achats programmés.
 Le bloc `model` fixe deux dates en millisecondes, `calibration_ms` puis `test_ms`.
 L’entraînement précède la première, la calibration occupe la période intermédiaire et le test
 commence à la seconde. Les plans dont l’horizon maximal déborde sur la période suivante sont
-écartés. Le générateur ci-dessous crée 128 journées **synthétiques** pour tester cette séparation.
+écartés. Le générateur Go ci-dessous crée 128 journées **synthétiques** pour tester cette séparation.
 
 ```bash
-python3 examples/backtest/model.py | ./okx-mcp backtest -input -
+go run ./examples/backtest model | ./okx-mcp backtest -input -
 ```
 
 Deux régressions logistiques régularisées utilisent la direction, le rapport limite/prix, le montant,
@@ -1741,17 +1741,17 @@ Les classes de probabilité non vides donnent leur fréquence observée et un in
 Un rejeu indépendant conserve les occasions admissibles dont les deux probabilités atteignent
 50 %. `reference_test_excess_usdt` et `filtered_test_excess_usdt` mesurent la variation de l’écart
 au témoin pendant le test. `results_by_regime` détaille les cycles clos initiés sur cette période.
-Dans [l’exemple synthétique](examples/backtest/model.py), le filtre fait moins bien que les règles
+Dans [l’exemple synthétique](examples/backtest/main.go), le filtre fait moins bien que les règles
 simples. Le modèle ne pilote aucun ordre et ne modifie pas le portefeuille de référence.
 
 ### Tableau de bord et alertes de simulation
 
 L’option `-dashboard` de la commande locale produit un fichier HTML autonome. Le rapport JSON
-reste disponible sur la sortie standard. Depuis la racine du dépôt, générez un [exemple de 14 jours fictifs](examples/backtest/dashboard.py) avec trois incidents.
+reste disponible sur la sortie standard. Depuis la racine du dépôt, générez un [exemple de 14 jours fictifs](examples/backtest/main.go) avec trois incidents.
 
 ```bash
 mkdir -p build
-python3 examples/backtest/dashboard.py | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
+go run ./examples/backtest dashboard | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
 ```
 
 Ouvrez `build/simulation-demo.html` dans un navigateur avec JavaScript activé.

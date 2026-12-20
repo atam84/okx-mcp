@@ -748,17 +748,17 @@ go build -trimpath -o okx-mcp ./cmd/okx-mcp
 ./okx-mcp backtest -input examples/backtest/down.json
 ```
 
-The optional Python example generator produces 128 synthetic days for the predictive evaluation. Training, calibration and testing use separate periods. The report compares Brier scores for execution and success conditional on closure with historical baselines. Unknown outcomes are excluded from the corresponding calculation.
+The [Go example generator](examples/backtest/main.go) produces 128 synthetic days for the predictive evaluation. Training, calibration and testing use separate periods. The report compares Brier scores for execution and success conditional on closure with historical baselines. Unknown outcomes are excluded from the corresponding calculation.
 
 ```bash
-python3 examples/backtest/model.py | ./okx-mcp backtest -input -
+go run ./examples/backtest model | ./okx-mcp backtest -input -
 ```
 
 Write an interactive local report using a synthetic example.
 
 ```bash
 mkdir -p build
-python3 examples/backtest/dashboard.py | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
+go run ./examples/backtest dashboard | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
 ```
 
 ### Standalone Python simulation
