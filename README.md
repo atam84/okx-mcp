@@ -671,7 +671,7 @@ Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binair
 | `pre-trade-discipline-gate` | `candidates` et `as_of` | [Checklist hors ligne](docs/AUDITS_PYTHON.md#aud-04--pre-trade-discipline-gate). Symbole et date explicites, risques en chaînes décimales pour préserver la précision. Sans rapports externes, aucune décision `GO`. |
 | `signal-postmortem` | `postmortems` avec source, catégorie, direction et `realized_returns.5d` en fraction | [Précision et rendements par source](docs/AUDITS_PYTHON.md#aud-05--signal-postmortem). Une observation incomplète entraîne un rejet. |
 | `technical-analyst` | `daily_bars`, `direction` et `as_of` | [Diagnostic hebdomadaire](docs/AUDITS_PYTHON.md#aud-06--technical-analyst) sur 30 semaines consécutives au minimum, jusqu’au dimanche précédent. Dates `AAAA-MM-JJ` et OHLC cohérents. |
-| `trade-performance-coach` | `record` d’une opération | Évaluation du processus et règles de revue |
+| `trade-performance-coach` | `record` avec `trade_id` ou `review_id`, objets `planned`, `actual` et `risk_plan` facultatifs | [Revue du processus](docs/AUDITS_PYTHON.md#aud-07--trade-performance-coach), risque en unités R et indicateurs booléens |
 | `trader-memory-core` | `thesis` selon le [schéma local](skills/trader-memory-core/schemas/thesis.schema.json) | Validation de la thèse et identifiant, sans sauvegarde |
 | `weekly-performance-digest` | `theses` déjà sélectionnées pour la semaine | Comptages, résultat réalisé et statistiques |
 

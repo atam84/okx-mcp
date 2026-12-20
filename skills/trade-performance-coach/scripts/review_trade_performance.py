@@ -23,7 +23,7 @@ import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -135,7 +135,7 @@ def deep_get(data: dict[str, Any], *keys: str, default: Any = None) -> Any:
     return current
 
 
-def number(value: Any) -> float | None:
+def number(value: Any) -> Decimal | None:
     if value is None:
         return None
     if isinstance(value, bool):
@@ -147,7 +147,13 @@ def number(value: Any) -> float | None:
         result = float(value)
     except (TypeError, ValueError, OverflowError, InvalidOperation):
         return None
-    return result if math.isfinite(result) and result >= 0 else None
+    return exact if math.isfinite(result) and (result != 0 or exact == 0) else None
+
+
+def _threshold(reference: Decimal, multiplier: str) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = len(reference.as_tuple().digits) + len(multiplier)
+        return reference * Decimal(multiplier)
 
 
 NUMERIC_FIELDS = (
@@ -161,6 +167,8 @@ NUMERIC_FIELDS = (
     ("actual", "leverage"),
     ("risk_plan", "max_leverage"),
     ("actual", "liquidation_price"),
+    ("actual", "stop"),
+    ("planned", "stop"),
 )
 LEVERAGE_FIELDS = {"leverage", "max_leverage"}
 
@@ -469,7 +477,7 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
     max_r = number(deep_get(record, "risk_plan", "max_risk_per_trade_r"))
     reference_r = max_r if max_r is not None else planned_r
     if actual_r is not None and reference_r is not None:
-        if actual_r > reference_r * 1.25:
+        if actual_r > _threshold(reference_r, "1.25"):
             notes.append(
                 RiskNote(
                     "position_size",
@@ -518,7 +526,7 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
                     f"portfolio_heat_r={heat:g}, max_portfolio_heat_r={max_heat:g}",
                 )
             )
-        elif heat > max_heat * 0.9:
+        elif heat > _threshold(max_heat, "0.9"):
             notes.append(
                 RiskNote(
                     "portfolio_heat",
@@ -877,6 +885,34 @@ def next_session_rules(
             "The available evidence did not show a rule violation.",
         )
     return rules
+
+
+def evaluate_crypto_input(record: dict[str, Any]) -> dict[str, Any]:
+    """Require reproducible identity and unambiguous structured evidence in MCP."""
+    if not isinstance(record, dict):
+        raise ValueError("expected a trade record")
+    identifier = record.get("review_id") or record.get("trade_id")
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise ValueError("expected a review_id or trade_id")
+    for section in ("planned", "actual", "risk_plan", "monthly", "journal", "postmortem", "summary"):
+        if record.get(section) is not None and not isinstance(record[section], dict):
+            raise ValueError(f"expected an object for {section}")
+    for section, fields in (
+        ("planned", ("thesis_recorded_before_entry", "setup_confirmed")),
+        ("actual", ("entry_before_confirmation", "traded_against_regime", "stop_moved",
+                    "stop_move_planned", "premature_exit", "hesitated")),
+    ):
+        for key in fields:
+            value = deep_get(record, section, key)
+            if value is not None and not isinstance(value, bool):
+                raise ValueError(f"{section}.{key} must be a boolean")
+    directions = {value.strip().upper() for value in (
+        record.get("direction"), deep_get(record, "planned", "direction"),
+        deep_get(record, "actual", "direction"),
+    ) if isinstance(value, str)}
+    if len(directions) > 1:
+        raise ValueError("conflicting trade directions")
+    return build_review(record, [])
 
 
 def build_review(record: dict[str, Any], source_records: list[str]) -> dict[str, Any]:

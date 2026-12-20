@@ -263,3 +263,36 @@ def test_the_coach_is_offline_and_places_no_order():
         "place_order",
     ):
         assert forbidden not in source, forbidden
+
+
+def test_thresholds_in_ten_thousandths_of_r():
+    for risk in (900, 901, 1124, 1125, 1126):
+        for heat in (899, 900, 901, 1000, 1001):
+            r = rpc.evaluate_crypto_input(perp_short(**{
+                "risk_plan.max_risk_per_trade_r": 0.09, "actual.risk_r": risk / 10000,
+                "risk_plan.max_portfolio_heat_r": 0.1, "actual.portfolio_heat_r": heat / 10000,
+            }))
+            penalties = [30 if risk > 1125 else 15 if risk > 900 else 0,
+                         30 if heat > 1000 else 15 if heat > 900 else 0]
+            assert r["scores"]["risk_score"] == 100 - sum(penalties)
+            assert r["overall_verdict"] == (
+                "COOL_DOWN" if penalties.count(30) == 2 else
+                "RULE_VIOLATION" if 30 in penalties else
+                "REVIEW_REQUIRED" if 15 in penalties else "OK"
+            )
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("trade_id", " "), ("actual.stop", "n/a"), ("planned.stop", False),
+    ("planned.thesis_recorded_before_entry", "false"), ("actual.direction", "LONG"),
+    ("risk_plan", []), ("actual.leverage", "0.99999999999999999"),
+])
+def test_mcp_ambiguous_evidence_rejected(field, bad):
+    with pytest.raises(ValueError):
+        rpc.evaluate_crypto_input(perp_short(**{field: bad}))
+
+
+def test_mcp_decimal_stop_boundary():
+    for value, expected in [("80000.0000000000001", "OK"), ("80000", "RULE_VIOLATION")]:
+        r = rpc.evaluate_crypto_input(perp_short(**{"actual.liquidation_price": value}))
+        assert r["overall_verdict"] == expected

@@ -37,7 +37,7 @@
   },
   {
     "name":"trade-performance-coach",
-    "inputs":"record containing one trade and optional process, risk and execution evidence.",
+    "inputs":"record with trade_id or review_id, optional planned, actual and risk_plan objects. Use boolean flags and numeric risk_r in R units.",
     "output":"Process review, verdict and next-session rules.",
     "example":{"record":{"trade_id":"paper1","ticker":"BTC-USDT","entry_price":60000,"exit_price":60500,"stop_price":59000,"followed_plan":true}}
   },

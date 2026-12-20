@@ -84,9 +84,9 @@ def execute(name, data):
 
         return evaluate_crypto_input(records(data["daily_bars"]), data["direction"], data["as_of"])
     if name == "trade-performance-coach":
-        from review_trade_performance import build_review
+        from review_trade_performance import evaluate_crypto_input
 
-        return build_review(data["record"], [])
+        return evaluate_crypto_input(data["record"])
     if name == "trader-memory-core":
         from thesis_store import validate_thesis
 
