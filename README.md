@@ -588,11 +588,12 @@ La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indé
 
 ### Plugins d’analyse Go
 
-Les [13 audits Python](docs/AUDITS_PYTHON.md) couvrent 152 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` après installation et approbation locales. La passerelle `run_skill` utilise encore Python. Aucun plugin n’est installé par le serveur.
+Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 158 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` après installation et approbation locales. La passerelle `run_skill` utilise encore Python. Aucun plugin n’est installé par le serveur.
 
 | Plugin | Version | Périmètre validé |
 |---|---|---|
 | [crypto-regime-analyzer](plugins/crypto-regime-analyzer/) | 1.0.0 | Score pondéré, zone et couverture, 15 références |
+| [drawdown-circuit-breaker](plugins/drawdown-circuit-breaker/) | 1.0.0 | Pertes réalisées, séries et échéances UTC, 18 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 

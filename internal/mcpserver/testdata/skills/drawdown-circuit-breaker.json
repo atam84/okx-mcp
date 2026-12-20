@@ -427,5 +427,446 @@
     },
     "id": "negative-cooldown",
     "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-31",
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -300
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-01",
+              "realized_pnl": -300,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -300
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-28",
+              "realized_pnl": -300,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "b",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -200
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T23:00:00+00:00",
+              "realized_pnl": -200,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "c",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "year-end-halts",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-31",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 24.0,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 3,
+        "last_loss_exit_at": "2026-12-31T23:00:00+00:00",
+        "realized_pnl_mtd": -800.0,
+        "realized_pnl_today": -200.0,
+        "realized_pnl_wtd": -500.0,
+        "theses_scanned": 3
+      },
+      "rationale": "Realized losses breached one or more drawdown limits. Halt new entries and focus on review.",
+      "recommendation": "HALTED",
+      "schema_version": "1.0",
+      "triggered_rules": [
+        {
+          "active_until": "2027-01-01T00:00:00+00:00",
+          "detail": "Realized P&L today is -200.00, breaching the 2.00% daily loss limit.",
+          "observed": -200.0,
+          "rule": "max_daily_loss",
+          "threshold": 200.0
+        },
+        {
+          "active_until": "2027-01-01T23:00:00+00:00",
+          "detail": "3 consecutive losing closes; last loss exit 2026-12-31T23:00:00+00:00.",
+          "observed": 3,
+          "rule": "losing_streak_cooldown",
+          "threshold": 2
+        },
+        {
+          "active_until": "2027-01-04T00:00:00+00:00",
+          "detail": "Week-to-date realized P&L is -500.00, breaching the 5.00% weekly loss limit.",
+          "observed": -500.0,
+          "rule": "weekly_drawdown_halt",
+          "threshold": 500.0
+        },
+        {
+          "active_until": "2027-01-01T00:00:00+00:00",
+          "detail": "Month-to-date realized P&L is -800.00, breaching the 8.00% monthly loss limit.",
+          "observed": -800.0,
+          "rule": "monthly_drawdown_halt",
+          "threshold": 800.0
+        }
+      ],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-31",
+      "config": {
+        "cooldown_hours": 1.5
+      },
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -1
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T22:45:00.123Z",
+              "realized_pnl": -1,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "c",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -1
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T21:30:00.123+01:00",
+              "realized_pnl": -1,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "b",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "fractional-cooldown",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-31",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 1.5,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 2,
+        "last_loss_exit_at": "2026-12-31T22:45:00.123000+00:00",
+        "realized_pnl_mtd": -2.0,
+        "realized_pnl_today": -2.0,
+        "realized_pnl_wtd": -2.0,
+        "theses_scanned": 2
+      },
+      "rationale": "Recent losing closes triggered a cooldown. Avoid new entries until the cooldown expires.",
+      "recommendation": "COOLDOWN",
+      "schema_version": "1.0",
+      "triggered_rules": [
+        {
+          "active_until": "2027-01-01T00:15:00.123000+00:00",
+          "detail": "2 consecutive losing closes; last loss exit 2026-12-31T22:45:00.123000+00:00.",
+          "observed": 2,
+          "rule": "losing_streak_cooldown",
+          "threshold": 2
+        }
+      ],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2027-01-01T00:15:00.123Z",
+      "config": {
+        "cooldown_hours": 1.5
+      },
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -1
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T22:45:00.123Z",
+              "realized_pnl": -1,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "c",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -1
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T21:30:00.123+01:00",
+              "realized_pnl": -1,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "b",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "expired-at-boundary",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2027-01-01",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 1.5,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 2,
+        "last_loss_exit_at": "2026-12-31T22:45:00.123000+00:00",
+        "realized_pnl_mtd": 0.0,
+        "realized_pnl_today": 0.0,
+        "realized_pnl_wtd": -2.0,
+        "theses_scanned": 2
+      },
+      "rationale": "No account-level circuit breaker rules are active; new trade risk may proceed.",
+      "recommendation": "TRADING_ALLOWED",
+      "schema_version": "1.0",
+      "triggered_rules": [],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-31",
+      "config": {
+        "cooldown_hours": 1.5
+      },
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -1
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T21:30:00.123+01:00",
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "b",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "inferred-result",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-31",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 1.5,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "PARTIAL",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 1,
+        "last_loss_exit_at": "2026-12-31T20:30:00.123000+00:00",
+        "realized_pnl_mtd": -1.0,
+        "realized_pnl_today": -1.0,
+        "realized_pnl_wtd": -1.0,
+        "theses_scanned": 1
+      },
+      "rationale": "No account-level circuit breaker rules are active; new trade risk may proceed.",
+      "recommendation": "TRADING_ALLOWED",
+      "schema_version": "1.0",
+      "triggered_rules": [],
+      "warnings": [
+        "Inferred missing realized_pnl from outcome.pnl_dollars for b: -1.00"
+      ]
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-31",
+      "config": {
+        "cooldown_hours": 1.5
+      },
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -1.01
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31T22:45:00.123Z",
+              "realized_pnl": -1,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "c",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "ledger-conflict",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-31",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 1.5,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "PARTIAL",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 1,
+        "last_loss_exit_at": "2026-12-31T22:45:00.123000+00:00",
+        "realized_pnl_mtd": -1.0,
+        "realized_pnl_today": -1.0,
+        "realized_pnl_wtd": -1.0,
+        "theses_scanned": 1
+      },
+      "rationale": "Trader-memory state is incomplete. Halt new entries until the reported data warnings are repaired and the circuit breaker is rerun.",
+      "recommendation": "HALTED",
+      "schema_version": "1.0",
+      "triggered_rules": [
+        {
+          "active_until": null,
+          "detail": "Trader-memory state is incomplete; repair the reported data warnings and rerun the circuit breaker before taking new trade risk.",
+          "observed": "PARTIAL",
+          "rule": "incomplete_state_data",
+          "threshold": "OK_OR_EMPTY_STATE"
+        }
+      ],
+      "warnings": [
+        "Ledger/outcome P&L mismatch for c: ledger=-1.00, outcome=-1.01; using ledger entries"
+      ]
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-31",
+      "config": {
+        "cooldown_hours": 1.5
+      },
+      "theses": [
+        {
+          "entry": {
+            "actual_date": "2026-12-30",
+            "actual_price": 100
+          },
+          "position": {
+            "shares": 2
+          },
+          "status": "PARTIALLY_CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-31",
+              "realized_pnl": -200,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "trim",
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "partial-trim",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-31",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 1.5,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 0,
+        "last_loss_exit_at": null,
+        "realized_pnl_mtd": -200.0,
+        "realized_pnl_today": -200.0,
+        "realized_pnl_wtd": -200.0,
+        "theses_scanned": 1
+      },
+      "rationale": "Realized losses breached one or more drawdown limits. Halt new entries and focus on review.",
+      "recommendation": "HALTED",
+      "schema_version": "1.0",
+      "triggered_rules": [
+        {
+          "active_until": "2027-01-01T00:00:00+00:00",
+          "detail": "Realized P&L today is -200.00, breaching the 2.00% daily loss limit.",
+          "observed": -200.0,
+          "rule": "max_daily_loss",
+          "threshold": 200.0
+        }
+      ],
+      "warnings": []
+    }
   }
 ]
