@@ -76,9 +76,9 @@ def execute(name, data):
 
         return gate.evaluate_crypto_input(records(data["candidates"]), data["as_of"])
     if name == "signal-postmortem":
-        from postmortem_analyzer import calculate_skill_metrics
+        from postmortem_analyzer import calculate_crypto_metrics
 
-        return {"metrics": calculate_skill_metrics(records(data["postmortems"]))}
+        return {"metrics": calculate_crypto_metrics(records(data["postmortems"]))}
     if name == "technical-analyst":
         from weekly_price_action import run_weekly_price_action
 

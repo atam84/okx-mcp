@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 
 # Same rule as okx_prices.is_okx_instrument; kept local so the analyzer has no
@@ -87,6 +89,29 @@ def load_postmortems(
     return postmortems
 
 
+def calculate_crypto_metrics(postmortems: list[dict]) -> dict:
+    """Require complete observations for the offline MCP five-day analysis."""
+    outcomes = {
+        "TRUE_POSITIVE", "FALSE_POSITIVE", "FALSE_POSITIVE_SEVERE",
+        "REGIME_MISMATCH", "NEUTRAL",
+    }
+    for pm in postmortems:
+        source = pm.get("source_skill")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("missing source_skill")
+        direction = pm.get("predicted_direction")
+        if not isinstance(direction, str) or direction.upper() not in ("LONG", "SHORT"):
+            raise ValueError("expected LONG or SHORT")
+        outcome = pm.get("outcome_category")
+        if not isinstance(outcome, str) or outcome not in outcomes:
+            raise ValueError("unsupported outcome_category")
+        returns = pm.get("realized_returns")
+        value = returns.get("5d") if isinstance(returns, dict) else None
+        if type(value) not in (float, int) or not math.isfinite(value):
+            raise ValueError("expected finite numeric realized_returns.5d")
+    return calculate_skill_metrics(postmortems)
+
+
 def calculate_skill_metrics(postmortems: list) -> dict:
     """
     Calculate accuracy and other metrics by source skill.
@@ -101,9 +126,8 @@ def calculate_skill_metrics(postmortems: list) -> dict:
             "regime_mismatch": 0,
             "neutral": 0,
             "total": 0,
-            "total_return_5d": 0.0,
-            "total_signal_return_5d": 0.0,
-            "returns": [],
+            "total_return_5d": Fraction(),
+            "total_signal_return_5d": Fraction(),
         }
     )
 
@@ -113,9 +137,8 @@ def calculate_skill_metrics(postmortems: list) -> dict:
         returns_5d = pm.get("realized_returns", {}).get("5d", 0.0)
 
         skill_data[skill]["total"] += 1
-        skill_data[skill]["total_return_5d"] += returns_5d
-        skill_data[skill]["total_signal_return_5d"] += signal_return(pm)
-        skill_data[skill]["returns"].append(returns_5d)
+        skill_data[skill]["total_return_5d"] += Fraction(str(returns_5d))
+        skill_data[skill]["total_signal_return_5d"] += Fraction(str(signal_return(pm)))
 
         if outcome == "TRUE_POSITIVE":
             skill_data[skill]["true_positive"] += 1
@@ -134,10 +157,8 @@ def calculate_skill_metrics(postmortems: list) -> dict:
         total_decisions = data["true_positive"] + data["false_positive"]
         accuracy = data["true_positive"] / total_decisions if total_decisions > 0 else 0.0
         fp_rate = data["false_positive"] / data["total"] if data["total"] > 0 else 0.0
-        avg_return = data["total_return_5d"] / data["total"] if data["total"] > 0 else 0.0
-        avg_signal_return = (
-            data["total_signal_return_5d"] / data["total"] if data["total"] > 0 else 0.0
-        )
+        avg_return = float(data["total_return_5d"] / data["total"])
+        avg_signal_return = float(data["total_signal_return_5d"] / data["total"])
 
         metrics[skill] = {
             "sample_size": data["total"],

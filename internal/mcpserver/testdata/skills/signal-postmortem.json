@@ -51,6 +51,10 @@
         },
         {
           "outcome_category": "NEUTRAL",
+          "predicted_direction": "LONG",
+          "realized_returns": {
+            "5d": 0
+          },
           "source_skill": "another"
         }
       ]
@@ -102,5 +106,144 @@
     },
     "id": "non-record",
     "rejected": true
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "NEUTRAL",
+          "source_skill": "another"
+        }
+      ]
+    },
+    "id": "missing-observation",
+    "rejected": true
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "TRUE_POSITIVE",
+          "predicted_direction": "SHORT",
+          "realized_returns": {
+            "5d": -0.02
+          },
+          "source_skill": ""
+        }
+      ]
+    },
+    "id": "invalid-source-skill",
+    "rejected": true
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "TRUE_POSITIVE",
+          "predicted_direction": "?",
+          "realized_returns": {
+            "5d": -0.02
+          },
+          "source_skill": "example"
+        }
+      ]
+    },
+    "id": "invalid-predicted-direction",
+    "rejected": true
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "???",
+          "predicted_direction": "SHORT",
+          "realized_returns": {
+            "5d": -0.02
+          },
+          "source_skill": "example"
+        }
+      ]
+    },
+    "id": "invalid-outcome-category",
+    "rejected": true
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "TRUE_POSITIVE",
+          "predicted_direction": "SHORT",
+          "realized_returns": {
+            "5d": true
+          },
+          "source_skill": "example"
+        }
+      ]
+    },
+    "id": "invalid-realized-returns",
+    "rejected": true
+  },
+  {
+    "data": {
+      "postmortems": [
+        {
+          "outcome_category": "TRUE_POSITIVE",
+          "predicted_direction": "short",
+          "realized_returns": {
+            "5d": -0.03
+          },
+          "source_skill": "example"
+        },
+        {
+          "outcome_category": "FALSE_POSITIVE",
+          "predicted_direction": "LONG",
+          "realized_returns": {
+            "5d": -0.02
+          },
+          "source_skill": "example"
+        },
+        {
+          "outcome_category": "FALSE_POSITIVE_SEVERE",
+          "predicted_direction": "SHORT",
+          "realized_returns": {
+            "5d": 0.06
+          },
+          "source_skill": "example"
+        },
+        {
+          "outcome_category": "REGIME_MISMATCH",
+          "predicted_direction": "LONG",
+          "realized_returns": {
+            "5d": -0.08
+          },
+          "source_skill": "example"
+        },
+        {
+          "outcome_category": "NEUTRAL",
+          "predicted_direction": "LONG",
+          "realized_returns": {
+            "5d": 0
+          },
+          "source_skill": "example"
+        }
+      ]
+    },
+    "id": "decision-denominator",
+    "result": {
+      "metrics": {
+        "example": {
+          "accuracy": 0.3333333333333333,
+          "avg_return_5d": -0.014,
+          "avg_signal_return_5d": -0.026,
+          "false_positive": 2,
+          "false_positive_rate": 0.4,
+          "false_positive_severe": 1,
+          "neutral": 1,
+          "regime_mismatch": 1,
+          "sample_size": 5,
+          "true_positive": 1
+        }
+      }
+    }
   }
 ]

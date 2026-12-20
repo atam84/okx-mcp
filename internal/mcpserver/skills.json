@@ -25,7 +25,7 @@
   },
   {
     "name":"signal-postmortem",
-    "inputs":"postmortems with source_skill, outcome_category, predicted_direction and realized_returns.5d.",
+    "inputs":"postmortems require source_skill, outcome_category (TRUE_POSITIVE, FALSE_POSITIVE, FALSE_POSITIVE_SEVERE, REGIME_MISMATCH or NEUTRAL), predicted_direction (LONG/SHORT) and numeric realized_returns.5d as a fraction.",
     "output":"Accuracy and direction-adjusted returns grouped by source skill.",
     "example":{"postmortems":[{"source_skill":"example","outcome_category":"TRUE_POSITIVE","predicted_direction":"SHORT","realized_returns":{"5d":-0.02}}]}
   },
