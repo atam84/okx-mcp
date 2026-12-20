@@ -23,6 +23,7 @@ func TestSkillReferenceGo(t *testing.T) {
 	for _, name := range []string{
 		"crypto-regime-analyzer",
 		"drawdown-circuit-breaker",
+		"position-sizer",
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := pluginmanager.Manager{Dir: t.TempDir(), Core: "1.0.0-beta", Policy: filepath.Join(t.TempDir(), "policy", "plugins.json")}
