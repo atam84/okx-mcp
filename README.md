@@ -666,7 +666,7 @@ Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binair
 | Module d’analyse | Contenu de `data` | Résultat principal |
 |---|---|---|
 | `crypto-regime-analyzer` | Scores et disponibilité des composantes dans `components` | Score composite, couverture, régime. [Règles et arrondi](docs/AUDITS_PYTHON.md#aud-01--crypto-regime-analyzer) |
-| `drawdown-circuit-breaker` | `theses`, `account_size`, `as_of`, éventuellement `config` | Pertes, séries et recommandation sur le calendrier crypto UTC |
+| `drawdown-circuit-breaker` | `theses`, `account_size`, `as_of`, éventuellement `config` | Pertes, séries et recommandation en UTC. [Seuils et précision](docs/AUDITS_PYTHON.md#aud-02--drawdown-circuit-breaker) |
 | `position-sizer` | Instrument, capital, côté, entrée, lot et stop ou ATR | Taille arrondie et risque estimé |
 | `pre-trade-discipline-gate` | `candidates` et `as_of` | Décision par candidat et bilan, sans historique ni rapport externe |
 | `signal-postmortem` | `postmortems` avec origine, direction et rendement | Précision et rendement par source |
@@ -674,6 +674,8 @@ Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binair
 | `trade-performance-coach` | `record` d’une opération | Évaluation du processus et règles de revue |
 | `trader-memory-core` | `thesis` selon le [schéma local](skills/trader-memory-core/schemas/thesis.schema.json) | Validation de la thèse et identifiant, sans sauvegarde |
 | `weekly-performance-digest` | `theses` déjà sélectionnées pour la semaine | Comptages, résultat réalisé et statistiques |
+
+Pour `drawdown-circuit-breaker`, fournir un capital positif et une date ou un horodatage ISO explicite. Une date seule se termine à la fin du jour UTC. Chaque thèse a un `thesis_id` unique, un `ticker`, un `status` et un `status_history` cohérent. Les montants réalisés et le capital doivent être exprimés dans la même devise. La comparaison inclut le seuil exact avant tout arrondi au centime. Les réglages de `config` sont positifs et `losing_streak_n` est un entier. Voir les [exemples et rejets](internal/mcpserver/testdata/skills/drawdown-circuit-breaker.json).
 
 | Module de recherche | Contenu de `data` | Résultat principal |
 |---|---|---|

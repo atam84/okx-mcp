@@ -17,6 +17,7 @@ import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -164,10 +165,14 @@ def _validate_open_thesis_fields(data: dict, *, status: str) -> None:
             raise ValueError(f"{status} thesis requires position")
 
 
-def _loss_threshold(account_size: float, percentage: float, *, name: str) -> float:
-    """Compute a finite positive dollar threshold without multiply-first overflow."""
-    threshold = account_size * (percentage / 100.0)
-    if not math.isfinite(threshold) or threshold <= 0:
+def _loss_threshold(account_size: float, percentage: float, *, name: str) -> Fraction:
+    """Compare exact decimal inputs, even at an inclusive limit."""
+    threshold = Fraction(str(account_size)) * Fraction(str(percentage)) / 100
+    try:
+        value = float(threshold)
+    except OverflowError:
+        value = math.inf
+    if not math.isfinite(value) or value <= 0:
         raise ValueError(f"{name} derived threshold must be positive and finite")
     return threshold
 
@@ -276,6 +281,11 @@ def build_config(args: argparse.Namespace) -> CircuitConfig:
 def _load_thesis_file(path: Path) -> dict:
     with path.open() as f:
         data = yaml.safe_load(f)
+    return _validate_thesis(data)
+
+
+def _validate_thesis(data: dict) -> dict:
+    """Shared lifecycle validation for local files and in-memory MCP records."""
     if not isinstance(data, dict):
         raise ValueError("thesis file must contain a YAML object")
     status = data.get("status")
@@ -321,15 +331,36 @@ def _load_thesis_file(path: Path) -> dict:
     return data
 
 
-def _finite_sum(values: Iterable[float]) -> float | None:
-    """Return an accurately summed finite total, or None on overflow."""
+def _finite_sum(values: Iterable[float]) -> Fraction | None:
+    """Keep sub-cent precision until after the loss-limit comparison."""
+    total = sum((Fraction(str(value)) for value in values), Fraction())
     try:
-        total = math.fsum(values)
+        return total if math.isfinite(float(total)) else None
     except OverflowError:
         return None
-    if not math.isfinite(total):
-        return None
-    return round(total, 2)
+
+
+def evaluate_crypto_input(theses: list[dict], account_size: float, as_of: str, config: dict) -> dict:
+    """Validate the JSON bridge input independently of CLI and file loading."""
+    if not isinstance(as_of, str) or not as_of.strip():
+        raise ValueError("as_of must be explicit")
+    _positive_finite_float(_finite_number(account_size, name="account_size"), name="account_size")
+    settings = CircuitConfig(**config)
+    for key, value in asdict(settings).items():
+        if key == "losing_streak_n":
+            _positive_int(value, name=key)
+        else:
+            _positive_finite_float(_finite_number(value, name=key), name=key)
+    seen = set()
+    for thesis in theses:
+        _validate_thesis(thesis)
+        key = thesis["thesis_id"].strip()
+        if key in seen or "_source_path" in thesis:
+            raise ValueError("duplicate thesis or reserved field")
+        seen.add(key)
+    return evaluate_circuit_breaker(
+        theses, account_size, parse_as_of(as_of, "crypto"), settings, calendar="crypto"
+    )
 
 
 def load_theses(state_dir: Path) -> tuple[list[dict], str, list[str]]:
@@ -378,7 +409,7 @@ def load_theses(state_dir: Path) -> tuple[list[dict], str, list[str]]:
 
 
 def _iter_ledger_entries(
-    theses: Iterable[dict], calendar: str | None = None
+    theses: Iterable[dict], calendar: str | None = None, as_of: datetime | None = None
 ) -> tuple[list[LedgerEntry], list[str]]:
     entries: list[LedgerEntry] = []
     warnings: list[str] = []
@@ -398,6 +429,12 @@ def _iter_ledger_entries(
                 )
                 thesis_ledger_invalid = True
                 continue
+            if as_of is not None:
+                try:
+                    if _parse_event_datetime(event.get("at"), calendar) > as_of:
+                        continue
+                except ValueError:
+                    pass  # Invalid ledger dates must still trigger a warning below.
             if "realized_pnl" not in event:
                 if _is_ledger_event_missing_pnl(event):
                     warnings.append(
@@ -425,6 +462,9 @@ def _iter_ledger_entries(
             entries.extend(thesis_entries)
 
         if thesis.get("status") in TERMINAL_STATUSES:
+            terminal_at = _terminal_event_datetime(thesis, calendar)
+            if as_of is not None and terminal_at is not None and terminal_at > as_of:
+                continue
             outcome = thesis.get("outcome") or {}
             outcome_pnl = outcome.get("pnl_dollars") if isinstance(outcome, dict) else None
             if outcome_pnl is None:
@@ -437,10 +477,10 @@ def _iter_ledger_entries(
 
             if thesis_entries:
                 assert ledger_total is not None
-                if abs(ledger_total - outcome_pnl_float) >= 0.01:
+                if abs(ledger_total - Fraction(str(outcome_pnl_float))) >= Fraction(1, 100):
                     warnings.append(
                         "Ledger/outcome P&L mismatch for "
-                        f"{thesis.get('thesis_id')}: ledger={ledger_total:.2f}, "
+                        f"{thesis.get('thesis_id')}: ledger={float(ledger_total):.2f}, "
                         f"outcome={outcome_pnl_float:.2f}; using ledger entries"
                     )
                 continue
@@ -488,12 +528,15 @@ def _terminal_event_datetime(thesis: dict, calendar: str | None = None) -> datet
 
 
 def collect_terminal_results(
-    theses: Iterable[dict], calendar: str | None = None
+    theses: Iterable[dict], calendar: str | None = None, as_of: datetime | None = None
 ) -> tuple[list[TerminalResult], list[str]]:
     results: list[TerminalResult] = []
     warnings: list[str] = []
     for thesis in theses:
         if thesis.get("status") not in TERMINAL_STATUSES:
+            continue
+        event_at = _terminal_event_datetime(thesis, calendar)
+        if as_of is not None and event_at is not None and event_at > as_of:
             continue
         outcome = thesis.get("outcome", {})
         if not isinstance(outcome, dict) or outcome.get("pnl_dollars") is None:
@@ -501,7 +544,6 @@ def collect_terminal_results(
                 f"Skipped terminal thesis with missing pnl_dollars: {thesis.get('thesis_id')}"
             )
             continue
-        event_at = _terminal_event_datetime(thesis, calendar)
         if event_at is None:
             warnings.append(
                 f"Skipped terminal thesis without valid exit date: {thesis.get('thesis_id')}"
@@ -533,7 +575,7 @@ def _sum_realized_between(
     end_date: date,
     as_of: datetime,
     tz: ZoneInfo | timezone = ET,
-) -> tuple[float, str | None]:
+) -> tuple[Fraction, str | None]:
     as_of_local = as_of.astimezone(tz)
     total = _finite_sum(
         entry.realized_pnl
@@ -541,7 +583,7 @@ def _sum_realized_between(
         if entry.at <= as_of_local and start_date <= entry.at.astimezone(tz).date() <= end_date
     )
     if total is None:
-        return 0.0, "aggregate is non-finite"
+        return Fraction(), "aggregate is non-finite"
     return total, None
 
 
@@ -623,8 +665,8 @@ def evaluate_circuit_breaker(
     calendar = _resolve_calendar(calendar)
     tz = _calendar_tz(calendar)
     warnings = list(initial_warnings or [])
-    ledger_entries, ledger_warnings = _iter_ledger_entries(theses, calendar)
-    terminal_results, terminal_warnings = collect_terminal_results(theses, calendar)
+    ledger_entries, ledger_warnings = _iter_ledger_entries(theses, calendar, as_of)
+    terminal_results, terminal_warnings = collect_terminal_results(theses, calendar, as_of)
     warnings.extend(ledger_warnings)
     warnings.extend(terminal_warnings)
 
@@ -632,12 +674,6 @@ def evaluate_circuit_breaker(
     as_of_date = as_of_local.date()
     week_start = as_of_date - timedelta(days=as_of_date.weekday())
     month_start = as_of_date.replace(day=1)
-
-    terminal_results = [
-        result
-        for result in terminal_results
-        if result.event_at is not None and result.event_at <= as_of_local
-    ]
 
     realized_today, today_sum_error = _sum_realized_between(
         ledger_entries, as_of_date, as_of_date, as_of_local, tz
@@ -674,12 +710,12 @@ def evaluate_circuit_breaker(
         triggered_rules.append(
             {
                 "rule": "max_daily_loss",
-                "threshold": round(daily_threshold, 2),
-                "observed": realized_today,
+                "threshold": float(daily_threshold),
+                "observed": float(realized_today),
                 "active_until": active_until.isoformat(),
                 "severity": "HALTED",
                 "detail": (
-                    f"Realized P&L today is {realized_today:.2f}, breaching the "
+                    f"Realized P&L today is {float(realized_today):.2f}, breaching the "
                     f"{config.max_daily_loss_pct:.2f}% daily loss limit."
                 ),
             }
@@ -710,12 +746,12 @@ def evaluate_circuit_breaker(
         triggered_rules.append(
             {
                 "rule": "weekly_drawdown_halt",
-                "threshold": round(weekly_threshold, 2),
-                "observed": realized_wtd,
+                "threshold": float(weekly_threshold),
+                "observed": float(realized_wtd),
                 "active_until": active_until.isoformat(),
                 "severity": "HALTED",
                 "detail": (
-                    f"Week-to-date realized P&L is {realized_wtd:.2f}, breaching the "
+                    f"Week-to-date realized P&L is {float(realized_wtd):.2f}, breaching the "
                     f"{config.weekly_drawdown_pct:.2f}% weekly loss limit."
                 ),
             }
@@ -729,12 +765,12 @@ def evaluate_circuit_breaker(
         triggered_rules.append(
             {
                 "rule": "monthly_drawdown_halt",
-                "threshold": round(monthly_threshold, 2),
-                "observed": realized_mtd,
+                "threshold": float(monthly_threshold),
+                "observed": float(realized_mtd),
                 "active_until": active_until.isoformat(),
                 "severity": "HALTED",
                 "detail": (
-                    f"Month-to-date realized P&L is {realized_mtd:.2f}, breaching the "
+                    f"Month-to-date realized P&L is {float(realized_mtd):.2f}, breaching the "
                     f"{config.monthly_drawdown_pct:.2f}% monthly loss limit."
                 ),
             }
@@ -781,9 +817,9 @@ def evaluate_circuit_breaker(
         "recommendation": recommendation,
         "triggered_rules": triggered_rules,
         "metrics": {
-            "realized_pnl_today": realized_today,
-            "realized_pnl_wtd": realized_wtd,
-            "realized_pnl_mtd": realized_mtd,
+            "realized_pnl_today": float(realized_today),
+            "realized_pnl_wtd": float(realized_wtd),
+            "realized_pnl_mtd": float(realized_mtd),
             "consecutive_losses": consecutive_losses,
             "last_loss_exit_at": _iso_or_none(last_loss_exit_at),
             "theses_scanned": len(theses),

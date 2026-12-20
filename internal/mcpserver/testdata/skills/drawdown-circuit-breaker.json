@@ -158,5 +158,274 @@
     },
     "id": "zero-capital",
     "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 35,
+      "as_of": "2026-12-01",
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -0.7
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-01",
+              "realized_pnl": -0.7,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "first",
+          "ticker": "TEST"
+        }
+      ]
+    },
+    "id": "inclusive-2pct",
+    "result": {
+      "account_size": 35,
+      "as_of_date": "2026-12-01",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 24.0,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 1,
+        "last_loss_exit_at": "2026-12-01T00:00:00+00:00",
+        "realized_pnl_mtd": -0.7,
+        "realized_pnl_today": -0.7,
+        "realized_pnl_wtd": -0.7,
+        "theses_scanned": 1
+      },
+      "rationale": "Realized losses breached one or more drawdown limits. Halt new entries and focus on review.",
+      "recommendation": "HALTED",
+      "schema_version": "1.0",
+      "triggered_rules": [
+        {
+          "active_until": "2026-12-02T00:00:00+00:00",
+          "detail": "Realized P&L today is -0.70, breaching the 2.00% daily loss limit.",
+          "observed": -0.7,
+          "rule": "max_daily_loss",
+          "threshold": 0.7
+        }
+      ],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 35,
+      "as_of": "2026-12-01",
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -0.699
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-01",
+              "realized_pnl": -0.699,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "TEST"
+        }
+      ]
+    },
+    "id": "sub-cent-before-limit",
+    "result": {
+      "account_size": 35,
+      "as_of_date": "2026-12-01",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 24.0,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 1,
+        "last_loss_exit_at": "2026-12-01T00:00:00+00:00",
+        "realized_pnl_mtd": -0.699,
+        "realized_pnl_today": -0.699,
+        "realized_pnl_wtd": -0.699,
+        "theses_scanned": 1
+      },
+      "rationale": "No account-level circuit breaker rules are active; new trade risk may proceed.",
+      "recommendation": "TRADING_ALLOWED",
+      "schema_version": "1.0",
+      "triggered_rules": [],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01",
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -0.7
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-01",
+              "realized_pnl": -0.7,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "first",
+          "ticker": "TEST"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": 100
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-02",
+              "realized_pnl": -100,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "future",
+          "ticker": "TEST"
+        }
+      ]
+    },
+    "id": "future-mismatch-ignored",
+    "result": {
+      "account_size": 10000,
+      "as_of_date": "2026-12-01",
+      "calendar": "crypto",
+      "config": {
+        "cooldown_hours": 24.0,
+        "losing_streak_n": 2,
+        "max_daily_loss_pct": 2.0,
+        "monthly_drawdown_pct": 8.0,
+        "weekly_drawdown_pct": 5.0
+      },
+      "data_quality": "OK",
+      "generated_at": "2026-12-01T00:00:00Z",
+      "metrics": {
+        "consecutive_losses": 1,
+        "last_loss_exit_at": "2026-12-01T00:00:00+00:00",
+        "realized_pnl_mtd": -0.7,
+        "realized_pnl_today": -0.7,
+        "realized_pnl_wtd": -0.7,
+        "theses_scanned": 2
+      },
+      "rationale": "No account-level circuit breaker rules are active; new trade risk may proceed.",
+      "recommendation": "TRADING_ALLOWED",
+      "schema_version": "1.0",
+      "triggered_rules": [],
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01",
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": -0.7
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-01",
+              "realized_pnl": -0.7,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "first",
+          "ticker": "TEST"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -0.7
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "at": "2026-12-01",
+              "realized_pnl": -0.7,
+              "status": "CLOSED"
+            }
+          ],
+          "thesis_id": "first",
+          "ticker": "TEST"
+        }
+      ]
+    },
+    "id": "duplicate-id",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01",
+      "theses": [
+        {}
+      ]
+    },
+    "id": "invalid-lifecycle",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": true,
+      "as_of": "2026-12-01",
+      "theses": []
+    },
+    "id": "boolean-capital",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "",
+      "theses": []
+    },
+    "id": "missing-date",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01",
+      "config": {
+        "losing_streak_n": 1.5
+      },
+      "theses": []
+    },
+    "id": "fractional-streak",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "as_of": "2026-12-01",
+      "config": {
+        "cooldown_hours": -1
+      },
+      "theses": []
+    },
+    "id": "negative-cooldown",
+    "rejected": true
   }
 ]

@@ -7,7 +7,7 @@
   },
   {
     "name":"drawdown-circuit-breaker",
-    "inputs":"theses array, positive account_size, ISO as_of date, optional config with CircuitConfig thresholds. Uses UTC crypto days.",
+    "inputs":"theses with unique thesis_id, ticker, status and status_history. Positive numeric account_size, explicit ISO as_of date or timestamp, optional positive CircuitConfig settings. UTC crypto days.",
     "output":"Losses, streaks and suspension recommendation. Advisory only.",
     "example":{"theses":[],"account_size":10000,"as_of":"2026-12-01"}
   },

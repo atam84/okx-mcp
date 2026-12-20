@@ -64,12 +64,8 @@ def execute(name, data):
     if name == "drawdown-circuit-breaker":
         import check_circuit_breaker as breaker
 
-        if data["account_size"] <= 0:
-            raise ValueError("invalid account size")
-        return breaker.evaluate_circuit_breaker(
-            records(data["theses"]), data["account_size"],
-            breaker.parse_as_of(data["as_of"], "crypto"),
-            breaker.CircuitConfig(**data.get("config", {})), calendar="crypto",
+        return breaker.evaluate_crypto_input(
+            records(data["theses"]), data["account_size"], data["as_of"], data.get("config", {})
         )
     if name == "position-sizer":
         from crypto_position_sizer import CryptoSizingInputs, calculate

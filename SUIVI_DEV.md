@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · AUD-02 · À faire** — Vérifier les seuils de pertes, les séries et les dates UTC de `drawdown-circuit-breaker`. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · AUD-03 · À faire** — Vérifier le calcul de taille, les frais, les contrats et les arrondis de `position-sizer`. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -55,7 +55,7 @@
 Les références G00 décrivent le comportement existant. Pour chaque AUD, documenter la spécification, les hypothèses et les sources, vérifier indépendamment les calculs, unités, coûts, arrondis, seuils, données manquantes et éventuels biais temporels. Justifier toute correction avec un test de régression, puis actualiser les références concernées. Valider l’audit avant de commencer le plugin correspondant.
 
 - [x] **AUD-01** · `crypto-regime-analyzer` avant G01.
-- [ ] **AUD-02** · `drawdown-circuit-breaker` avant G02.
+- [x] **AUD-02** · `drawdown-circuit-breaker` avant G02.
 - [ ] **AUD-03** · `position-sizer` avant G03.
 - [ ] **AUD-04** · `pre-trade-discipline-gate` avant G04.
 - [ ] **AUD-05** · `signal-postmortem` avant G05.
@@ -344,3 +344,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | PLG-06 | Validé | [Plugin count-samples](README.md#tester-le-plugin-de-démonstration) compilé seul. Cycle CLI et MCP stdio en environnement temporaire, détection après démarrage, tableau imbriqué, refus avant activation et après révocation. Tests Go et go vet réussis. Commit local `PLG-06 Build and test an independent counting plugin`. |
 | 2026-12-20 | PLG-07 | Validé | [Distribution](README.md#distribuer-un-plugin-indépendamment) locale de count-samples 1.0.0, six ZIP vérifiés, empreintes et reproductibilité, refus de remplacement et de binaire altéré. Tests Go et go vet réussis. Commit local `PLG-07 Package and verify standalone plugin releases for six targets`. |
 | 2026-12-20 | AUD-01 | Validé | [Audit du score](docs/AUDITS_PYTHON.md#aud-01--crypto-regime-analyzer). Arrondis exacts et rejet des booléens, 576 scénarios dans les deux ordres, 15 références MCP, 1 731 tests Python hors réseau, 30 avertissements, tests Go et go vet réussis. Commit local `AUD-01 Check regime scores against integer arithmetic and fix boundary rounding`. |
+| 2026-12-20 | AUD-02 | Validé | [Audit des pertes](docs/AUDITS_PYTHON.md#aud-02--drawdown-circuit-breaker), limites inclusives exactes, UTC, cohérence temporelle et validation des thèses. 12 références MCP, 1 735 tests Python hors réseau, 30 avertissements, tests Go et go vet réussis. Commit local `AUD-02 Compare exact realized losses and validate offline circuit breaker records`. |
