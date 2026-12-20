@@ -200,3 +200,45 @@ def test_the_evaluator_is_offline(evaluator_module):
     source = inspect.getsource(evaluator_module)
     for forbidden in ("urllib", "requests", "http.client", "socket", "api/v5"):
         assert forbidden not in source, forbidden
+
+
+def test_costs_above_all_winners_use_unclamped_expectancy_in_flags(evaluator_module):
+    for rate, expected in ((100, "-0.100"), (50, "-0.250")):
+        r = evaluator_module.evaluate(
+            **{**SWING, "win_rate": rate, "avg_win_pct": 0.2, "avg_loss_pct": 0.1},
+            market="crypto-spot",
+        )
+        flag = next(f for f in r["red_flags"] if f["id"] == "negative_expectancy")
+        assert expected + "%" in flag["message"]
+        assert r["expectancy"] == float(expected)
+        assert "negative_expectancy" in r["blocking_reasons"]
+
+
+def test_scores_compare_unrounded_net_components(evaluator_module):
+    # Before costs: expectancy 0.5%, profit factor 2. Even tiny costs cross both tiers.
+    for fee, scores in [(0, [10, 16]), (1e-17, [9, 15])]:
+        r = evaluator_module.evaluate(
+            **{**SWING, "win_rate": 50, "avg_win_pct": 2, "avg_loss_pct": 1},
+            market="crypto-spot", fee_pct=fee, slippage_pct=0,
+        )
+        assert [row["score"] for row in r["dimensions"][1:3]] == scores
+
+
+def test_integer_friction_grid(evaluator_module):
+    # Units are 1/10000 of a percentage point. The cost is 0.2% plus 0.02% per 8h.
+    for hours in (0, 4, 8, 36):
+        cost = 2000 + 25 * hours
+        for included in (False, True):
+            for edge in (-1, 0, 1):
+                gross = 3 * cost // 2 + edge
+                net = gross - cost
+                win = 10000 + 2 * gross - (cost if included else 0)
+                loss = 10000 + (cost if included else 0)
+                r = evaluator_module.evaluate(
+                    **{**SWING, "win_rate": 50, "avg_win_pct": win / 10000,
+                       "avg_loss_pct": loss / 10000}, market="crypto-perp",
+                    avg_holding_hours=hours, funding_rate_8h_pct=0.02, costs_included=included,
+                )
+                assert r["expectancy"] == net / 10000
+                assert r["crypto_friction"]["stressed_expectancy"]["1.5x"] == edge / 10000
+                assert ("friction_sensitive" in r["blocking_reasons"]) == (edge <= 0)

@@ -295,5 +295,600 @@
     },
     "id": "unknown-market",
     "rejected": true
+  },
+  {
+    "data": {
+      "avg_holding_hours": 0,
+      "avg_loss_pct": 1,
+      "avg_win_pct": 1.5998,
+      "market": "crypto-perp",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "stress-below",
+    "result": {
+      "blocking_reasons": [
+        "friction_sensitive"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": 0.0,
+        "costs_included": false,
+        "fee_pct_per_side": 0.05,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": 0.01,
+        "market": "crypto-perp",
+        "net_avg_loss_pct": 1.2,
+        "net_avg_win_pct": 1.3998,
+        "net_expectancy": 0.0999,
+        "round_trip_cost_pct": 0.2,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": -0.0001,
+          "2x": -0.1001
+        },
+        "trading_cost_pct": 0.2
+      },
+      "decision": "REJECT",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 5
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.0999,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 1.5998,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 50,
+        "years_tested": 6
+      },
+      "market": "crypto-perp",
+      "profit_factor": 1.1665,
+      "profit_factor_status": "FINITE",
+      "quality_score": 66,
+      "red_flags": [
+        {
+          "id": "friction_sensitive",
+          "message": "Expectancy is -0.000% per trade at 1.5x the modelled friction (0.200% per round trip): the edge does not survive realistic costs.",
+          "severity": "high"
+        }
+      ],
+      "total_score": 66,
+      "verdict": "Abandon"
+    }
+  },
+  {
+    "data": {
+      "avg_holding_hours": 0,
+      "avg_loss_pct": 1,
+      "avg_win_pct": 1.6,
+      "market": "crypto-perp",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "stress-at",
+    "result": {
+      "blocking_reasons": [
+        "friction_sensitive"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": 0.0,
+        "costs_included": false,
+        "fee_pct_per_side": 0.05,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": 0.01,
+        "market": "crypto-perp",
+        "net_avg_loss_pct": 1.2,
+        "net_avg_win_pct": 1.4,
+        "net_expectancy": 0.1,
+        "round_trip_cost_pct": 0.2,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": 0.0,
+          "2x": -0.1
+        },
+        "trading_cost_pct": 0.2
+      },
+      "decision": "REJECT",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 6
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.1,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 1.6,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 50,
+        "years_tested": 6
+      },
+      "market": "crypto-perp",
+      "profit_factor": 1.1666666666666667,
+      "profit_factor_status": "FINITE",
+      "quality_score": 67,
+      "red_flags": [
+        {
+          "id": "friction_sensitive",
+          "message": "Expectancy is 0.000% per trade at 1.5x the modelled friction (0.200% per round trip): the edge does not survive realistic costs.",
+          "severity": "high"
+        }
+      ],
+      "total_score": 67,
+      "verdict": "Abandon"
+    }
+  },
+  {
+    "data": {
+      "avg_holding_hours": 0,
+      "avg_loss_pct": 1,
+      "avg_win_pct": 1.6002,
+      "market": "crypto-perp",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "stress-above",
+    "result": {
+      "blocking_reasons": [],
+      "crypto_friction": {
+        "avg_holding_hours": 0.0,
+        "costs_included": false,
+        "fee_pct_per_side": 0.05,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": 0.01,
+        "market": "crypto-perp",
+        "net_avg_loss_pct": 1.2,
+        "net_avg_win_pct": 1.4002,
+        "net_expectancy": 0.1001,
+        "round_trip_cost_pct": 0.2,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": 0.0001,
+          "2x": -0.0999
+        },
+        "trading_cost_pct": 0.2
+      },
+      "decision": "REFINE",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 6
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.1001,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 1.6002,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 50,
+        "years_tested": 6
+      },
+      "market": "crypto-perp",
+      "profit_factor": 1.1668333333333334,
+      "profit_factor_status": "FINITE",
+      "quality_score": 67,
+      "red_flags": [
+        {
+          "id": "thin_friction_margin",
+          "message": "Expectancy turns to -0.100% per trade at 2x the modelled friction: little room for worse fills or higher funding.",
+          "severity": "medium"
+        }
+      ],
+      "total_score": 67,
+      "verdict": "Refine"
+    }
+  },
+  {
+    "data": {
+      "avg_loss_pct": 0.1,
+      "avg_win_pct": 0.2,
+      "market": "crypto-spot",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 100,
+      "years_tested": 6
+    },
+    "id": "nominal-winners-net-loss",
+    "result": {
+      "blocking_reasons": [
+        "negative_expectancy",
+        "friction_sensitive"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": null,
+        "costs_included": false,
+        "fee_pct_per_side": 0.1,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": null,
+        "market": "crypto-spot",
+        "net_avg_loss_pct": 0.4,
+        "net_avg_win_pct": 0.0,
+        "net_expectancy": -0.1,
+        "round_trip_cost_pct": 0.3,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": -0.25,
+          "2x": -0.4
+        },
+        "trading_cost_pct": 0.3
+      },
+      "decision": "REJECT",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 0
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": -0.1,
+      "inputs": {
+        "avg_loss_pct": 0.1,
+        "avg_win_pct": 0.2,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 100,
+        "years_tested": 6
+      },
+      "market": "crypto-spot",
+      "profit_factor": null,
+      "profit_factor_status": "UNDEFINED_ZERO_GROSS",
+      "quality_score": 61,
+      "red_flags": [
+        {
+          "id": "negative_expectancy",
+          "message": "Negative expectancy (-0.100%) — strategy loses money on average.",
+          "severity": "high"
+        },
+        {
+          "id": "cost_exceeds_avg_win",
+          "message": "The average winner (0.2%) does not cover the round-trip cost (0.300%).",
+          "severity": "high"
+        },
+        {
+          "id": "friction_sensitive",
+          "message": "Expectancy is -0.250% per trade at 1.5x the modelled friction (0.300% per round trip): the edge does not survive realistic costs.",
+          "severity": "high"
+        }
+      ],
+      "total_score": 61,
+      "verdict": "Abandon"
+    }
+  },
+  {
+    "data": {
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "fee_pct": 1e-17,
+      "market": "crypto-spot",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "near-tier",
+    "result": {
+      "blocking_reasons": [],
+      "crypto_friction": {
+        "avg_holding_hours": null,
+        "costs_included": false,
+        "fee_pct_per_side": 1e-17,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": null,
+        "market": "crypto-spot",
+        "net_avg_loss_pct": 1.0,
+        "net_avg_win_pct": 2.0,
+        "net_expectancy": 0.5,
+        "round_trip_cost_pct": 2e-17,
+        "slippage_pct_per_side": 0.0,
+        "stressed_expectancy": {
+          "1.5x": 0.49999999999999994,
+          "2x": 0.49999999999999994
+        },
+        "trading_cost_pct": 2e-17
+      },
+      "decision": "DEPLOY",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 17
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 9
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 15
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.5,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 2,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 15,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 150,
+        "win_rate": 50,
+        "years_tested": 6
+      },
+      "market": "crypto-spot",
+      "profit_factor": 2.0,
+      "profit_factor_status": "FINITE",
+      "quality_score": 73,
+      "red_flags": [],
+      "total_score": 73,
+      "verdict": "Deploy"
+    }
+  },
+  {
+    "data": {
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "market": "crypto-spot",
+      "max_drawdown_pct": 50,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 29,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "priority",
+    "result": {
+      "blocking_reasons": [
+        "small_sample",
+        "excessive_drawdown"
+      ],
+      "crypto_friction": {
+        "avg_holding_hours": null,
+        "costs_included": false,
+        "fee_pct_per_side": 0.1,
+        "funding_cost_pct": 0.0,
+        "funding_rate_8h_pct": null,
+        "market": "crypto-spot",
+        "net_avg_loss_pct": 1.3,
+        "net_avg_win_pct": 1.7,
+        "net_expectancy": 0.2,
+        "round_trip_cost_pct": 0.3,
+        "slippage_pct_per_side": 0.05,
+        "stressed_expectancy": {
+          "1.5x": 0.05,
+          "2x": -0.1
+        },
+        "trading_cost_pct": 0.3
+      },
+      "decision": "NOT_EVALUABLE",
+      "dimensions": [
+        {
+          "max_score": 20,
+          "name": "Sample Size",
+          "score": 0
+        },
+        {
+          "max_score": 20,
+          "name": "Expectancy",
+          "score": 7
+        },
+        {
+          "max_score": 20,
+          "name": "Risk Management",
+          "score": 0
+        },
+        {
+          "max_score": 20,
+          "name": "Robustness",
+          "score": 12
+        },
+        {
+          "max_score": 20,
+          "name": "Execution Realism",
+          "score": 20
+        }
+      ],
+      "expectancy": 0.2,
+      "inputs": {
+        "avg_loss_pct": 1,
+        "avg_win_pct": 2,
+        "max_acceptable_drawdown_pct": 50,
+        "max_drawdown_pct": 50,
+        "num_parameters": 3,
+        "slippage_tested": true,
+        "total_trades": 29,
+        "win_rate": 50,
+        "years_tested": 6
+      },
+      "market": "crypto-spot",
+      "profit_factor": 1.3076923076923077,
+      "profit_factor_status": "FINITE",
+      "quality_score": 39,
+      "red_flags": [
+        {
+          "id": "small_sample",
+          "message": "Only 29 trades — minimum 30 required for statistical confidence.",
+          "severity": "high"
+        },
+        {
+          "id": "excessive_drawdown",
+          "message": "Max drawdown 50% meets or exceeds the 50% hard ceiling — catastrophic risk.",
+          "severity": "high"
+        },
+        {
+          "id": "thin_friction_margin",
+          "message": "Expectancy turns to -0.100% per trade at 2x the modelled friction: little room for worse fills or higher funding.",
+          "severity": "medium"
+        }
+      ],
+      "total_score": 39,
+      "verdict": "Abandon"
+    }
+  },
+  {
+    "data": {
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "market": "crypto-perp",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "missing-hours",
+    "rejected": true
+  },
+  {
+    "data": {
+      "avg_loss_pct": 1,
+      "avg_win_pct": 2,
+      "costs_included": 1,
+      "market": "crypto-spot",
+      "max_drawdown_pct": 15,
+      "num_parameters": 3,
+      "slippage_pct": 0.05,
+      "slippage_tested": true,
+      "total_trades": 150,
+      "win_rate": 50,
+      "years_tested": 6
+    },
+    "id": "invalid-cost-flag",
+    "rejected": true
   }
 ]
