@@ -1,8 +1,22 @@
 name: CI
 on:
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'README.fr.md'
+      - 'scripts/README.md'
+      - 'scripts/README.fr.md'
+      - 'SUIVI_DEV.md'
+      - 'CHANGELOG.md'
   push:
     branches: ['**']
+    paths-ignore:
+      - 'README.md'
+      - 'README.fr.md'
+      - 'scripts/README.md'
+      - 'scripts/README.fr.md'
+      - 'SUIVI_DEV.md'
+      - 'CHANGELOG.md'
   workflow_call:
   workflow_dispatch:
 

@@ -5,9 +5,8 @@
 [![Distribution](https://github.com/atam84/okx-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/atam84/okx-mcp/actions/workflows/release.yml)
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![GitHub Releases](https://img.shields.io/github/v/release/atam84/okx-mcp?include_prereleases)](https://github.com/atam84/okx-mcp/releases)
 
-[English](README.md) · **Français** · **1.0.0-beta** · Linux, macOS et Windows · [MIT](#licence)
+[English](README.md) · **Français** · [Version des sources 1.0.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
 
@@ -94,19 +93,7 @@ La dernière commande simule deux achats fictifs de 25 USDT maximum. Elle affich
 <a id="1-install"></a>
 ## Installation
 
-### Installer une version publiée
-
-Choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
-
-Pour une installation portable Linux amd64, définir `VERSION` avec le numéro publié sans le `v` initial. Depuis la racine du dépôt avec les fichiers téléchargés dans ce répertoire, exécuter les commandes suivantes.
-
-```sh
-gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
-scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
-"$HOME/.local/bin/okx-mcp" --version
-```
-
-Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
+**Pour installer cette révision, partir des sources.** Le fichier [VERSION](cmd/okx-mcp/VERSION) identifie le code du dépôt. Si aucune [release GitHub](https://github.com/atam84/okx-mcp/releases) ne correspond à la version voulue, il faut compiler le binaire localement. Le projet ne publie rien dans le registre GitHub Packages.
 
 ### Compiler depuis les sources
 
@@ -129,6 +116,20 @@ scripts/deploy.sh
 Indiquer le chemin absolu du binaire dans chaque client MCP puis redémarrer les clients concernés. Pour restaurer la sauvegarde, lancer `scripts/deploy.sh --rollback`. Les plugins s’installent [séparément](#plugins-locaux).
 
 Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
+
+### Installer une version publiée
+
+Lorsqu’une version est disponible, choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
+
+Pour une installation portable Linux amd64, définir `VERSION` avec le numéro publié sans le `v` initial. Depuis la racine du dépôt avec les fichiers téléchargés dans ce répertoire, exécuter les commandes suivantes.
+
+```sh
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
+scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
+"$HOME/.local/bin/okx-mcp" --version
+```
+
+Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
 
 <a id="commands"></a>
 ## Commandes
@@ -1931,7 +1932,7 @@ Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les va
 
 ## Intégration continue
 
-La [CI](.github/workflows/ci.yml) contrôle chaque envoi sur une branche et chaque PR. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
+La [CI](.github/workflows/ci.yml) ignore les envois et les PR qui modifient uniquement les README de la racine et de `scripts/`, `SUIVI_DEV.md` ou `CHANGELOG.md`. Les guides livrés avec les plugins restent contrôlés. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
 
 Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
 
@@ -1939,9 +1940,9 @@ Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snap
 
 ### Publier une version
 
-Chaque PR et chaque lancement manuel de la CI construisent une distribution temporaire et testent l’installation et la restauration. Seul un tag de version tel que `v1.0.0-beta.1` sur un commit de l’historique de `main` déclenche la [publication](.github/workflows/release.yml). Le tag détermine la version du cœur. Les plugins gardent leur version propre. Les tags avec un suffixe de préversion créent une préversion GitHub.
+Pour les PR contrôlées et les lancements manuels, la CI teste l’installation et la restauration avec une distribution temporaire. Ces fichiers disparaissent avec l’environnement de test. Fusionner une PR ne publie aucun binaire. Seul un tag de version tel que `v1.0.0-beta.1` sur un commit de l’historique de `main` déclenche la [publication](.github/workflows/release.yml). Le tag détermine la version du cœur. Les plugins gardent leur version propre. Les tags avec un suffixe de préversion créent une préversion GitHub.
 
-La publication attend les contrôles de qualité, de sécurité et de distribution. Elle vérifie les empreintes, atteste les fichiers et crée une version GitHub avec ses notes générées. Elle ne déclenche aucune installation ni aucun déploiement. Voir [CHANGELOG.md](CHANGELOG.md) pour la migration.
+La publication attend les contrôles de qualité, de sécurité et de distribution. Elle vérifie les empreintes, atteste les fichiers et joint les fichiers à une version GitHub avec ses notes générées. Elle ne déclenche aucune installation ni aucun déploiement. Voir [CHANGELOG.md](CHANGELOG.md) pour la migration.
 
 ## Licence
 
