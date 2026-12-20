@@ -360,6 +360,8 @@ Use a trusted certificate for the specified IP and a private token file with mod
 
 ## Local plugins
 
+The [scripts guide](scripts/README.md) shows how to build one or all plugins, verify the output directory and create the six ZIPs for a plugin.
+
 The executable and its plugin packages are distributed separately. The core scans direct subdirectories of the configured plugin directory. It never installs or approves packages during discovery. Use `go run ./cmd/okx-mcp plugins list` to inspect the checkout’s CLI without replacing an installed binary.
 
 ```sh

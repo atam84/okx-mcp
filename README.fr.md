@@ -575,6 +575,8 @@ Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTT
 
 ## Plugins locaux
 
+Le [guide des scripts](scripts/README.fr.md) explique comment compiler un ou tous les plugins, vérifier le répertoire de sortie et créer les six ZIP d’un plugin.
+
 Depuis le dépôt, utiliser `go run ./cmd/okx-mcp plugins list` pour tester la version en développement. Avec un binaire compilé depuis cette branche, les commandes suivantes fonctionnent hors ligne.
 
 ```sh

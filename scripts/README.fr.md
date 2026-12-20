@@ -1,0 +1,157 @@
+# Compiler et tester les plugins okx-mcp
+
+[English](README.md) · **Français** · [Documentation du projet](../README.fr.md#plugins-locaux)
+
+Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Prévoir la version de Go indiquée dans [go.mod](../go.mod), `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
+
+## Compiler un plugin
+
+[`build-plugin.sh`](build-plugin.sh) attend exactement deux arguments. **Indiquer l’identifiant du plugin et le chemin absolu du répertoire parent.** Le script ajoute lui-même l’identifiant au chemin.
+
+```bash
+scripts/build-plugin.sh count-samples "$PWD/build/local-plugins"
+```
+
+| Argument | Exemple | Signification |
+|---|---|---|
+| 1. Identifiant du plugin | `count-samples` | Nom du répertoire source dans [plugins/](../plugins/). Saisir `count-samples` sans le préfixe `plugins/`. |
+| 2. Répertoire parent | `"$PWD/build/local-plugins"` | Répertoire que la CLI va parcourir. Le script le crée si nécessaire. Le sous-répertoire `count-samples/` doit être absent. |
+
+Sous Linux ou macOS, le paquet complet se présente ainsi. Sous Windows, l’exécutable s’appelle `plugin.exe`.
+
+```text
+build/local-plugins/
+└── count-samples/
+    ├── plugin
+    ├── manifest.json
+    ├── VERSION
+    ├── README.md
+    ├── README.fr.md
+    ├── SKILL.md
+    └── LICENSE
+```
+
+Le script lit `VERSION` et `manifest.template.json` dans les sources du plugin. Il compile avec CGO désactivé, inscrit la plateforme et l’empreinte SHA-256 du binaire dans `manifest.json`, puis copie les guides et les mentions applicables. Conserver ces fichiers ensemble. Les 13 plugins adaptés incluent aussi `THIRD_PARTY_NOTICES.md`.
+
+**Pour recompiler**, choisir un nouveau répertoire parent. Répéter la première commande produit l’erreur `File exists` pour protéger le paquet précédent. L’exemple suivant montre aussi comment ajouter un second plugin au même catalogue.
+
+```bash
+mkdir -p build
+out=$(mktemp -d "$PWD/build/plugins.XXXXXXXX")
+scripts/build-plugin.sh count-samples "$out"
+scripts/build-plugin.sh weekly-performance-digest "$out"
+go run ./cmd/okx-mcp plugins list -plugins-dir "$out"
+```
+
+## Vérifier et exécuter l’exemple
+
+Après la première compilation, inspecter le paquet sans l’exécuter. Ces commandes utilisent la CLI du dépôt et laissent le binaire installé intact.
+
+```bash
+parent="$PWD/build/local-plugins"
+go run ./cmd/okx-mcp plugins list -plugins-dir "$parent"
+go run ./cmd/okx-mcp plugins validate count-samples -plugins-dir "$parent"
+go run ./cmd/okx-mcp plugins help count-samples -plugins-dir "$parent"
+```
+
+Sur une plateforme compatible, les résultats attendus sont `Compatible` et `Valid`. Un nouveau paquet apparaît avec le statut `Disabled`. La compilation et la validation ne lui donnent aucune autorisation.
+
+Pour essayer tout le cycle avec une configuration temporaire, exécuter ce bloc autonome. Examiner les [sources de la démonstration](../plugins/count-samples/main.go) avant de l’approuver. Sous Linux, l’exécution nécessite `/usr/bin/prlimit`. Le sous-shell supprime ses fichiers temporaires à la sortie.
+
+```bash
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -r -- "$tmp"' EXIT
+  export OKX_CONFIG_DIR="$tmp/config" OKX_PLUGINS_DIR="$tmp/plugins"
+  go build -o "$tmp/okx-mcp" ./cmd/okx-mcp
+  scripts/build-plugin.sh count-samples "$OKX_PLUGINS_DIR"
+  "$tmp/okx-mcp" plugins validate count-samples
+  "$tmp/okx-mcp" plugins enable count-samples
+  "$tmp/okx-mcp" plugins test count-samples
+  printf '%s\n' '{"samples":[1,null,[2,3]]}' |
+    "$tmp/okx-mcp" plugins run count-samples -input -
+  "$tmp/okx-mcp" plugins disable count-samples
+)
+```
+
+`test` et `run` renvoient tous deux `{"count":3}`. Le tableau imbriqué compte pour un élément. `plugins enable` approuve un exécutable local qui dispose des droits de l’utilisateur. Cette commande n’active pas le trading et ne demande aucun identifiant OKX. Pour vérifier aussi le refus d’exécution avant approbation, lancer [`scripts/test-plugin.sh`](test-plugin.sh).
+
+## Rendre un plugin disponible dans un client MCP
+
+1. Exécuter `okx-mcp config paths -json` avec la même configuration que le serveur. Repérer `plugins_dir` pour les paquets installés et `plugins_file` pour les approbations. L’option du serveur `-plugins-dir` a priorité sur `OKX_PLUGINS_DIR` et sur le chemin par défaut.
+2. Utiliser le chemin absolu de `plugins_dir` comme deuxième argument de `scripts/build-plugin.sh` ou y copier le répertoire complet du plugin compilé. Le manifeste doit se trouver dans `<plugins_dir>/<id>/manifest.json`. Garder les sauvegardes en dehors du répertoire analysé.
+3. Examiner le paquet installé avec `okx-mcp plugins doctor` puis `okx-mcp plugins help ID`. Remplacer `ID` par le nom réel. Pour un plugin de confiance, utiliser `okx-mcp plugins enable ID` puis `okx-mcp plugins test ID`. Un changement de chemin ou de manifeste exige une nouvelle vérification.
+4. Appeler `refresh_plugins` puis `list_plugins` dans le client MCP ou redémarrer le serveur. Voir [la gestion des plugins locaux](../README.fr.md#plugins-locaux).
+
+Exemple facultatif avec `jq` et une CLI `okx-mcp` installée. Ce bloc ajoute `weekly-performance-digest` au répertoire configuré pour cette CLI, sans l’approuver. Vérifier le chemin affiché par `okx-mcp config paths -json` avant de poursuivre.
+
+```bash
+(
+  set -eu
+  parent=$(okx-mcp config paths -json | jq -er '.plugins_dir')
+  scripts/build-plugin.sh weekly-performance-digest "$parent"
+  okx-mcp plugins validate weekly-performance-digest
+  okx-mcp plugins list
+)
+```
+
+## Compiler tous les plugins ou créer des ZIP
+
+Pour compiler tous les plugins Go du dépôt pour la machine actuelle, utiliser un seul nouveau répertoire parent. Cette opération n’exécute et n’approuve aucun plugin.
+
+```bash
+(
+  set -eu
+  mkdir -p build
+  out=$(mktemp -d "$PWD/build/all-plugins.XXXXXXXX")
+  for mod in plugins/*/go.mod; do
+    dir=$(dirname "$mod")
+    scripts/build-plugin.sh "$(basename "$dir")" "$out"
+  done
+  go run ./cmd/okx-mcp plugins list -plugins-dir "$out"
+)
+```
+
+Pour cibler une autre plateforme, préciser `GOOS` et `GOARCH` avant la commande. Vérifier ou exécuter ensuite le paquet sur la machine cible.
+
+```bash
+GOOS=windows GOARCH=arm64 scripts/build-plugin.sh count-samples "$PWD/build/windows-arm64"
+```
+
+Pour la distribution, [`package-plugin.sh`](package-plugin.sh) lance les tests du module et `go vet`, puis produit six ZIP pour Linux, macOS et Windows en amd64 et arm64. **Son deuxième argument désigne le nouveau répertoire de sortie lui-même.** Le script le crée et y place directement les ZIP et `SHA256SUMS`.
+
+```bash
+(
+  set -eu
+  mkdir -p build
+  out=$(mktemp -d "$PWD/build/release.XXXXXXXX")
+  scripts/package-plugin.sh count-samples "$out/archives"
+  cd "$out/archives"
+  sha256sum -c SHA256SUMS
+  unzip -l count-samples-*-linux-amd64.zip
+)
+```
+
+Chaque ZIP contient déjà un répertoire portant l’identifiant du plugin. Après vérification de la provenance et de l’empreinte, extraire uniquement le ZIP de la plateforme voulue dans `plugins_dir`. Éviter de créer deux sous-répertoires successifs portant le même identifiant.
+
+## Dépannage
+
+| Symptôme | Vérification |
+|---|---|
+| `Usage: scripts/build-plugin.sh …` | Fournir les deux arguments. Utiliser `"$PWD/build/local-plugins"` pour obtenir un chemin absolu. L’identifiant commence par une lettre minuscule et contient au maximum 63 caractères parmi les minuscules, chiffres et tirets. |
+| `No such file or directory` | Vérifier le nom du plugin avec `ls plugins`. Conserver le [SDK Go](../sdk/go/README.fr.md) dans le dépôt. |
+| Catalogue vide | Passer le répertoire parent à `-plugins-dir`. Le dossier des sources et le sous-dossier du plugin ne correspondent pas à la structure recherchée. |
+| `Incompatible` | Comparer `go env GOOS GOARCH`, la plateforme du manifeste, le protocole et la version du cœur affichée par `plugins list`. |
+| `Disabled` après recompilation | Examiner le paquet installé et approuver cette copie précise. Une empreinte seule ne prouve pas l’identité de l’auteur. |
+
+## Autres scripts
+
+| Script | Fonction |
+|---|---|
+| [build.sh](build.sh) | Compile le cœur pour six cibles. Déplace un éventuel `dist/` existant sous `build/previous-*/`. |
+| [package-mcpb.sh](package-mcpb.sh) | Utilise les binaires dans `dist/`, Bash 4 ou plus récent, Node.js et npx pour créer quatre extensions de bureau. |
+| [install.sh](install.sh) | Installe le cœur à partir d’une archive portable vérifiée ou restaure le binaire précédent. Voir [l’installation](../README.fr.md#installation). |
+| [ci/check.sh](ci/check.sh) et [ci/modules.sh](ci/modules.sh) | Vérifient le formatage, le lint, les tests et l’intégrité des modules ou exécutent une commande sur tous les modules. |
+| [ci/tools.sh](ci/tools.sh) | Télécharge dans `$RUNNER_TEMP/okx-tools` les outils Linux amd64 dont les empreintes figurent dans [tools.lock](ci/tools.lock). |
+| [ci/package.sh](ci/package.sh) et [ci/test-install.sh](ci/test-install.sh) | Produisent la distribution complète depuis une copie propre sous Linux amd64, puis testent l’installation et la restauration dans un répertoire temporaire. Voir [l’intégration continue](../README.fr.md#intégration-continue). |
