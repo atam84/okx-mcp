@@ -1,9 +1,24 @@
 ---
 name: strategy-pivot-designer
-description: Detect backtest iteration stagnation and generate structurally different strategy pivot proposals when parameter tuning reaches a local optimum.
+description: "Stagnation triggers and pivot recommendation."
 ---
 
 # Strategy Pivot Designer
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/strategy-pivot-designer/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `strategy-pivot-designer` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — history with strategy_id and chronological iterations containing eval records from backtest-expert. From the second iteration an unavailable profit_factor requires review unless NO_LOSSES.
+
+**Result** — Stagnation triggers and pivot recommendation.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/strategy-pivot-designer/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -16,13 +31,6 @@ Detect when a strategy's backtest iteration loop has stalled and propose structu
 - Transaction costs defeat the strategy's thin edge.
 - Tail risk or drawdown exceeds acceptable thresholds.
 - You want to explore fundamentally different strategy architectures for the same market hypothesis.
-
-## Prerequisites
-
-- Python 3.9+
-- `PyYAML`
-- Iteration history JSON (accumulated backtest-expert evaluations)
-- Source strategy draft YAML (from edge-strategy-designer)
 
 ## Output
 
@@ -46,31 +54,15 @@ Detect when a strategy's backtest iteration loop has stalled and propose structu
 
 Append a backtest evaluation to history (creates history if new):
 
-```bash
-python3 strategies/strategy-pivot-designer/scripts/detect_stagnation.py \
-  --append-eval reports/backtest_eval_2026-02-10_120000.json \
-  --history reports/iteration_history.json \
-  --strategy-id draft_edge_concept_breakout_behavior_riskon_core \
-  --changes "Widened stop_loss from 5% to 7%"
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/strategy-pivot-designer/SKILL.md#L49)
 
 Detect stagnation:
 
-```bash
-python3 strategies/strategy-pivot-designer/scripts/detect_stagnation.py \
-  --history reports/iteration_history.json \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/strategy-pivot-designer/SKILL.md#L59)
 
 Generate pivot proposals:
 
-```bash
-python3 strategies/strategy-pivot-designer/scripts/generate_pivots.py \
-  --diagnosis reports/pivot_diagnosis_*.json \
-  --strategy reports/edge_strategy_drafts/draft_*.yaml \
-  --max-pivots 3 \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/strategy-pivot-designer/SKILL.md#L67)
 
 ## Crypto (OKX)
 
@@ -94,11 +86,7 @@ catalog):
   test, and a `friction_sensitive` evaluation fires `cost_defeat` (high). A crypto cost
   defeat adds an inversion: maker entries and fewer funding settlements held.
 
-```bash
-python3 strategies/strategy-pivot-designer/scripts/generate_pivots.py \
-  --diagnosis reports/pivot_diagnosis_*.json \
-  --strategy reports/perp_funding_fade.yaml --market crypto --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/strategy-pivot-designer/SKILL.md#L97)
 
 The scripts read and write local files only.
 
@@ -112,3 +100,5 @@ The scripts read and write local files only.
 - `references/pivot_proposal_schema.md`
 - `strategies/backtest-expert/scripts/evaluate_backtest.py`
 - `skills/edge-strategy-designer/scripts/design_strategy_drafts.py`
+
+</details>

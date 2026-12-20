@@ -22,6 +22,7 @@ for target in "${!platforms[@]}"; do
 
   dir="build/mcpb/$target"
   mkdir -p "$dir/server"
+  cp LICENSE "$dir/LICENSE"
   cp "dist/$target/$binary" "$dir/server/"
   sed -e "s/__VERSION__/${version}/g" -e "s/__BINARY__/${binary}/g" -e "s/__PLATFORM__/${platforms[$target]}/g" \
     packaging/mcpb/manifest.template.json > "$dir/manifest.json"

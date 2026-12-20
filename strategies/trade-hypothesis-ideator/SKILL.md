@@ -1,13 +1,24 @@
 ---
 name: trade-hypothesis-ideator
-description: >
-  Generate falsifiable trade strategy hypotheses from market data, trade logs,
-  and journal snippets. Use when you have a structured input bundle and want
-  ranked hypothesis cards with experiment designs, kill criteria, and optional
-  strategy.yaml export compatible with edge-finder-candidate/v1.
+description: "Extracted evidence and, when supplied, ranked hypothesis cards."
 ---
 
 # Trade Hypothesis Ideator
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/trade-hypothesis-ideator/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `trade-hypothesis-ideator` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — Crypto objective, strategy_context, constraints and market_context. Optional 1-5 pass-two hypotheses with unique identifiers, evidence and kill criteria. All six scores must be in [1,5].
+
+**Result** — Extracted evidence and, when supplied, ranked hypothesis cards.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/trade-hypothesis-ideator/SKILL.md) for the original CLI examples.
 
 Generate 1-5 structured hypothesis cards from a normalized input bundle, critique and rank them, then optionally export `pursue` cards into `strategy.yaml` + `metadata.json` artifacts.
 
@@ -17,12 +28,6 @@ Generate 1-5 structured hypothesis cards from a normalized input bundle, critiqu
 - When you have a structured input bundle (JSON) with evidence snippets and want falsifiable hypotheses
 - To bridge qualitative observations into quantitative experiment designs
 - Before committing capital to validate a new strategy idea with kill criteria
-
-## Prerequisites
-
-- Input JSON bundle with one or more of: `trade_log`, `journal_snippets`, `market_data`, `observations`
-- Python 3.9+ with `pyyaml` installed
-- No external API keys required (pure calculation skill)
 
 ## Workflow
 
@@ -39,21 +44,11 @@ Generate 1-5 structured hypothesis cards from a normalized input bundle, critiqu
 
 - Pass 1 (evidence summary):
 
-```bash
-python3 strategies/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
-  --input strategies/trade-hypothesis-ideator/examples/example_input.json \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/trade-hypothesis-ideator/SKILL.md#L42)
 
 - Pass 2 (rank + output + optional export):
 
-```bash
-python3 strategies/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py \
-  --input strategies/trade-hypothesis-ideator/examples/example_input.json \
-  --hypotheses reports/raw_hypotheses.json \
-  --output-dir reports/ \
-  --export-strategies
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/trade-hypothesis-ideator/SKILL.md#L50)
 
 ## Crypto (OKX)
 
@@ -94,3 +89,5 @@ local files only and place no orders.
 
 - `references/hypothesis_types.md` — Taxonomy of hypothesis patterns (mean-reversion, momentum, event-driven, etc.), with crypto families
 - `references/evidence_quality_guide.md` — Criteria for rating evidence strength and sample size requirements
+
+</details>

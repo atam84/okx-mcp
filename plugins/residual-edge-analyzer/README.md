@@ -29,4 +29,4 @@ go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^residual-edg
 scripts/build-plugin.sh residual-edge-analyzer "$(mktemp -d)"
 ```
 
-The [MIT license](LICENSE) of the adapted Python sources is included.
+This plugin uses the [project’s MIT license](LICENSE). The package includes the original attribution and terms in `THIRD_PARTY_NOTICES.md`.

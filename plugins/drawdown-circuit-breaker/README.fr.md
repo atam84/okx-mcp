@@ -29,4 +29,4 @@ go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^drawdown-cir
 scripts/build-plugin.sh drawdown-circuit-breaker "$(mktemp -d)"
 ```
 
-La [licence MIT](LICENSE) des sources Python adaptées est conservée.
+Ce plugin suit la [licence MIT du projet](LICENSE). Le fichier `THIRD_PARTY_NOTICES.md` du paquet conserve la mention et les conditions d’origine.

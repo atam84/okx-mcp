@@ -181,17 +181,23 @@ func (row spotObservation) validate(result *LiquidityResult, now time.Time) stri
 			return "invalid_rules"
 		}
 	}
+	return validateTicker(quote, result, &now)
+}
+
+func validateTicker(quote *okx.Ticker, result *LiquidityResult, now *time.Time) string {
 	ms, err := strconv.ParseInt(string(quote.Ts), 10, 64)
 	if err != nil || ms <= 0 || ms > 253402300799999 { // Last millisecond representable in RFC 3339.
 		return "invalid_timestamp"
 	}
 	at := time.UnixMilli(ms).UTC()
 	result.ObservedAt = &at
-	switch age := now.Sub(at); {
-	case age > 15*time.Second:
-		return "stale_ticker"
-	case age < -2*time.Second:
-		return "future_ticker"
+	if now != nil {
+		switch age := now.Sub(at); {
+		case age > 15*time.Second:
+			return "stale_ticker"
+		case age < -2*time.Second:
+			return "future_ticker"
+		}
 	}
 
 	volume := marketDecimal(string(quote.VolCcy24h))
@@ -208,7 +214,10 @@ func (row spotObservation) measure(result *LiquidityResult, limits liquidityLimi
 	if reason := row.validate(result, now); reason != "" {
 		return reason
 	}
-	quote := row.ticker
+	return measureBook(row.ticker, result, limits)
+}
+
+func measureBook(quote *okx.Ticker, result *LiquidityResult, limits liquidityLimits) string {
 	volume := marketDecimal(result.Volume24hUSDT)
 	bid, ask := marketDecimal(string(quote.BidPx)), marketDecimal(string(quote.AskPx))
 	bidSz, askSz := marketDecimal(string(quote.BidSz)), marketDecimal(string(quote.AskSz))
@@ -240,4 +249,37 @@ func (row spotObservation) measure(result *LiquidityResult, limits liquidityLimi
 		result.Reasons = append(result.Reasons, "insufficient_level")
 	}
 	return ""
+}
+
+// TickerFilter checks prices, sizes and volume for illustrative ticker-only
+// simulations. It cannot establish instrument eligibility for trading.
+type TickerFilter struct{ limits liquidityLimits }
+
+func NewTickerFilter(in LiquidityInput) (*TickerFilter, error) {
+	_, limits, err := liquidityRequest(in)
+	if err != nil {
+		return nil, err
+	}
+	return &TickerFilter{limits}, nil
+}
+
+// Measure skips freshness checks only for historical samples (now == nil).
+func (f *TickerFilter) Measure(q okx.Ticker, now *time.Time) LiquidityResult {
+	r := LiquidityResult{Instrument: q.InstID, Status: "unavailable"}
+	reason := "invalid_ticker"
+	if q.InstType == okx.InstSpot && spotUSDTPair.MatchString(q.InstID) {
+		reason = validateTicker(&q, &r, now)
+		if reason == "" {
+			reason = measureBook(&q, &r, f.limits)
+		}
+	}
+	switch {
+	case reason != "":
+		r.Reasons = []string{reason}
+	case len(r.Reasons) > 0:
+		r.Status = "rejected"
+	default:
+		r.Status = "passed"
+	}
+	return r
 }

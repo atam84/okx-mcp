@@ -54,7 +54,7 @@ func TestSkillDistributionStdio(t *testing.T) {
 		}
 		return string(out)
 	}
-	if help := cli("help", "serve"); !strings.Contains(help, "-skills-dir") || !strings.Contains(help, "approved plugins") || !strings.Contains(help, "-plugins-dir") {
+	if help := cli("help", "serve"); strings.Contains(help, "-skills-dir") || !strings.Contains(help, "approved plugins") || !strings.Contains(help, "-plugins-dir") {
 		t.Fatal(help)
 	}
 	connectServer := func() *mcp.ClientSession {
@@ -89,17 +89,14 @@ func TestSkillDistributionStdio(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v %s", s.Name, err, out)
 		}
-		license, err := os.ReadFile(filepath.Join(dir, s.Name, "LICENSE"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		group := "skills"
-		if _, err := os.Stat(filepath.Join("../..", group, s.Name)); os.IsNotExist(err) {
-			group = "strategies"
-		}
-		source, err := os.ReadFile(filepath.Join("../..", group, "LICENSE"))
-		if err != nil || len(source) == 0 || string(source) != string(license) {
-			t.Fatal("license mismatch", s.Name, err)
+		for _, file := range []string{"LICENSE", "THIRD_PARTY_NOTICES.md"} {
+			bundled, err := os.ReadFile(filepath.Join(dir, s.Name, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(bundled) != projectDocument(t, file) {
+				t.Fatalf("%s: unexpected %s", s.Name, file)
+			}
 		}
 		cli("plugins", "validate", s.Name)
 		cli("plugins", "enable", s.Name)
@@ -205,5 +202,31 @@ func TestMCPBToolCatalog(t *testing.T) {
 	}
 	if len(expected) != 0 {
 		t.Fatal("missing tools", expected)
+	}
+}
+
+func projectDocument(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("../..", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestProjectLicenses(t *testing.T) {
+	project := projectDocument(t, "LICENSE")
+	const owner = "Copyright (c) 2026 Amine Tamdy"
+	if !strings.HasPrefix(project, "MIT License\n\n"+owner+"\n\nPermission is hereby granted") {
+		t.Fatal("expected the project's MIT license")
+	}
+	notices := projectDocument(t, "THIRD_PARTY_NOTICES.md")
+	if !strings.Contains(notices, strings.Replace(project, "Amine Tamdy", "TraderMonty", 1)) {
+		t.Fatal("missing original MIT notice or terms")
+	}
+	for _, dir := range []string{"sdk/go", "packaging/claude-code-plugin", "plugins/count-samples"} {
+		if projectDocument(t, filepath.Join(dir, "LICENSE")) != project {
+			t.Errorf("%s: license differs from root", dir)
+		}
 	}
 }

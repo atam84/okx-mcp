@@ -1,9 +1,24 @@
 ---
 name: technical-analyst
-description: This skill should be used when analyzing weekly price charts for stocks, stock indices, cryptocurrencies, or forex pairs. Use this skill when the user provides chart images and requests technical analysis, trend identification, support/resistance levels, scenario planning, or probability assessments based purely on chart data without consideration of news or fundamental factors.
+description: "Weekly price-action verdict, confidence and swing levels or insufficient data."
 ---
 
 # Technical Analyst
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/technical-analyst/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `technical-analyst` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — Unique daily_bars with positive consistent OHLC and optional nonnegative volume. Use YYYY-MM-DD for date and as_of, direction CROWDED_LONG or CROWDED_SHORT. Supply at least 30 consecutive completed weeks ending last Sunday.
+
+**Result** — Weekly price-action verdict, confidence and swing levels or insufficient data.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/technical-analyst/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -16,11 +31,6 @@ This skill enables comprehensive technical analysis of weekly price charts. Anal
 - Looking for support/resistance levels and key price zones
 - Want probabilistic scenario planning with specific price targets
 - Require objective chart-based analysis without fundamental or news considerations
-
-## Prerequisites
-
-- **Chart Images**: User must provide weekly timeframe chart images for analysis
-- **No API Keys Required**: This skill analyzes user-provided images; no external data fetches
 
 ## Output
 
@@ -356,19 +366,11 @@ identity. Run the script instead of (or alongside) a chart read when no
 chart is supplied, or when an auditable, deterministic result is
 preferred:
 
-```bash
-python3 skills/technical-analyst/scripts/check_weekly_price_action.py \
-  --symbol BT --direction CROWDED_LONG --as-of 2026-07-15 \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/technical-analyst/SKILL.md#L359)
 
 Or resolve direction from a `cot-contrarian-detector` report directly:
 
-```bash
-python3 skills/technical-analyst/scripts/check_weekly_price_action.py \
-  --symbol BT --detector-json reports/cot_crowding_2026-07-12.json \
-  --as-of 2026-07-15 --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/technical-analyst/SKILL.md#L367)
 
 The script fetches weekly-resampled OHLC via a documented futures-to-ETF
 fallback chain (see the module docstring in
@@ -448,3 +450,5 @@ signal checks + continuation veto + swing-level detection, and writes
 **Usage**: Run when no chart image is supplied, or when an auditable,
 deterministic result is wanted. See the Contrarian Confirmation Mode
 section above for invocation examples.
+
+</details>

@@ -21,6 +21,7 @@ for target in "${targets[@]}"; do
   echo "building $out"
   CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
     go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "$out" ./cmd/okx-mcp
+  cp LICENSE "dist/${os}-${arch}/LICENSE"
 done
 
 (cd dist && find . -type f -name 'okx-mcp*' | sort | xargs sha256sum > SHA256SUMS)

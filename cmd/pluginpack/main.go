@@ -54,12 +54,13 @@ func pack(dir, id, version, core, target, dest string) error {
 		}
 	}()
 	z := zip.NewWriter(out)
-	for _, name := range []string{"manifest.json", m.Executable, "VERSION", "README.md", "SKILL.md", "README.fr.md", "LICENSE"} {
+	for _, name := range []string{"manifest.json", m.Executable, "VERSION", "README.md", "SKILL.md", "README.fr.md", "LICENSE", "THIRD_PARTY_NOTICES.md"} {
 		mode := os.FileMode(0644)
 		if name == m.Executable {
 			mode = 0755
 		}
-		if err := add(z, dir, id+"/"+name, mode); err != nil && !((name == "LICENSE" || name == "README.fr.md") && os.IsNotExist(err)) {
+		optional := name == "LICENSE" || name == "README.fr.md" || name == "THIRD_PARTY_NOTICES.md"
+		if err := add(z, dir, id+"/"+name, mode); err != nil && !(optional && os.IsNotExist(err)) {
 			return err
 		}
 	}

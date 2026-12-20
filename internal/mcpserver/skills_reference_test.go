@@ -35,7 +35,7 @@ func skillReferences(t *testing.T, name string) []skillReference {
 	return cases
 }
 
-// Validate coverage even on machines without the Python checkout.
+// Validate coverage independently of plugin builds.
 func TestSkillReferenceCatalog(t *testing.T) {
 	var catalog []skillSpec
 	if err := json.Unmarshal(skillCatalog, &catalog); err != nil {
@@ -68,35 +68,6 @@ func TestSkillReferenceCatalog(t *testing.T) {
 	}
 }
 
-func TestSkillReferencePython(t *testing.T) {
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, ".venv")); os.IsNotExist(err) {
-		t.Skip("requires requirements-skills.txt in .venv")
-	}
-	if err := CheckSkillsDir(root); err != nil {
-		t.Fatal(err)
-	}
-	var catalog []skillSpec
-	if err := json.Unmarshal(skillCatalog, &catalog); err != nil {
-		t.Fatal(err)
-	}
-	for _, spec := range catalog {
-		t.Run(spec.Name, func(t *testing.T) {
-			checkSkillReferences(t, spec.Name, func(ctx context.Context, data map[string]any) (map[string]any, error) {
-				out, err := runPython(ctx, root, skillInput{Name: spec.Name, Data: data})
-				if err == nil && out.Name != spec.Name {
-					t.Fatalf("wrong module %q", out.Name)
-				}
-				return out.Result, err
-			})
-		})
-	}
-}
-
-// Native implementations can run the same cases without invoking Python.
 // The callback returns the JSON representation of the result.
 func checkSkillReferences(t *testing.T, name string, run func(context.Context, map[string]any) (map[string]any, error)) {
 	t.Helper()

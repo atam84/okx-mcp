@@ -19,3 +19,5 @@ replace github.com/atam84/okx-mcp/sdk/go => ../../sdk/go
 - Importer le sous-paquet `plugintest` et appeler `plugintest.Check(t, "mon-id", analyse, entrée, résultatAttendu)` avec des structures typées. Il vérifie le résultat après un aller-retour JSON, le refus d’un autre identifiant ou protocole, des doublons et des documents concaténés. Ajouter les tests de domaine propres au plugin.
 
 Exécuter `go test -race ./...` puis `go vet ./...` depuis ce dossier et depuis celui de chaque plugin. Voir le [contrat du serveur](../../README.fr.md#protocole-des-exécutables).
+
+Ce module suit la [licence MIT](LICENSE) de okx-mcp.

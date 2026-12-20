@@ -21,3 +21,5 @@ replace github.com/atam84/okx-mcp/sdk/go => ../../sdk/go
 4. Import the `plugintest` subpackage and call `plugintest.Check(t, "my-id", analyze, input, expected)`. It verifies a JSON round trip and rejects wrong IDs, unsupported protocols, duplicate keys and concatenated documents. Add tests for your own calculation.
 
 Run `go test -race ./...` and `go vet ./...` from this directory and each plugin directory. See the [working example](../../plugins/count-samples/main.go), [tests](../../plugins/count-samples/main_test.go), [plugin tutorial](../../README.md#create-a-go-plugin) and [executable protocol](../../README.md#executable-protocol).
+
+This module uses the [MIT license](LICENSE) of okx-mcp.

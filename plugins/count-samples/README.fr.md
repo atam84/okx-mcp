@@ -27,3 +27,5 @@ Depuis la racine du dépôt avec Go 1.26, tester puis compiler dans un dossier t
 (cd plugins/count-samples && go test -race ./... && go vet ./...)
 scripts/build-plugin.sh count-samples "$(mktemp -d)"
 ```
+
+Ce module suit la [licence MIT](LICENSE) de okx-mcp.

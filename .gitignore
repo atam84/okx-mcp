@@ -17,7 +17,7 @@ coverage.out
 .env.*
 secrets.json
 
-# Python skills (skills/, strategies/)
+# Local environments and caches from older checkouts
 .venv/
 __pycache__/
 .pytest_cache/

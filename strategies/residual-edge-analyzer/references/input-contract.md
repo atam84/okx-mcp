@@ -1,5 +1,7 @@
 # Input Contract
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/residual-edge-analyzer/SKILL.md) for supported inputs and outputs.
+
 ## CSV
 
 Use one aligned CSV. Dates must be unique ISO `YYYY-MM-DD` values. Return cells must be

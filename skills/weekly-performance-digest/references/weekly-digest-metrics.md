@@ -1,5 +1,7 @@
 # Weekly Digest — Metric Definitions
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/weekly-performance-digest/SKILL.md) for supported inputs and outputs.
+
 Definitions and formulas used by `generate_weekly_digest.py`. All headline metrics are
 computed over **CLOSED theses only**, selected by `exit.actual_date` within the week
 (whole UTC days, from 00:00 on the first day to the end of the last day).

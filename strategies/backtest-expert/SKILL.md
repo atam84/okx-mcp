@@ -1,9 +1,24 @@
 ---
 name: backtest-expert
-description: Expert guidance for systematic backtesting of trading strategies. Use when developing, testing, stress-testing, or validating quantitative trading strategies. Covers "beating ideas to death" methodology, parameter robustness testing, slippage modeling, bias prevention, and interpreting backtest results. Applicable when user asks about backtesting, strategy validation, robustness testing, avoiding overfitting, or systematic trading development.
+description: "Evaluation scores, red flags and verdict after trading costs."
 ---
 
 # Backtest Expert
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/backtest-expert/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `backtest-expert` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — Crypto backtest summary. Rates in percent, losses as positive magnitudes. Use market crypto-spot or crypto-perp.
+
+**Result** — Evaluation scores, red flags and verdict after trading costs.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/backtest-expert/SKILL.md) for the original CLI examples.
 
 Systematic approach to backtesting trading strategies based on professional methodology that prioritizes robustness over optimistic results.
 
@@ -23,12 +38,6 @@ Use this skill when:
 - Avoiding common pitfalls (curve-fitting, look-ahead bias, survivorship bias)
 - Assessing parameter sensitivity and regime dependence
 - Setting realistic expectations for slippage and execution costs
-
-## Prerequisites
-
-- Python 3.9+ (for evaluation script)
-- No API keys required
-- No external data dependencies — metrics are user-provided
 
 ## Workflow
 
@@ -116,18 +125,7 @@ This is where 80% of testing time should be spent.
 
 Use the evaluation script for a structured, quantitative assessment:
 
-```bash
-python3 strategies/backtest-expert/scripts/evaluate_backtest.py \
-  --total-trades 150 \
-  --win-rate 62 \
-  --avg-win-pct 1.8 \
-  --avg-loss-pct 1.2 \
-  --max-drawdown-pct 15 \
-  --years-tested 8 \
-  --num-parameters 3 \
-  --slippage-tested \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/backtest-expert/SKILL.md#L119)
 
 The script scores across 5 dimensions (Sample Size, Expectancy, Risk Management, Robustness, Execution Realism). Treat the machine-readable `decision` and `blocking_reasons` as authoritative. The 0–100 `quality_score` is diagnostic: even a high score cannot override non-positive expectancy (except that fewer than 30 trades yields `NOT_EVALUABLE` first), a 50% or greater drawdown, a stricter user-supplied drawdown limit, insufficient trades, missing slippage/friction validation, a test period shorter than five years, or results that look too good (win rate above 90% with max drawdown below 5%, reason `too_good`, which needs a look-ahead and data audit before adoption). `verdict` remains a conservative Deploy/Refine/Abandon compatibility field that is never better than the score-based verdict. Use `--max-acceptable-drawdown-pct` to set a personal limit below the hard 50% ceiling; equality with the personal limit is allowed. Invalid inputs exit with status 1 and no report.
 
@@ -151,12 +149,7 @@ as the slippage test. The edge is then re-tested at 1.5x and 2x the friction:
 - below zero at 1.5x: `friction_sensitive`, decision `REJECT`;
 - below zero at 2x only: red flag `thin_friction_margin`.
 
-```bash
-python3 strategies/backtest-expert/scripts/evaluate_backtest.py \
-  --total-trades 150 --win-rate 55 --avg-win-pct 2.4 --avg-loss-pct 1.6 \
-  --max-drawdown-pct 18 --years-tested 6 --num-parameters 3 \
-  --market crypto-perp --avg-holding-hours 36 --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/backtest-expert/SKILL.md#L154)
 
 Here the cost is 0.245% per trade (0.20% fees and slippage, 0.045% funding over 36
 hours), the expectancy falls from 0.60% to 0.355%, and it stays positive at 2x friction.
@@ -274,3 +267,5 @@ This skill focuses on **systematic/quantitative** backtesting where:
 - Context (news, macro) is deliberately stripped out
 
 Discretionary traders study differently—this skill may not apply to setups requiring subjective judgment.
+
+</details>

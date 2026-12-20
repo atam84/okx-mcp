@@ -1,5 +1,7 @@
 # Thesis Lifecycle
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/trader-memory-core/SKILL.md) for supported inputs and outputs.
+
 ## Status States
 
 | Status | Description | Typical Trigger |

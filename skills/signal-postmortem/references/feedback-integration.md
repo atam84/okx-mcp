@@ -1,5 +1,7 @@
 # Feedback Integration Guide
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/signal-postmortem/SKILL.md) for supported inputs and outputs.
+
 ## Overview
 
 This document explains how signal postmortem results integrate with downstream systems: edge-signal-aggregator weight calibration and the skill improvement backlog.

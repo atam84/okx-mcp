@@ -1,9 +1,24 @@
 ---
 name: trader-memory-core
-description: Track trading and investment theses across their lifecycle — from idea to closed position with postmortem — for stocks, futures and crypto (OKX Spot pairs and perpetual swaps, long or short). Register theses, manage state transitions, record entries, partial exits and closes, review due dates, and generate postmortem reports with P&L and MAE/MFE analysis. Trigger when user says "register thesis", "track this idea", "journal this trade", "thesis status", "review due", "close position", "postmortem", or "trading journal".
+description: "Validation result and thesis_id. Never stores a thesis."
 ---
 
 # Trader Memory Core
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/trader-memory-core/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `trader-memory-core` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — thesis object following skills/trader-memory-core/schemas/thesis.schema.json with full chronological status_history from IDEA and timestamps with timezone.
+
+**Result** — Validation result and thesis_id. Never stores a thesis.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -20,89 +35,13 @@ Phase 1 supports single-instrument theses: dividend_income, growth_momentum, mea
 - When checking which theses are due for review
 - When closing a position and generating a postmortem with lessons learned
 
-## Prerequisites
-
-- Python 3.10+
-- `pyyaml` (already in project dependencies)
-- `jsonschema` (already in `pyproject.toml`; required by `thesis_store.py` and every command that imports it, including `thesis_ingest.py` and `thesis_review.py`)
-- MAE/MFE in a postmortem (optional): crypto prices come from OKX's public market data (no key, `--price-source okx`); stock prices need an FMP API key (`--price-source fmp`)
-
-### How to invoke the CLI
-
-Use the stdlib-only launcher `trader_memory_cli.py` for all CLI work. It transparently routes through `uv run --project <repo>` when `uv` is available, so the repo's pinned `jsonschema` is reachable even from a foreign cwd or from `python3` with no global `jsonschema` (e.g. cron / Hermes profile runs):
-
-```bash
-# From inside the repo
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py store --state-dir state/theses list
-
-# From any other cwd (cron, profile, distribution runner) — point the launcher at the repo
-# (the okx-mcp repository root, which holds skills/trader-memory-core)
-export CLAUDE_TRADING_SKILLS_REPO=/path/to/okx-mcp
-python3 "$CLAUDE_TRADING_SKILLS_REPO/skills/trader-memory-core/scripts/trader_memory_cli.py" \
-  store --state-dir /path/to/state/theses list
-```
-
-Subcommands: `store` → `thesis_store.py`, `ingest` → `thesis_ingest.py`, `review` → `thesis_review.py`. Everything after the subcommand is forwarded verbatim, so existing argument flags (`--state-dir`, `transition`, `open-position`, etc.) work unchanged.
-
-If the launcher reports that `jsonschema` is not importable AND `uv` is not on `PATH`, the actionable fixes (in priority order) are:
-
-1. Install `uv` (https://docs.astral.sh/uv/) and re-run the launcher.
-2. Install the project's dependencies into the current interpreter:
-   ```bash
-   uv pip install -e /path/to/claude-trading-skills
-   # or, as a last resort:
-   python3 -m pip install jsonschema
-   ```
-
-Do **not** treat the thesis store as unavailable and do **not** mutate `state/theses/*.yaml` by hand to work around a missing dependency — schema validation is part of thesis state integrity.
-
-Equity accounting is long-only. Do not ingest parabolic-short plans or record
-short-equity trades through `manual`; there is no adapter for those plans.
-Explicit SHORT directions are rejected before they can be discarded by raw
-registration, manual ingest, equity opening or shares-report attachment. Generic
-registration does not import a raw position: use validated futures attachment or
-`open-position --contracts` for futures LONG/SHORT.
-
-When both initial prices are supplied, they must be finite numeric/non-bool
-values. Positive initial stop > positive entry is rejected at manual ingest,
-shares-report attachment and equity activation (using the actual fill). Absent
-optional pairs and existing finite nonpositive-price behavior remain compatible.
-Do not apply this initial-entry rule to an ACTIVE/PARTIALLY_CLOSED long's stop:
-a profitable long may update its stop above original entry. Manual source prices
-remain provenance only; authoritative fills still come from `open-position`.
-For a backfill with a profit-protecting stop, open the long with its initial stop,
-then update the current stop after activation.
-
-Explicit legacy short equity records (a SHORT word or a bare SELL, such as SELL_SHORT, Short position or SELL; labels such as Sell to close stay long) are refused before new
-accounting or MAE/MFE calculations. CLOSED/INVALIDATED legacy shorts can produce
-historical-only postmortems: P&L, MAE/MFE, position valuation and risk are shown as
-unavailable (—), with an explicit unsupported-short explanation. This report
-fetches no prices and leaves thesis/index state, stored outcomes and provenance
-unchanged; old values are not validated or corrected. ACTIVE/PARTIALLY_CLOSED
-records still cannot generate postmortems. They can still be marked reviewed
-or terminated as INVALIDATED without an exit price; these bookkeeping actions
-preserve all existing monetary fields and provenance. Summary statistics and
-monthly reports skip explicit shorts and report their excluded count
-(`excluded_unsupported_equity_shorts` in summary JSON when nonzero).
-Old manual provenance was free text: BUY, Long position and other non-short
-labels retain legacy long accounting. New direction inputs remain strictly LONG.
-Read-only inspection remains available; no old outcomes are migrated or re-signed.
-Ambiguous legacy records cannot be classified from a trailing stop alone.
-Keep short-equity journals external; never relabel one as a futures contract.
-Crypto shorts are supported through perpetual swaps (see "Crypto (OKX)").
-
 ## Workflow
 
 ### 1. Register — Ingest screener output as thesis
 
 Read the screener's JSON output and convert to thesis using the appropriate adapter.
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py ingest \
-  --source kanchi-dividend-sop \
-  --input reports/kanchi_entry_signals_2026-03-14.json \
-  --state-dir state/theses/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L100)
 
 Supported sources: `kanchi-dividend-sop`, `earnings-trade-analyzer`, `vcp-screener`, `pead-screener`, `canslim-screener`, `edge-candidate-agent`, `manual`, `crypto` (OKX instruments, see "Crypto (OKX)").
 
@@ -131,10 +70,7 @@ the `manual` source with a free-form JSON file (a single object or an array):
 }
 ```
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py ingest \
-  --source manual --input amd.json --state-dir state/theses/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L134)
 
 Required: `ticker`, `thesis_statement`, `thesis_type` (one of
 `dividend_income`, `growth_momentum`, `mean_reversion`, `earnings_drift`,
@@ -150,23 +86,11 @@ To record an **already-open broker position**, run the explicit lifecycle
 sequence (the `--event-date` flags backdate the history so it stays
 chronological):
 
-```bash
-# 1. ingest → IDEA (stamped at entry_date)
-python3 .../trader_memory_cli.py ingest --source manual --input amd.json --state-dir state/theses/
-# 2. IDEA → ENTRY_READY (backdated)
-python3 .../trader_memory_cli.py store --state-dir state/theses/ transition <id> ENTRY_READY \
-  --reason "existing IBI Smart position" --event-date 2026-05-02
-# 3. ENTRY_READY → ACTIVE (fractional shares, backdated)
-python3 .../trader_memory_cli.py store --state-dir state/theses/ open-position <id> \
-  --actual-price 142.10 --actual-date 2026-05-02 --shares 7.86 --event-date 2026-05-02
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L153)
 
 ### 2. Query — Search and list theses
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py store \
-  --state-dir state/theses/ list --ticker AAPL --status ACTIVE
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L166)
 
 Filter by `--ticker`, `--status`, or `--type`.
 
@@ -178,10 +102,7 @@ plain `YYYY-MM-DD` (widened to midnight UTC) or a full ISO timestamp.
 
 **State transition** (IDEA → ENTRY_READY only):
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py store --state-dir state/theses/ \
-  transition <id> ENTRY_READY --reason "validated" [--event-date YYYY-MM-DD]
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L181)
 
 `--event-date` backdates `status_history.at` (use it when backfilling an
 existing position so the later backdated `open-position` stays chronological).
@@ -189,10 +110,7 @@ Python: `thesis_store.transition(state_dir, thesis_id, "ENTRY_READY", reason, ev
 
 **Open position** (ENTRY_READY → ACTIVE — the only path to ACTIVE):
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ open-position <id> \
-  --actual-price 142.10 --actual-date 2026-05-02 [--shares 7.86] [--event-date 2026-05-02]
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L192)
 
 `--shares` accepts **fractional** quantities. Python:
 `thesis_store.open_position(state_dir, thesis_id, actual_price, actual_date, shares=..., event_date=...)`.
@@ -210,10 +128,7 @@ the position, omit `--contracts` and only pass `--actual-price`/`--actual-date`.
 **Trim — partial close** (ACTIVE/PARTIALLY_CLOSED → PARTIALLY_CLOSED, or →
 CLOSED when the whole remainder is sold):
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ trim <id> \
-  --shares-sold 4 --price 120.00 --date 2026-05-10
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L213)
 
 `position.shares` is the **original** opened quantity (immutable);
 `position.shares_remaining` tracks what is still open. Each trim appends a
@@ -236,12 +151,7 @@ dispatch automatically (see "Futures positions" below).
 
 **Close or invalidate** (→ CLOSED or INVALIDATED):
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ close <id> \
-  --exit-reason target_hit --actual-price 165.00 --actual-date 2026-06-01
-python3 .../trader_memory_cli.py store --state-dir state/theses/ terminate <id> \
-  --terminal-status INVALIDATED --exit-reason "thesis broke"
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L239)
 
 `close` accepts an `ACTIVE` **or** `PARTIALLY_CLOSED` thesis; from
 PARTIALLY_CLOSED it adds the final leg and reports the cumulative outcome.
@@ -254,10 +164,7 @@ Use `thesis_store.mark_reviewed(state_dir, thesis_id, review_date=..., outcome="
 
 **Attach position-sizer output:**
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ attach-position <id> \
-  --report reports/position_report.json
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L257)
 
 Python: `thesis_store.attach_position(state_dir, thesis_id, report_path)` to link position sizing data. Validates that the report mode is "shares" (not budget).
 
@@ -279,10 +186,7 @@ the wrong currency's magnitude.
 **Attach a futures-position-sizer SIZED report** (step 6 of the Shapiro
 contrarian pipeline — futures-position-sizer → trader-memory-core):
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ \
-  attach-futures-position <id> --report reports/futures_position_es_2026-05-10.json
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L282)
 
 Rejects a `NO_TRADE` report (`sizing_status != "SIZED"`), an invalid
 `direction`, a non-positive/fractional `contracts` count, a non-finite/non-positive
@@ -298,22 +202,12 @@ thesis (or a future dedicated "amend" operation) — not a re-attach.
 SIZED report — `--contract-currency` is **required** here since there is no
 `contract_spec` to read a currency from, and must be `USD`):
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ open-position <id> \
-  --actual-price 5000 --actual-date 2026-05-10 \
-  --contracts 2 --multiplier 50 --direction SHORT --contract-symbol ES \
-  --contract-currency USD
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L301)
 
 **Trim / close / terminate** — same subcommands as equity, `--contracts-sold`
 in place of `--shares-sold`:
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ trim <id> \
-  --contracts-sold 1 --price 4950.00 --date 2026-05-12
-python3 .../trader_memory_cli.py store --state-dir state/theses/ close <id> \
-  --exit-reason target_hit --actual-price 4900.00 --actual-date 2026-05-15
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L311)
 
 Python: `thesis_store.attach_futures_position(state_dir, thesis_id, report_path)`,
 `thesis_store.open_position(state_dir, thesis_id, actual_price, actual_date, contracts=..., multiplier=..., direction=...)`.
@@ -339,9 +233,7 @@ Thesis IDs keep only the letters and digits (`th_btcusdtswap_rev_...`).
 }
 ```
 
-```bash
-python3 .../trader_memory_cli.py ingest --source crypto --input idea.json --state-dir state/theses/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L342)
 
 `direction` is `LONG` (default) or `SHORT`; a Spot pair cannot be shorted.
 When `entry_price` is given, the stop must sit on the losing side (below the
@@ -357,12 +249,7 @@ P&L is in the quote currency (USDT for BTC-USDT).
 
 **Open a perpetual swap** with `--perp-contracts` (fractional counts allowed):
 
-```bash
-python3 .../trader_memory_cli.py store --state-dir state/theses/ open-position <id> \
-  --actual-price 78308.7 --actual-date 2026-11-01 \
-  --perp-contracts 1.5 --contract-value 0.01 --direction SHORT \
-  --contract-currency USDT --contract-symbol BTC-USDT-SWAP
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L360)
 
 - `--contract-value` (alias of `--multiplier`) is the size of one contract in
   the base asset: OKX's `ctVal`, the `contract_value` of okx-mcp's
@@ -392,28 +279,19 @@ Use `thesis_store.link_report(state_dir, thesis_id, skill, file, date)` to cross
 
 ### 4. Review — Check due dates and monitoring status
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
-  --state-dir state/theses/ review-due --as-of 2026-04-15
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L395)
 
 List theses with `next_review_date <= as_of`. Use with kanchi-dividend-review-monitor triggers (T1-T5) for systematic review.
 
 ### 5. Postmortem — Close and reflect
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
-  --state-dir state/theses/ postmortem th_aapl_div_20260314_a3f1
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L404)
 
 Generate a structured postmortem in `state/journal/`. Add `--price-source okx` (crypto, no key) or `--price-source fmp` (stocks, needs `FMP_API_KEY`) to include MAE/MFE (Maximum Adverse/Favorable Excursion) from daily closes; without it MAE/MFE stay empty. MAE/MFE follow the position's direction: for a short, the highest close is the adverse excursion.
 
 **Summary statistics:**
 
-```bash
-python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
-  --state-dir state/theses/ summary
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trader-memory-core/SKILL.md#L413)
 
 Shows win rate, average P&L%, and per-type breakdown across all closed theses.
 
@@ -439,29 +317,6 @@ Lightweight index for fast queries without loading full YAML files.
 
 Postmortem markdown reports: `pm_{thesis_id}.md`.
 
-## Supported Python Read and Validation API
-
-Use these public functions from `scripts/thesis_store.py` for replay and other
-Python consumers:
-
-```python
-from pathlib import Path
-import thesis_store
-
-thesis = thesis_store.get(Path("state/theses"), thesis_id)
-thesis_store.validate_thesis(thesis)
-```
-
-- `get(state_dir, thesis_id)` loads fresh YAML data without modifying the thesis
-  file or index. It does not validate the loaded content. Missing files raise
-  `FileNotFoundError`; malformed YAML raises `yaml.YAMLError`.
-- `validate_thesis(thesis)` checks the JSON Schema and business invariants,
-  returns `None` on success, and raises `ValueError` on validation failure.
-  It does not mutate the input or write state.
-- Validate loaded or normalized records explicitly before relying on their
-  schema and business invariants. Keep consumers on these supported functions;
-  underscore-prefixed helpers are internal implementation details.
-
 ## Key Principles
 
 - **Forward-only transitions**: IDEA → ENTRY_READY → ACTIVE → CLOSED (no backtracking)
@@ -476,3 +331,5 @@ thesis_store.validate_thesis(thesis)
 - `references/field_mapping.md` — Source skill → canonical field mapping
 - `schemas/thesis.schema.json` — JSON Schema for thesis validation
 - `scripts/okx_price_adapter.py` — OKX daily closes for crypto MAE/MFE (public, no key)
+
+</details>

@@ -1,16 +1,24 @@
 ---
 name: trade-performance-coach
-description: >-
-  Review closed trades, partial exits, and monthly trade aggregates for process
-  adherence, risk discipline, execution quality, and evidence-based trading
-  behavior patterns. Use after trader-memory-core and signal-postmortem have
-  produced records, or when the user asks for a post-trade coach, risk-manager
-  style review, rule-adherence review, next-session operating rules, or
-  psychology-aware trading behavior feedback. This skill does not provide buy/sell
-  advice, therapy, or broker execution.
+description: "Process review, verdict and next-session rules."
 ---
 
 # Trade Performance Coach
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/trade-performance-coach/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `trade-performance-coach` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — record with trade_id or review_id, optional planned, actual and risk_plan objects. Use boolean flags and numeric risk_r in R units.
+
+**Result** — Process review, verdict and next-session rules.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trade-performance-coach/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -56,19 +64,6 @@ Do not use this skill to:
 - Replace `trader-memory-core`; this skill consumes journal/thesis records and produces coaching findings.
 
 If the input is incomplete, default to `REVIEW_REQUIRED` or `journal_only` mode and ask for missing records rather than inventing evidence.
-
-## Prerequisites
-
-Recommended upstream records:
-
-- `trader-memory-core` closed thesis record or journal entry
-- `signal-postmortem` postmortem findings
-- original trade plan or trade ticket
-- actual entry / exit / partial-close actions
-- user-defined risk plan, if available
-- optional `market-regime-daily` / `exposure-coach` context
-
-No paid API key is required. The deterministic script works from local JSON/YAML-like records.
 
 ## Inputs
 
@@ -138,11 +133,7 @@ still require separate assessment.
 
 Collect the most recent closed trade record, postmortem, risk plan, and journal notes.
 
-```bash
-python3 skills/trade-performance-coach/scripts/review_trade_performance.py \
-  --input reports/trade_memory/closed_thesis_EXMPL.json \
-  --output-dir reports/trade-performance-coach
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trade-performance-coach/SKILL.md#L141)
 
 ### Step 2 — Evaluate process adherence
 
@@ -291,12 +282,7 @@ Verdicts:
 
 ## Example Command
 
-```bash
-python3 skills/trade-performance-coach/scripts/review_trade_performance.py \
-  --input skills/trade-performance-coach/scripts/tests/fixtures/single_trade_rule_violation_loss.json \
-  --output-dir reports/trade-performance-coach \
-  --markdown
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/trade-performance-coach/SKILL.md#L294)
 
 ## Resources
 
@@ -321,3 +307,5 @@ Read these selectively when invoked:
 - Use "possible pattern" language for behavior tags.
 - Always include a human decision gate.
 - Default to journal/review mode when data is incomplete.
+
+</details>

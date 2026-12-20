@@ -82,3 +82,10 @@ func TestVersionAndPlugin(t *testing.T) {
 		t.Fatal("plugin and release versions differ", err)
 	}
 }
+
+func TestRetiredSkillsFlag(t *testing.T) {
+	code, out := cliOutput(t, "serve", "-skills-dir", t.TempDir(), "--help")
+	if code == 0 || !strings.Contains(out, "flag provided but not defined: -skills-dir") {
+		t.Fatalf("code %d: %s", code, out)
+	}
+}

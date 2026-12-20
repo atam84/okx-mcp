@@ -317,17 +317,17 @@ Exemple de sortie pour le scénario binaire défavorable, avec valeurs fictives.
 
 ## 10. Reproduire les exemples
 
-Le script Python 3.9+ utilise la bibliothèque standard. Il démarre hors ligne avec les trois relevés historiques. Changer les hypothèses avec les commandes suivantes. Les prix des deux scénarios comptables concernent un actif fictif et sont indépendants des prix du tableau.
+Lancer le simulateur Go depuis la racine du dépôt. Il démarre hors ligne avec les trois relevés historiques. Changer les hypothèses avec les commandes suivantes. Les prix des deux scénarios comptables concernent un actif fictif et sont indépendants des prix du tableau.
 
 ```bash
-python3 simulation_scalping_okx.py
-python3 simulation_scalping_okx.py --taille 100
-python3 simulation_scalping_okx.py --achat 101 --vente 100
-python3 simulation_scalping_okx.py --frais-achat 8 --frais-vente 10 --proba 70
-python3 simulation_scalping_okx.py --actualiser
-python3 simulation_scalping_okx.py --actualiser --paires BTC-USDT,ETH-USDT,SOL-USDT
-python3 simulation_scalping_okx.py --json tickers_okx.json
-python3 simulation_scalping_okx.py --help
+go run ./examples/scalping
+go run ./examples/scalping --taille 100
+go run ./examples/scalping --achat 101 --vente 100
+go run ./examples/scalping --frais-achat 8 --frais-vente 10 --proba 70
+go run ./examples/scalping --actualiser
+go run ./examples/scalping --actualiser --paires BTC-USDT,ETH-USDT,SOL-USDT
+go run ./examples/scalping --json tickers_okx.json
+go run ./examples/scalping --help
 ```
 
 L’option `--actualiser` effectue une seule lecture publique sur le domaine global OKX. Par défaut, elle filtre BTC, ETH, SOL, XRP, LINK et DOT contre USDT. Elle ignore les relevés de plus de 15 secondes ou de plus de 2 secondes dans le futur et ne revient jamais silencieusement aux valeurs embarquées. Ces seuils sont destinés à l’illustration du tri, trop permissifs pour déclencher un scalp. L’accès dépend du réseau, du domaine et des conditions locales. Lors de la vérification, l’environnement d’exécution a reçu un refus HTTP 403 pour la requête groupée. Le traitement a été testé sur des réponses JSON publiques enregistrées. Le mode `--json` accepte la réponse complète d’un ticker ou de plusieurs tickers au format OKX, avec `code` et `data`, et la traite comme un historique.

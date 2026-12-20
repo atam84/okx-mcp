@@ -13,7 +13,7 @@ func TestProfitabilityReferenceOffline(t *testing.T) {
 	for _, trading := range []bool{false, true} {
 		ex := newFake()
 		cs := connect(t, ex, Options{Trading: trading, CredentialsErr: errors.New("offline")})
-		r, msg := call[profitabilityResult](t, cs, profitabilityTool, map[string]any{"buy_price": "99", "sell_price": "100"})
+		r, msg := call[ProfitabilityResult](t, cs, profitabilityTool, map[string]any{"buy_price": "99", "sell_price": "100"})
 		if msg != "" {
 			t.Fatal(msg)
 		}
@@ -43,7 +43,7 @@ func TestProfitabilityAsymmetricFees(t *testing.T) {
 		"gain_bps": "60", "loss_bps": "40", "win_probability_pct": "70", "other_costs_bps": "4",
 	}
 	cs := connect(t, newFake(), Options{})
-	r, msg := call[profitabilityResult](t, cs, profitabilityTool, args)
+	r, msg := call[ProfitabilityResult](t, cs, profitabilityTool, args)
 	if msg != "" || len(r.DefaultsUsed) != 0 {
 		t.Fatalf("unexpected defaults or error: %v %s", r.DefaultsUsed, msg)
 	}
@@ -60,7 +60,7 @@ func TestProfitabilityAsymmetricFees(t *testing.T) {
 	// Other execution costs affect the binary model only. The leg prices
 	// already include the book's slippage.
 	args["other_costs_bps"] = "14"
-	stress, msg := call[profitabilityResult](t, cs, profitabilityTool, args)
+	stress, msg := call[ProfitabilityResult](t, cs, profitabilityTool, args)
 	if msg != "" || r.BuyThenSell != stress.BuyThenSell || r.SellThenBuy != stress.SellThenBuy || stress.BinaryModel.ExpectedNetBps != "-2" {
 		t.Fatalf("double counted slippage: %+v %s", stress, msg)
 	}
@@ -74,7 +74,7 @@ func TestProfitabilityBreakEvenAndLoss(t *testing.T) {
 		{"99.8001", "100", "0", "0"},
 		{"100", "100", "-0.9995", "-0.009995"},
 	} {
-		r, msg := call[profitabilityResult](t, cs, profitabilityTool, map[string]any{"buy_price": tc.buy, "sell_price": tc.sell, "win_probability_pct": "64"})
+		r, msg := call[ProfitabilityResult](t, cs, profitabilityTool, map[string]any{"buy_price": tc.buy, "sell_price": tc.sell, "win_probability_pct": "64"})
 		if msg != "" || r.BuyThenSell.NetUSDT != tc.cash || r.SellThenBuy.NetBase != tc.units || r.BinaryModel.ExpectedNetBps != "0" {
 			t.Errorf("buy %s sell %s: %+v %s", tc.buy, tc.sell, r, msg)
 		}
@@ -92,7 +92,7 @@ func TestProfitabilityProbabilityBoundaries(t *testing.T) {
 		{"100", "60", "100", "0", true},
 		{"100", "61", "101", "-1", false},
 	} {
-		r, msg := call[profitabilityResult](t, cs, profitabilityTool, map[string]any{
+		r, msg := call[ProfitabilityResult](t, cs, profitabilityTool, map[string]any{
 			"buy_price": "2", "sell_price": "2", "buy_fee_bps": "0", "sell_fee_bps": "0",
 			"other_costs_bps": tc.cost, "win_probability_pct": tc.probability,
 		})
@@ -105,7 +105,7 @@ func TestProfitabilityProbabilityBoundaries(t *testing.T) {
 }
 
 func TestProfitabilityPreservesSmallLoss(t *testing.T) {
-	_, r, err := calculateSpotProfitability(t.Context(), nil, profitabilityInput{
+	_, r, err := calculateSpotProfitability(t.Context(), nil, ProfitabilityInput{
 		SizeUSDT: "0.00000000000000000001", BuyPrice: "100", SellPrice: "100",
 	})
 	if err != nil || r.BuyThenSell.NetUSDT != "-0.00000000000000000000001999" || r.BinaryModel.ExpectedNetUSDT != "-0.000000000000000000000004" {
@@ -123,7 +123,7 @@ func TestProfitabilityInvalidInputs(t *testing.T) {
 	} {
 		args := map[string]any{"buy_price": "99", "sell_price": "100"}
 		args[tc.field] = tc.value
-		if _, msg := call[profitabilityResult](t, cs, profitabilityTool, args); !strings.Contains(msg, tc.field) {
+		if _, msg := call[ProfitabilityResult](t, cs, profitabilityTool, args); !strings.Contains(msg, tc.field) {
 			t.Errorf("expected rejection of %s=%q, got %q", tc.field, tc.value, msg)
 		}
 	}

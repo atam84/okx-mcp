@@ -1,9 +1,24 @@
 ---
 name: drawdown-circuit-breaker
-description: Evaluate account-level drawdown circuit breaker rules from trader-memory-core state and decide whether new trade risk is allowed today. Uses realized P&L, losing-streak cooldowns, and weekly/monthly drawdown limits without any external API. Days, weeks and months are 24/7 UTC by default (crypto); US cash-equity sessions are available with --calendar xnys.
+description: "Losses, streaks and suspension recommendation. Advisory only."
 ---
 
 # Drawdown Circuit Breaker
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/drawdown-circuit-breaker/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `drawdown-circuit-breaker` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — theses with unique thesis_id, ticker, status and status_history. Positive numeric account_size, explicit ISO as_of date or timestamp, optional positive CircuitConfig settings. UTC crypto days.
+
+**Result** — Losses, streaks and suspension recommendation. Advisory only.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/drawdown-circuit-breaker/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -19,26 +34,13 @@ The circuit breaker is a recommendation and recordkeeping tool. It does not repl
 - As a workflow gate before swing-opportunity-daily proceeds to candidate generation
 - When reviewing whether daily, weekly, or monthly loss limits have been breached
 
-## Prerequisites
-
-- Python 3.9+
-- Local trader-memory-core thesis YAML files, usually under `state/theses/`
-- Account size in the currency of the recorded P&L: USDT for OKX crypto theses (okx-mcp's `get_portfolio` gives `total_estimated_usdt`)
-- No API keys or network access required
-- `pandas-market-calendars` only for `--calendar xnys`
-
 ## Workflow
 
 ### Step 1: Read Trader Memory State
 
 Point the script at the thesis state directory:
 
-```bash
-python3 skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py \
-  --state-dir state/theses \
-  --account-size 100000 \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/drawdown-circuit-breaker/SKILL.md#L36)
 
 The script scans every `th_*.yaml` file and reads realized P&L from each thesis `status_history[]` ledger entry. It does not use `_index.json` for P&L, because the index is a lightweight lookup file and does not contain the required realized-P&L ledger.
 
@@ -69,13 +71,7 @@ the next XNYS session. Set `--as-of` for deterministic evaluation; date-only
 `--as-of` values cover the full day in the calendar's timezone, while
 timestamp values exclude future events after that time:
 
-```bash
-python3 skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py \
-  --state-dir state/theses \
-  --account-size 10000 \
-  --as-of 2026-11-10T12:00:00Z \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/drawdown-circuit-breaker/SKILL.md#L72)
 
 The limits are percentages of the account, not of price moves, so the
 defaults suit crypto too; lower them (for example `--max-daily-loss-pct 1`)
@@ -85,15 +81,7 @@ when trading with leverage.
 
 Override individual thresholds on the CLI:
 
-```bash
-python3 skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py \
-  --account-size 100000 \
-  --max-daily-loss-pct 1.5 \
-  --losing-streak-n 3 \
-  --cooldown-hours 48 \
-  --weekly-drawdown-pct 4 \
-  --monthly-drawdown-pct 6
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/drawdown-circuit-breaker/SKILL.md#L88)
 
 Or provide a JSON config file:
 
@@ -186,3 +174,5 @@ deterministic evaluation.
 2. **Survival first** - A circuit breaker exists to prevent escalation after losses.
 3. **Advisory, not automatic execution** - The output informs the workflow gate; it does not place, cancel, or block broker orders.
 4. **Fail closed on incomplete state** - Empty state allows a new user to begin, but malformed, discarded, conflicting, or non-finite risk data returns `PARTIAL` + `HALTED` without crashing. A finite legacy outcome fallback is reported as recoverable `PARTIAL` and remains non-blocking.
+
+</details>

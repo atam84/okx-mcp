@@ -1,9 +1,24 @@
 ---
 name: weekly-performance-digest
-description: Generate a weekly performance summary from closed trader-memory-core theses (stocks, futures, and OKX crypto Spot pairs and perpetual swaps) — win rate, expectancy, profit factor, R-multiple, MAE/MFE, and win/loss pattern analysis by source skill, exit reason, thesis type, sector, mechanism, market and direction. No API required; pure local calculation.
+description: "Trade counts, realized P&L and weekly performance metrics."
 ---
 
 # Weekly Performance Digest
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/weekly-performance-digest/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `weekly-performance-digest` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — theses array of distinct closed trades already selected for the week, with cumulative outcome.pnl_dollars and optional outcome.pnl_pct in percentage points. MIXED sums are unconverted.
+
+**Result** — Trade counts, realized P&L and weekly performance metrics.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/weekly-performance-digest/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -29,22 +44,11 @@ a human-readable Markdown report. Pure calculation — no API key required.
 - For signal-level true/false-positive classification — use `signal-postmortem`
 - For buy/sell recommendations or position sizing — this skill is descriptive only
 
-## Prerequisites
-
-- Python 3.9+ with `PyYAML` (already a repo dependency)
-- A `trader-memory-core` state directory of thesis YAML files (`state/theses/`)
-- No API key required
-
 ## Workflow
 
 ### Step 1: Run the digest for a week
 
-```bash
-python3 skills/weekly-performance-digest/scripts/generate_weekly_digest.py \
-  --state-dir state/theses \
-  --from-date 2026-06-13 --to-date 2026-06-20 \
-  --output-dir reports/ -v
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/weekly-performance-digest/SKILL.md#L42)
 
 Defaults: `--state-dir state/theses`, `--from-date` = 7 days before `--to-date`,
 `--to-date` = today, `--output-dir reports/`. With no date flags it digests the
@@ -110,10 +114,7 @@ Theses recorded by `trader-memory-core` for OKX instruments (`BTC-USDT` Spot,
 
 Typical end-of-week run, on the same UTC week the drawdown circuit breaker uses:
 
-```bash
-python3 skills/weekly-performance-digest/scripts/generate_weekly_digest.py \
-  --state-dir state/theses --week last --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/weekly-performance-digest/SKILL.md#L113)
 
 The digest only reads the thesis files: it has no network access and cannot place,
 change or cancel an order.
@@ -173,3 +174,5 @@ An empty week still produces a valid report with zeroed metrics (exit code 0).
 2. **No double-counting** — partial trims are informational and excluded from totals.
 3. **Pattern attribution** — every win/loss is attributed across multiple dimensions.
 4. **Descriptive, not prescriptive** — the digest reports; you decide.
+
+</details>

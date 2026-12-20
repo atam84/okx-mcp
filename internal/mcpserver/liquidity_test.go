@@ -14,7 +14,7 @@ import (
 )
 
 func TestScanSpotLiquidityReference(t *testing.T) {
-	// Prices and sizes from simulation_scalping_okx.py. Use a synthetic common
+	// Prices and sizes from examples/scalping/tickers.json. Use a synthetic common
 	// clock to test the filters independently of the historical capture times.
 	const quotes = `[
 		{"instType":"SPOT","instId":"BTC-USDT","bidPx":"45609.6","askPx":"45609.7","bidSz":"0.1305","askSz":"0.55722951","volCcy24h":"500419849.36437219"},
