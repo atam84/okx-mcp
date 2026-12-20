@@ -13,7 +13,7 @@ import (
 )
 
 var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_spot", "calculate_spot_profitability", "check_key_permissions", "get_asset_price", "get_buckets", "get_candles", "get_funding_balances", "get_funding_rate", "get_instrument", "get_leverage",
-	"get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_portfolio", "get_positions", "get_spot_indicators", "get_spot_levels", "get_spot_movers", "get_trade_history", "get_trading_balances", "list_skills", "run_skill", "scan_spot_liquidity", "simulate_spot_orders", "simulate_spot_portfolio"}
+	"get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_plugin_help", "get_plugin_info", "get_plugin_schema", "get_portfolio", "get_positions", "get_spot_indicators", "get_spot_levels", "get_spot_movers", "get_trade_history", "get_trading_balances", "list_plugins", "list_skills", "refresh_plugins", "run_plugin", "run_skill", "scan_spot_liquidity", "simulate_spot_orders", "simulate_spot_portfolio"}
 
 var leverageTools = []string{"set_leverage"}
 
@@ -33,7 +33,7 @@ func TestToolsDependOnTradingMode(t *testing.T) {
 			if tool.OutputSchema == nil {
 				t.Errorf("%s has no output schema", tool.Name)
 			}
-			writes := slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
+			writes := tool.Name == "run_skill" || tool.Name == "run_plugin" || slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
 			a := tool.Annotations
 			if a == nil || a.ReadOnlyHint == writes || (writes && (a.DestructiveHint == nil || !*a.DestructiveHint)) {
 				t.Errorf("%s annotations %+v", tool.Name, a)

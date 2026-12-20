@@ -1,0 +1,23 @@
+# Go SDK for okx-mcp plugins
+
+**English** · [Français](README.fr.md)
+
+The module `github.com/atam84/okx-mcp/sdk/go` provides package `plugin` for protocol 1.0. It handles one JSON request and response over standard streams. It has no OKX client, API credentials or trading functions. The same plugin works in RO and RW.
+
+## Connect a module
+
+For a plugin under `plugins/<id>/`, add these directives to its `go.mod` with Go 1.26 or later. The local replacement lets you build inside this repository without publishing the SDK.
+
+```go
+require github.com/atam84/okx-mcp/sdk/go v0.0.0
+replace github.com/atam84/okx-mcp/sdk/go => ../../sdk/go
+```
+
+## Implement and test
+
+1. Define typed input and output objects and a handler with the signature `func(I) (O, error)`. Validate required fields and business rules. The core validates manifest schemas separately.
+2. Call `plugin.Main("my-id", analyze)` from `main`. The identifier must match the manifest. Reserve stdout for the response. Use `plugin.Handle` with an in-memory reader and writer for tests.
+3. End input with EOF. The entire request is limited to 256 KiB, the response to 1 MiB and JSON nesting to 64 levels. Invalid requests and failed writes are transport errors. The SDK masks internal details when a handler returns an application error.
+4. Import the `plugintest` subpackage and call `plugintest.Check(t, "my-id", analyze, input, expected)`. It verifies a JSON round trip and rejects wrong IDs, unsupported protocols, duplicate keys and concatenated documents. Add tests for your own calculation.
+
+Run `go test -race ./...` and `go vet ./...` from this directory and each plugin directory. See the [working example](../../plugins/count-samples/main.go), [tests](../../plugins/count-samples/main_test.go), [plugin tutorial](../../README.md#create-a-go-plugin) and [executable protocol](../../README.md#executable-protocol).

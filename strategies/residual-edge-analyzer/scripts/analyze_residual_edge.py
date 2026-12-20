@@ -246,7 +246,7 @@ def _lag_one_autocorrelation(values: list[float]) -> float | None:
         return None
     center = _mean(values)
     denominator = sum((value - center) ** 2 for value in values)
-    if denominator <= EPSILON:
+    if denominator <= len(values) * EPSILON**2:
         return None
     numerator = sum(
         (values[index] - center) * (values[index - 1] - center) for index in range(1, len(values))
@@ -256,7 +256,7 @@ def _lag_one_autocorrelation(values: list[float]) -> float | None:
 
 def _durbin_watson(values: list[float]) -> float | None:
     denominator = sum(value * value for value in values)
-    if denominator <= EPSILON:
+    if denominator <= len(values) * EPSILON**2:
         return None
     numerator = sum((values[index] - values[index - 1]) ** 2 for index in range(1, len(values)))
     return numerator / denominator
@@ -293,7 +293,8 @@ def _performance_metrics(returns: list[float], annualization_factor: int) -> dic
 def _r_squared(target: list[float], fitted: list[float]) -> float:
     center = _mean(target)
     total = sum((value - center) ** 2 for value in target)
-    if total <= EPSILON:
+    # Compare squared deviations with a squared tolerance, as for factor scales.
+    if total <= len(target) * EPSILON**2:
         raise AnalysisError("Strategy returns have zero variance.")
     residual = sum((actual - predicted) ** 2 for actual, predicted in zip(target, fitted))
     return 1.0 - residual / total
@@ -339,6 +340,20 @@ def fit_regression(
     calculate_vif: bool = True,
 ) -> dict[str, Any]:
     """Fit an intercept OLS model and return residual-edge diagnostics."""
+    if not isinstance(factor_names, list) or any(
+        not isinstance(name, str) or not name.strip() or name.strip().lower() == "intercept"
+        for name in factor_names
+    ):
+        raise AnalysisError("Expected non-empty factor names distinct from the intercept.")
+    if len({name.strip() for name in factor_names}) != len(factor_names):
+        raise AnalysisError("Duplicate factor name.")
+    if not isinstance(factor_columns, list):
+        raise AnalysisError("Expected an array of factor columns.")
+    for series in [strategy_returns, *factor_columns]:
+        if not isinstance(series, list) or any(
+            type(value) not in (int, float) or not math.isfinite(value) for value in series
+        ):
+            raise AnalysisError("Each return series must be an array of finite numbers.")
     observation_count = len(strategy_returns)
     if not factor_columns:
         raise AnalysisError("At least one baseline column is required.")

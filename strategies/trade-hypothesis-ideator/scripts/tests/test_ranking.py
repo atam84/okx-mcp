@@ -97,3 +97,19 @@ def test_rank_hypotheses_raises_value_error_for_invalid_scores(base_hypothesis_c
 
     with pytest.raises(ValueError, match="invalid score_components"):
         rank_hypotheses([bad])
+
+
+def test_priority_integer_oracle_and_tie_order():
+    # Scores in hundredths, weights in percent, round half to even at the end.
+    for evidence in range(100, 501):
+        scores = dict.fromkeys(SCORING_WEIGHTS, 3)
+        scores["evidence_strength"] = evidence / 100
+        cents, rest = divmod(25 * evidence + 75 * 300, 100)
+        cents += rest > 50 or (rest == 50 and cents % 2 == 1)
+        assert compute_priority_score(scores) == cents / 100
+    cards = [dict(hypothesis_id=key, score_components=dict(scores, evidence_strength=v))
+             for key, v in [("b", 3.02), ("a", 3), ("c", 3.06)]]
+    ranked = rank_hypotheses(cards)
+    assert [row["hypothesis_id"] for row in ranked] == ["c", "b", "a"]
+    assert [row["priority_score"] for row in ranked] == [3.02, 3, 3]
+    assert all("priority_score" not in row for row in cards)

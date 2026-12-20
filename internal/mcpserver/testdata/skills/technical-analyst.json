@@ -1,0 +1,1100 @@
+[
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "catalog",
+    "result": {
+      "checks": null,
+      "confidence": "MEDIUM",
+      "last_completed_week": "2026-10-26",
+      "swing_levels": null,
+      "verdict": "INSUFFICIENT_DATA",
+      "verdict_reason": "insufficient_weekly_bars",
+      "weekly_bars_used": 1
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-05-04",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-05-11",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-05-18",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-05-25",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-06-01",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-06-08",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-06-15",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-06-22",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-06-29",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-07-06",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-07-13",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-07-20",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-07-27",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-08-03",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-08-10",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-08-17",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-08-24",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-08-31",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-09-07",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-09-14",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-09-21",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-09-28",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-10-05",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-10-12",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-10-19",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-10-26",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-11-02",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-11-09",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-11-16",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 110,
+          "date": "2026-11-23",
+          "high": 111,
+          "low": 84,
+          "open": 99,
+          "volume": 50
+        },
+        {
+          "close": 501,
+          "date": "2026-11-30",
+          "high": 504,
+          "low": 496,
+          "open": 500,
+          "volume": 50
+        },
+        {
+          "close": 501,
+          "date": "2026-12-07",
+          "high": 504,
+          "low": 496,
+          "open": 500,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_SHORT"
+    },
+    "id": "thirty-completed-weeks",
+    "result": {
+      "checks": {
+        "continuation": {
+          "new_closing_extreme_with_crowd": false,
+          "week_of": null,
+          "window_weeks_used": null
+        },
+        "failed_breakout": {
+          "breakout_level": null,
+          "detail": "no failed breakout within the signal-recency window",
+          "triggered": false,
+          "week_of": null,
+          "window_weeks_used": null
+        },
+        "failed_extreme": {
+          "attempted_level": 96,
+          "detail": "week 2026-11-23: intraweek poke through 96 (29-week prior extreme), closed back through it",
+          "triggered": true,
+          "week_of": "2026-11-23",
+          "window_weeks_used": 29
+        },
+        "weekly_key_reversal": {
+          "detail": "week 2026-11-23: new 13-week low (84) followed by a close through the prior week's high",
+          "extreme_window_weeks_used": 29,
+          "is_full_window_extreme": true,
+          "swing_window_weeks_used": 13,
+          "triggered": true,
+          "week_of": "2026-11-23"
+        }
+      },
+      "confidence": "HIGH",
+      "last_completed_week": "2026-11-23",
+      "swing_levels": {
+        "nearest_swing_high": {
+          "fallback": false,
+          "price": 109,
+          "week_of": "2026-10-12"
+        },
+        "nearest_swing_low": {
+          "fallback": false,
+          "price": 96,
+          "week_of": "2026-10-19"
+        },
+        "stop_reference": 96
+      },
+      "verdict": "CONFIRMED",
+      "verdict_reason": "key_reversal",
+      "weekly_bars_used": 30
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 501,
+          "date": "2026-11-30",
+          "high": 504,
+          "low": 496,
+          "open": 500,
+          "volume": 50
+        },
+        {
+          "close": 501,
+          "date": "2026-12-07",
+          "high": 504,
+          "low": 496,
+          "open": 500,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "exclude-current-and-future",
+    "result": {
+      "checks": null,
+      "confidence": "MEDIUM",
+      "last_completed_week": null,
+      "swing_levels": null,
+      "verdict": "INSUFFICIENT_DATA",
+      "verdict_reason": "insufficient_weekly_bars",
+      "weekly_bars_used": 0
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "LONG"
+    },
+    "id": "unknown-direction",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": -1
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "invalid-volume",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 103,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "invalid-close",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": true,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "invalid-low",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": null,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "invalid-open",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "20261101",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "invalid-date",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "duplicate-day",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "20261201",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-11-01",
+          "high": 102,
+          "low": 98,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "noncanonical-cutoff",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-22",
+      "daily_bars": [
+        {
+          "close": 101,
+          "date": "2026-05-04",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-05-11",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-05-18",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-05-25",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-06-01",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-06-08",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-06-15",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-06-22",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-06-29",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-07-06",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-07-13",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-07-20",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-07-27",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-08-03",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-08-10",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-08-17",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-08-24",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-08-31",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-09-07",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-09-14",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-09-21",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-09-28",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-10-05",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 106,
+          "date": "2026-10-12",
+          "high": 109,
+          "low": 101,
+          "open": 105,
+          "volume": 50
+        },
+        {
+          "close": 101,
+          "date": "2026-10-19",
+          "high": 104,
+          "low": 96,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 102,
+          "date": "2026-10-26",
+          "high": 105,
+          "low": 97,
+          "open": 101,
+          "volume": 50
+        },
+        {
+          "close": 103,
+          "date": "2026-11-02",
+          "high": 106,
+          "low": 98,
+          "open": 102,
+          "volume": 50
+        },
+        {
+          "close": 104,
+          "date": "2026-11-09",
+          "high": 107,
+          "low": 99,
+          "open": 103,
+          "volume": 50
+        },
+        {
+          "close": 105,
+          "date": "2026-11-16",
+          "high": 108,
+          "low": 100,
+          "open": 104,
+          "volume": 50
+        },
+        {
+          "close": 110,
+          "date": "2026-11-23",
+          "high": 111,
+          "low": 84,
+          "open": 99,
+          "volume": 50
+        },
+        {
+          "close": 501,
+          "date": "2026-11-30",
+          "high": 504,
+          "low": 496,
+          "open": 500,
+          "volume": 50
+        },
+        {
+          "close": 501,
+          "date": "2026-12-07",
+          "high": 504,
+          "low": 496,
+          "open": 500,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_SHORT"
+    },
+    "id": "stale-history",
+    "result": {
+      "checks": null,
+      "confidence": "MEDIUM",
+      "last_completed_week": "2026-12-07",
+      "swing_levels": null,
+      "verdict": "INSUFFICIENT_DATA",
+      "verdict_reason": "incomplete_weekly_history",
+      "weekly_bars_used": 32
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "daily_bars": [
+        {
+          "close": 100,
+          "date": "2026-05-04",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-05-11",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-05-18",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-05-25",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-06-01",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-06-08",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-06-15",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-06-22",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-06-29",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-07-06",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-07-13",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-07-20",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-07-27",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-08-03",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-08-10",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-08-17",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-08-24",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-08-31",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-09-07",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-09-14",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-09-21",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-09-28",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-10-05",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-10-12",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-10-19",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-10-26",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-11-02",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 100,
+          "date": "2026-11-09",
+          "high": 110,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 89,
+          "date": "2026-11-16",
+          "high": 111,
+          "low": 85,
+          "open": 100,
+          "volume": 50
+        },
+        {
+          "close": 115,
+          "date": "2026-11-23",
+          "high": 115,
+          "low": 90,
+          "open": 100,
+          "volume": 50
+        }
+      ],
+      "direction": "CROWDED_LONG"
+    },
+    "id": "continuation-veto",
+    "result": {
+      "checks": {
+        "continuation": {
+          "new_closing_extreme_with_crowd": true,
+          "week_of": "2026-11-23",
+          "window_weeks_used": 29
+        },
+        "failed_breakout": {
+          "breakout_level": null,
+          "detail": "no failed breakout within the signal-recency window",
+          "triggered": false,
+          "week_of": null,
+          "window_weeks_used": null
+        },
+        "failed_extreme": {
+          "attempted_level": 110,
+          "detail": "week 2026-11-16: intraweek poke through 110 (28-week prior extreme), closed back through it",
+          "triggered": true,
+          "week_of": "2026-11-16",
+          "window_weeks_used": 28
+        },
+        "weekly_key_reversal": {
+          "detail": "week 2026-11-16: new 13-week high (111) followed by a close through the prior week's low",
+          "extreme_window_weeks_used": 28,
+          "is_full_window_extreme": true,
+          "swing_window_weeks_used": 13,
+          "triggered": true,
+          "week_of": "2026-11-16"
+        }
+      },
+      "confidence": "MEDIUM",
+      "last_completed_week": "2026-11-23",
+      "swing_levels": {
+        "nearest_swing_high": {
+          "fallback": true,
+          "price": 115,
+          "week_of": "2026-11-23"
+        },
+        "nearest_swing_low": {
+          "fallback": true,
+          "price": 85,
+          "week_of": "2026-11-16"
+        },
+        "stop_reference": 115
+      },
+      "verdict": "NOT_CONFIRMED",
+      "verdict_reason": "continuation_intact",
+      "weekly_bars_used": 30
+    }
+  }
+]

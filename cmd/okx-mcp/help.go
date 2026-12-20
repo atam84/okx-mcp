@@ -34,7 +34,8 @@ func commands() []command {
 		{"backtest", "Replay a Spot strategy offline and optionally export HTML.", "-input FILE|- [-dashboard FILE]", "backtest -input examples/backtest/up.json", runBacktest},
 		{"paper", "Replay a paper journal or append simulated events.", "-journal DIR [-input FILE|-]", "paper -journal state/paper -input examples/paper/entry.json", runPaper},
 		{"automate", "Simulate DCA, a grid or entry and exit rules.", "-input FILE [-watch DURATION -count N] [-journal FILE]", "automate -input examples/automation/dca.json", runAutomate},
-		{"config", "Locate configuration, caches and the system keychain entry.", "[paths] [-config-dir DIR] [-demo] [-json]", "config paths", runConfig},
+		{"plugins", "Inspect, approve and run trusted local plugins.", "list|scan|doctor [options]\n       okx-mcp plugins info|help|validate|enable|disable|test ID [options]\n       okx-mcp plugins run ID -input FILE|- [options]", "plugins list", runPlugins},
+		{"config", "Locate configuration, caches and the system keychain entry.", "[paths] [-config-dir DIR] [-plugins-dir DIR] [-demo] [-json]", "config paths", runConfig},
 		{"setup", "Check and store an API key in the OS keychain.", "[-demo]", "setup -demo", runSetup},
 		{"status", "Check the configured key and its permissions.", "[-demo]", "status -demo", runStatus},
 		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
@@ -67,6 +68,8 @@ func printUsage(w io.Writer) {
 			fmt.Fprintln(w, "\nPublic markets · no key")
 		case "backtest":
 			fmt.Fprintln(w, "\nSimulation · no key or real orders")
+		case "plugins":
+			fmt.Fprintln(w, "\nLocal plugins · approval required to run")
 		case "config":
 			fmt.Fprintln(w, "\nConfiguration and API keys")
 		case "snapshot":
@@ -96,10 +99,12 @@ func printCommandHelp(fs *flag.FlagSet) {
 	}
 	fmt.Fprintf(w, "Usage: okx-mcp %s %s\n\n%s\n", c.name, c.syntax, c.summary)
 	switch c.name {
+	case "plugins":
+		fmt.Fprintln(w, "list and scan read the current directory contents. LANGUAGE is declared by the plugin.\ninfo and help show the manifest, schemas and example for one ID.\nvalidate and doctor check schemas without execution. enable trusts the local program.\ntest runs the example. run reads JSON. Both require approval. disable revokes it.")
 	case "config":
 		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.")
 	case "serve":
-		fmt.Fprintln(w, "Public data and simulations work without an API key.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
+		fmt.Fprintln(w, "Public data and simulations work without an API key.\nlist_skills shows 13 examples. run_skill uses approved plugins by default.\nAfter approving a plugin locally, call refresh_plugins or restart serve.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
 	case "mobile":
 		fmt.Fprintln(w, "Requires a private or loopback IP, TLS 1.3 and a private token file.\nOnly the /mcp endpoint is exposed. No OKX credentials are loaded.")
 	case "alerts", "automate":
@@ -129,7 +134,8 @@ Defaults for supported flags (explicit flags take precedence)
   Boolean values accepted as true: 1, true, yes.
 
 Local files and caches
-  OKX_CONFIG_DIR        Absolute base directory for buckets and risk state
+  OKX_PLUGINS_DIR       Absolute directory of installed local plugins
+  OKX_CONFIG_DIR        Absolute base directory for buckets, risk state and plugin approvals
   OKX_BUCKETS_FILE      Core and trading allocations
   OKX_CANDLES_DIR       Confirmed public Spot candles
   OKX_BOOKS_DIR         Latest verified public MCP order book captures
@@ -156,12 +162,14 @@ func dispatch(args []string) int {
 			return 0
 		case len(rest) == 1:
 			name, rest = rest[0], []string{"--help"}
+		case len(rest) == 2 && rest[0] == "plugins" && pluginAction(rest[1]):
+			name, rest = "plugins", []string{"--help"}
 		case len(rest) == 2 && rest[0] == "config" && rest[1] == "paths":
 			name, rest = "config", []string{"--help"}
 		case len(rest) == 2 && rest[0] == "buckets" && (rest[1] == "show" || rest[1] == "set"):
 			name, rest = "buckets", []string{rest[1], "--help"}
 		default:
-			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | config paths | buckets show | buckets set | env]")
+			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | config paths | plugins list | buckets show | buckets set | env]")
 			return 2
 		}
 	}

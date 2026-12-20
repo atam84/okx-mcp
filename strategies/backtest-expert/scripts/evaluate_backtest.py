@@ -158,8 +158,8 @@ def score_sample_size(total_trades: int) -> int:
 # instead of +0.222). No fixed tolerance is safe, so expectancy and profit factor are
 # computed exactly in decimal from the inputs as the user wrote them, then rounded once.
 # Sign, thresholds and reported values therefore all agree.
-def _exact(value: float) -> Decimal:
-    return Decimal(repr(float(value)))
+def _exact(value: float | Decimal) -> Decimal:
+    return value if isinstance(value, Decimal) else Decimal(repr(float(value)))
 
 
 def _exact_components(
@@ -211,14 +211,17 @@ def score_expectancy(win_rate: float, avg_win_pct: float, avg_loss_pct: float) -
     0.5..1.5  -> 10..18 (linear)
     >=1.5     -> 20
     """
-    if expectancy_sign(win_rate, avg_win_pct, avg_loss_pct) <= 0:
-        return 0
-    exp = calc_expectancy(win_rate, avg_win_pct, avg_loss_pct)
-    if exp < 0.5:
-        return 5 + int(exp / 0.5 * 5)
-    if exp < 1.5:
-        return 10 + int((exp - 0.5) / 1.0 * 8)
-    return 20
+    profit, loss = _exact_components(win_rate, avg_win_pct, avg_loss_pct)
+    with localcontext() as ctx:
+        ctx.prec = 100
+        scaled = profit - loss  # expectancy in hundredths of a percentage point
+        if scaled <= 0:
+            return 0
+        if scaled < 50:
+            return 5 + int(scaled / 10)
+        if scaled < 150:
+            return 10 + int((scaled - 50) * 8 / 100)
+        return 20
 
 
 def score_risk_management(
@@ -251,13 +254,15 @@ def score_risk_management(
     # Profit factor component (0-8)
     # Continuous: PF 1.0→3.0 maps linearly to 0→8, capped at 8 for PF≥3.0
     # PF > 1 exactly when expectancy > 0, so the break-even edge uses the exact sign.
-    pf = calc_profit_factor(win_rate, avg_win_pct, avg_loss_pct)
-    if expectancy_sign(win_rate, avg_win_pct, avg_loss_pct) <= 0:
-        pf_score = 0
-    elif pf >= 3.0:
-        pf_score = 8
-    else:
-        pf_score = int((pf - 1.0) / 2.0 * 8)
+    profit, loss = _exact_components(win_rate, avg_win_pct, avg_loss_pct)
+    with localcontext() as ctx:
+        ctx.prec = 100
+        if profit <= loss:
+            pf_score = 0
+        elif profit >= 3 * loss:
+            pf_score = 8
+        else:
+            pf_score = int((profit - loss) * 4 / loss)
 
     total = dd_score + pf_score
     return min(20, total)
@@ -335,6 +340,8 @@ def detect_red_flags(
     years_tested: int,
     num_parameters: int,
     slippage_tested: bool,
+    *,
+    net_expectancy: Decimal | None = None,
 ) -> list[dict]:
     """Detect red flags based on methodology checklist."""
     flags: list[dict] = []
@@ -384,8 +391,14 @@ def detect_red_flags(
             }
         )
 
-    exp = calc_expectancy(win_rate, avg_win_pct, avg_loss_pct)
-    if expectancy_sign(win_rate, avg_win_pct, avg_loss_pct) < 0:
+    if net_expectancy is None:
+        exp = calc_expectancy(win_rate, avg_win_pct, avg_loss_pct)
+        negative = expectancy_sign(win_rate, avg_win_pct, avg_loss_pct) < 0
+    else:
+        # A reported average winner is floored at zero, but its costs are still paid.
+        exp = float(net_expectancy)
+        negative = net_expectancy < 0
+    if negative:
         flags.append(
             {
                 "id": "negative_expectancy",
@@ -531,8 +544,8 @@ def evaluate(
             gross = (profit - loss) / 100
             net_expectancy_exact = gross if costs_included else gross - cost
             if not costs_included:
-                avg_win_pct = max(0.0, float(_exact(avg_win_pct) - cost))
-                avg_loss_pct = float(_exact(avg_loss_pct) + cost)
+                avg_win_pct = max(Decimal(0), _exact(avg_win_pct) - cost)
+                avg_loss_pct = _exact(avg_loss_pct) + cost
         slippage_tested = True
     d1 = score_sample_size(total_trades)
     d2 = score_expectancy(win_rate, avg_win_pct, avg_loss_pct)
@@ -547,8 +560,7 @@ def evaluate(
     if net_expectancy_exact is not None:
         expectancy = float(net_expectancy_exact)
     profit_factor = calc_profit_factor(win_rate, avg_win_pct, avg_loss_pct)
-    gross_profit = (win_rate / 100.0) * avg_win_pct
-    gross_loss = (1 - win_rate / 100.0) * avg_loss_pct
+    gross_profit, gross_loss = _exact_components(win_rate, avg_win_pct, avg_loss_pct)
     red_flags = detect_red_flags(
         total_trades,
         win_rate,
@@ -558,6 +570,7 @@ def evaluate(
         years_tested,
         num_parameters,
         slippage_tested,
+        net_expectancy=net_expectancy_exact,
     )
     blocking_reasons = []
     if gross_loss > 0 and math.isinf(profit_factor):
@@ -585,7 +598,7 @@ def evaluate(
     friction_report = None
     if friction is not None:
         friction_report, friction_flags = _stress_friction(
-            friction, net_expectancy_exact, user_avg_win_pct, avg_win_pct, avg_loss_pct
+            friction, net_expectancy_exact, user_avg_win_pct, float(avg_win_pct), float(avg_loss_pct)
         )
         red_flags.extend(friction_flags)
         if any(flag["id"] == "friction_sensitive" for flag in friction_flags):
@@ -687,7 +700,7 @@ def _stress_friction(
             for multiplier in (FRICTION_STRESS_GATE, FRICTION_STRESS_FLAG)
         }
     flags: list[dict] = []
-    if not friction["costs_included"] and gross_avg_win_pct <= float(cost):
+    if not friction["costs_included"] and _exact(gross_avg_win_pct) <= cost:
         flags.append(
             {
                 "id": "cost_exceeds_avg_win",

@@ -1,0 +1,505 @@
+[
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "catalog",
+    "result": {
+      "thesis_id": "th_BTC_mean_20261201_abcd",
+      "valid": true
+    }
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "setup_type": null,
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "nullable-setup",
+    "result": {
+      "thesis_id": "th_BTC_mean_20261201_abcd",
+      "valid": true
+    }
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "missing-origin",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "UNKNOWN",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "bad-status",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "entry": {
+          "actual_date": "2026-12-01T00:00:00Z",
+          "actual_price": 100
+        },
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "position": {
+          "asset_type": "perpetual",
+          "contract_spec": {
+            "currency": "USDT"
+          },
+          "direction": "SHORT",
+          "multiplier": 0.01,
+          "quantity": 1.5,
+          "quantity_remaining": 1.5,
+          "quantity_unit": "contracts"
+        },
+        "status": "ACTIVE",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ENTRY_READY"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ACTIVE"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC-USDT-SWAP",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "active-fractional-contract",
+    "result": {
+      "thesis_id": "th_BTC_mean_20261201_abcd",
+      "valid": true
+    }
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "entry": {
+          "actual_date": "2026-12-01T00:00:00Z",
+          "actual_price": 100
+        },
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "position": {
+          "asset_type": "perpetual",
+          "contract_spec": {
+            "currency": "USDT"
+          },
+          "direction": "SHORT",
+          "multiplier": 0.01,
+          "quantity": 1.5,
+          "quantity_remaining": 1,
+          "quantity_unit": "contracts"
+        },
+        "status": "PARTIALLY_CLOSED",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ENTRY_READY"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ACTIVE"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "quantity_sold": 0.25,
+            "reason": "test",
+            "status": "PARTIALLY_CLOSED"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "quantity_sold": 0.25,
+            "reason": "test",
+            "status": "PARTIALLY_CLOSED"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC-USDT-SWAP",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "repeat-partial",
+    "result": {
+      "thesis_id": "th_BTC_mean_20261201_abcd",
+      "valid": true
+    }
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "IDEA",
+        "status_history": [],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "empty-history",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "entry": {
+          "actual_date": "2026-12-01T00:00:00Z",
+          "actual_price": 100
+        },
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "position": {
+          "asset_type": "perpetual",
+          "contract_spec": {
+            "currency": "USDT"
+          },
+          "direction": "SHORT",
+          "multiplier": 0.01,
+          "quantity": 1.5,
+          "quantity_remaining": 1.5,
+          "quantity_unit": "contracts"
+        },
+        "status": "ACTIVE",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ACTIVE"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC-USDT-SWAP",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "skip-ready",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "entry": {
+          "actual_date": "2026-12-01T00:00:00Z",
+          "actual_price": 100
+        },
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "position": {
+          "asset_type": "perpetual",
+          "contract_spec": {
+            "currency": "USDT"
+          },
+          "direction": "SHORT",
+          "multiplier": 0.01,
+          "quantity": 1.5,
+          "quantity_remaining": 1.5,
+          "quantity_unit": "contracts"
+        },
+        "status": "ACTIVE",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "INVALIDATED"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ENTRY_READY"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ACTIVE"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC-USDT-SWAP",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "reopen-terminal",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "entry": {
+          "actual_date": "2026-12-01T00:00:00Z",
+          "actual_price": 100
+        },
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "position": {
+          "asset_type": "perpetual",
+          "contract_spec": {
+            "currency": "USDT"
+          },
+          "direction": "SHORT",
+          "multiplier": 0.01,
+          "quantity": 1.5,
+          "quantity_remaining": 1,
+          "quantity_unit": "contracts"
+        },
+        "status": "ACTIVE",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ENTRY_READY"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ACTIVE"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC-USDT-SWAP",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "incorrect-balance",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "entry": {
+          "actual_date": "2026-12-01T00:00:00Z",
+          "actual_price": 100
+        },
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "position": {
+          "asset_type": "futures",
+          "contract_spec": {
+            "currency": "USD"
+          },
+          "direction": "SHORT",
+          "multiplier": 0.01,
+          "quantity": 1.5,
+          "quantity_remaining": 1.5,
+          "quantity_unit": "contracts"
+        },
+        "status": "ACTIVE",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ENTRY_READY"
+          },
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "ACTIVE"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC-USDT-SWAP",
+        "updated_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    "id": "fractional-futures",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01T00:00:00+01:00"
+      }
+    },
+    "id": "earlier-update",
+    "rejected": true
+  },
+  {
+    "data": {
+      "thesis": {
+        "created_at": "2026-12-01T00:00:00Z",
+        "origin": {
+          "output_file": "example.json",
+          "skill": "example"
+        },
+        "status": "IDEA",
+        "status_history": [
+          {
+            "at": "2026-12-01T00:00:00Z",
+            "reason": "test",
+            "status": "IDEA"
+          }
+        ],
+        "thesis_id": "th_BTC_mean_20261201_abcd",
+        "thesis_statement": "Study a possible return to the mean.",
+        "thesis_type": "mean_reversion",
+        "ticker": "BTC",
+        "updated_at": "2026-12-01X00:00:00Z"
+      }
+    },
+    "id": "invalid-timestamp",
+    "rejected": true
+  }
+]

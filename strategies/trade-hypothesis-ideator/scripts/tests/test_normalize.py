@@ -175,3 +175,18 @@ def test_validate_raw_hypotheses_score_component_range(raw_hypotheses_payload: d
 
     assert errors
     assert any("score_components.novelty" in err for err in errors)
+
+
+def test_observations_and_constraints_are_not_silently_dropped(example_input):
+    for section, key in [("market_context", "observations"), ("market_context", "regime_tags"),
+                         ("strategy_context", "known_pain_points"), ("constraints", "risk_constraints")]:
+        data = deepcopy(example_input)
+        data[section][key] = ["valid", False]
+        assert validate_input(data)
+
+
+def test_distinct_cards_need_evidence_and_kill_criteria(base_hypothesis_card):
+    card = base_hypothesis_card
+    assert validate_raw_hypotheses({"hypotheses": [card, card]})
+    for key, value in [("hypothesis_id", " "), ("evidence_basis", [None]), ("kill_criteria", [" "])]:
+        assert validate_raw_hypotheses({"hypotheses": [{**card, key: value}]})

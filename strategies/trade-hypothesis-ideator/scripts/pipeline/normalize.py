@@ -91,6 +91,11 @@ def validate_input(data: dict) -> list[str]:
         errors.append("market_context must be an object")
     else:
         _require_non_empty_string(market_context, "summary", errors, "market_context.summary")
+        for key in ("regime_tags", "observations"):
+            if key in market_context:
+                _require_list(market_context, key, errors, f"market_context.{key}")
+    if isinstance(strategy_context, dict) and "known_pain_points" in strategy_context:
+        _require_list(strategy_context, "known_pain_points", errors, "strategy_context.known_pain_points")
 
     return errors
 
@@ -140,6 +145,7 @@ def validate_raw_hypotheses(payload: dict[str, Any]) -> list[str]:
     if not (1 <= len(hypotheses) <= 5):
         errors.append("hypotheses must contain 1-5 cards")
 
+    ids = set()
     for idx, card in enumerate(hypotheses):
         prefix = f"hypotheses[{idx}]"
 
@@ -151,19 +157,22 @@ def validate_raw_hypotheses(payload: dict[str, Any]) -> list[str]:
             if field not in card:
                 errors.append(f"{prefix}.{field} is required")
 
+        identifier = card.get("hypothesis_id")
+        if not isinstance(identifier, str) or not identifier.strip() or identifier.strip() in ids:
+            errors.append(f"{prefix}.hypothesis_id must be unique and nonempty")
+        else:
+            ids.add(identifier.strip())
+
         recommendation = card.get("recommendation")
-        if recommendation not in _ALLOWED_RECOMMENDATIONS:
+        if not isinstance(recommendation, str) or recommendation not in _ALLOWED_RECOMMENDATIONS:
             errors.append(
                 f"{prefix}.recommendation must be one of: {', '.join(sorted(_ALLOWED_RECOMMENDATIONS))}"
             )
 
-        evidence_basis = card.get("evidence_basis")
-        if not isinstance(evidence_basis, list) or len(evidence_basis) < 1:
-            errors.append(f"{prefix}.evidence_basis must be a non-empty list")
-
-        kill_criteria = card.get("kill_criteria")
-        if not isinstance(kill_criteria, list) or len(kill_criteria) < 1:
-            errors.append(f"{prefix}.kill_criteria must be a non-empty list")
+        for field in ("evidence_basis", "kill_criteria"):
+            _require_list(card, field, errors, f"{prefix}.{field}")
+            if not card.get(field):
+                errors.append(f"{prefix}.{field} must be a non-empty list")
 
         minimum_viable_experiment = card.get("minimum_viable_experiment")
         if not isinstance(minimum_viable_experiment, dict):
@@ -205,6 +214,8 @@ def _require_list(payload: dict[str, Any], key: str, errors: list[str], label: s
     value = payload.get(key)
     if not isinstance(value, list):
         errors.append(f"{label} must be a list")
+    elif any(not isinstance(item, str) or not item.strip() for item in value):
+        errors.append(f"{label} must contain non-empty strings")
 
 
 def _is_number(value: Any) -> bool:

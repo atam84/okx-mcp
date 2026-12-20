@@ -613,3 +613,39 @@ def test_cli_postmortem_uses_okx_prices(tmp_path, monkeypatch):
         prices.calls
         and thesis_store.get(state, tid)["outcome"]["mae_mfe_source"] == "okx_daily_close"
     )
+
+
+def test_mcp_complete_lifecycle_uses_real_producer(tmp_path):
+    from copy import deepcopy
+
+    state, tid = _ready(tmp_path)
+    _open_perp(state, tid, direction="LONG")
+    record = thesis_store.get(state, tid)
+    assert record["status"] == "ACTIVE"
+    before = deepcopy(record)
+    thesis_store.validate_mcp_thesis(record)
+    assert record == before
+    for history in ([], record["status_history"][1:], record["status_history"][::2]):
+        with pytest.raises(ValueError):
+            thesis_store.validate_mcp_thesis(dict(record, status_history=history))
+
+
+def test_mcp_rejects_terminal_reopening_and_invalid_datetimes(tmp_path):
+    state, tid = _ready(tmp_path)
+    row = thesis_store.get(state, tid)
+    first, last = row["status_history"]
+    invalidated = dict(first, status="INVALIDATED")
+    thesis_store.validate_mcp_thesis(dict(row, status="INVALIDATED", status_history=[first, invalidated]))
+    with pytest.raises(ValueError, match="transition"):
+        thesis_store.validate_mcp_thesis(dict(row, status_history=[first, invalidated, last]))
+    for bad in ("2026-11-01X00:00:00Z", "2026-11-01T00:00:00+01:60", "2026-11-01T00:00Z"):
+        with pytest.raises(ValueError):
+            thesis_store.validate_mcp_thesis(dict(row, created_at=bad))
+    for field in ("ticker", "thesis_statement"):
+        with pytest.raises(ValueError):
+            thesis_store.validate_mcp_thesis(dict(row, **{field: " "}))
+    thesis_store.validate_mcp_thesis(dict(row, created_at="2026-11-01T01:00:00+01:00",
+                                        updated_at="2026-11-01T00:00:00Z"))
+    with pytest.raises(ValueError, match="updated_at"):
+        thesis_store.validate_mcp_thesis(dict(row, created_at="2026-11-01T00:00:01Z",
+                                            updated_at="2026-11-01T00:00:00Z"))

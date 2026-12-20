@@ -1,0 +1,878 @@
+[
+  {
+    "data": {
+      "record": {
+        "entry_price": 60000,
+        "exit_price": 60500,
+        "followed_plan": true,
+        "stop_price": 59000,
+        "ticker": "BTC-USDT",
+        "trade_id": "paper1"
+      }
+    },
+    "id": "catalog",
+    "result": {
+      "behavioral_pattern_tags": [
+        {
+          "confidence": "medium",
+          "evidence": "Risk discipline could not be assessed because actual.risk_r or risk_plan/planned risk reference is missing.",
+          "reflection_question": "Can the risk plan or actual risk be recorded for the next trade so size discipline is verifiable?",
+          "tag": "unknown_size_discipline"
+        }
+      ],
+      "coach_questions": [
+        "Can the risk plan or actual risk be recorded for the next trade so size discipline is verifiable?"
+      ],
+      "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
+      "execution_quality_assessment": [
+        {
+          "evidence": "actual.entry_before_confirmation is false or absent",
+          "finding": "No explicit early-entry issue was detected from the provided record.",
+          "phase": "entry",
+          "severity": "info"
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "human_decision_gate": {
+        "allowed_actions": [
+          "accept_rules",
+          "modify_rules",
+          "defer",
+          "journal_only"
+        ],
+        "default_action": "journal_only",
+        "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?"
+      },
+      "next_session_operating_rules": [
+        {
+          "duration": "next_trade",
+          "reason": "Risk discipline could not be assessed because planned or actual risk was missing.",
+          "rule": "On the next trade, record both planned risk_r and actual risk_r in the journal so risk discipline becomes verifiable.",
+          "trigger": "unknown_size_discipline tag"
+        }
+      ],
+      "overall_verdict": "REVIEW_REQUIRED",
+      "process_adherence_findings": [
+        {
+          "evidence": "No explicit thesis_recorded_before_entry field was provided",
+          "rule": "pre_entry_thesis_record",
+          "severity": "warning",
+          "status": "unclear"
+        }
+      ],
+      "review_id": "paper1",
+      "review_type": "single_trade",
+      "risk_manager_notes": [
+        {
+          "evidence": "Missing actual.risk_r, planned.risk_r, or risk_plan.max_risk_per_trade_r",
+          "finding": "Risk comparison is unclear because actual risk or risk plan is missing.",
+          "severity": "warning",
+          "topic": "position_size"
+        }
+      ],
+      "schema_version": 1,
+      "scores": {
+        "execution_score": 100,
+        "process_score": 85,
+        "review_quality_score": 40,
+        "risk_score": 85
+      },
+      "source_records": [],
+      "summary": {
+        "confidence": "low",
+        "outcome": "unknown",
+        "primary_root_cause": "risk_sizing",
+        "secondary_root_causes": [
+          "risk_sizing"
+        ]
+      }
+    }
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "entry_before_confirmation": true,
+          "risk_r": 2
+        },
+        "direction": "SHORT",
+        "outcome": "loss",
+        "planned": {
+          "pre_trade_gate": "NO_GO",
+          "risk_r": 1
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper2"
+      }
+    },
+    "id": "excess-risk",
+    "result": {
+      "behavioral_pattern_tags": [
+        {
+          "confidence": "medium",
+          "evidence": "Entry/journal evidence suggests fear of missing a move or entry before confirmation.",
+          "reflection_question": "What evidence did you have before entry that would not have been available after waiting for confirmation?",
+          "tag": "fomo_entry"
+        },
+        {
+          "confidence": "high",
+          "evidence": "Actual risk exceeded the planned or maximum risk (actual.risk_r=2 > reference_r=1).",
+          "reflection_question": "What would this trade have looked like at the planned risk size?",
+          "tag": "size_creep"
+        },
+        {
+          "confidence": "medium",
+          "evidence": "Multiple process findings suggest possible rule drift.",
+          "reflection_question": "Which single rule should be simplified and enforced next session?",
+          "tag": "rule_drift"
+        }
+      ],
+      "coach_questions": [
+        "What evidence did you have before entry that would not have been available after waiting for confirmation?",
+        "What would this trade have looked like at the planned risk size?",
+        "Which single rule should be simplified and enforced next session?"
+      ],
+      "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
+      "execution_quality_assessment": [
+        {
+          "evidence": "actual.entry_before_confirmation is true",
+          "finding": "Entry appears to have occurred before planned confirmation.",
+          "phase": "entry",
+          "severity": "critical"
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "human_decision_gate": {
+        "allowed_actions": [
+          "accept_rules",
+          "modify_rules",
+          "defer",
+          "journal_only"
+        ],
+        "default_action": "journal_only",
+        "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?"
+      },
+      "next_session_operating_rules": [
+        {
+          "duration": "next_two_trades",
+          "reason": "Actual risk exceeded the stated risk plan.",
+          "rule": "Cap risk at 0.5R for the next two trades unless the trader explicitly modifies the risk plan in the journal.",
+          "trigger": "size_creep tag"
+        },
+        {
+          "duration": "next_week",
+          "reason": "The review found evidence of entry before confirmation or fear of missing a move.",
+          "rule": "No new entry without a pre-entry thesis record, invalidation point, and setup-confirmation note.",
+          "trigger": "possible FOMO entry pattern"
+        },
+        {
+          "duration": "next_session",
+          "reason": "Repeated losses or revenge-trade evidence can escalate risk-taking.",
+          "rule": "Switch to review-only mode for the next session; do not add new risk until the rule review is journaled.",
+          "trigger": "possible revenge/cool-down condition"
+        },
+        {
+          "duration": "next_week",
+          "reason": "The gate and the breaker only protect the account when no order bypasses them.",
+          "rule": "Place the next order only after a GO from pre-trade-discipline-gate run on a fresh crypto regime report and a TRADING_ALLOWED circuit breaker.",
+          "trigger": "order placed without a GO"
+        }
+      ],
+      "overall_verdict": "COOL_DOWN",
+      "process_adherence_findings": [
+        {
+          "evidence": "No explicit thesis_recorded_before_entry field was provided",
+          "rule": "pre_entry_thesis_record",
+          "severity": "warning",
+          "status": "unclear"
+        },
+        {
+          "evidence": "Entry appears to have occurred before planned setup confirmation",
+          "rule": "setup_confirmation",
+          "severity": "critical",
+          "status": "missed"
+        },
+        {
+          "evidence": "The order was placed although the pre-trade gate returned NO_GO",
+          "rule": "pre_trade_gate",
+          "severity": "critical",
+          "status": "missed"
+        }
+      ],
+      "review_id": "paper2",
+      "review_type": "single_trade",
+      "risk_manager_notes": [
+        {
+          "evidence": "actual.risk_r=2, reference_r=1",
+          "finding": "Actual risk materially exceeded the planned or maximum risk.",
+          "severity": "critical",
+          "topic": "position_size"
+        }
+      ],
+      "schema_version": 1,
+      "scores": {
+        "execution_score": 70,
+        "process_score": 25,
+        "review_quality_score": 64,
+        "risk_score": 70
+      },
+      "source_records": [],
+      "summary": {
+        "confidence": "medium",
+        "direction": "SHORT",
+        "outcome": "loss",
+        "primary_root_cause": "risk_sizing",
+        "secondary_root_causes": [
+          "risk_sizing",
+          "rule_violation",
+          "behavior_pattern"
+        ]
+      }
+    }
+  },
+  {
+    "data": {
+      "record": {
+        "direction": "SIDEWAYS",
+        "trade_id": "paper3"
+      }
+    },
+    "id": "invalid-direction",
+    "rejected": true
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "liquidation_price": "100.00000000000001",
+          "portfolio_heat_r": 0.09,
+          "risk_r": 0.1125
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": true,
+          "stop": 100,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_portfolio_heat_r": 0.1,
+          "max_risk_per_trade_r": 0.09
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper-risk"
+      }
+    },
+    "id": "risk-at-threshold",
+    "result": {
+      "behavioral_pattern_tags": [
+        {
+          "confidence": "high",
+          "evidence": "Actual risk exceeded the planned or maximum risk (actual.risk_r=0.1125 > reference_r=0.09).",
+          "reflection_question": "What would this trade have looked like at the planned risk size?",
+          "tag": "size_creep"
+        }
+      ],
+      "coach_questions": [
+        "What would this trade have looked like at the planned risk size?"
+      ],
+      "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
+      "execution_quality_assessment": [
+        {
+          "evidence": "actual.entry_before_confirmation is false or absent",
+          "finding": "No explicit early-entry issue was detected from the provided record.",
+          "phase": "entry",
+          "severity": "info"
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "human_decision_gate": {
+        "allowed_actions": [
+          "accept_rules",
+          "modify_rules",
+          "defer",
+          "journal_only"
+        ],
+        "default_action": "journal_only",
+        "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?"
+      },
+      "next_session_operating_rules": [
+        {
+          "duration": "next_two_trades",
+          "reason": "Actual risk exceeded the stated risk plan.",
+          "rule": "Cap risk at 0.5R for the next two trades unless the trader explicitly modifies the risk plan in the journal.",
+          "trigger": "size_creep tag"
+        }
+      ],
+      "overall_verdict": "REVIEW_REQUIRED",
+      "process_adherence_findings": [
+        {
+          "evidence": "A pre-entry thesis record is present",
+          "rule": "pre_entry_thesis_record",
+          "severity": "info",
+          "status": "met"
+        }
+      ],
+      "review_id": "paper-risk",
+      "review_type": "single_trade",
+      "risk_manager_notes": [
+        {
+          "evidence": "actual.risk_r=0.1125, reference_r=0.09",
+          "finding": "Actual risk exceeded the plan by a small amount.",
+          "severity": "warning",
+          "topic": "position_size"
+        },
+        {
+          "evidence": "SHORT with actual.liquidation_price=100.00000000000001, planned.stop=100",
+          "finding": "The estimated liquidation price was beyond the stop.",
+          "severity": "info",
+          "topic": "leverage"
+        }
+      ],
+      "schema_version": 1,
+      "scores": {
+        "execution_score": 100,
+        "process_score": 100,
+        "review_quality_score": 64,
+        "risk_score": 85
+      },
+      "source_records": [],
+      "summary": {
+        "confidence": "medium",
+        "direction": "SHORT",
+        "outcome": "unknown",
+        "primary_root_cause": "risk_sizing",
+        "secondary_root_causes": [
+          "risk_sizing"
+        ]
+      }
+    }
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "liquidation_price": 100,
+          "portfolio_heat_r": 0.09,
+          "risk_r": 0.1125
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": true,
+          "stop": 100,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_portfolio_heat_r": 0.1,
+          "max_risk_per_trade_r": 0.09
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper-risk"
+      }
+    },
+    "id": "liquidation-at-stop",
+    "result": {
+      "behavioral_pattern_tags": [
+        {
+          "confidence": "high",
+          "evidence": "Actual risk exceeded the planned or maximum risk (actual.risk_r=0.1125 > reference_r=0.09).",
+          "reflection_question": "What would this trade have looked like at the planned risk size?",
+          "tag": "size_creep"
+        },
+        {
+          "confidence": "high",
+          "evidence": "Leverage exceeded the plan or put the liquidation price at or before the stop.",
+          "reflection_question": "At what leverage would the stop have been reached before the liquidation price?",
+          "tag": "overleverage"
+        }
+      ],
+      "coach_questions": [
+        "What would this trade have looked like at the planned risk size?",
+        "At what leverage would the stop have been reached before the liquidation price?"
+      ],
+      "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
+      "execution_quality_assessment": [
+        {
+          "evidence": "actual.entry_before_confirmation is false or absent",
+          "finding": "No explicit early-entry issue was detected from the provided record.",
+          "phase": "entry",
+          "severity": "info"
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "human_decision_gate": {
+        "allowed_actions": [
+          "accept_rules",
+          "modify_rules",
+          "defer",
+          "journal_only"
+        ],
+        "default_action": "journal_only",
+        "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?"
+      },
+      "next_session_operating_rules": [
+        {
+          "duration": "next_two_trades",
+          "reason": "Actual risk exceeded the stated risk plan.",
+          "rule": "Cap risk at 0.5R for the next two trades unless the trader explicitly modifies the risk plan in the journal.",
+          "trigger": "size_creep tag"
+        },
+        {
+          "duration": "next_two_trades",
+          "reason": "Leverage beyond the plan lets a liquidation, not the stop, set the loss.",
+          "rule": "Size the next two trades from the stop with the crypto position sizer, keep leverage at or below the plan, and drop the order if the estimated liquidation comes before the stop.",
+          "trigger": "possible overleverage pattern"
+        }
+      ],
+      "overall_verdict": "RULE_VIOLATION",
+      "process_adherence_findings": [
+        {
+          "evidence": "A pre-entry thesis record is present",
+          "rule": "pre_entry_thesis_record",
+          "severity": "info",
+          "status": "met"
+        }
+      ],
+      "review_id": "paper-risk",
+      "review_type": "single_trade",
+      "risk_manager_notes": [
+        {
+          "evidence": "actual.risk_r=0.1125, reference_r=0.09",
+          "finding": "Actual risk exceeded the plan by a small amount.",
+          "severity": "warning",
+          "topic": "position_size"
+        },
+        {
+          "evidence": "SHORT with actual.liquidation_price=100, planned.stop=100",
+          "finding": "The estimated liquidation price came at or before the stop, so the stop could not limit the loss.",
+          "severity": "critical",
+          "topic": "leverage"
+        }
+      ],
+      "schema_version": 1,
+      "scores": {
+        "execution_score": 100,
+        "process_score": 100,
+        "review_quality_score": 64,
+        "risk_score": 55
+      },
+      "source_records": [],
+      "summary": {
+        "confidence": "medium",
+        "direction": "SHORT",
+        "outcome": "unknown",
+        "primary_root_cause": "risk_sizing",
+        "secondary_root_causes": [
+          "risk_sizing",
+          "behavior_pattern"
+        ]
+      }
+    }
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "stop": "N/A"
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": true,
+          "stop": 100,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_portfolio_heat_r": 0.1,
+          "max_risk_per_trade_r": 0.09
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper-risk"
+      }
+    },
+    "id": "ambiguous-actual",
+    "rejected": true
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "liquidation_price": "100.00000000000001",
+          "portfolio_heat_r": 0.09,
+          "risk_r": 0.1125
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": "false"
+        },
+        "risk_plan": {
+          "max_portfolio_heat_r": 0.1,
+          "max_risk_per_trade_r": 0.09
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper-risk"
+      }
+    },
+    "id": "ambiguous-planned",
+    "rejected": true
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "liquidation_price": "100.00000000000001",
+          "portfolio_heat_r": 0.09,
+          "risk_r": 0.1125
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": true,
+          "stop": 100,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_portfolio_heat_r": 0.1,
+          "max_risk_per_trade_r": 0.09
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": ""
+      }
+    },
+    "id": "ambiguous-trade-id",
+    "rejected": true
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "liquidation_price": "100.00000000000001",
+          "portfolio_heat_r": 0.09,
+          "risk_r": 0.1125
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": true,
+          "stop": 100,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": [],
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper-risk"
+      }
+    },
+    "id": "ambiguous-risk-plan",
+    "rejected": true
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "direction": "LONG"
+        },
+        "direction": "SHORT",
+        "planned": {
+          "setup_confirmed": true,
+          "stop": 100,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_portfolio_heat_r": 0.1,
+          "max_risk_per_trade_r": 0.09
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "paper-risk"
+      }
+    },
+    "id": "ambiguous-direction",
+    "rejected": true
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "leverage": 2,
+          "liquidation_price": 150,
+          "risk_r": 1
+        },
+        "direction": "SHORT",
+        "journal": {
+          "reflection": "Followed plan."
+        },
+        "planned": {
+          "circuit_breaker": "TRADING_ALLOWED",
+          "market_regime": "RISK_OFF",
+          "pre_trade_gate": "GO",
+          "risk_r": 1,
+          "setup_confirmed": true,
+          "stop": 110,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_leverage": 3,
+          "max_risk_per_trade_r": 1
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "review-good"
+      }
+    },
+    "id": "short-within-plan",
+    "result": {
+      "behavioral_pattern_tags": [
+        {
+          "confidence": "low",
+          "evidence": "No behavior pattern was detected from the available evidence.",
+          "reflection_question": "Is there any additional journal context that should be added before finalizing this review?",
+          "tag": "no_pattern_detected"
+        }
+      ],
+      "coach_questions": [
+        "Is there any additional journal context that should be added before finalizing this review?"
+      ],
+      "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
+      "execution_quality_assessment": [
+        {
+          "evidence": "actual.entry_before_confirmation is false or absent",
+          "finding": "No explicit early-entry issue was detected from the provided record.",
+          "phase": "entry",
+          "severity": "info"
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "human_decision_gate": {
+        "allowed_actions": [
+          "accept_rules",
+          "modify_rules",
+          "defer",
+          "journal_only"
+        ],
+        "default_action": "journal_only",
+        "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?"
+      },
+      "next_session_operating_rules": [
+        {
+          "duration": "next_session",
+          "reason": "The available evidence did not show a rule violation.",
+          "rule": "Keep the current process rules unchanged and continue journaling every trade outcome.",
+          "trigger": "no material process issue detected"
+        }
+      ],
+      "overall_verdict": "OK",
+      "process_adherence_findings": [
+        {
+          "evidence": "A pre-entry thesis record is present",
+          "rule": "pre_entry_thesis_record",
+          "severity": "info",
+          "status": "met"
+        },
+        {
+          "evidence": "The pre-trade gate returned GO",
+          "rule": "pre_trade_gate",
+          "severity": "info",
+          "status": "met"
+        },
+        {
+          "evidence": "The circuit breaker allowed trading",
+          "rule": "circuit_breaker",
+          "severity": "info",
+          "status": "met"
+        }
+      ],
+      "review_id": "review-good",
+      "review_type": "single_trade",
+      "risk_manager_notes": [
+        {
+          "evidence": "actual.risk_r=1, reference_r=1",
+          "finding": "Actual risk was within the provided risk limit.",
+          "severity": "info",
+          "topic": "position_size"
+        },
+        {
+          "evidence": "actual.leverage=2, risk_plan.max_leverage=3",
+          "finding": "Leverage was within the provided maximum.",
+          "severity": "info",
+          "topic": "leverage"
+        },
+        {
+          "evidence": "SHORT with actual.liquidation_price=150, planned.stop=110",
+          "finding": "The estimated liquidation price was beyond the stop.",
+          "severity": "info",
+          "topic": "leverage"
+        }
+      ],
+      "schema_version": 1,
+      "scores": {
+        "execution_score": 100,
+        "process_score": 100,
+        "review_quality_score": 88,
+        "risk_score": 100
+      },
+      "source_records": [],
+      "summary": {
+        "confidence": "high",
+        "direction": "SHORT",
+        "outcome": "unknown",
+        "primary_root_cause": "unknown",
+        "secondary_root_causes": []
+      }
+    }
+  },
+  {
+    "data": {
+      "record": {
+        "actual": {
+          "leverage": 2,
+          "liquidation_price": 150,
+          "risk_r": 1
+        },
+        "direction": "SHORT",
+        "journal": {
+          "notes": "FOMO after a loss. Wanted to make it back. Went all-in."
+        },
+        "monthly": {
+          "consecutive_losses": 2
+        },
+        "planned": {
+          "circuit_breaker": "TRADING_ALLOWED",
+          "market_regime": "RISK_OFF",
+          "pre_trade_gate": "GO",
+          "risk_r": 1,
+          "setup_confirmed": true,
+          "stop": 110,
+          "thesis_recorded_before_entry": true
+        },
+        "risk_plan": {
+          "max_leverage": 3,
+          "max_risk_per_trade_r": 1
+        },
+        "ticker": "BTC-USDT-SWAP",
+        "trade_id": "review-losses"
+      }
+    },
+    "id": "repeated-losses",
+    "result": {
+      "behavioral_pattern_tags": [
+        {
+          "confidence": "high",
+          "evidence": "Entry/journal evidence suggests fear of missing a move or entry before confirmation.",
+          "reflection_question": "What evidence did you have before entry that would not have been available after waiting for confirmation?",
+          "tag": "fomo_entry"
+        },
+        {
+          "confidence": "medium",
+          "evidence": "Journal language suggests a possible attempt to recover prior losses.",
+          "reflection_question": "Would you have taken this trade if the prior trade had been a winner?",
+          "tag": "revenge_trade"
+        },
+        {
+          "confidence": "medium",
+          "evidence": "Journal language mentions high leverage or an all-in position.",
+          "reflection_question": "What size and leverage did the written plan allow for this trade?",
+          "tag": "overleverage"
+        }
+      ],
+      "coach_questions": [
+        "What evidence did you have before entry that would not have been available after waiting for confirmation?",
+        "Would you have taken this trade if the prior trade had been a winner?",
+        "What size and leverage did the written plan allow for this trade?"
+      ],
+      "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
+      "execution_quality_assessment": [
+        {
+          "evidence": "actual.entry_before_confirmation is false or absent",
+          "finding": "No explicit early-entry issue was detected from the provided record.",
+          "phase": "entry",
+          "severity": "info"
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "human_decision_gate": {
+        "allowed_actions": [
+          "accept_rules",
+          "modify_rules",
+          "defer",
+          "journal_only"
+        ],
+        "default_action": "journal_only",
+        "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?"
+      },
+      "next_session_operating_rules": [
+        {
+          "duration": "next_week",
+          "reason": "The review found evidence of entry before confirmation or fear of missing a move.",
+          "rule": "No new entry without a pre-entry thesis record, invalidation point, and setup-confirmation note.",
+          "trigger": "possible FOMO entry pattern"
+        },
+        {
+          "duration": "next_session",
+          "reason": "Repeated losses or revenge-trade evidence can escalate risk-taking.",
+          "rule": "Switch to review-only mode for the next session; do not add new risk until the rule review is journaled.",
+          "trigger": "possible revenge/cool-down condition"
+        },
+        {
+          "duration": "next_two_trades",
+          "reason": "Leverage beyond the plan lets a liquidation, not the stop, set the loss.",
+          "rule": "Size the next two trades from the stop with the crypto position sizer, keep leverage at or below the plan, and drop the order if the estimated liquidation comes before the stop.",
+          "trigger": "possible overleverage pattern"
+        }
+      ],
+      "overall_verdict": "COOL_DOWN",
+      "process_adherence_findings": [
+        {
+          "evidence": "A pre-entry thesis record is present",
+          "rule": "pre_entry_thesis_record",
+          "severity": "info",
+          "status": "met"
+        },
+        {
+          "evidence": "The pre-trade gate returned GO",
+          "rule": "pre_trade_gate",
+          "severity": "info",
+          "status": "met"
+        },
+        {
+          "evidence": "The circuit breaker allowed trading",
+          "rule": "circuit_breaker",
+          "severity": "info",
+          "status": "met"
+        }
+      ],
+      "review_id": "review-losses",
+      "review_type": "single_trade",
+      "risk_manager_notes": [
+        {
+          "evidence": "actual.risk_r=1, reference_r=1",
+          "finding": "Actual risk was within the provided risk limit.",
+          "severity": "info",
+          "topic": "position_size"
+        },
+        {
+          "evidence": "actual.leverage=2, risk_plan.max_leverage=3",
+          "finding": "Leverage was within the provided maximum.",
+          "severity": "info",
+          "topic": "leverage"
+        },
+        {
+          "evidence": "SHORT with actual.liquidation_price=150, planned.stop=110",
+          "finding": "The estimated liquidation price was beyond the stop.",
+          "severity": "info",
+          "topic": "leverage"
+        }
+      ],
+      "schema_version": 1,
+      "scores": {
+        "execution_score": 100,
+        "process_score": 100,
+        "review_quality_score": 76,
+        "risk_score": 100
+      },
+      "source_records": [],
+      "summary": {
+        "confidence": "medium",
+        "direction": "SHORT",
+        "outcome": "unknown",
+        "primary_root_cause": "unknown",
+        "secondary_root_causes": [
+          "behavior_pattern"
+        ]
+      }
+    }
+  }
+]

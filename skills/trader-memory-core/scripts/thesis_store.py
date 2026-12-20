@@ -103,7 +103,10 @@ def _check_datetime(value):
     if not isinstance(value, str):
         return True  # null handled by type validation, not format
     # RFC 3339 requires 'T' separator, not space
-    if " " in value:
+    if not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+        r"(?:[.][0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", value
+    ):
         raise ValueError(f"date-time must use 'T' separator: {value}")
     normalized = value.replace("Z", "+00:00")
     try:
@@ -1245,6 +1248,27 @@ def validate_thesis(thesis: dict) -> None:
         ValueError: If schema validation or a business invariant fails.
     """
     _validate_thesis(thesis)
+
+
+def validate_mcp_thesis(thesis: dict) -> None:
+    """Check a complete standalone lifecycle without changing legacy save behavior."""
+    validate_thesis(thesis)
+    history = thesis["status_history"]
+    if not history or history[0]["status"] != "IDEA":
+        raise ValueError("a complete history must start at IDEA")
+    allowed = {
+        "IDEA": {"ENTRY_READY", "INVALIDATED"},
+        "ENTRY_READY": {"ACTIVE", "INVALIDATED"},
+        "ACTIVE": {"PARTIALLY_CLOSED", "CLOSED", "INVALIDATED"},
+        "PARTIALLY_CLOSED": {"PARTIALLY_CLOSED", "CLOSED", "INVALIDATED"},
+    }
+    for before, after in zip(history, history[1:]):
+        if after["status"] not in allowed.get(before["status"], ()):
+            raise ValueError("invalid status_history transition")
+    if _parse_dt(thesis["updated_at"]) < _parse_dt(thesis["created_at"]):
+        raise ValueError("updated_at cannot precede created_at")
+    if not thesis["ticker"].strip() or not thesis["thesis_statement"].strip():
+        raise ValueError("empty ticker or thesis_statement")
 
 
 def query(

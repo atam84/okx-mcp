@@ -24,7 +24,8 @@ import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, localcontext
+from fractions import Fraction
 
 CENT = Decimal("0.01")
 HUNDRED = Decimal(100)
@@ -80,10 +81,15 @@ def _pct(part: Decimal, whole: Decimal) -> float:
     return float((part / whole * HUNDRED).quantize(CENT, rounding=ROUND_HALF_UP))
 
 
-def _floor_to_lot(quantity: Decimal, lot: Decimal) -> Decimal:
-    if quantity <= 0:
-        return Decimal(0)
-    return (quantity / lot).to_integral_value(rounding=ROUND_FLOOR) * lot
+def _lots(count: int, lot: Decimal) -> Decimal:
+    with localcontext() as context:
+        context.prec = len(str(count)) + len(lot.as_tuple().digits)
+        return count * lot
+
+
+def _affordable(budget: Decimal, cost: Decimal, lot: Decimal) -> Decimal:
+    # Floor the exact ratio once, even for very small fractional lots.
+    return _lots(Fraction(budget) // (Fraction(cost) * Fraction(lot)), lot)
 
 
 def validate(inputs: CryptoSizingInputs) -> tuple[str, str]:
@@ -136,6 +142,8 @@ def validate(inputs: CryptoSizingInputs) -> tuple[str, str]:
             "instrument must be an OKX Spot pair (BTC-USDT) or perpetual swap (BTC-USDT-SWAP)"
         )
     market = "perpetual" if instrument.endswith("-SWAP") else "spot"
+    if market == "perpetual" and not instrument.endswith(("-USDT-SWAP", "-USDC-SWAP")):
+        raise ValueError("only linear USDT or USDC swaps are supported")
     side = inputs.side.strip().lower() if isinstance(inputs.side, str) else inputs.side
     if side not in ("long", "short"):
         raise ValueError("side must be long or short")
@@ -177,10 +185,10 @@ def liquidation_price(entry: Decimal, leverage: Decimal, mmr: Decimal, side: str
 def max_leverage_before_stop(entry: Decimal, stop: Decimal, mmr: Decimal, side: str) -> Decimal:
     """The leverage at which the estimated liquidation reaches the stop."""
     if side == "long":
-        gap = 1 - stop * (1 - mmr) / entry
+        gap = entry - stop * (1 - mmr)
     else:
-        gap = stop * (1 + mmr) / entry - 1
-    return Decimal("Infinity") if gap <= 0 else 1 / gap
+        gap = stop * (1 + mmr) - entry
+    return Decimal("Infinity") if gap <= 0 else entry / gap
 
 
 def calculate(inputs: CryptoSizingInputs) -> dict:
@@ -218,15 +226,15 @@ def calculate(inputs: CryptoSizingInputs) -> dict:
     notional_per_unit = entry * unit_value
 
     constraints: list[dict] = []
-    candidates = {"risk_budget": _floor_to_lot(risk_budget / risk_per_unit, lot)}
+    candidates = {"risk_budget": _affordable(risk_budget, risk_per_unit, lot)}
     if inputs.max_position_pct is not None:
         max_notional = account * _dec(inputs.max_position_pct) / HUNDRED
-        candidates["max_position_pct"] = _floor_to_lot(max_notional / notional_per_unit, lot)
+        candidates["max_position_pct"] = _affordable(max_notional, notional_per_unit, lot)
         constraints.append({"type": "max_position_pct", "limit": inputs.max_position_pct})
     if inputs.available_margin is not None:
         # Spot pays the whole notional; a perpetual posts notional / leverage.
         buying_power = _dec(inputs.available_margin) * (leverage if market == "perpetual" else 1)
-        candidates["available_margin"] = _floor_to_lot(buying_power / notional_per_unit, lot)
+        candidates["available_margin"] = _affordable(buying_power, notional_per_unit, lot)
         constraints.append({"type": "available_margin", "limit": inputs.available_margin})
     size = min(candidates.values())
     binding = None
@@ -242,9 +250,10 @@ def calculate(inputs: CryptoSizingInputs) -> dict:
     reasons: list[str] = []
     if size < min_size or size <= 0:
         status = "NO_TRADE"
-        min_risk = min_size * risk_per_unit
+        minimum = _lots(max(1, math.ceil(Fraction(min_size) / Fraction(lot))), lot)
+        min_risk = minimum * risk_per_unit
         reasons.append(
-            f"the size ({_text(size)}) is below the minimum order size ({_text(min_size)}); "
+            f"the size ({_text(size)}) is below the minimum order size ({_text(minimum)}); "
             f"the minimum would risk {_money(min_risk):.2f}, {_pct(min_risk, account):.2f}% of the account"
         )
 
@@ -299,14 +308,16 @@ def calculate(inputs: CryptoSizingInputs) -> dict:
             if safe_leverage.is_infinite()
             else float(safe_leverage.quantize(CENT, ROUND_FLOOR))
         )
-        if leverage >= safe_leverage:
+        required = leverage * (abs(entry - stop) + mmr * stop)
+        if required >= entry:
+            timing = "reaches" if required == entry else "comes before"
             status = report["sizing_status"] = "NO_TRADE"
             reasons.append(
                 f"at {_text(leverage)}x the estimated liquidation ({report['estimated_liquidation_price']}) "
-                f"comes before the stop ({_text(stop)}); use less than "
+                f"{timing} the stop ({_text(stop)}); use less than "
                 f"{report['max_leverage_before_stop']}x"
             )
-        elif leverage > safe_leverage / 2:
+        elif 2 * required > entry:
             warnings.append(
                 f"the estimated liquidation is close to the stop: {_text(leverage)}x is over half of "
                 f"the {report['max_leverage_before_stop']}x limit; slippage or funding could reach it first"

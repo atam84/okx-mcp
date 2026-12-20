@@ -865,3 +865,40 @@ class TestRunWeeklyPriceAction:
         result = run_weekly_price_action(daily, "CROWDED_LONG", as_of, min_weeks=30)
         assert result["weekly_bars_used"] == 31
         assert result["last_completed_week"] == (monday + timedelta(weeks=30)).isoformat()
+
+
+def test_mcp_weekly_boundaries_and_mirror():
+    from weekly_price_action import evaluate_crypto_input
+
+    # Sundays, crossing an ISO year. 2027-01-04 is the first excluded Monday.
+    cutoff = date(2027, 1, 4)
+    bars = [dict(date=(cutoff - timedelta(days=1, weeks=i)).isoformat(),
+                 open=100, high=110, low=90, close=100) for i in range(30)]
+    for direction, extreme, reversal in (("CROWDED_LONG", "high", 89),
+                                         ("CROWDED_SHORT", "low", 111)):
+        def evaluate(rows):
+            return evaluate_crypto_input(rows, direction, cutoff.isoformat())
+
+        assert evaluate(bars[1:])["verdict"] == "INSUFFICIENT_DATA"
+        assert evaluate(bars)["verdict_reason"] == "no_reversal_evidence"
+        outside = dict(bars[0], high=112, low=88, close=reversal)
+        signal = [outside, *bars[1:]]
+        result = evaluate(signal)
+        assert result["verdict_reason"] == "key_reversal"
+        assert result["swing_levels"]["stop_reference"] == outside[extreme]
+        assert result["last_completed_week"] == "2026-12-28"
+        assert result == evaluate([{"date": "2027-01-04"}, {"date": "2027-01-11"}, *signal[::-1]])
+        older = dict(bars[-1], date="2026-06-07")
+        assert evaluate([*bars[1:], older])["verdict_reason"] == "incomplete_weekly_history"
+        assert evaluate([*bars[:2], *bars[3:], older])["checks"] is None
+
+
+def test_pivot_must_be_within_last_52_completed_weeks():
+    for index in (6, 7, 8):
+        bars = make_weekly_bars(60)
+        bars[index]["high"] = 1000
+        bars[index]["low"] = 1
+        for direction in ("CROWDED_LONG", "CROWDED_SHORT"):
+            levels = compute_swing_levels(bars, direction)
+            for key in ("nearest_swing_high", "nearest_swing_low"):
+                assert levels[key]["fallback"] == (index < 8)

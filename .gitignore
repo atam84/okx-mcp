@@ -3,6 +3,9 @@
 /dist/
 /build/
 /okx-mcp
+/pluginpack
+*.test
+coverage.out
 *.exe
 *.mcpb
 
@@ -18,6 +21,7 @@ secrets.json
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 *.py[cod]
 # Local runtime output and personal trading state: never commit journals,
 # theses, reports or provider caches.

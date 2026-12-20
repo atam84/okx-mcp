@@ -1,0 +1,32 @@
+# pre-trade-discipline-gate
+
+[English](README.md) · **Français**
+
+Évalue une checklist de discipline hors ligne sans ordre, historique ou rapport externe.
+
+Fournir une liste `candidates` non vide et une date `as_of`. Utiliser des chaînes décimales pour les risques. Sans rapports externes, un candidat exploitable ne peut pas obtenir `GO`.
+
+## Utilisation
+
+Plugin Go autonome, protocole 1.0, compatible avec okx-mcp de `1.0.0-beta` inclus à `2.0.0` exclu. Voir [VERSION](VERSION) et [SKILL.md](SKILL.md). Le plugin traite une requête JSON hors ligne, sans clé, accès au compte ni ordre. Il fonctionne en RO et en RW.
+
+Après installation, consulter le schéma et l’exemple avec `help`. La commande `test` exécute l’exemple et exige une approbation locale préalable.
+
+```sh
+okx-mcp plugins help pre-trade-discipline-gate
+okx-mcp plugins test pre-trade-discipline-gate
+```
+
+Via MCP local, appeler `run_plugin` avec `id` égal à `pre-trade-discipline-gate` et les entrées dans `data`. Traiter le résultat comme une information.
+
+## Développement
+
+Depuis la racine du dépôt avec Go 1.26, tester puis compiler dans un dossier temporaire sans installation persistante.
+
+```sh
+(cd plugins/pre-trade-discipline-gate && go test -race ./... && go vet ./...)
+go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^pre-trade-discipline-gate$'
+scripts/build-plugin.sh pre-trade-discipline-gate "$(mktemp -d)"
+```
+
+La [licence MIT](LICENSE) des sources Python adaptées est conservée.

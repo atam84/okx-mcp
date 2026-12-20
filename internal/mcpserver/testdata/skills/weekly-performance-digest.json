@@ -1,0 +1,456 @@
+[
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 10,
+            "pnl_pct": 1
+          }
+        },
+        {
+          "outcome": {
+            "pnl_dollars": -5,
+            "pnl_pct": -0.5
+          }
+        }
+      ]
+    },
+    "id": "catalog",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": null,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": null,
+        "avg_holding_hours_winners": null,
+        "avg_loser": -5,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": 10,
+        "largest_loser": -5,
+        "largest_winner": 10,
+        "r_multiple_avg": null,
+        "r_multiple_stdev": null
+      },
+      "summary": {
+        "breakeven": 0,
+        "by_currency": {
+          "USD": {
+            "total_realized_pnl": 5.0,
+            "total_trades": 2
+          }
+        },
+        "expectancy": 2.5,
+        "losers": 1,
+        "pnl_currency": "USD",
+        "profit_factor": 2.0,
+        "total_realized_pnl": 5,
+        "total_realized_pnl_pct": 0.5,
+        "total_trades": 2,
+        "win_rate": 0.5,
+        "winners": 1
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": []
+    },
+    "id": "empty-week",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": null,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": null,
+        "avg_holding_hours_winners": null,
+        "avg_loser": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": null,
+        "largest_loser": null,
+        "largest_winner": null,
+        "r_multiple_avg": null,
+        "r_multiple_stdev": null
+      },
+      "summary": {
+        "breakeven": 0,
+        "by_currency": {},
+        "expectancy": 0.0,
+        "losers": 0,
+        "pnl_currency": "USD",
+        "profit_factor": null,
+        "total_realized_pnl": 0.0,
+        "total_realized_pnl_pct": 0.0,
+        "total_trades": 0,
+        "win_rate": 0.0,
+        "winners": 0
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 0,
+            "pnl_pct": 0
+          }
+        }
+      ]
+    },
+    "id": "break-even",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": null,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": null,
+        "avg_holding_hours_winners": null,
+        "avg_loser": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": null,
+        "largest_loser": null,
+        "largest_winner": null,
+        "r_multiple_avg": null,
+        "r_multiple_stdev": null
+      },
+      "summary": {
+        "breakeven": 1,
+        "by_currency": {
+          "USD": {
+            "total_realized_pnl": 0.0,
+            "total_trades": 1
+          }
+        },
+        "expectancy": 0,
+        "losers": 0,
+        "pnl_currency": "USD",
+        "profit_factor": null,
+        "total_realized_pnl": 0,
+        "total_realized_pnl_pct": 0,
+        "total_trades": 1,
+        "win_rate": 0.0,
+        "winners": 0
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": [
+        null
+      ]
+    },
+    "id": "non-record",
+    "rejected": true
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 2.675,
+            "pnl_pct": 1.2
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "realized_pnl": 1,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-12-01T23:00:00-01:00",
+            "actual_price": 100
+          },
+          "exit": {
+            "actual_date": "2026-12-02T01:30:00Z",
+            "stop_loss": 120
+          },
+          "outcome": {
+            "pnl_currency": "USDC",
+            "pnl_dollars": -1
+          },
+          "position": {
+            "asset_type": "perpetual",
+            "direction": "SHORT",
+            "multiplier": 0.1,
+            "quantity": 0.5
+          },
+          "status": "CLOSED",
+          "thesis_id": "b"
+        },
+        {
+          "outcome": {
+            "pnl_dollars": 0
+          },
+          "ticker": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "mixed-cumulative",
+    "result": {
+      "metrics": {
+        "avg_holding_days_losers": 0,
+        "avg_holding_days_winners": null,
+        "avg_holding_hours_losers": 1.5,
+        "avg_holding_hours_winners": null,
+        "avg_loser": -1.0,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null,
+        "avg_winner": 2.68,
+        "largest_loser": -1.0,
+        "largest_winner": 2.68,
+        "r_multiple_avg": -1.0,
+        "r_multiple_stdev": 0.0
+      },
+      "summary": {
+        "breakeven": 1,
+        "by_currency": {
+          "USDC": {
+            "total_realized_pnl": -1.0,
+            "total_trades": 1
+          },
+          "USDT": {
+            "total_realized_pnl": 2.68,
+            "total_trades": 2
+          }
+        },
+        "expectancy": 0.56,
+        "losers": 1,
+        "pnl_currency": "MIXED",
+        "profit_factor": 2.675,
+        "total_realized_pnl": 1.68,
+        "total_realized_pnl_pct": null,
+        "total_trades": 3,
+        "win_rate": 0.3333,
+        "winners": 1
+      }
+    }
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 2.675,
+            "pnl_pct": 1.2
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "realized_pnl": 1,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-12-01T23:00:00-01:00",
+            "actual_price": 100
+          },
+          "exit": {
+            "actual_date": "2026-12-02T01:30:00Z",
+            "stop_loss": 120
+          },
+          "outcome": {
+            "pnl_currency": "USDC",
+            "pnl_dollars": -1
+          },
+          "position": {
+            "asset_type": "perpetual",
+            "direction": "SHORT",
+            "multiplier": 0.1,
+            "quantity": 0.5
+          },
+          "status": "PARTIALLY_CLOSED",
+          "thesis_id": "b"
+        }
+      ]
+    },
+    "id": "open-trim",
+    "rejected": true
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 2.675,
+            "pnl_pct": 1.2
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "realized_pnl": 1,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-12-01T23:00:00-01:00",
+            "actual_price": 100
+          },
+          "exit": {
+            "actual_date": "2026-12-02T01:30:00Z",
+            "stop_loss": 120
+          },
+          "outcome": {
+            "pnl_pct": 1
+          },
+          "position": {
+            "asset_type": "perpetual",
+            "direction": "SHORT",
+            "multiplier": 0.1,
+            "quantity": 0.5
+          },
+          "status": "CLOSED",
+          "thesis_id": "b"
+        }
+      ]
+    },
+    "id": "percent-only",
+    "rejected": true
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 2.675,
+            "pnl_pct": 1.2
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "realized_pnl": 1,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-12-01T23:00:00-01:00",
+            "actual_price": 100
+          },
+          "exit": {
+            "actual_date": "2026-12-02T01:30:00Z",
+            "stop_loss": 120
+          },
+          "outcome": {
+            "pnl_dollars": true
+          },
+          "position": {
+            "asset_type": "perpetual",
+            "direction": "SHORT",
+            "multiplier": 0.1,
+            "quantity": 0.5
+          },
+          "status": "CLOSED",
+          "thesis_id": "b"
+        }
+      ]
+    },
+    "id": "invalid-money",
+    "rejected": true
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 2.675,
+            "pnl_pct": 1.2
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "realized_pnl": 1,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-12-01T23:00:00-01:00",
+            "actual_price": 100
+          },
+          "exit": {
+            "actual_date": "2026-11-30"
+          },
+          "outcome": {
+            "pnl_currency": "USDC",
+            "pnl_dollars": -1
+          },
+          "position": {
+            "asset_type": "perpetual",
+            "direction": "SHORT",
+            "multiplier": 0.1,
+            "quantity": 0.5
+          },
+          "status": "CLOSED",
+          "thesis_id": "b"
+        }
+      ]
+    },
+    "id": "negative-duration",
+    "rejected": true
+  },
+  {
+    "data": {
+      "theses": [
+        {
+          "outcome": {
+            "pnl_dollars": 2.675,
+            "pnl_pct": 1.2
+          },
+          "status": "CLOSED",
+          "status_history": [
+            {
+              "realized_pnl": 1,
+              "status": "PARTIALLY_CLOSED"
+            }
+          ],
+          "thesis_id": "a",
+          "ticker": "BTC-USDT"
+        },
+        {
+          "entry": {
+            "actual_date": "2026-12-01T23:00:00-01:00",
+            "actual_price": 100
+          },
+          "exit": {
+            "actual_date": "2026-12-02T01:30:00Z",
+            "stop_loss": 120
+          },
+          "outcome": {
+            "pnl_currency": "USDC",
+            "pnl_dollars": -1
+          },
+          "position": {
+            "asset_type": "perpetual",
+            "direction": "SHORT",
+            "multiplier": 0.1,
+            "quantity": 0.5
+          },
+          "status": "CLOSED",
+          "thesis_id": "a"
+        }
+      ]
+    },
+    "id": "duplicate-id",
+    "rejected": true
+  }
+]

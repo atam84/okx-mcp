@@ -26,7 +26,8 @@ own result block.
 
 from __future__ import annotations
 
-from datetime import date
+import math
+from datetime import date, timedelta
 
 SWING_LOOKBACK_WEEKS_DEFAULT = 13
 EXTREME_LOOKBACK_WEEKS_DEFAULT = 52
@@ -442,7 +443,7 @@ def compute_swing_levels(
     # before the last completed week.
     search_end = n - 3
     if search_end >= 2:
-        search_start = max(2, search_end - extreme_lookback_weeks + 1)
+        search_start = max(2, n - extreme_lookback_weeks)
         for i in range(search_end, search_start - 1, -1):
             bar = weekly_bars[i]
             if nearest_swing_high is None:
@@ -631,3 +632,47 @@ def run_weekly_price_action(
         "weekly_bars_used": n,
         "last_completed_week": last_completed_week,
     }
+
+
+def _calendar_day(value: str) -> date:
+    if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+        raise ValueError("expected YYYY-MM-DD")
+    return date.fromisoformat(value)
+
+
+def evaluate_crypto_input(daily_bars: list[dict], direction: str, as_of: str) -> dict:
+    """Validate the MCP daily series before computing a weekly verdict."""
+    if direction not in ("CROWDED_LONG", "CROWDED_SHORT"):
+        raise ValueError("invalid direction")
+    cutoff = _calendar_day(as_of)
+    current_monday = cutoff - timedelta(days=cutoff.weekday())
+    seen = set()
+    weeks = set()
+    history = []
+    for bar in daily_bars:
+        day = _calendar_day(bar.get("date"))
+        if day >= current_monday:
+            continue
+        if day in seen:
+            raise ValueError("duplicate daily bar")
+        seen.add(day)
+        weeks.add(day - timedelta(days=day.weekday()))
+        for field in ("open", "high", "low", "close", "volume"):
+            value = bar.get(field, 0 if field == "volume" else None)
+            if type(value) not in (float, int) or not math.isfinite(value):
+                raise ValueError(f"invalid {field}")
+        if bar.get("volume", 0) < 0 or not (
+            0 < bar["low"] <= bar["open"] <= bar["high"]
+            and bar["low"] <= bar["close"] <= bar["high"]
+        ):
+            raise ValueError("inconsistent daily bar")
+        history.append(bar)
+
+    if len(weeks) >= MIN_WEEKS_DEFAULT and current_monday - min(weeks) != timedelta(weeks=len(weeks)):
+        # A missing week can turn a four-week failure into a three-week one.
+        return {
+            "verdict": "INSUFFICIENT_DATA", "verdict_reason": "incomplete_weekly_history",
+            "confidence": "MEDIUM", "checks": None, "swing_levels": None,
+            "weekly_bars_used": len(weeks), "last_completed_week": max(weeks).isoformat(),
+        }
+    return run_weekly_price_action(history, direction, as_of)

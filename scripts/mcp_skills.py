@@ -58,23 +58,14 @@ def execute(name, data):
     # The identifier must also match a branch below before any project import.
     sys.path.insert(0, str(ROOT / group / name / "scripts"))
     if name == "crypto-regime-analyzer":
-        from scorer import COMPONENT_WEIGHTS, calculate_composite_score
+        from scorer import calculate_composite_score
 
-        for key, item in data["components"].items():
-            if key not in COMPONENT_WEIGHTS or type(item.get("data_available")) is not bool:
-                raise ValueError("unknown component")
-            if item["data_available"] and not 0 <= item["score"] <= 100:
-                raise ValueError("score out of range")
         return calculate_composite_score(data["components"])
     if name == "drawdown-circuit-breaker":
         import check_circuit_breaker as breaker
 
-        if data["account_size"] <= 0:
-            raise ValueError("invalid account size")
-        return breaker.evaluate_circuit_breaker(
-            records(data["theses"]), data["account_size"],
-            breaker.parse_as_of(data["as_of"], "crypto"),
-            breaker.CircuitConfig(**data.get("config", {})), calendar="crypto",
+        return breaker.evaluate_crypto_input(
+            records(data["theses"]), data["account_size"], data["as_of"], data.get("config", {})
         )
     if name == "position-sizer":
         from crypto_position_sizer import CryptoSizingInputs, calculate
@@ -83,41 +74,28 @@ def execute(name, data):
     if name == "pre-trade-discipline-gate":
         import check_pre_trade_discipline as gate
 
-        if not records(data["candidates"]):
-            raise ValueError("empty checklist")
-        result = gate.evaluate_pre_trade_gate(
-            data["candidates"], as_of=gate.parse_as_of(data["as_of"], "crypto"),
-            calendar="crypto", state_dir=None, revenge_window_hours=24,
-            market_regime_decision=None, circuit_breaker_decision=None,
-            output_dir=Path("."), json_only=True,
-        )
-        result.pop("artifact_paths", None)
-        return result
+        return gate.evaluate_crypto_input(records(data["candidates"]), data["as_of"])
     if name == "signal-postmortem":
-        from postmortem_analyzer import calculate_skill_metrics
+        from postmortem_analyzer import calculate_crypto_metrics
 
-        return {"metrics": calculate_skill_metrics(records(data["postmortems"]))}
+        return {"metrics": calculate_crypto_metrics(records(data["postmortems"]))}
     if name == "technical-analyst":
-        from weekly_price_action import run_weekly_price_action
+        from weekly_price_action import evaluate_crypto_input
 
-        if data["direction"] not in ("CROWDED_LONG", "CROWDED_SHORT"):
-            raise ValueError("invalid direction")
-        return run_weekly_price_action(
-            records(data["daily_bars"]), data["direction"], data["as_of"]
-        )
+        return evaluate_crypto_input(records(data["daily_bars"]), data["direction"], data["as_of"])
     if name == "trade-performance-coach":
-        from review_trade_performance import build_review
+        from review_trade_performance import evaluate_crypto_input
 
-        return build_review(data["record"], [])
+        return evaluate_crypto_input(data["record"])
     if name == "trader-memory-core":
-        from thesis_store import validate_thesis
+        from thesis_store import validate_mcp_thesis
 
-        validate_thesis(data["thesis"])
+        validate_mcp_thesis(data["thesis"])
         return {"valid": True, "thesis_id": data["thesis"]["thesis_id"]}
     if name == "weekly-performance-digest":
-        from generate_weekly_digest import calculate_metrics
+        from generate_weekly_digest import calculate_mcp_metrics
 
-        return calculate_metrics(records(data["theses"]))
+        return calculate_mcp_metrics(records(data["theses"]))
     if name == "backtest-expert":
         from evaluate_backtest import evaluate
 
@@ -139,12 +117,13 @@ def execute(name, data):
         from pipeline.evidence_extractor import extract_evidence
         from pipeline.ranking import rank_hypotheses
 
+        supplied = "hypotheses" in data
         cards = data.pop("hypotheses", None)
         normalized, errors = normalize(data)
         if errors or data.get("market") != "crypto":
             raise ValueError("invalid crypto context")
         result = {"evidence": asdict(extract_evidence(normalized))}
-        if cards is not None:
+        if supplied:
             if validate_raw_hypotheses({"hypotheses": cards}):
                 raise ValueError("invalid hypotheses")
             result["ranked"] = rank_hypotheses(cards)

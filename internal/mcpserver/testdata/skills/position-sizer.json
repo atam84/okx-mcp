@@ -1,0 +1,487 @@
+[
+  {
+    "data": {
+      "account_size": 10000,
+      "entry": 60000,
+      "instrument": "BTC-USDT",
+      "lot_size": 1e-05,
+      "risk_pct": 0.1,
+      "side": "long",
+      "stop": 58000
+    },
+    "id": "catalog",
+    "result": {
+      "base_quantity": "0.00472",
+      "binding_constraint": null,
+      "constraints_applied": [],
+      "fees_in_risk": 0.56,
+      "final_risk": 10.0,
+      "final_risk_pct": 0.1,
+      "instrument": "BTC-USDT",
+      "margin_required": 283.2,
+      "market": "spot",
+      "mode": "crypto",
+      "notional": 283.2,
+      "order_template": {
+        "instrument": "BTC-USDT",
+        "note": "not sent: pass to okx-mcp place_order only after the pre-trade discipline gate returns GO; in long/short position mode add position_side",
+        "order_type": "limit",
+        "price": "60000",
+        "side": "buy",
+        "size": "0.00472",
+        "stop_loss_trigger_price": "58000"
+      },
+      "parameters": {
+        "account_size": 10000,
+        "contract_value": null,
+        "entry_price": 60000,
+        "fee_pct_per_side": 0.1,
+        "leverage": null,
+        "lot_size": 1e-05,
+        "maint_margin_rate": null,
+        "min_size": 1e-05,
+        "risk_pct": 0.1,
+        "stop_price": 58000.0,
+        "stop_source": "given"
+      },
+      "reasons": [],
+      "risk_budget": 10.0,
+      "risk_per_unit": 2118.0,
+      "schema_version": "1.0",
+      "side": "long",
+      "size": "0.00472",
+      "size_unit": "base",
+      "sizing_status": "SIZED",
+      "stop_distance_pct": 3.33,
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "entry": 60000,
+      "instrument": "BTC-USDT",
+      "lot_size": 1,
+      "risk_pct": 0.1,
+      "side": "long",
+      "stop": 58000
+    },
+    "id": "below-one-lot",
+    "result": {
+      "base_quantity": "0",
+      "binding_constraint": null,
+      "constraints_applied": [],
+      "fees_in_risk": 0.0,
+      "final_risk": 0.0,
+      "final_risk_pct": 0.0,
+      "instrument": "BTC-USDT",
+      "margin_required": 0.0,
+      "market": "spot",
+      "mode": "crypto",
+      "notional": 0.0,
+      "parameters": {
+        "account_size": 10000,
+        "contract_value": null,
+        "entry_price": 60000,
+        "fee_pct_per_side": 0.1,
+        "leverage": null,
+        "lot_size": 1,
+        "maint_margin_rate": null,
+        "min_size": 1.0,
+        "risk_pct": 0.1,
+        "stop_price": 58000.0,
+        "stop_source": "given"
+      },
+      "reasons": [
+        "the size (0) is below the minimum order size (1); the minimum would risk 2118.00, 21.18% of the account"
+      ],
+      "risk_budget": 10.0,
+      "risk_per_unit": 2118.0,
+      "schema_version": "1.0",
+      "side": "long",
+      "size": "0",
+      "size_unit": "base",
+      "sizing_status": "NO_TRADE",
+      "stop_distance_pct": 3.33,
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "atr": 300,
+      "contract_value": 0.001,
+      "entry": 60000,
+      "instrument": "BTC-USDT-SWAP",
+      "leverage": 2,
+      "lot_size": 1,
+      "risk_pct": 0.1,
+      "side": "short",
+      "stop": null
+    },
+    "id": "short-atr",
+    "result": {
+      "base_quantity": "0.015",
+      "binding_constraint": null,
+      "constraints_applied": [],
+      "estimated_liquidation_price": 89108.91,
+      "fees_in_risk": 0.9,
+      "final_risk": 9.9,
+      "final_risk_pct": 0.1,
+      "instrument": "BTC-USDT-SWAP",
+      "liquidation_distance_pct": 48.51,
+      "margin_required": 450.0,
+      "market": "perpetual",
+      "max_leverage_before_stop": 49.75,
+      "mode": "crypto",
+      "notional": 900.0,
+      "order_template": {
+        "instrument": "BTC-USDT-SWAP",
+        "note": "not sent: pass to okx-mcp place_order only after the pre-trade discipline gate returns GO; in long/short position mode add position_side",
+        "order_type": "limit",
+        "price": "60000",
+        "side": "sell",
+        "size": "15",
+        "stop_loss_trigger_price": "60600"
+      },
+      "parameters": {
+        "account_size": 10000,
+        "contract_value": 0.001,
+        "entry_price": 60000,
+        "fee_pct_per_side": 0.05,
+        "leverage": 2,
+        "lot_size": 1,
+        "maint_margin_rate": 0.01,
+        "min_size": 1.0,
+        "risk_pct": 0.1,
+        "stop_price": 60600.0,
+        "stop_source": "atr"
+      },
+      "reasons": [],
+      "risk_budget": 10.0,
+      "risk_per_unit": 0.6603,
+      "schema_version": "1.0",
+      "side": "short",
+      "size": "15",
+      "size_unit": "contracts",
+      "sizing_status": "SIZED",
+      "stop_distance_pct": 1.0,
+      "warnings": [
+        "the liquidation price is an isolated-margin estimate; check liqPx in get_positions once open"
+      ]
+    }
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "entry": 60000,
+      "instrument": "BTC-USDT",
+      "lot_size": 1e-05,
+      "risk_pct": 0.1,
+      "side": "short",
+      "stop": 62000
+    },
+    "id": "short-spot",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 10000,
+      "entry": 60000,
+      "instrument": "BTC-USDT-SWAP",
+      "lot_size": 1e-05,
+      "risk_pct": 0.1,
+      "side": "long",
+      "stop": 58000
+    },
+    "id": "missing-contract",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 100,
+      "contract_value": 1,
+      "entry": 9,
+      "fee_pct": 0,
+      "instrument": "BTC-USDC-SWAP",
+      "leverage": 9,
+      "lot_size": 1,
+      "maint_margin_rate": 0,
+      "side": "long",
+      "stop": 8
+    },
+    "id": "liquidation-at-stop",
+    "result": {
+      "base_quantity": "1",
+      "binding_constraint": null,
+      "constraints_applied": [],
+      "estimated_liquidation_price": 8.0,
+      "fees_in_risk": 0.0,
+      "final_risk": 1.0,
+      "final_risk_pct": 1.0,
+      "instrument": "BTC-USDC-SWAP",
+      "liquidation_distance_pct": 11.11,
+      "margin_required": 1.0,
+      "market": "perpetual",
+      "max_leverage_before_stop": 9.0,
+      "mode": "crypto",
+      "notional": 9.0,
+      "parameters": {
+        "account_size": 100,
+        "contract_value": 1,
+        "entry_price": 9,
+        "fee_pct_per_side": 0.0,
+        "leverage": 9,
+        "lot_size": 1,
+        "maint_margin_rate": 0.0,
+        "min_size": 1.0,
+        "risk_pct": 1.0,
+        "stop_price": 8.0,
+        "stop_source": "given"
+      },
+      "reasons": [
+        "at 9x the estimated liquidation (8.0) reaches the stop (8); use less than 9.0x"
+      ],
+      "risk_budget": 1.0,
+      "risk_per_unit": 1.0,
+      "schema_version": "1.0",
+      "side": "long",
+      "size": "1",
+      "size_unit": "contracts",
+      "sizing_status": "NO_TRADE",
+      "stop_distance_pct": 11.11,
+      "warnings": [
+        "the liquidation price is an isolated-margin estimate; check liqPx in get_positions once open"
+      ]
+    }
+  },
+  {
+    "data": {
+      "account_size": 100,
+      "contract_value": 1,
+      "entry": 9,
+      "fee_pct": 0,
+      "instrument": "BTC-USD-SWAP",
+      "leverage": 9,
+      "lot_size": 1,
+      "maint_margin_rate": 0,
+      "side": "long",
+      "stop": 8
+    },
+    "id": "unsupported-swap",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 100,
+      "contract_value": 1,
+      "entry": 9,
+      "fee_pct": 0,
+      "instrument": "BTC-SWAP",
+      "leverage": 9,
+      "lot_size": 1,
+      "maint_margin_rate": 0,
+      "side": "long",
+      "stop": 8
+    },
+    "id": "malformed-swap",
+    "rejected": true
+  },
+  {
+    "data": {
+      "account_size": 100,
+      "contract_value": 1,
+      "entry": 9,
+      "fee_pct": 0,
+      "instrument": "BTC-USDC-SWAP",
+      "leverage": 2,
+      "lot_size": 1,
+      "maint_margin_rate": 0,
+      "min_size": 1.1,
+      "side": "long",
+      "stop": 8
+    },
+    "id": "minimum-whole-lots",
+    "result": {
+      "base_quantity": "1",
+      "binding_constraint": null,
+      "constraints_applied": [],
+      "estimated_liquidation_price": 4.5,
+      "fees_in_risk": 0.0,
+      "final_risk": 1.0,
+      "final_risk_pct": 1.0,
+      "instrument": "BTC-USDC-SWAP",
+      "liquidation_distance_pct": 50.0,
+      "margin_required": 4.5,
+      "market": "perpetual",
+      "max_leverage_before_stop": 9.0,
+      "mode": "crypto",
+      "notional": 9.0,
+      "parameters": {
+        "account_size": 100,
+        "contract_value": 1,
+        "entry_price": 9,
+        "fee_pct_per_side": 0.0,
+        "leverage": 2,
+        "lot_size": 1,
+        "maint_margin_rate": 0.0,
+        "min_size": 1.1,
+        "risk_pct": 1.0,
+        "stop_price": 8.0,
+        "stop_source": "given"
+      },
+      "reasons": [
+        "the size (1) is below the minimum order size (2); the minimum would risk 2.00, 2.00% of the account"
+      ],
+      "risk_budget": 1.0,
+      "risk_per_unit": 1.0,
+      "schema_version": "1.0",
+      "side": "long",
+      "size": "1",
+      "size_unit": "contracts",
+      "sizing_status": "NO_TRADE",
+      "stop_distance_pct": 11.11,
+      "warnings": [
+        "the liquidation price is an isolated-margin estimate; check liqPx in get_positions once open"
+      ]
+    }
+  },
+  {
+    "data": {
+      "account_size": 100,
+      "available_margin": 0.1,
+      "contract_value": 0.04,
+      "entry": 9,
+      "fee_pct": 0,
+      "instrument": "BTC-USDC-SWAP",
+      "leverage": 2,
+      "lot_size": 0.25,
+      "maint_margin_rate": 0,
+      "max_position_pct": 5,
+      "side": "long",
+      "stop": 8
+    },
+    "id": "margin-cap",
+    "result": {
+      "base_quantity": "0.02",
+      "binding_constraint": "available_margin",
+      "constraints_applied": [
+        {
+          "binding": false,
+          "limit": 5,
+          "max_size": "13.75",
+          "type": "max_position_pct"
+        },
+        {
+          "binding": true,
+          "limit": 0.1,
+          "max_size": "0.5",
+          "type": "available_margin"
+        }
+      ],
+      "estimated_liquidation_price": 4.5,
+      "fees_in_risk": 0.0,
+      "final_risk": 0.02,
+      "final_risk_pct": 0.02,
+      "instrument": "BTC-USDC-SWAP",
+      "liquidation_distance_pct": 50.0,
+      "margin_required": 0.09,
+      "market": "perpetual",
+      "max_leverage_before_stop": 9.0,
+      "mode": "crypto",
+      "notional": 0.18,
+      "order_template": {
+        "instrument": "BTC-USDC-SWAP",
+        "note": "not sent: pass to okx-mcp place_order only after the pre-trade discipline gate returns GO; in long/short position mode add position_side",
+        "order_type": "limit",
+        "price": "9",
+        "side": "buy",
+        "size": "0.5",
+        "stop_loss_trigger_price": "8"
+      },
+      "parameters": {
+        "account_size": 100,
+        "contract_value": 0.04,
+        "entry_price": 9,
+        "fee_pct_per_side": 0.0,
+        "leverage": 2,
+        "lot_size": 0.25,
+        "maint_margin_rate": 0.0,
+        "min_size": 0.25,
+        "risk_pct": 1.0,
+        "stop_price": 8.0,
+        "stop_source": "given"
+      },
+      "reasons": [],
+      "risk_budget": 1.0,
+      "risk_per_unit": 0.04,
+      "schema_version": "1.0",
+      "side": "long",
+      "size": "0.5",
+      "size_unit": "contracts",
+      "sizing_status": "SIZED",
+      "stop_distance_pct": 11.11,
+      "warnings": [
+        "the liquidation price is an isolated-margin estimate; check liqPx in get_positions once open"
+      ]
+    }
+  },
+  {
+    "data": {
+      "account_size": 1000,
+      "entry": 10,
+      "fee_pct": 0,
+      "instrument": "BTC-USDT",
+      "lot_size": 1e-28,
+      "risk_pct": 0.1,
+      "side": "long",
+      "stop": 4
+    },
+    "id": "small-lot",
+    "result": {
+      "base_quantity": "0.1666666666666666666666666666",
+      "binding_constraint": null,
+      "constraints_applied": [],
+      "fees_in_risk": 0.0,
+      "final_risk": 1.0,
+      "final_risk_pct": 0.1,
+      "instrument": "BTC-USDT",
+      "margin_required": 1.67,
+      "market": "spot",
+      "mode": "crypto",
+      "notional": 1.67,
+      "order_template": {
+        "instrument": "BTC-USDT",
+        "note": "not sent: pass to okx-mcp place_order only after the pre-trade discipline gate returns GO; in long/short position mode add position_side",
+        "order_type": "limit",
+        "price": "10",
+        "side": "buy",
+        "size": "0.1666666666666666666666666666",
+        "stop_loss_trigger_price": "4"
+      },
+      "parameters": {
+        "account_size": 1000,
+        "contract_value": null,
+        "entry_price": 10,
+        "fee_pct_per_side": 0.0,
+        "leverage": null,
+        "lot_size": 1e-28,
+        "maint_margin_rate": null,
+        "min_size": 1e-28,
+        "risk_pct": 0.1,
+        "stop_price": 4.0,
+        "stop_source": "given"
+      },
+      "reasons": [],
+      "risk_budget": 1.0,
+      "risk_per_unit": 6.0,
+      "schema_version": "1.0",
+      "side": "long",
+      "size": "0.1666666666666666666666666666",
+      "size_unit": "base",
+      "sizing_status": "SIZED",
+      "stop_distance_pct": 60.0,
+      "warnings": []
+    }
+  }
+]

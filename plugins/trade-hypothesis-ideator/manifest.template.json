@@ -1,0 +1,272 @@
+{
+  "id": "trade-hypothesis-ideator",
+  "name": "Trade Hypothesis Ideator",
+  "description": "Extrait les observations d’un contexte crypto et classe les fiches fournies.",
+  "version": "__VERSION__",
+  "language": "Go",
+  "protocol": "1.0",
+  "core_min": "1.0.0-beta",
+  "core_max_exclusive": "2.0.0",
+  "platform": "__PLATFORM__",
+  "executable": "__EXECUTABLE__",
+  "sha256": "__SHA256__",
+  "permissions": [],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "market": {
+        "type": "string",
+        "enum": [
+          "crypto"
+        ]
+      },
+      "objective": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "focus_area": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "goal",
+          "focus_area"
+        ]
+      },
+      "strategy_context": {
+        "type": "object",
+        "properties": {
+          "strategy_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "known_pain_points": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "strategy_name",
+          "summary"
+        ]
+      },
+      "market_context": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "regime_tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "summary"
+        ]
+      },
+      "constraints": {
+        "type": "object",
+        "properties": {
+          "execution_constraints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "risk_constraints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "execution_constraints",
+          "risk_constraints"
+        ]
+      },
+      "hypotheses": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 5,
+        "items": {
+          "type": "object",
+          "properties": {
+            "hypothesis_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evidence_basis": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "kill_criteria": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "minimum_viable_experiment": {
+              "type": "object",
+              "required": [
+                "goal",
+                "setup",
+                "metrics",
+                "sample_size",
+                "duration"
+              ]
+            },
+            "score_components": {
+              "type": "object",
+              "properties": {
+                "evidence_strength": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "mechanism_clarity": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "feasibility": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "expected_payoff": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "novelty": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "test_efficiency": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              },
+              "required": [
+                "evidence_strength",
+                "mechanism_clarity",
+                "feasibility",
+                "expected_payoff",
+                "novelty",
+                "test_efficiency"
+              ],
+              "additionalProperties": false
+            },
+            "recommendation": {
+              "type": "string",
+              "enum": [
+                "pursue",
+                "park",
+                "reject"
+              ]
+            }
+          },
+          "required": [
+            "hypothesis_id",
+            "evidence_basis",
+            "kill_criteria",
+            "minimum_viable_experiment",
+            "score_components",
+            "recommendation",
+            "title",
+            "thesis",
+            "problem_target",
+            "mechanism",
+            "proposed_rule_changes",
+            "expected_impact",
+            "key_risks",
+            "priority_score",
+            "rationale",
+            "confidence",
+            "assumptions",
+            "dependencies"
+          ]
+        }
+      }
+    },
+    "required": [
+      "market",
+      "objective",
+      "strategy_context",
+      "market_context",
+      "constraints"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "evidence": {
+        "type": "object"
+      },
+      "ranked": {
+        "type": "array"
+      }
+    },
+    "required": [
+      "evidence"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "market": "crypto",
+    "objective": {
+      "goal": "Measure costs",
+      "focus_area": "slippage"
+    },
+    "strategy_context": {
+      "strategy_name": "sample",
+      "summary": "Paper strategy on BTC-USDT"
+    },
+    "constraints": {
+      "execution_constraints": [
+        "Spot"
+      ],
+      "risk_constraints": [
+        "Paper only"
+      ]
+    },
+    "market_context": {
+      "summary": "Recorded quotes"
+    }
+  }
+}

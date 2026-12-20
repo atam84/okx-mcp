@@ -1,0 +1,238 @@
+{
+  "id": "position-sizer",
+  "name": "Position Sizer",
+  "description": "Estime une taille et un risque au stop, en lots de base au comptant ou en contrats perpétuels linéaires.",
+  "version": "__VERSION__",
+  "language": "Go",
+  "protocol": "1.0",
+  "core_min": "1.0.0-beta",
+  "core_max_exclusive": "2.0.0",
+  "platform": "__PLATFORM__",
+  "executable": "__EXECUTABLE__",
+  "sha256": "__SHA256__",
+  "permissions": [],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "account_size": {
+        "type": "number"
+      },
+      "instrument": {
+        "type": "string"
+      },
+      "side": {
+        "type": "string"
+      },
+      "entry": {
+        "type": "number"
+      },
+      "lot_size": {
+        "type": "number"
+      },
+      "atr_multiplier": {
+        "type": "number"
+      },
+      "risk_pct": {
+        "type": "number"
+      },
+      "leverage": {
+        "type": "number"
+      },
+      "stop": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "atr": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "contract_value": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "min_size": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "fee_pct": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "max_leverage": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "maint_margin_rate": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "max_position_pct": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "available_margin": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "account_size",
+      "instrument",
+      "side",
+      "entry",
+      "lot_size"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "schema_version": {
+        "type": "string"
+      },
+      "mode": {
+        "type": "string"
+      },
+      "sizing_status": {
+        "type": "string",
+        "enum": [
+          "SIZED",
+          "NO_TRADE"
+        ]
+      },
+      "instrument": {
+        "type": "string"
+      },
+      "market": {
+        "type": "string"
+      },
+      "side": {
+        "type": "string"
+      },
+      "parameters": {
+        "type": "object"
+      },
+      "size": {
+        "type": "string"
+      },
+      "size_unit": {
+        "type": "string"
+      },
+      "base_quantity": {
+        "type": "string"
+      },
+      "risk_budget": {
+        "type": "number"
+      },
+      "risk_per_unit": {
+        "type": "number"
+      },
+      "stop_distance_pct": {
+        "type": "number"
+      },
+      "notional": {
+        "type": "number"
+      },
+      "final_risk": {
+        "type": "number"
+      },
+      "final_risk_pct": {
+        "type": "number"
+      },
+      "fees_in_risk": {
+        "type": "number"
+      },
+      "constraints_applied": {
+        "type": "array"
+      },
+      "binding_constraint": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reasons": {
+        "type": "array"
+      },
+      "warnings": {
+        "type": "array"
+      },
+      "margin_required": {
+        "type": "number"
+      },
+      "order_template": {
+        "type": "object"
+      },
+      "estimated_liquidation_price": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "liquidation_distance_pct": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "max_leverage_before_stop": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "schema_version",
+      "mode",
+      "sizing_status",
+      "instrument",
+      "market",
+      "side",
+      "parameters",
+      "size",
+      "size_unit",
+      "base_quantity",
+      "risk_budget",
+      "risk_per_unit",
+      "stop_distance_pct",
+      "notional",
+      "final_risk",
+      "final_risk_pct",
+      "fees_in_risk",
+      "constraints_applied",
+      "binding_constraint",
+      "reasons",
+      "warnings",
+      "margin_required"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "account_size": 10000,
+    "instrument": "BTC-USDT",
+    "side": "long",
+    "entry": 60000,
+    "stop": 58000,
+    "lot_size": 1e-05,
+    "risk_pct": 0.1
+  }
+}

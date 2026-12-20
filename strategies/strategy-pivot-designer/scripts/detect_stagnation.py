@@ -26,27 +26,47 @@ def validate_history(history: dict[str, Any]) -> None:
 
     Raises ``ValueError`` when required fields are missing or malformed.
     """
+    if not isinstance(history, dict):
+        raise ValueError("history must be an object")
     sid = history.get("strategy_id")
-    if not sid or not isinstance(sid, str):
+    if not isinstance(sid, str) or not sid.strip():
         raise ValueError("strategy_id must be a non-empty string")
 
     iterations = history.get("iterations")
     if not iterations or not isinstance(iterations, list) or len(iterations) == 0:
         raise ValueError("iterations must be a non-empty list")
 
+    previous_number = 0
+    previous_time = None
     for idx, it in enumerate(iterations):
-        if "eval" not in it:
+        if not isinstance(it, dict) or not isinstance(it.get("eval"), dict):
             raise ValueError(f"iterations[{idx}] missing 'eval' key")
+        if "iteration" in it:
+            number = it["iteration"]
+            if type(number) is not int or number <= previous_number:
+                raise ValueError("iteration numbers must be positive and strictly increasing")
+            previous_number = number
+        if "timestamp" in it:
+            stamp = it["timestamp"]
+            if not isinstance(stamp, str):
+                raise ValueError("expected an ISO timestamp")
+            current = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if current.tzinfo is None or (previous_time is not None and current < previous_time):
+                raise ValueError("timestamps must be chronological with timezone")
+            previous_time = current
         ev = it["eval"]
 
         # total_score is required for trajectory and recommendation logic
         if "total_score" not in ev:
             raise ValueError(f"iterations[{idx}].eval missing 'total_score'")
 
-        if "dimensions" not in ev:
+        if type(ev["total_score"]) is not int or not 0 <= ev["total_score"] <= 100:
+            raise ValueError("total_score must be an integer from 0 to 100")
+        if not isinstance(ev.get("dimensions"), list):
             raise ValueError(f"iterations[{idx}].eval missing 'dimensions' list")
 
         # Validate each dimension has required name/score keys
+        names = set()
         for dim_idx, dim in enumerate(ev["dimensions"]):
             if not isinstance(dim, dict):
                 raise ValueError(f"iterations[{idx}].eval.dimensions[{dim_idx}] must be a mapping")
@@ -55,10 +75,43 @@ def validate_history(history: dict[str, Any]) -> None:
             if "score" not in dim:
                 raise ValueError(f"iterations[{idx}].eval.dimensions[{dim_idx}] missing 'score'")
 
-        if "red_flags" not in ev:
-            raise ValueError(f"iterations[{idx}].eval missing 'red_flags' list")
-        if "inputs" not in ev:
-            raise ValueError(f"iterations[{idx}].eval missing 'inputs' dict")
+            name = dim["name"]
+            if not isinstance(name, str) or not name.strip() or name in names:
+                raise ValueError("expected distinct nonempty dimension names")
+            names.add(name)
+            if type(dim["score"]) is not int or not 0 <= dim["score"] <= 20:
+                raise ValueError("dimension score must be an integer from 0 to 20")
+
+        if not isinstance(ev.get("red_flags"), list) or any(
+            not isinstance(flag, dict) or not isinstance(flag.get("id"), str)
+            for flag in ev["red_flags"]
+        ):
+            raise ValueError("expected red_flags list with identifiers")
+        inputs = ev.get("inputs")
+        if not isinstance(inputs, dict):
+            raise ValueError("expected inputs dict")
+        if not isinstance(inputs.get("slippage_tested", False), bool):
+            raise ValueError("slippage_tested must be boolean")
+        dd = inputs.get("max_drawdown_pct", 0)
+        if type(dd) not in (int, float) or not 0 <= dd <= 100:
+            raise ValueError("invalid max_drawdown_pct")
+        for key in ("profit_factor", "expectancy"):
+            value = ev.get(key)
+            if value is None and key == "profit_factor":
+                continue
+            if key in ev and (type(value) not in (int, float) or not math.isfinite(value)):
+                raise ValueError(f"invalid {key}")
+        if ev.get("profit_factor") is not None and ev["profit_factor"] < 0:
+            raise ValueError("negative profit_factor")
+        reasons = ev.get("blocking_reasons", [])
+        if not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons):
+            raise ValueError("invalid blocking_reasons")
+        if "crypto_friction" in ev and not isinstance(ev["crypto_friction"], dict):
+            raise ValueError("invalid crypto_friction")
+        if "friction_sensitive" in reasons and (
+            "expectancy" not in ev or "crypto_friction" not in ev
+        ):
+            raise ValueError("missing friction evidence")
 
 
 # ---------------------------------------------------------------------------
@@ -163,8 +216,8 @@ def detect_cost_defeat(eval_data: dict[str, Any]) -> dict | None:
     ``friction_sensitive`` blocker (the edge dies at 1.5x friction) is cost defeat on
     its own.
     """
-    expectancy = eval_data.get("expectancy", 999)
-    profit_factor = eval_data.get("profit_factor", 999)
+    expectancy = eval_data.get("expectancy")
+    profit_factor = eval_data.get("profit_factor")
     profit_factor_status = eval_data.get("profit_factor_status")
     inputs = eval_data.get("inputs", {})
     slippage_tested = inputs.get("slippage_tested", False)
@@ -205,7 +258,7 @@ def detect_cost_defeat(eval_data: dict[str, Any]) -> dict | None:
                 f"(expectancy={expectancy:.3f}, at 1.5x={stressed})"
             ),
         }
-    if expectancy < 0.3 and profit_factor < 1.3 and slippage_tested:
+    if expectancy is not None and expectancy < 0.3 and profit_factor < 1.3 and slippage_tested:
         return {
             "trigger": "cost_defeat",
             "severity": "medium",

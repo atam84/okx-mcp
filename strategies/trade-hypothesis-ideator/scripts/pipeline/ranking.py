@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from fractions import Fraction
 from typing import Any
 
 SCORING_WEIGHTS = {
@@ -47,8 +48,11 @@ def compute_priority_score(score_components: dict[str, float]) -> float:
     if errors:
         raise ValueError("invalid score_components: " + "; ".join(errors))
 
-    weighted_sum = sum(float(score_components[k]) * SCORING_WEIGHTS[k] for k in REQUIRED_SCORE_KEYS)
-    return round(weighted_sum, 2)
+    weighted_sum = sum(
+        Fraction(str(score_components[key])) * Fraction(str(weight))
+        for key, weight in SCORING_WEIGHTS.items()
+    )
+    return float(round(weighted_sum, 2))
 
 
 def rank_hypotheses(hypotheses: list[dict]) -> list[dict]:
