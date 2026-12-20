@@ -72,7 +72,7 @@ func TestMobile(t *testing.T) {
 	if r.Code != 200 || !strings.Contains(r.Body.String(), "100000") {
 		t.Fatal(r.Code, r.Body)
 	}
-	for _, name := range []string{"place_order", "get_portfolio", "get_trade_history", "run_skill", "run_plugin", "list_plugins", "refresh_plugins", "get_plugin_help", "get_plugin_schema", "get_plugin_info"} {
+	for _, name := range []string{"place_order", "get_portfolio", "get_trade_history", "list_skills", "run_skill", "run_plugin", "list_plugins", "refresh_plugins", "get_plugin_help", "get_plugin_schema", "get_plugin_info"} {
 		r := call("tools/call", `{"name":"`+name+`","arguments":{}}`, nil)
 		if !strings.Contains(r.Body.String(), `"error"`) {
 			t.Fatal(name, r.Body)

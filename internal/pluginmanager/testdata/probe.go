@@ -9,12 +9,14 @@ import (
 	"time"
 )
 
+var expectedID = "probe"
+
 func main() {
 	var req struct {
 		ID, Protocol string
 		Data         struct{ Mode string }
 	}
-	if json.NewDecoder(os.Stdin).Decode(&req) != nil || req.Protocol != "1.0" || req.ID != "probe" || os.Getenv("OKX_API_KEY") != "" || os.Getenv("OKX_CONFIG_DIR") != "" {
+	if json.NewDecoder(os.Stdin).Decode(&req) != nil || req.Protocol != "1.0" || req.ID != expectedID || os.Getenv("OKX_API_KEY") != "" || os.Getenv("OKX_CONFIG_DIR") != "" {
 		os.Exit(2)
 	}
 	switch req.Data.Mode {
@@ -28,6 +30,6 @@ func main() {
 	case "invalid":
 		fmt.Print(`{"protocol":"1.0","id":"probe","result":{"value":false}}`)
 	default:
-		fmt.Printf(`{"protocol":"1.0","id":"probe","result":{"value":%q}}`, req.Data.Mode)
+		fmt.Printf(`{"protocol":"1.0","id":%q,"result":{"value":%q}}`, req.ID, req.Data.Mode)
 	}
 }

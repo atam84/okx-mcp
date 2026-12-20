@@ -98,7 +98,7 @@ func runServe(args []string) error {
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
 	pluginRoot := pluginsDirFlag(fs)
-	skillsDir := fs.String("skills-dir", "", "trusted absolute checkout with a Python .venv for local offline analysis")
+	skillsDir := fs.String("skills-dir", "", "legacy run_skill via trusted absolute checkout with Python .venv (default: approved local plugins)")
 	risk := fs.String("max-risk-usdt", mcpserver.DefaultRiskUSDT, "maximum planned loss per entry or batch, USDT")
 	drawdown := fs.Int("max-drawdown-bps", mcpserver.DefaultDrawdownBps, "suspend new exposure at this equity drawdown in basis points")
 	leverage := fs.Int("max-leverage", 0, "allow isolated linear swap leverage changes up to N, requires -enable-trading")

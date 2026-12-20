@@ -33,7 +33,7 @@ func TestToolsDependOnTradingMode(t *testing.T) {
 			if tool.OutputSchema == nil {
 				t.Errorf("%s has no output schema", tool.Name)
 			}
-			writes := tool.Name == "run_plugin" || slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
+			writes := tool.Name == "run_skill" || tool.Name == "run_plugin" || slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
 			a := tool.Annotations
 			if a == nil || a.ReadOnlyHint == writes || (writes && (a.DestructiveHint == nil || !*a.DestructiveHint)) {
 				t.Errorf("%s annotations %+v", tool.Name, a)

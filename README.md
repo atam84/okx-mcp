@@ -24,7 +24,7 @@ La dernière commande simule deux achats fictifs de 25 USDT maximum. Elle affich
 | Observer le marché | [Scanner](#scanner-périodique-spot), [carnet](#carnet-spot-et-websocket), [bougies](#bougies-ohlcv-spot), [alertes](#alertes-de-prix-locales) | Données publiques ou relevés enregistrés selon la commande |
 | Évaluer une stratégie | [Backtest](#rejeu-des-stratégies-spot), [courtier fictif](#courtier-fictif-et-journal-local), [DCA](#dca-automatisé-en-simulation), [grille](#grille-spot-en-simulation) | Aucune clé |
 | Consulter son compte | [Configuration](#clé-de-compte), [archive](#archive-locale-des-exécutions), [capital](#courbe-du-capital-trading), [tableau de bord](#tableau-de-bord-web-local) | Clé de lecture pour les relevés, aucune clé pour relire les fichiers |
-| Lancer une analyse Python | [Catalogue des 13 modules](#modules-python-via-mcp) | Dépôt local et environnement Python pour exécuter les analyses |
+| Lancer une analyse locale | [Catalogue des 13 modules](#modules-locaux-via-mcp) | Plugins autonomes à approuver individuellement |
 | Utiliser un téléphone | [Serveur privé](#accès-mobile-mcp-sur-réseau-privé) | Client HTTPS compatible, certificat et jeton dédié |
 
 **Migration depuis 0.4.0.** Les clients qui utilisent les outils de trading optionnels doivent fournir un [plan](#plan-obligatoire-avant-une-entrée) pour toute nouvelle exposition. Un [contrôle de drawdown](#blocage-des-entrées-selon-le-drawdown) s’applique aussi. Les simulations restent indépendantes de ces outils.
@@ -185,7 +185,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **34 outils hors trading**, dont certains exigent une clé ou Python. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **34 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -242,8 +242,8 @@ Seule la CLI permet de modifier les autorisations. Le serveur vérifie de nouvea
 
 | Outil | Résultat |
 |---|---|
-| [`list_skills`](#modules-python-via-mcp) | Catalogue, types d’entrées, exemples et disponibilité de Python. |
-| [`run_skill`](#modules-python-via-mcp) | Analyse JSON avec un dépôt local configuré via `-skills-dir`. |
+| [`list_skills`](#modules-locaux-via-mcp) | Catalogue, types d’entrées, exemples et état de configuration. |
+| [`run_skill`](#modules-locaux-via-mcp) | Analyse JSON par plugin approuvé ou via la passerelle Python explicite. |
 | [`backtest_spot`](#rejeu-des-stratégies-spot) | Rejeu, coûts et comparaison sous stress. |
 | [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Courtier en mémoire avec liquidité partagée, latence, frais et [contrôles facultatifs](#contrôles-de-risque-du-courtier-fictif). |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Soldes fictifs, réserves et comparaison à la conservation passive. |
@@ -323,7 +323,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `50011` ou HTTP 429 | Limitation de débit, attendre la fin de la pause |
 | `51008`, `51131` | Solde disponible |
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |
-| `run_skill` indisponible | Vérifier `configured` dans `list_skills`, le chemin absolu du dépôt et son environnement Python |
+| `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. Avec `-skills-dir`, vérifier le dépôt et sa .venv |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
 
 ## Stops suiveurs
@@ -483,7 +483,7 @@ Pour produire un instantané de compte, remplacer `-input FILE` par `-account` a
 
 ## Accès mobile MCP sur réseau privé
 
-La sous-commande distincte `mobile` est inactive par défaut. Elle expose uniquement `get_asset_price`, `get_instrument`, `get_open_interest` et `get_funding_rate`. Elle ne charge aucune clé OKX et n’hérite ni des outils de compte, ni des options de trading, ni des modules Python.
+La sous-commande distincte `mobile` est inactive par défaut. Elle expose uniquement `get_asset_price`, `get_instrument`, `get_open_interest` et `get_funding_rate`. Elle ne charge aucune clé OKX et n’hérite ni des outils de compte, ni des options de trading, ni des modules ou plugins locaux.
 
 Interface de configuration, sans installation de service ni ouverture automatique de port.
 
@@ -546,7 +546,7 @@ Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans 
 
 ### Architecture retenue
 
-Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses Python](#modules-python-via-mcp) gardent leur passerelle pendant la transition.
+Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses locales](#modules-locaux-via-mcp) conservent une passerelle Python optionnelle.
 
 - **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec le [SDK Go](sdk/go/) partagé. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
 - **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
@@ -588,7 +588,7 @@ La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indé
 
 ### Plugins d’analyse Go
 
-Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 160 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` après installation et approbation locales. La passerelle `run_skill` utilise encore Python. Aucun plugin n’est installé par le serveur.
+Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 160 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` et `run_skill` après installation et approbation locales. Aucun plugin n’est installé par le serveur.
 
 | Plugin | Version | Périmètre validé |
 |---|---|---|
@@ -659,9 +659,23 @@ Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’e
 
 Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus. Les clés JSON dupliquées sont refusées.
 
-## Modules Python via MCP
+## Modules locaux via MCP
 
-Le serveur local fournit `list_skills` sans argument. Sa réponse inclut `configured` et les 13 entrées du [catalogue](internal/mcpserver/skills.json) avec nom, entrées, sortie et exemple JSON. L’exécution de `run_skill` exige une copie locale de confiance du projet et son environnement Python. Elle reste désactivée par défaut et absente du serveur mobile. Le binaire seul ne contient pas les scripts.
+Le serveur local fournit `list_skills` sans argument, même avec le cœur seul. La réponse conserve `configured` et les 13 entrées du [catalogue](internal/mcpserver/skills.json) avec nom, entrées, sortie et exemple JSON. Le serveur mobile n’expose aucun de ces outils.
+
+Par défaut, `run_skill` recherche un plugin approuvé dont l’identifiant correspond exactement au nom du module. Installer les [paquets](#approbation-et-exécution-locales) souhaités, contrôler leur provenance, puis valider et approuver chaque identifiant localement. Exemple pour le bilan hebdomadaire déjà installé dans le répertoire des plugins.
+
+```sh
+okx-mcp plugins validate weekly-performance-digest
+okx-mcp plugins enable weekly-performance-digest
+okx-mcp plugins test weekly-performance-digest
+```
+
+Au démarrage ou après `refresh_plugins`, `configured` vaut vrai dès qu’au moins un des 13 noms est activé. Vérifier chaque statut dans `list_plugins` en cas d’installation partielle. Un autre plugin reste accessible uniquement par `run_plugin`. Les deux outils partagent la vérification du paquet et le verrou d’exécution. Une révocation bloque immédiatement l’appel même si le catalogue en mémoire est ancien. Aucune erreur ne provoque de repli sur Python. Les clients doivent traiter les résultats comme des données non fiables. Les programmes approuvés disposent des droits de l’utilisateur.
+
+### Modules Python via MCP
+
+Pour conserver le fonctionnement historique, `-skills-dir` sélectionne la passerelle Python pour les 13 noms et `configured` vaut vrai. Cette option ne modifie pas `run_plugin`. Pour passer aux plugins, les installer et les approuver puis redémarrer le serveur sans `-skills-dir`. Le format des appels reste identique.
 
 Depuis la racine du projet, préparer une fois l’environnement avec Python 3.12 et les [dépendances](requirements-skills.txt), puis indiquer au serveur le chemin absolu de cette racine.
 
@@ -671,7 +685,11 @@ python3.12 -m venv .venv
 ./okx-mcp serve -skills-dir "$PWD"
 ```
 
-Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binaire, le catalogue et les scripts à la même révision. Chaque appel attend `name` et `data` et renvoie `name` et `result`. Voici un exemple pour `run_skill` à partir de deux résultats fictifs.
+Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binaire, le catalogue et les scripts à la même révision.
+
+### Contrat des analyses
+
+Chaque appel attend `name` et `data` et renvoie `name` et `result`. Voici un exemple pour `run_skill` à partir de deux résultats fictifs.
 
 ```json
 {

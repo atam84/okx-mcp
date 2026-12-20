@@ -328,8 +328,8 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		report, err := simulation.RunBacktest(in)
 		return nil, report, err
 	})
-	registerSkills(server, opts.SkillsDir, annotations)
-	registerPlugins(server, opts.Plugins, annotations)
+	runner := registerPlugins(server, opts.Plugins, annotations)
+	registerSkills(server, opts.SkillsDir, runner, annotations)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {
