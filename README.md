@@ -602,6 +602,7 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [trader-memory-core](plugins/trader-memory-core/) | 1.0.0 | Schéma et cycle de vie des thèses, 13 références |
 | [weekly-performance-digest](plugins/weekly-performance-digest/) | 1.0.0 | Résultats réalisés par devise et durées de détention, 10 références |
 | [backtest-expert](plugins/backtest-expert/) | 1.0.0 | Scores et résistance aux coûts du Spot et des perpétuels, 12 références |
+| [residual-edge-analyzer](plugins/residual-edge-analyzer/) | 1.0.0 | Régression à 1–10 facteurs et diagnostics des résidus, 13 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 
