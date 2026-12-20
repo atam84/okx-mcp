@@ -1,5 +1,12 @@
 # okx-mcp
 
+[![CI](https://github.com/atam84/okx-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/atam84/okx-mcp/actions/workflows/ci.yml)
+[![Sécurité](https://github.com/atam84/okx-mcp/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/atam84/okx-mcp/actions/workflows/security.yml)
+[![Distribution](https://github.com/atam84/okx-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/atam84/okx-mcp/actions/workflows/release.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![GitHub Releases](https://img.shields.io/github/v/release/atam84/okx-mcp?include_prereleases)](https://github.com/atam84/okx-mcp/releases)
+
 [English](README.md) · **Français** · **1.0.0-beta** · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
@@ -94,7 +101,7 @@ Choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le sc
 Pour une installation portable Linux amd64, définir `VERSION` avec le numéro publié sans le `v` initial. Depuis la racine du dépôt avec les fichiers téléchargés dans ce répertoire, exécuter les commandes suivantes.
 
 ```sh
-gh attestation verify SHA256SUMS --repo atam84/okx-mcp
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
 scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
 "$HOME/.local/bin/okx-mcp" --version
 ```
@@ -1922,6 +1929,12 @@ La [CI](.github/workflows/ci.yml) contrôle chaque envoi sur une branche et chaq
 Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
 
 Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snapshot` avec Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip et dpkg-deb. Les fichiers dans `build/packages/` comprennent le cœur, quatre extensions MCPB, les ZIP individuels des plugins, un inventaire CycloneDX et les empreintes. Le [script de distribution](scripts/ci/package.sh) vérifie chaque exécutable extrait. Il refuse de remplacer les répertoires de sortie et ne publie rien.
+
+### Publier une version
+
+Chaque PR et chaque lancement manuel de la CI construisent une distribution temporaire et testent l’installation et la restauration. Seul un tag de version tel que `v1.0.0-beta.1` sur un commit de l’historique de `main` déclenche la [publication](.github/workflows/release.yml). Le tag détermine la version du cœur. Les plugins gardent leur version propre. Les tags avec un suffixe de préversion créent une préversion GitHub.
+
+La publication attend les contrôles de qualité, de sécurité et de distribution. Elle vérifie les empreintes, atteste les fichiers et crée une version GitHub avec ses notes générées. Elle ne déclenche aucune installation ni aucun déploiement. Voir [CHANGELOG.md](CHANGELOG.md) pour la migration.
 
 ## Licence
 
