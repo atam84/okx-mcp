@@ -1,14 +1,16 @@
 # residual-edge-analyzer
 
-Aligner les séries chronologiques par date dans la même unité. Fournir une colonne par facteur nommé (1 à 10) et plus d’observations que de coefficients, constante comprise. Exclure les colonnes constantes ou colinéaires.
+Align `strategy_returns` and `factor_columns` by date in the same units. Supply one column per factor and one distinct name per column in `factor_names`. Use one to ten factors and more observations than coefficients, including the intercept. Exclude constant and collinear columns.
 
-Les rendements actifs retranchent la partie expliquée par les facteurs, les résidus retranchent aussi la constante. L’ajustement décrit l’échantillon fourni. Contrôler séparément les dates, les coûts et la disponibilité historique des données.
+Active returns subtract the portion explained by the factors. Residuals also subtract the intercept. The fit describes the supplied sample. Check dates, costs and whether each data point was available at the time of the decision.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help residual-edge-analyzer
 okx-mcp plugins test residual-edge-analyzer
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `residual-edge-analyzer` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `residual-edge-analyzer` and the input object in `data`. Treat the result as advisory. Never send secrets.

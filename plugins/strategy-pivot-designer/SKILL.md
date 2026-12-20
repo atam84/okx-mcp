@@ -1,14 +1,16 @@
 # strategy-pivot-designer
 
-Regrouper les résultats successifs de backtest-expert pour une même stratégie dans history.iterations, sous eval, du plus ancien au plus récent. Renseigner history.strategy_id. Les numéros facultatifs doivent croître strictement et les dates avec fuseau ne peuvent reculer.
+Group successive `backtest-expert` results for one strategy under `history.iterations`, ordered from oldest to newest. Put each result in `eval` and supply `history.strategy_id`. Optional iteration numbers must increase strictly. Timestamps must include a time zone and cannot move backward.
 
-La méthode réutilise les coûts de l’évaluation. Un seul essai suffit pour le risque extrême, deux pour les coûts et le surajustement, trois pour le plateau. Une évaluation impossible ou un facteur de profit manquant sans exception NO_LOSSES peut imposer une revue.
+The analysis reuses the evaluation's modeled costs. It can check tail risk after one run, costs and overfitting after two, and a plateau after three. A `NOT_EVALUABLE` decision can require review. From the second run onward, a missing profit factor also requires review unless its status is `NO_LOSSES`.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help strategy-pivot-designer
 okx-mcp plugins test strategy-pivot-designer
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `strategy-pivot-designer` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `strategy-pivot-designer` and the input object in `data`. Treat the result as advisory. Never send secrets.

@@ -1,14 +1,16 @@
 # pre-trade-discipline-gate
 
-Fournir une date ou un horodatage ISO `as_of` et une liste non vide `candidates`. Une date seule désigne la fin de la journée UTC. Chaque candidat doit fournir `symbol`. Pour une intention `order_intent` telle que `ENTRY_READY`, confirmer explicitement `entry_in_written_plan`, `stop_predefined` et `size_within_plan`. Fournir `planned_risk_dollars` et `actual_risk_dollars` dans la même devise, en chaînes décimales pour conserver la précision.
+Supply an ISO date or timestamp in `as_of` and a nonempty `candidates` array. A date alone means the end of that UTC day. Each candidate needs a `symbol`. For an actionable `order_intent` such as `ENTRY_READY`, explicitly confirm `entry_in_written_plan`, `stop_predefined` and `size_within_plan`. Supply `planned_risk_dollars` and `actual_risk_dollars` in the same currency as decimal strings to preserve precision.
 
-Une confirmation manquante ou un dépassement entraîne `NO_GO`. En l’absence des rapports externes, une intention conforme reste en `REVIEW_REQUIRED`. Une liste de surveillance seule produit `NO_ACTIONABLE_ORDERS`. La sortie ne peut jamais autoriser un ordre.
+A missing confirmation or risk overrun results in `NO_GO`. Without the external reports, an otherwise compliant actionable candidate remains at `REVIEW_REQUIRED`. A watchlist alone yields `NO_ACTIONABLE_ORDERS`. The checklist cannot authorize an order.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help pre-trade-discipline-gate
 okx-mcp plugins test pre-trade-discipline-gate
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `pre-trade-discipline-gate` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `pre-trade-discipline-gate` and the input object in `data`. Treat the result as advisory. Never send secrets.

@@ -789,20 +789,20 @@ Un skill décrit une procédure. Un plugin fournit le code exécutable. Un agent
 
 ### Écrire un guide pour un agent
 
-Créer `SKILL.md` à côté du code du plugin avant compilation. Utiliser un fichier ordinaire UTF-8 de 64 Kio au plus. Consulter le guide du paquet via MCP avec `get_plugin_help`. La commande `plugins help ID` affiche la description du manifeste, l’exemple et les schémas. Pour fournir directement la procédure au client, utiliser son répertoire de skills, par exemple `.claude/skills/count-records/SKILL.md` pour un projet.
+Rédiger `SKILL.md` en anglais pour partager le même guide avec les utilisateurs de toutes les langues. Placer ce fichier à côté du code du plugin avant compilation. Utiliser un fichier ordinaire UTF-8 de 64 Kio au plus. Consulter le guide du paquet via MCP avec `get_plugin_help`. La commande `plugins help ID` affiche la description du manifeste, l’exemple et les schémas. Pour fournir directement la procédure au client, utiliser son répertoire de skills, par exemple `.claude/skills/count-records/SKILL.md` pour un projet.
 
 ```markdown
 ---
 name: count-records
-description: Compter les éléments directs d’un tableau JSON fourni.
+description: Count the top-level items of a supplied JSON array.
 ---
 
-1. Demander le tableau de données sans aucun identifiant secret.
-2. Chercher count-records dans list_plugins et consulter get_plugin_schema.
-3. Si le plugin manque ou reste désactivé, signaler son état et arrêter.
-4. Transmettre le tableau fourni à run_plugin. Pour le jeu d’essai, utiliser
+1. Ask for the sample array. Never request credentials.
+2. Find count-records in list_plugins and check get_plugin_schema.
+3. If missing or disabled, report the status and stop.
+4. Pass the supplied array to run_plugin. For the sample input, use
    {"id":"count-records","data":{"samples":[1,null,[2,3]]}}.
-5. Indiquer le nombre obtenu. L’exemple donne 3. Un sous-tableau compte une seule fois.
+5. Report the actual count. The sample returns 3. A nested array counts once.
 ```
 
 Le guide ne confère aucune autorisation. Pour une demande réelle, remplacer le tableau d’exemple par les données de l’utilisateur.

@@ -1,14 +1,16 @@
 # backtest-expert
 
-Saisir les taux en points de pourcentage et la perte moyenne en valeur positive. Par défaut le modèle suppose par côté 0,10 % de frais Spot ou 0,05 % sur perpétuel, et 0,05 % de glissement. Pour crypto-perp, préciser avg_holding_hours. Le financement modélisé vaut par défaut 0,01 % par huit heures. Avec costs_included à true, les scénarios à 1,5 et 2 fois le coût déduisent seulement le supplément.
+Evaluate a completed crypto backtest using `market` set to `crypto-spot` or `crypto-perp`. Enter rates in percentage points and the average loss as a positive magnitude. The default model charges 0.10% per side for Spot or 0.05% for perpetuals, plus 0.05% slippage per side. For perpetuals, supply `avg_holding_hours`. The default funding cost is 0.01% per eight hours.
 
-Le modèle compte comme test de glissement. Examiner les hypothèses, les alertes et les motifs bloquants. Le verdict Deploy est une étiquette de score sans effet opérationnel.
+Set `costs_included` to `true` for net results. The 1.5x and 2x stress scenarios then deduct only the additional cost. The model counts as a slippage test. Review the assumptions, alerts and blocking reasons alongside the score. The `Deploy` verdict is a score label and performs no deployment.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help backtest-expert
 okx-mcp plugins test backtest-expert
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `backtest-expert` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `backtest-expert` and the input object in `data`. Treat the result as advisory. Never send secrets.

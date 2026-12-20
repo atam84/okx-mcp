@@ -1,14 +1,16 @@
 # signal-postmortem
 
-Le tableau `postmortems` contient des signaux déjà classés et dont la période de cinq jours est terminée. Chaque ligne fournit `source_skill`, `outcome_category`, `predicted_direction` (LONG ou SHORT) et `realized_returns.5d`, rendement du prix en fraction. Par exemple −0,02 représente −2 %. Une ligne incomplète invalide le lot. Une liste vide donne `metrics: {}`.
+Supply previously classified signals whose five-day evaluation period has ended in `postmortems`. Each record needs `source_skill`, `outcome_category`, `predicted_direction` (`LONG` or `SHORT`) and `realized_returns.5d` as a fractional price return. For example, -0.02 means -2%. One incomplete record invalidates the batch. An empty list returns `{"metrics":{}}`.
 
-La précision compare les vrais positifs aux vrais et faux positifs. Un faux positif sévère compte une fois. Les observations neutres et les changements de régime participent aux moyennes et à la proportion globale de faux positifs. Sans décision, la précision vaut zéro par convention. Le rendement du signal inverse le signe du rendement de prix pour un SHORT. Aucun coût supplémentaire n’est appliqué.
+Precision is the number of true positives divided by the sum of true and false positives. Each severe false positive counts once. Neutral observations and regime mismatches contribute to averages and the overall false-positive share. Precision defaults to zero when there are no decisive outcomes. A `SHORT` signal reverses the sign of the price return. No additional costs are applied.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help signal-postmortem
 okx-mcp plugins test signal-postmortem
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `signal-postmortem` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `signal-postmortem` and the input object in `data`. Treat the result as advisory. Never send secrets.

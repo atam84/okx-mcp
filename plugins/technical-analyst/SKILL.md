@@ -1,14 +1,16 @@
 # technical-analyst
 
-Fournir `direction` (`CROWDED_LONG` ou `CROWDED_SHORT`), `as_of` et `daily_bars`. Employer des dates AAAA-MM-JJ, avec une seule ligne par date passée, des prix numériques cohérents et positifs (`open`, `high`, `low`, `close`) et un volume facultatif non négatif. Assurer la couverture des séances dans le même calendrier. Les semaines commencent le lundi. La semaine de référence et les suivantes sont exclues.
+Supply `direction` (`CROWDED_LONG` or `CROWDED_SHORT`), `as_of` and `daily_bars`. Use YYYY-MM-DD dates and one record per past session. Include consistent positive numeric prices for `open`, `high`, `low` and `close`. Optional `volume` must be nonnegative. Use a consistent session calendar. Weeks begin on Monday. The calculation excludes the week containing `as_of` and all later weeks.
 
-Le calcul nécessite 30 semaines consécutives terminées jusqu’au dimanche précédent. Les quatre dernières sont examinées avec les fenêtres antérieures de 13 et 52 semaines. Seuls les franchissements stricts comptent. Une nouvelle clôture extrême postérieure au dernier retournement empêche la confirmation. Les niveaux de retournement utilisent des pivots de cinq semaines ou, à défaut, les extrêmes des treize dernières semaines.
+Provide at least 30 consecutive completed weeks ending on the previous Sunday. The analysis examines the last four weeks against prior 13-week and 52-week windows. Only strict breaks count. A new extreme close after the last reversal prevents confirmation. Swing levels use five-week pivots or, when unavailable, the extremes of the last 13 weeks.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help technical-analyst
 okx-mcp plugins test technical-analyst
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `technical-analyst` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `technical-analyst` and the input object in `data`. Treat the result as advisory. Never send secrets.

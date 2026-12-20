@@ -1,14 +1,16 @@
 # weekly-performance-digest
 
-Fournir dans `theses` une ligne par clôture, avec le résultat cumulé `outcome.pnl_dollars` incluant les réductions. Le statut facultatif vaut CLOSED. La sélection de la semaine incombe à l’appelant. Les dates ISO sans fuseau sont en UTC. Les pourcentages s’additionnent en points et leur total est nul (JSON null) si une valeur manque.
+Select the week before calling the plugin. Supply one row per closed trade in `theses`. Include cumulative realized profit or loss in `outcome.pnl_dollars`, including partial exits. If supplied, `status` must be `CLOSED`. ISO dates without a time zone use UTC. The plugin sums returns in percentage points and reports a JSON `null` total if any percentage is missing.
 
-Avec plusieurs devises, lire `summary.by_currency`. Les montants globaux MIXED, l’espérance et le facteur de profit agrègent les chiffres bruts sans conversion. Préciser `outcome.pnl_currency` pour éviter la devise par défaut USD.
+For multiple currencies, use `summary.by_currency`. The `MIXED` headline amounts, expectancy and profit factor combine raw figures without conversion. Set `outcome.pnl_currency` explicitly to avoid relying on inferred currency or the USD fallback.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help weekly-performance-digest
 okx-mcp plugins test weekly-performance-digest
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `weekly-performance-digest` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `weekly-performance-digest` and the input object in `data`. Treat the result as advisory. Never send secrets.

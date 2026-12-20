@@ -1,14 +1,16 @@
 # trade-performance-coach
 
-Fournir un objet `record` avec `trade_id` ou `review_id`. Les sections `planned`, `actual`, `risk_plan`, `monthly`, `journal`, `postmortem` et `summary` sont facultatives. Les indicateurs de suivi sont booléens, les risques en R, les prix dans la même devise et les directions LONG ou SHORT cohérentes. Les chaînes décimales sont acceptées.
+Supply a `record` with a `trade_id` or `review_id`. Optional sections include `planned`, `actual`, `risk_plan`, `monthly`, `journal`, `postmortem` and `summary`. Use booleans for adherence flags, R units for risk and a common currency for prices. Keep `LONG` or `SHORT` directions consistent. Decimal strings are accepted.
 
-Chaque avertissement coûte 15 points et chaque constat critique 30 dans sa catégorie. Les verdicts vont de `OK` à `COOL_DOWN` selon la gravité et les pertes consécutives. Les motifs détectés dans le journal sont des hypothèses. Les propositions restent à examiner par l’utilisateur. Le plugin ne modifie ni journal, ni règles, ni compte.
+Each warning deducts 15 points from its category and each critical finding deducts 30. Verdicts range from `OK` to `COOL_DOWN` based on severity and consecutive losses. Treat journal patterns as hypotheses and review any proposed rules with the user. The plugin leaves the journal, rules and account unchanged.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help trade-performance-coach
 okx-mcp plugins test trade-performance-coach
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `trade-performance-coach` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `trade-performance-coach` and the input object in `data`. Treat the result as advisory. Never send secrets.

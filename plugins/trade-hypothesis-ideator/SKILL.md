@@ -1,14 +1,16 @@
 # trade-hypothesis-ideator
 
-Indiquer le marché crypto, l’objectif, le contexte de stratégie et de marché et les deux listes de contraintes. Omettre hypotheses pour extraire uniquement les observations. Les indications de structure du marché sont les hypothèses fixes héritées du module Python et doivent être vérifiées pour l’instrument étudié.
+Set `market` to `crypto`. Supply `objective`, `strategy_context`, `market_context` and both lists in `constraints`. Omit `hypotheses` to extract evidence only. The market structure notes are fixed assumptions inherited from the Python module. Check them against the instrument under study.
 
-Pour classer une à cinq fiches, fournir les champs du schéma, dont les preuves, les critères d’arrêt et six notes de 1 à 5. Le plugin recalcule priority_score avec les poids 25/20/20/15/10/10 et conserve l’ordre des ex æquo. Aucun appel à un modèle ni génération automatique de fiches.
+To rank one to five supplied cards, include all required fields, including evidence, rejection criteria and six scores from 1 to 5. The plugin recomputes `priority_score` using weights of 25% for evidence strength, 20% for mechanism clarity, 20% for feasibility, 15% for expected payoff, 10% for novelty and 10% for test efficiency. Tied cards retain their input order. The plugin neither calls a model nor generates cards.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help trade-hypothesis-ideator
 okx-mcp plugins test trade-hypothesis-ideator
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `trade-hypothesis-ideator` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `trade-hypothesis-ideator` and the input object in `data`. Treat the result as advisory. Never send secrets.

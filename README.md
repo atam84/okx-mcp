@@ -534,7 +534,7 @@ A skill describes a workflow. A plugin supplies executable code. An agent can us
 
 ### Write an agent guide
 
-Place `SKILL.md` beside the plugin source before building. Use a regular UTF-8 file of at most 64 KiB. Read the packaged guide through MCP with `get_plugin_help`. The CLI command `plugins help ID` shows the manifest description, example and schemas. To give the workflow to a client directly, use its own skill directory, for example `.claude/skills/count-records/SKILL.md` for a project.
+Write `SKILL.md` in English so the same guide works across locales. Place it beside the plugin source before building. Use a regular UTF-8 file of at most 64 KiB. Read the packaged guide through MCP with `get_plugin_help`. The CLI command `plugins help ID` shows the manifest description, example and schemas. To give the workflow to a client directly, use its own skill directory, for example `.claude/skills/count-records/SKILL.md` for a project.
 
 ```markdown
 ---

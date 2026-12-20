@@ -1,14 +1,16 @@
 # trader-memory-core
 
-Fournir `thesis` au format du schéma du manifeste. Inclure l’identifiant, le symbole, les dates de création et de mise à jour, le type, l’énoncé, l’origine, le statut et l’historique depuis `IDEA`. Les horodatages comprennent le fuseau et les secondes.
+Supply a `thesis` matching the manifest schema. Include the identifier, ticker, creation and update times, type, statement, origin, status and full status history starting at `IDEA`. Include seconds and a time zone in each timestamp.
 
-L’ouverture passe par `ENTRY_READY`. Les clôtures partielles peuvent se répéter. Une thèse clôturée ou invalidée ne peut plus être rouverte. Les contrats perpétuels acceptent les fractions. La réponse contient `valid` et `thesis_id` si la validation réussit. Aucun chemin référencé ne sera ouvert. L’unicité entre fichiers et le calcul des résultats restent hors périmètre.
+Opening a position requires the `ENTRY_READY` stage. Partial exits can repeat. Closed and invalidated theses cannot reopen. Perpetual contracts may use fractional quantities. Successful validation returns `valid` and `thesis_id`. The plugin never opens referenced paths, checks uniqueness across files or calculates trading results.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help trader-memory-core
 okx-mcp plugins test trader-memory-core
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `trader-memory-core` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `trader-memory-core` and the input object in `data`. Treat the result as advisory. Never send secrets.

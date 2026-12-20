@@ -1,16 +1,18 @@
 # position-sizer
 
-Renseigner `instrument`, `account_size`, `side` (long ou short), `entry`, `lot_size` et exactement un champ parmi `stop` et `atr`. Au comptant, seul le sens long est admis. Un perpétuel linéaire USDT ou USDC nécessite `contract_value` en unités de base par contrat. Vérifier séparément les spécifications et les coûts.
+Estimate position size and risk at the stop. Supply `instrument`, `account_size`, `side` (`long` or `short`), `entry`, `lot_size` and exactly one of `stop` or `atr`. Spot supports long positions only. Linear USDT or USDC perpetuals require `contract_value` in base units per contract. Verify instrument specifications and costs separately.
 
-Le risque par défaut est de 1 % du capital. Le multiplicateur ATR vaut 2. Le coût inclut les deux côtés avec, par défaut, 0,10 % par côté au comptant et 0,05 % sur perpétuel. Les limites `max_position_pct` et `available_margin` sont facultatives. La maintenance `maint_margin_rate` est une fraction (0,01 par défaut). La liquidation en marge isolée reste une estimation hors frais et financement.
+The default risk is 1% of account size and the default ATR multiplier is 2. The estimate includes fees on both legs, defaulting to 0.10% per side for Spot and 0.05% for perpetuals. The `max_position_pct` and `available_margin` limits are optional. Enter `maint_margin_rate` as a fraction (default 0.01). The isolated-margin liquidation estimate excludes fees and funding.
 
-Un minimum inaccessible, un levier supérieur à `max_leverage` ou une liquidation au stop ou avant donnent `NO_TRADE`. Le champ `order_template` éventuellement présent reste une suggestion JSON sans exécution.
+The result is `NO_TRADE` if the minimum size is out of reach, leverage exceeds `max_leverage` or estimated liquidation occurs at or before the stop. Any `order_template` is a JSON suggestion only. The plugin sends no orders.
 
-Après installation et approbation locales, consulter le schéma et exécuter l’exemple fictif.
+## Run locally
+
+After installation, check the schemas with `help`. Run `test` only after local approval to execute the example with fictional data.
 
 ```sh
 okx-mcp plugins help position-sizer
 okx-mcp plugins test position-sizer
 ```
 
-Via MCP local, utiliser `run_plugin` avec l’identifiant `position-sizer` et l’objet `data`. Le résultat est consultatif. Ne transmettre aucun secret.
+For local MCP, call `run_plugin` with `id` set to `position-sizer` and the input object in `data`. Treat the result as advisory. Never send secrets.
