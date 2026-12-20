@@ -43,7 +43,7 @@
   },
   {
     "name":"trader-memory-core",
-    "inputs":"thesis object following skills/trader-memory-core/schemas/thesis.schema.json.",
+    "inputs":"thesis object following skills/trader-memory-core/schemas/thesis.schema.json with full chronological status_history from IDEA and timestamps with timezone.",
     "output":"Validation result and thesis_id. Never stores a thesis.",
     "example":{"thesis":{"thesis_id":"th_BTC_mean_20261201_abcd","ticker":"BTC","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z","thesis_type":"mean_reversion","status":"IDEA","status_history":[{"status":"IDEA","at":"2026-12-01T00:00:00Z","reason":"test"}],"thesis_statement":"Study a possible return to the mean.","origin":{"skill":"example","output_file":"example.json"}}}
   },

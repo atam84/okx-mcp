@@ -88,9 +88,9 @@ def execute(name, data):
 
         return evaluate_crypto_input(data["record"])
     if name == "trader-memory-core":
-        from thesis_store import validate_thesis
+        from thesis_store import validate_mcp_thesis
 
-        validate_thesis(data["thesis"])
+        validate_mcp_thesis(data["thesis"])
         return {"valid": True, "thesis_id": data["thesis"]["thesis_id"]}
     if name == "weekly-performance-digest":
         from generate_weekly_digest import calculate_metrics
