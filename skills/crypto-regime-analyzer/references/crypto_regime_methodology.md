@@ -70,7 +70,7 @@ Inputs: 31+ daily closes per coin, >= 5 usable coins, BTC included. % of univers
 
 ## Composite & Zones
 
-Weighted average over available components with proportional weight redistribution only when at least four components representing at least 65% of original model weight remain. Sparser inputs return `UNKNOWN`. Zones are heuristic descriptive bands: 80-100 RISK_ON, 40-79 NEUTRAL, and 0-39 RISK_OFF. They are not validated allocation rules; see `VALIDATION.md` for the evidence boundary and reproduction requirements.
+Weighted average over available components with proportional weight redistribution only when at least four components representing at least 65% of original model weight remain. Sparser inputs return `UNKNOWN`. Available scores must be numbers from 0 to 100, excluding booleans. The exact weighted mean is rounded to one decimal place (ties to even) before classification at 40 and 80. Effective weights are rounded separately to four decimals for display. Zones are heuristic descriptive bands: 80-100 RISK_ON, 40-79 NEUTRAL, and 0-39 RISK_OFF. They are not validated allocation rules; see `VALIDATION.md` for the evidence boundary and reproduction requirements.
 
 ## Offline Snapshot Schema (`--input-json`)
 

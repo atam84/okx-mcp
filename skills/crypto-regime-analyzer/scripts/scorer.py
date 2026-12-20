@@ -24,6 +24,9 @@ Regime Zone Mapping (100 = Risk-on):
   0-39:   RISK_OFF - Defensive market conditions observed
 """
 
+from fractions import Fraction
+
+
 COMPONENT_WEIGHTS = {
     "btc_trend": 0.25,
     "alt_breadth": 0.20,
@@ -62,30 +65,42 @@ def calculate_composite_score(components: dict) -> dict:
     Returns:
         Dict with composite score, zone, guidance, and effective weights.
     """
-    available = {
-        cid: comp
-        for cid, comp in components.items()
-        if cid in COMPONENT_WEIGHTS and comp.get("data_available", False)
-    }
-    total_weight = sum(COMPONENT_WEIGHTS[cid] for cid in available)
-    if len(available) < MIN_AVAILABLE_COMPONENTS or total_weight < MIN_AVAILABLE_WEIGHT:
+    if not isinstance(components, dict):
+        raise ValueError("expected component object")
+    available = {}
+    for cid, comp in components.items():
+        if cid not in COMPONENT_WEIGHTS or not isinstance(comp, dict):
+            raise ValueError("unknown or malformed component")
+        if type(comp.get("data_available")) is not bool:
+            raise ValueError("data_available must be boolean")
+        if comp["data_available"]:
+            value = comp.get("score")
+            if type(value) not in (int, float) or not 0 <= value <= 100:
+                raise ValueError("expected a numeric score from 0 to 100")
+            available[cid] = Fraction(str(value))
+
+    # Keep decimal scores and weights exact through normalization. Only round
+    # the final mean (ties to even), before choosing the displayed zone.
+    weights = {cid: Fraction(str(COMPONENT_WEIGHTS[cid])) for cid in available}
+    total_weight = sum(weights.values(), Fraction(0))
+    if len(available) < MIN_AVAILABLE_COMPONENTS or total_weight < Fraction(str(MIN_AVAILABLE_WEIGHT)):
         return {
             "score": None,
             "zone": "UNKNOWN",
             "guidance": (
                 "Insufficient component coverage for a regime classification "
                 f"({len(available)}/{len(COMPONENT_WEIGHTS)} components, "
-                f"{total_weight:.0%} model weight)"
+                f"{float(total_weight):.0%} model weight)"
             ),
             "effective_weights": {},
             "components_available": len(available),
             "components_total": len(COMPONENT_WEIGHTS),
-            "available_weight": round(total_weight, 4),
+            "available_weight": float(total_weight),
         }
 
-    effective = {cid: COMPONENT_WEIGHTS[cid] / total_weight for cid in available}
-    score = sum(available[cid]["score"] * w for cid, w in effective.items())
-    score = round(max(0.0, min(100.0, score)), 1)
+    effective = {cid: weight / total_weight for cid, weight in weights.items()}
+    score = sum(available[cid] * w for cid, w in effective.items())
+    score = float(round(score, 1))
 
     zone, guidance = ZONES[-1][1], ZONES[-1][2]
     for threshold, z, g in ZONES:
@@ -97,8 +112,8 @@ def calculate_composite_score(components: dict) -> dict:
         "score": score,
         "zone": zone,
         "guidance": guidance,
-        "effective_weights": {k: round(v, 4) for k, v in effective.items()},
+        "effective_weights": {k: float(round(v, 4)) for k, v in effective.items()},
         "components_available": len(available),
         "components_total": len(COMPONENT_WEIGHTS),
-        "available_weight": round(total_weight, 4),
+        "available_weight": float(total_weight),
     }

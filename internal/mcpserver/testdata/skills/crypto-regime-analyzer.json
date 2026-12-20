@@ -379,5 +379,140 @@
     },
     "id": "non-boolean",
     "rejected": true
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 39.95
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 39.95
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 39.95
+        },
+        "funding": {
+          "data_available": true,
+          "score": 39.95
+        }
+      }
+    },
+    "id": "tie-39.95",
+    "result": {
+      "available_weight": 0.75,
+      "components_available": 4,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2667,
+        "btc_trend": 0.3333,
+        "dominance": 0.2,
+        "funding": 0.2
+      },
+      "guidance": "Mixed conditions observed; no strong regime conclusion",
+      "score": 40.0,
+      "zone": "NEUTRAL"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 79.95
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 79.95
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 79.95
+        },
+        "funding": {
+          "data_available": true,
+          "score": 79.95
+        }
+      }
+    },
+    "id": "tie-79.95",
+    "result": {
+      "available_weight": 0.75,
+      "components_available": 4,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2667,
+        "btc_trend": 0.3333,
+        "dominance": 0.2,
+        "funding": 0.2
+      },
+      "guidance": "Broad risk-on conditions observed; review risk limits before decisions",
+      "score": 80.0,
+      "zone": "RISK_ON"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": 80.05
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": 80.05
+        },
+        "dominance": {
+          "data_available": true,
+          "score": 80.05
+        },
+        "funding": {
+          "data_available": true,
+          "score": 80.05
+        }
+      }
+    },
+    "id": "tie-80.05",
+    "result": {
+      "available_weight": 0.75,
+      "components_available": 4,
+      "components_total": 6,
+      "effective_weights": {
+        "alt_breadth": 0.2667,
+        "btc_trend": 0.3333,
+        "dominance": 0.2,
+        "funding": 0.2
+      },
+      "guidance": "Broad risk-on conditions observed; review risk limits before decisions",
+      "score": 80.0,
+      "zone": "RISK_ON"
+    }
+  },
+  {
+    "data": {
+      "components": {
+        "alt_breadth": {
+          "data_available": true,
+          "score": true
+        },
+        "btc_trend": {
+          "data_available": true,
+          "score": true
+        },
+        "dominance": {
+          "data_available": true,
+          "score": true
+        },
+        "funding": {
+          "data_available": true,
+          "score": true
+        }
+      }
+    },
+    "id": "boolean-score",
+    "rejected": true
   }
 ]

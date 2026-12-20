@@ -58,13 +58,8 @@ def execute(name, data):
     # The identifier must also match a branch below before any project import.
     sys.path.insert(0, str(ROOT / group / name / "scripts"))
     if name == "crypto-regime-analyzer":
-        from scorer import COMPONENT_WEIGHTS, calculate_composite_score
+        from scorer import calculate_composite_score
 
-        for key, item in data["components"].items():
-            if key not in COMPONENT_WEIGHTS or type(item.get("data_available")) is not bool:
-                raise ValueError("unknown component")
-            if item["data_available"] and not 0 <= item["score"] <= 100:
-                raise ValueError("score out of range")
         return calculate_composite_score(data["components"])
     if name == "drawdown-circuit-breaker":
         import check_circuit_breaker as breaker

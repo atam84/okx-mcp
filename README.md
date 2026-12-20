@@ -665,7 +665,7 @@ Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binair
 
 | Module d’analyse | Contenu de `data` | Résultat principal |
 |---|---|---|
-| `crypto-regime-analyzer` | Scores et disponibilité des composantes dans `components` | Score composite, couverture, régime |
+| `crypto-regime-analyzer` | Scores et disponibilité des composantes dans `components` | Score composite, couverture, régime. [Règles et arrondi](docs/AUDITS_PYTHON.md#aud-01--crypto-regime-analyzer) |
 | `drawdown-circuit-breaker` | `theses`, `account_size`, `as_of`, éventuellement `config` | Pertes, séries et recommandation sur le calendrier crypto UTC |
 | `position-sizer` | Instrument, capital, côté, entrée, lot et stop ou ATR | Taille arrondie et risque estimé |
 | `pre-trade-discipline-gate` | `candidates` et `as_of` | Décision par candidat et bilan, sans historique ni rapport externe |
@@ -1684,7 +1684,7 @@ Les tests Go couvrent l’aide, la version du plugin, les signatures REST, les p
 
 ### Rejouer les références Python des 13 modules
 
-Les [références G00](internal/mcpserver/testdata/skills/) décrivent le comportement de la [passerelle Python](scripts/mcp_skills.py) à la révision `e7fbe7a` avec Python 3.12.3. Les 60 cas fictifs comprennent les 13 exemples de `list_skills`, 27 autres résultats et 20 rejets. Chaque fichier porte le nom du module. Chaque cas associe un identifiant `id` et une entrée `data` à un objet `result` ou à `rejected: true`. Pour les rejets, le contrat porte sur l’échec sans résultat. Le texte des exceptions Python reste interne.
+Les [références G00](internal/mcpserver/testdata/skills/) décrivent le comportement de la [passerelle Python](scripts/mcp_skills.py) à la révision `e7fbe7a` avec Python 3.12.3. Les 60 cas fictifs initiaux comprennent les 13 exemples de `list_skills`, 27 autres résultats et 20 rejets. Les audits ajoutent des cas de régression documentés dans le [journal des audits](docs/AUDITS_PYTHON.md). Chaque fichier porte le nom du module. Chaque cas associe un identifiant `id` et une entrée `data` à un objet `result` ou à `rejected: true`. Pour les rejets, le contrat porte sur l’échec sans résultat. Le texte des exceptions Python reste interne.
 
 Depuis la racine, avec [l’environnement Python du dépôt](#modules-python-via-mcp), rejouer les références hors ligne. La deuxième commande cible un seul module.
 
