@@ -10,7 +10,7 @@ require (
 	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/zalando/go-keyring v0.2.9
-	golang.org/x/mod v0.40.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/term v0.49.0
 )
 
