@@ -514,6 +514,12 @@ Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple 
 
 Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities` et `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms). L’inventaire contrôle la forme des schémas et de l’exemple. La validation complète des échanges relève de l’étape PLG-03b.
 
+### Règles de découverte
+
+Le [gestionnaire](internal/pluginmanager/scan.go) inspecte chaque sous-dossier direct à chaque scan. Un répertoire absent donne un catalogue vide. Les liens symboliques vers des dossiers sont ignorés. Le manifeste et l’exécutable doivent être des fichiers ordinaires sans lien symbolique. L’exécutable doit être non vide, limité à 128 Mio, conforme à son empreinte et marqué exécutable sur les systèmes Unix ciblés.
+
+La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indépendante de l’état du paquet. Un paquet complet est `Disabled`. Un manifeste illisible, un exécutable altéré ou un identifiant dupliqué entraîne `Invalid`. Toutes les copies en conflit sont signalées. Les autres plugins restent visibles.
+
 ### Protocole prévu pour les exécutables
 
 Pour la version `1.0`, le cœur lancera un processus par demande autorisée. L’entrée standard contiendra un objet JSON UTF-8 terminé par une fin de ligne, puis sera fermée. La sortie standard devra contenir un seul objet JSON. Exemple de requête et de réponse avec un plugin fictif de comptage.
