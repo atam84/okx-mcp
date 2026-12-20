@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G05 · À faire** — Porter en Go les métriques par source de `signal-postmortem`. **4/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · G06 · À faire** — Porter le diagnostic hebdomadaire de `technical-analyst` en Go. **5/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -74,7 +74,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 - [x] **G02 · `drawdown-circuit-breaker`** — Calculer les pertes, les séries et la recommandation de suspension. Vérifier les seuils personnalisés et le changement de jour UTC.
 - [x] **G03 · `position-sizer`** — Calculer la taille et le risque en Spot et perpétuel. Vérifier les deux sens, le stop ou l’ATR, la valeur du contrat et l’arrondi au lot.
 - [x] **G04 · `pre-trade-discipline-gate`** — Évaluer chaque candidat et la décision globale. Tester les preuves manquantes et les dépassements de risque, sans autoriser d’ordre.
-- [ ] **G05 · `signal-postmortem`** — Regrouper la précision et les rendements par source. Vérifier le signe des positions courtes et les résultats manquants.
+- [x] **G05 · `signal-postmortem`** — Regrouper la précision et les rendements par source. Vérifier le signe des positions courtes et les résultats manquants.
 - [ ] **G06 · `technical-analyst`** — Reconstituer le diagnostic hebdomadaire, la confiance et les niveaux de retournement. Vérifier les deux directions, la date de référence et l’historique insuffisant.
 - [ ] **G07 · `trade-performance-coach`** — Reproduire le bilan d’une opération, le verdict et les règles de la séance suivante avec ou sans justificatifs.
 - [ ] **G08 · `trader-memory-core`** — Valider une thèse selon le [schéma](skills/trader-memory-core/schemas/thesis.schema.json) et renvoyer son identifiant sans sauvegarde. Tester les champs obligatoires et les statuts invalides.
@@ -360,3 +360,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | G02 | Validé | [Plugin Go `drawdown-circuit-breaker`](plugins/drawdown-circuit-breaker/) 1.0.0. 18 références Python et Go sans écart dont six nouveaux cas pour la fin d’année, les pauses, les écritures partielles et les avertissements. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G02 Port UTC drawdown and cooldown rules to an independent Go plugin`. |
 | 2026-12-20 | G03 | Validé | [Plugin Go `position-sizer`](plugins/position-sizer/) 1.0.0. 11 références, 72 combinaisons de budgets et comparaison supplémentaire de 336 cas de perpétuels sans écart. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G03 Port exact lot sizing and isolated liquidation estimates to Go`. |
 | 2026-12-20 | G04 | Validé | [Plugin Go `pre-trade-discipline-gate`](plugins/pre-trade-discipline-gate/) 1.0.0. 10 références sans écart, 48 scénarios sans GO et dépassements décimaux. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G04 Port offline pre-trade checklist and exact risk comparisons to Go`. |
+| 2026-12-20 | G05 | Validé | [Plugin Go `signal-postmortem`](plugins/signal-postmortem/) 1.0.0. 10 références sans écart, 120 permutations, rendements absents refusés. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G05 Port grouped five-day signal metrics and direction adjustment to Go`. |

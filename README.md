@@ -596,6 +596,7 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [drawdown-circuit-breaker](plugins/drawdown-circuit-breaker/) | 1.0.0 | Pertes réalisées, séries et échéances UTC, 18 références |
 | [position-sizer](plugins/position-sizer/) | 1.0.0 | Taille, frais et liquidation au stop, 11 références |
 | [pre-trade-discipline-gate](plugins/pre-trade-discipline-gate/) | 1.0.0 | Checklist sans autorisation d’ordre, 10 références |
+| [signal-postmortem](plugins/signal-postmortem/) | 1.0.0 | Métriques par source et rendement des signaux courts, 10 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 
