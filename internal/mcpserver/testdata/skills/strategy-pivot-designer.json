@@ -65,6 +65,7 @@
               "inputs": {
                 "num_parameters": 3
               },
+              "profit_factor": 1.5,
               "red_flags": [],
               "total_score": 52
             }
@@ -80,6 +81,7 @@
               "inputs": {
                 "num_parameters": 3
               },
+              "profit_factor": 1.5,
               "red_flags": [],
               "total_score": 53
             }
@@ -95,6 +97,7 @@
               "inputs": {
                 "num_parameters": 3
               },
+              "profit_factor": 1.5,
               "red_flags": [],
               "total_score": 54
             }
@@ -115,7 +118,7 @@
         },
         "expectancy": null,
         "max_drawdown_pct": null,
-        "profit_factor": null,
+        "profit_factor": 1.5,
         "profit_factor_status": null,
         "red_flag_ids": [],
         "slippage_tested": null,
@@ -163,6 +166,7 @@
               "inputs": {
                 "num_parameters": 3
               },
+              "profit_factor": 1.5,
               "red_flags": [],
               "total_score": 52
             }
@@ -178,6 +182,7 @@
               "inputs": {
                 "num_parameters": 3
               },
+              "profit_factor": 1.5,
               "red_flags": [],
               "total_score": 53
             }
@@ -193,6 +198,7 @@
               "inputs": {
                 "num_parameters": 3
               },
+              "profit_factor": 1.5,
               "red_flags": [],
               "total_score": 55
             }
@@ -213,7 +219,7 @@
         },
         "expectancy": null,
         "max_drawdown_pct": null,
-        "profit_factor": null,
+        "profit_factor": 1.5,
         "profit_factor_status": null,
         "red_flag_ids": [],
         "slippage_tested": null,
@@ -239,6 +245,440 @@
       }
     },
     "id": "empty-history",
+    "rejected": true
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 25
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 25
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 25
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "missing-factor-priority",
+    "result": {
+      "diagnosed_at_utc": "2026-12-01T00:00:00Z",
+      "iteration_count": 3,
+      "latest_eval_summary": {
+        "blocking_reasons": [],
+        "decision": null,
+        "dimension_scores": {
+          "Expectancy": 8
+        },
+        "expectancy": null,
+        "max_drawdown_pct": null,
+        "profit_factor": null,
+        "profit_factor_status": null,
+        "red_flag_ids": [],
+        "slippage_tested": null,
+        "total_score": 25,
+        "verdict": null
+      },
+      "recommendation": "review_required",
+      "score_trajectory": [
+        25,
+        25,
+        25
+      ],
+      "stagnation_detected": false,
+      "strategy_id": "demo",
+      "triggers_fired": [
+        {
+          "evidence": {
+            "last_k_scores": [
+              25,
+              25,
+              25
+            ],
+            "score_range": 0,
+            "threshold": 3
+          },
+          "message": "3 consecutive iterations with <3-point score improvement (range: 0)",
+          "severity": "high",
+          "trigger": "improvement_plateau"
+        },
+        {
+          "evidence": {
+            "profit_factor_status": "UNKNOWN"
+          },
+          "message": "Profit factor is undefined or overflowed; cost resilience cannot be assessed",
+          "severity": "high",
+          "trigger": "insufficient_profit_factor"
+        }
+      ]
+    }
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 25
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 25
+            }
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "profit_factor": null,
+              "profit_factor_status": "NO_LOSSES",
+              "red_flags": [],
+              "total_score": 25
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "no-loss-exception",
+    "result": {
+      "diagnosed_at_utc": "2026-12-01T00:00:00Z",
+      "iteration_count": 3,
+      "latest_eval_summary": {
+        "blocking_reasons": [],
+        "decision": null,
+        "dimension_scores": {
+          "Expectancy": 8
+        },
+        "expectancy": null,
+        "max_drawdown_pct": null,
+        "profit_factor": null,
+        "profit_factor_status": "NO_LOSSES",
+        "red_flag_ids": [],
+        "slippage_tested": null,
+        "total_score": 25,
+        "verdict": null
+      },
+      "recommendation": "abandon",
+      "score_trajectory": [
+        25,
+        25,
+        25
+      ],
+      "stagnation_detected": true,
+      "strategy_id": "demo",
+      "triggers_fired": [
+        {
+          "evidence": {
+            "last_k_scores": [
+              25,
+              25,
+              25
+            ],
+            "score_range": 0,
+            "threshold": 3
+          },
+          "message": "3 consecutive iterations with <3-point score improvement (range: 0)",
+          "severity": "high",
+          "trigger": "improvement_plateau"
+        }
+      ]
+    }
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            }
+          },
+          {
+            "eval": {
+              "blocking_reasons": [
+                "friction_sensitive"
+              ],
+              "crypto_friction": {
+                "round_trip_cost_pct": 0.8,
+                "stressed_expectancy": {
+                  "1.5x": 0
+                }
+              },
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "expectancy": 0.4,
+              "inputs": {
+                "max_drawdown_pct": 36
+              },
+              "profit_factor": 1.4,
+              "red_flags": [],
+              "total_score": 52
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "stress-and-tail",
+    "result": {
+      "diagnosed_at_utc": "2026-12-01T00:00:00Z",
+      "iteration_count": 2,
+      "latest_eval_summary": {
+        "blocking_reasons": [
+          "friction_sensitive"
+        ],
+        "decision": null,
+        "dimension_scores": {
+          "Expectancy": 8
+        },
+        "expectancy": 0.4,
+        "max_drawdown_pct": 36,
+        "profit_factor": 1.4,
+        "profit_factor_status": null,
+        "red_flag_ids": [],
+        "slippage_tested": null,
+        "total_score": 52,
+        "verdict": null
+      },
+      "recommendation": "pivot",
+      "score_trajectory": [
+        52,
+        52
+      ],
+      "stagnation_detected": true,
+      "strategy_id": "demo",
+      "triggers_fired": [
+        {
+          "evidence": {
+            "expectancy": 0.4,
+            "friction_sensitive": true,
+            "profit_factor": 1.4,
+            "round_trip_cost_pct": 0.8,
+            "slippage_tested": true,
+            "stressed_expectancy_1_5x": 0
+          },
+          "message": "Edge does not survive 1.5x the modelled crypto friction (expectancy=0.400, at 1.5x=0)",
+          "severity": "high",
+          "trigger": "cost_defeat"
+        },
+        {
+          "evidence": {
+            "max_drawdown_pct": 36,
+            "risk_mgmt_score": null
+          },
+          "message": "Structural risk: max_drawdown_pct=36% > 35%",
+          "severity": "high",
+          "trigger": "tail_risk"
+        }
+      ]
+    }
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                },
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "duplicate-dimension",
+    "rejected": true
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": true
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "boolean-score",
+    "rejected": true
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "slippage_tested": "false"
+              },
+              "red_flags": [],
+              "total_score": 52
+            }
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "invalid-slippage",
+    "rejected": true
+  },
+  {
+    "data": {
+      "history": {
+        "iterations": [
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            },
+            "iteration": 2
+          },
+          {
+            "eval": {
+              "dimensions": [
+                {
+                  "name": "Expectancy",
+                  "score": 8
+                }
+              ],
+              "inputs": {
+                "num_parameters": 3
+              },
+              "red_flags": [],
+              "total_score": 52
+            },
+            "iteration": 1
+          }
+        ],
+        "strategy_id": "demo"
+      }
+    },
+    "id": "unordered",
     "rejected": true
   }
 ]

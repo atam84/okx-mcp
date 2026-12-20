@@ -67,7 +67,7 @@
   },
   {
     "name":"strategy-pivot-designer",
-    "inputs":"history with strategy_id and iterations containing eval records from backtest-expert.",
+    "inputs":"history with strategy_id and chronological iterations containing eval records from backtest-expert. From the second iteration an unavailable profit_factor requires review unless NO_LOSSES.",
     "output":"Stagnation triggers and pivot recommendation.",
     "example":{"history":{"strategy_id":"demo","iterations":[{"eval":{"total_score":52,"dimensions":[{"name":"Expectancy","score":8}],"red_flags":[],"inputs":{"num_parameters":3}}}]}}
   },

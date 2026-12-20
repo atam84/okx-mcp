@@ -461,3 +461,46 @@ def test_main_corrupt_history_returns_error(
         ["detect_stagnation.py", "--history", str(history_path), "--output-dir", str(tmp_path)],
     )
     assert ds.main() == 1
+
+
+def test_missing_ratio_cannot_suppress_review():
+    ev = make_eval(25)
+    del ev["profit_factor"]
+    history = {"strategy_id": "demo", "iterations": [make_iteration(i, ev) for i in range(1, 4)]}
+    result = ds.run_all_triggers(history)
+    assert result["recommendation"] == "review_required"
+    assert not result["stagnation_detected"]
+    assert [t["trigger"] for t in result["triggers_fired"]] == [
+        "improvement_plateau", "insufficient_profit_factor"
+    ]
+    ev["profit_factor_status"] = "NO_LOSSES"
+    assert ds.run_all_triggers(history)["recommendation"] == "abandon"
+
+
+def test_cost_and_tail_trigger_grid():
+    from itertools import product
+
+    for edge, ratio, dd, risk in product((29, 30), (129, 130), (35, 36), (5, 6)):
+        ev = make_eval(60, expectancy=edge / 100, profit_factor=ratio / 100,
+                       max_drawdown_pct=dd, risk_mgmt_score=risk, slippage_tested=True)
+        history = {"strategy_id": "demo", "iterations": [make_iteration(i, ev) for i in (1, 2)]}
+        names = {t["trigger"] for t in ds.run_all_triggers(history)["triggers_fired"]}
+        assert ("cost_defeat" in names) == (edge == 29 and ratio == 129)
+        assert ("tail_risk" in names) == (dd == 36 or risk == 5)
+
+
+@pytest.mark.parametrize("patch", [
+    {"total_score": True}, {"inputs": {"slippage_tested": "false"}}, {"profit_factor": False},
+    {"dimensions": [{"name": "Robustness", "score": 10}] * 2},
+    {"red_flags": ["over_optimized"]}, {"blocking_reasons": "friction_sensitive"},
+])
+def test_malformed_eval(patch):
+    with pytest.raises(ValueError):
+        ds.run_all_triggers({"strategy_id": "demo", "iterations": [{"eval": {**make_eval(50), **patch}}]})
+
+
+def test_backdated_or_duplicate_iteration():
+    first = make_iteration(1, make_eval(50))
+    for second in (first, make_iteration(2, make_eval(50), timestamp="2026-02-10T12:00:00+01:00")):
+        with pytest.raises(ValueError):
+            ds.run_all_triggers({"strategy_id": "demo", "iterations": [first, second]})
