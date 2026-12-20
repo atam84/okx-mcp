@@ -93,9 +93,9 @@ def execute(name, data):
         validate_mcp_thesis(data["thesis"])
         return {"valid": True, "thesis_id": data["thesis"]["thesis_id"]}
     if name == "weekly-performance-digest":
-        from generate_weekly_digest import calculate_metrics
+        from generate_weekly_digest import calculate_mcp_metrics
 
-        return calculate_metrics(records(data["theses"]))
+        return calculate_mcp_metrics(records(data["theses"]))
     if name == "backtest-expert":
         from evaluate_backtest import evaluate
 

@@ -49,7 +49,7 @@
   },
   {
     "name":"weekly-performance-digest",
-    "inputs":"theses array of trades already selected for the week, with outcome.pnl_dollars and outcome.pnl_pct.",
+    "inputs":"theses array of distinct closed trades already selected for the week, with cumulative outcome.pnl_dollars and optional outcome.pnl_pct in percentage points. MIXED sums are unconverted.",
     "output":"Trade counts, realized P&L and weekly performance metrics.",
     "example":{"theses":[{"outcome":{"pnl_dollars":10,"pnl_pct":1}},{"outcome":{"pnl_dollars":-5,"pnl_pct":-0.5}}]}
   },

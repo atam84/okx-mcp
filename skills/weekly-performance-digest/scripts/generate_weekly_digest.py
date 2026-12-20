@@ -49,10 +49,12 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import re
 import statistics
 import sys
 from datetime import date, datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -294,15 +296,15 @@ def calculate_r_multiple(thesis: dict) -> float | None:
         if direction not in ("LONG", "SHORT"):
             return None
         sign = 1 if direction == "LONG" else -1
-        risk = (entry_price - stop_loss) * sign * quantity * multiplier
+        risk = (_exact(entry_price) - _exact(stop_loss)) * sign * _exact(quantity) * _exact(multiplier)
     else:
         shares = _get(thesis, "position", "shares")
         if None in (pnl_dollars, entry_price, stop_loss, shares):
             return None
-        risk = (entry_price - stop_loss) * shares
+        risk = (_exact(entry_price) - _exact(stop_loss)) * _exact(shares)
     if risk <= 0:
         return None
-    return round(pnl_dollars / risk, 4)
+    return float(round(_exact(pnl_dollars) / risk, 4))
 
 
 # --------------------------------------------------------------------------- #
@@ -311,6 +313,60 @@ def calculate_r_multiple(thesis: dict) -> float | None:
 def _pnl_value(thesis: dict) -> float | None:
     dollars, pct = calculate_pnl(thesis)
     return dollars if dollars is not None else pct
+
+
+def _exact(value: float) -> Fraction:
+    return Fraction(str(value))
+
+
+def calculate_mcp_metrics(theses: list[dict]) -> dict:
+    """The caller has already selected the week's closures, one row per trade."""
+    seen = set()
+    for row in theses:
+        if row.get("status", "CLOSED") != "CLOSED":
+            raise ValueError("only closed trades belong in the digest")
+        if "thesis_id" in row:
+            key = row["thesis_id"]
+            if not isinstance(key, str) or not key.strip() or key in seen:
+                raise ValueError("invalid or duplicate thesis_id")
+            seen.add(key)
+        for section in ("outcome", "position", "entry", "exit"):
+            if row.get(section) is not None and not isinstance(row[section], dict):
+                raise ValueError(f"expected an object for {section}")
+        if calculate_pnl(row)[0] is None:
+            raise ValueError("missing outcome.pnl_dollars")
+        for section, fields in (
+            ("outcome", ("pnl_dollars", "pnl_pct", "mae_pct", "mfe_pct", "holding_days")),
+            ("entry", ("actual_price",)), ("exit", ("stop_loss",)),
+            ("position", ("quantity", "multiplier", "shares")),
+        ):
+            for field in fields:
+                value = _get(row, section, field)
+                if value is None:
+                    continue
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError(f"invalid {section}.{field}")
+                if section == "position" and value <= 0:
+                    raise ValueError(f"expected positive {field}")
+                if field == "holding_days" and (value < 0 or value != int(value)):
+                    raise ValueError("expected nonnegative whole holding_days")
+        for currency in (_get(row, "outcome", "pnl_currency"),
+                         _get(row, "position", "contract_spec", "currency")):
+            if currency is not None and (
+                not isinstance(currency, str) or not re.fullmatch(r"[a-zA-Z0-9]+", currency)
+                or currency.upper() == MIXED_CURRENCY
+            ):
+                raise ValueError("invalid currency")
+        dates = [_get(row, section, "actual_date") for section in ("entry", "exit")]
+        if any(value is not None and not isinstance(value, str) for value in dates):
+            raise ValueError("invalid holding dates")
+        times = [_parse_dt(value) for value in dates if value is not None]
+        if len(times) == 2 and times[1] < times[0]:
+            raise ValueError("exit precedes entry")
+    result = calculate_metrics(theses)
+    if any(calculate_pnl(row)[1] is None for row in theses):
+        result["summary"]["total_realized_pnl_pct"] = None
+    return result
 
 
 def calculate_metrics(theses: list[dict]) -> dict:
@@ -345,15 +401,15 @@ def calculate_metrics(theses: list[dict]) -> dict:
     if not theses:
         return {"summary": summary, "metrics": metrics}
 
-    winners: list[float] = []
-    losers: list[float] = []
+    winners: list[Fraction] = []
+    losers: list[Fraction] = []
     win_hold: list[int] = []
     loss_hold: list[int] = []
     win_hours: list[float] = []
     loss_hours: list[float] = []
     by_currency: dict[str, dict] = {}
-    pnl_dollars_all: list[float] = []
-    pnl_pct_all: list[float] = []
+    pnl_dollars_all: list[Fraction] = []
+    pnl_pct_all: list[Fraction] = []
     r_multiples: list[float] = []
     mae_vals: list[float] = []
     mfe_vals: list[float] = []
@@ -363,14 +419,15 @@ def calculate_metrics(theses: list[dict]) -> dict:
         value = dollars if dollars is not None else pct
         if value is None:
             continue
-        pnl_dollars_all.append(dollars if dollars is not None else 0.0)
+        value = _exact(value)
+        pnl_dollars_all.append(value if dollars is not None else Fraction())
         if pct is not None:
-            pnl_pct_all.append(pct)
+            pnl_pct_all.append(_exact(pct))
         currency = by_currency.setdefault(
-            pnl_currency(thesis), {"total_trades": 0, "total_realized_pnl": 0.0}
+            pnl_currency(thesis), {"total_trades": 0, "total_realized_pnl": Fraction()}
         )
         currency["total_trades"] += 1
-        currency["total_realized_pnl"] += dollars if dollars is not None else 0.0
+        currency["total_realized_pnl"] += pnl_dollars_all[-1]
         hold = calculate_holding_days(thesis)
         hours = calculate_holding_hours(thesis)
         if value > 0:
@@ -403,12 +460,12 @@ def calculate_metrics(theses: list[dict]) -> dict:
             mfe_vals.append(max(mfe, 0.0))
 
     total = summary["total_trades"]
-    summary["win_rate"] = round(summary["winners"] / total, 4) if total else 0.0
-    summary["total_realized_pnl"] = round(sum(pnl_dollars_all), 2)
-    summary["total_realized_pnl_pct"] = round(sum(pnl_pct_all), 4)
-    summary["expectancy"] = round(statistics.mean(pnl_dollars_all), 2) if pnl_dollars_all else 0.0
+    summary["win_rate"] = float(round(Fraction(summary["winners"], total), 4)) if total else 0.0
+    summary["total_realized_pnl"] = float(round(sum(pnl_dollars_all), 2))
+    summary["total_realized_pnl_pct"] = float(round(sum(pnl_pct_all), 4))
+    summary["expectancy"] = float(round(statistics.mean(pnl_dollars_all), 2)) if pnl_dollars_all else 0.0
     summary["by_currency"] = {
-        name: {**row, "total_realized_pnl": round(row["total_realized_pnl"], 2)}
+        name: {**row, "total_realized_pnl": float(round(row["total_realized_pnl"], 2))}
         for name, row in sorted(by_currency.items())
     }
     if len(by_currency) == 1:
@@ -419,14 +476,14 @@ def calculate_metrics(theses: list[dict]) -> dict:
     gross_profit = sum(winners)
     gross_loss = abs(sum(losers))
     if gross_loss > 0:
-        summary["profit_factor"] = round(gross_profit / gross_loss, 4)
+        summary["profit_factor"] = float(round(gross_profit / gross_loss, 4))
     elif winners:
         summary["profit_factor"] = None  # all winners, no losses -> undefined
 
-    metrics["avg_winner"] = round(statistics.mean(winners), 2) if winners else None
-    metrics["avg_loser"] = round(statistics.mean(losers), 2) if losers else None
-    metrics["largest_winner"] = round(max(winners), 2) if winners else None
-    metrics["largest_loser"] = round(min(losers), 2) if losers else None
+    metrics["avg_winner"] = float(round(statistics.mean(winners), 2)) if winners else None
+    metrics["avg_loser"] = float(round(statistics.mean(losers), 2)) if losers else None
+    metrics["largest_winner"] = float(round(max(winners), 2)) if winners else None
+    metrics["largest_loser"] = float(round(min(losers), 2)) if losers else None
     metrics["avg_holding_days_winners"] = round(statistics.mean(win_hold), 1) if win_hold else None
     metrics["avg_holding_days_losers"] = round(statistics.mean(loss_hold), 1) if loss_hold else None
     metrics["avg_holding_hours_winners"] = (

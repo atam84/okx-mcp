@@ -258,3 +258,39 @@ def test_the_digest_is_offline():
     source = inspect.getsource(gwd)
     for forbidden in ("urllib", "requests", "http.client", "socket", "subprocess", "api/v5"):
         assert forbidden not in source, forbidden
+
+
+def test_mcp_cumulative_results_and_currency_rounding():
+    rows = [
+        dict(status="CLOSED", thesis_id="a", ticker="BTC-USDT",
+             status_history=[{"status": "PARTIALLY_CLOSED", "realized_pnl": 1}],
+             outcome=dict(pnl_dollars=2.675, pnl_pct=1.2)),
+        dict(status="CLOSED", thesis_id="b", outcome=dict(pnl_dollars=-1, pnl_currency="USDC"),
+             position=dict(asset_type="perpetual", direction="SHORT", quantity=0.5, multiplier=0.1),
+             entry=dict(actual_price=100, actual_date="2026-12-01T23:00:00-01:00"),
+             exit=dict(stop_loss=120, actual_date="2026-12-02T01:30:00Z")),
+        dict(ticker="BTC-USDT", outcome=dict(pnl_dollars=0)),
+    ]
+    r = gwd.calculate_mcp_metrics(rows)
+    assert r == gwd.calculate_mcp_metrics(rows[::-1])
+    s = r["summary"]
+    assert s["pnl_currency"] == "MIXED"
+    assert s["total_realized_pnl"] == 1.68
+    assert s["by_currency"]["USDT"] == dict(total_trades=2, total_realized_pnl=2.68)
+    assert s["total_realized_pnl_pct"] is None
+    assert (s["win_rate"], s["profit_factor"], s["expectancy"]) == (0.3333, 2.675, 0.56)
+    assert r["metrics"]["r_multiple_avg"] == -1
+    assert r["metrics"]["avg_holding_hours_losers"] == 1.5
+
+
+@pytest.mark.parametrize("extra", [
+    {"status": "PARTIALLY_CLOSED"}, {"outcome": {"pnl_pct": 10}},
+    {"outcome": {"pnl_dollars": False}}, {"position": {"shares": -1}},
+    {"outcome": {"pnl_dollars": 1, "pnl_currency": "MIXED"}},
+    {"entry": {"actual_date": "2026-12-02"}, "exit": {"actual_date": "2026-12-01"}},
+    {"thesis_id": "first"},
+])
+def test_mcp_rejects_ambiguous_rows(extra):
+    row = dict(outcome=dict(pnl_dollars=2))
+    with pytest.raises(ValueError):
+        gwd.calculate_mcp_metrics([dict(row, thesis_id="first"), {**row, **extra}])

@@ -673,7 +673,7 @@ Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binair
 | `technical-analyst` | `daily_bars`, `direction` et `as_of` | [Diagnostic hebdomadaire](docs/AUDITS_PYTHON.md#aud-06--technical-analyst) sur 30 semaines consécutives au minimum, jusqu’au dimanche précédent. Dates `AAAA-MM-JJ` et OHLC cohérents. |
 | `trade-performance-coach` | `record` avec `trade_id` ou `review_id`, objets `planned`, `actual` et `risk_plan` facultatifs | [Revue du processus](docs/AUDITS_PYTHON.md#aud-07--trade-performance-coach), risque en unités R et indicateurs booléens |
 | `trader-memory-core` | `thesis` selon le [schéma local](skills/trader-memory-core/schemas/thesis.schema.json) | [Validation sans sauvegarde](docs/AUDITS_PYTHON.md#aud-08--trader-memory-core), historique complet depuis `IDEA` et horodatages avec fuseau |
-| `weekly-performance-digest` | `theses` déjà sélectionnées pour la semaine | Comptages, résultat réalisé et statistiques |
+| `weekly-performance-digest` | `theses` clôturées de la semaine, avec `outcome.pnl_dollars` cumulé | [Bilan par devise](docs/AUDITS_PYTHON.md#aud-09--weekly-performance-digest). Les agrégats `MIXED` sont sans conversion. |
 
 Pour `drawdown-circuit-breaker`, fournir un capital positif et une date ou un horodatage ISO explicite. Une date seule se termine à la fin du jour UTC. Chaque thèse a un `thesis_id` unique, un `ticker`, un `status` et un `status_history` cohérent. Les montants réalisés et le capital doivent être exprimés dans la même devise. La comparaison inclut le seuil exact avant tout arrondi au centime. Les réglages de `config` sont positifs et `losing_streak_n` est un entier. Voir les [exemples et rejets](internal/mcpserver/testdata/skills/drawdown-circuit-breaker.json).
 
