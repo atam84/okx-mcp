@@ -10,6 +10,9 @@
 
 ### Build and distribution
 
+- Build all plugins with `scripts/build-all-plugins.sh`. Preview installation with `scripts/install-all-plugins.sh --dry-run` or select one ID with `plugins install ID -from DIR`. Installation leaves plugins disabled.
+- Deploy the native core from source with `scripts/deploy.sh`. Preview the target with `--dry-run` and restore the previous executable with `--rollback`.
+- Skip CI for changes limited to the project and scripts READMEs, changelog and development tracker. The security workflow remains separate.
 - Validate the core, SDK and plugins in GitHub Actions. Include a CycloneDX inventory, SHA-256 checksums and build attestations with tagged releases.
 - Add DEB, RPM and portable packages alongside MCPB bundles and plugin ZIPs. Test portable installation and rollback on Linux amd64.
 - Use Go 1.27.5 for builds and upgrade golang.org/x/mod to v0.40.0.

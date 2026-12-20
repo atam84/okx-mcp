@@ -53,7 +53,7 @@ func pluginsDir(dir string) (string, error) {
 
 func pluginAction(sub string) bool {
 	switch sub {
-	case "list", "scan", "doctor", "info", "help", "validate", "enable", "disable", "test", "run":
+	case "list", "scan", "doctor", "install", "info", "help", "validate", "enable", "disable", "test", "run":
 		return true
 	}
 	return false
@@ -64,12 +64,17 @@ func runPlugins(args []string) error {
 	root := pluginsDirFlag(fs)
 	config := configDirFlag(fs)
 	asJSON := fs.Bool("json", false, "print machine-readable JSON (run and test always return JSON)")
+	from := fs.String("from", "", "install only: absolute parent directory of built plugin packages")
+	dry := fs.Bool("dry-run", false, "install only: check packages and show the destination without writing")
 	input := fs.String("input", "", "run only: read a JSON data object from FILE or - for stdin")
 	sub, id := "", ""
 	if len(args) > 0 && !helpFlag(args[0]) {
 		sub, args = args[0], args[1:]
 		if sub != "list" && sub != "scan" && sub != "doctor" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 			id, args = args[0], args[1:]
+			if id == "" {
+				return errors.New("expected a nonempty plugin id")
+			}
 		}
 	}
 	if err := parseFlags(fs, args); err != nil {
@@ -78,17 +83,40 @@ func runPlugins(args []string) error {
 	if !pluginAction(sub) {
 		return errors.New("unknown plugin action")
 	}
-	if sub != "list" && sub != "scan" && sub != "doctor" && id == "" {
+	if sub != "list" && sub != "scan" && sub != "doctor" && sub != "install" && id == "" {
 		return errors.New("expected a plugin id")
 	}
 	if (sub == "run") != (*input != "") {
 		return errors.New("plugins run requires -input FILE or -input -")
+	}
+	if sub != "install" && (*from != "" || *dry) {
+		return errors.New("-from and -dry-run require plugins install")
+	}
+	if sub == "install" && *from == "" {
+		return errors.New("plugins install requires -from ABSOLUTE_PARENT_DIRECTORY")
 	}
 	manager, err := localPlugins(*root, *config)
 	if err != nil {
 		return err
 	}
 	switch sub {
+	case "install":
+		installed, err := manager.Install(*from, id, *dry)
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return json.NewEncoder(os.Stdout).Encode(map[string]any{"plugins_dir": manager.Dir, "dry_run": *dry, "plugins": installed})
+		}
+		action := "Installed"
+		if *dry {
+			action = "Would install"
+		}
+		for _, pkg := range installed {
+			fmt.Printf("%s %s %s -> %s\n", action, pkg.ID, pkg.Version, filepath.Join(manager.Dir, pkg.ID))
+		}
+		fmt.Printf("%d package(s). No plugins executed or approved.\n", len(installed))
+		return nil
 	case "enable", "disable":
 		if err := manager.SetEnabled(id, sub == "enable"); err != nil {
 			return err

@@ -18,11 +18,11 @@ import (
 // empty directory with only a temporary configuration and plugin store.
 func TestSkillDistributionStdio(t *testing.T) {
 	if testing.Short() {
-		t.Skip("builds the core and 13 independent plugins")
+		t.Skip("builds the core and all independent plugins")
 	}
 	for _, tool := range []string{"bash", "sed", "sha256sum"} {
 		if _, err := exec.LookPath(tool); err != nil {
-			t.Skipf("scripts/build-plugin.sh needs %s", tool)
+			t.Skipf("scripts/build-all-plugins.sh needs %s", tool)
 		}
 	}
 	var catalog []skillSpec
@@ -84,11 +84,39 @@ func TestSkillDistributionStdio(t *testing.T) {
 			t.Fatal("core ran missing plugin")
 		}
 	}()
-	for _, s := range catalog {
-		cmd := exec.CommandContext(t.Context(), "bash", "../../scripts/build-plugin.sh", s.Name, dir)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%s: %v %s", s.Name, err, out)
+	built := filepath.Join(root, "built plugins")
+	buildAll := func() *exec.Cmd {
+		return exec.CommandContext(t.Context(), "bash", "../../scripts/build-all-plugins.sh", built)
+	}
+	if out, err := buildAll().CombinedOutput(); err != nil {
+		t.Fatalf("build all: %v %s", err, out)
+	}
+	if out, err := buildAll().CombinedOutput(); err == nil || !strings.Contains(string(out), "already exists") {
+		t.Fatalf("expected refusal to overwrite plugins: %v %s", err, out)
+	}
+	cli("plugins", "install", "-from", built, "-dry-run")
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("preview created plugin directory", err)
+	}
+	cli("plugins", "install", "-from", built)
+	modules, err := filepath.Glob("../../plugins/*/go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inventory pluginmanager.Catalog
+	if err := json.Unmarshal([]byte(cli("plugins", "list", "-json")), &inventory); err != nil {
+		t.Fatal(err)
+	}
+	if len(inventory.Plugins) != len(modules) {
+		t.Fatalf("discovered %d plugins for %d modules", len(inventory.Plugins), len(modules))
+	}
+	for _, entry := range inventory.Plugins {
+		if entry.Status != "Disabled" || entry.Compatibility != "Compatible" || entry.ID != entry.Directory {
+			t.Fatalf("unexpected freshly built package: %+v", entry)
 		}
+	}
+	cli("plugins", "validate", "count-samples")
+	for _, s := range catalog {
 		for _, file := range []string{"LICENSE", "THIRD_PARTY_NOTICES.md"} {
 			bundled, err := os.ReadFile(filepath.Join(dir, s.Name, file))
 			if err != nil {

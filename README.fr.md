@@ -5,9 +5,8 @@
 [![Distribution](https://github.com/atam84/okx-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/atam84/okx-mcp/actions/workflows/release.yml)
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![GitHub Releases](https://img.shields.io/github/v/release/atam84/okx-mcp?include_prereleases)](https://github.com/atam84/okx-mcp/releases)
 
-[English](README.md) · **Français** · **1.0.0-beta** · Linux, macOS et Windows · [MIT](#licence)
+[English](README.md) · **Français** · [Version des sources 1.0.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
 
@@ -94,19 +93,7 @@ La dernière commande simule deux achats fictifs de 25 USDT maximum. Elle affich
 <a id="1-install"></a>
 ## Installation
 
-### Installer une version publiée
-
-Choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
-
-Pour une installation portable Linux amd64, définir `VERSION` avec le numéro publié sans le `v` initial. Depuis la racine du dépôt avec les fichiers téléchargés dans ce répertoire, exécuter les commandes suivantes.
-
-```sh
-gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
-scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
-"$HOME/.local/bin/okx-mcp" --version
-```
-
-Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
+**Pour installer cette révision, partir des sources.** Le fichier [VERSION](cmd/okx-mcp/VERSION) identifie le code du dépôt. Si aucune [release GitHub](https://github.com/atam84/okx-mcp/releases) ne correspond à la version voulue, il faut compiler le binaire localement. Le projet ne publie rien dans le registre GitHub Packages.
 
 ### Compiler depuis les sources
 
@@ -118,15 +105,31 @@ Choisir le binaire correspondant au système et au processeur. Les fichiers ci-d
 | macOS | `dist/darwin-amd64/okx-mcp` | `dist/darwin-arm64/okx-mcp` |
 | Windows | `dist/windows-amd64/okx-mcp.exe` | `dist/windows-arm64/okx-mcp.exe` |
 
-Placer le binaire dans un dossier du `PATH` ou fournir son chemin absolu au client MCP. Sous Linux x86-64, par exemple, si `~/.local/bin` figure dans le `PATH`. La commande `install` remplace tout exécutable existant à cet emplacement.
+Sous Linux et macOS, [déployer depuis les sources](scripts/README.fr.md#déployer-okx-mcp-depuis-les-sources) avec Go et Bash. Le script compile uniquement pour la machine locale. Vérifier la destination avec la simulation avant de remplacer le binaire partagé.
 
 ```sh
-mkdir -p ~/.local/bin
-install -m 755 dist/linux-amd64/okx-mcp ~/.local/bin/okx-mcp
-okx-mcp --version
+scripts/deploy.sh --dry-run
+scripts/deploy.sh
+"$HOME/.local/bin/okx-mcp" --version
 ```
 
+Indiquer le chemin absolu du binaire dans chaque client MCP puis redémarrer les clients concernés. Pour restaurer la sauvegarde, lancer `scripts/deploy.sh --rollback`. Les plugins s’installent [séparément](#plugins-locaux).
+
 Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
+
+### Installer une version publiée
+
+Lorsqu’une version est disponible, choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
+
+Pour une installation portable Linux amd64, définir `VERSION` avec le numéro publié sans le `v` initial. Depuis la racine du dépôt avec les fichiers téléchargés dans ce répertoire, exécuter les commandes suivantes.
+
+```sh
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
+scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
+"$HOME/.local/bin/okx-mcp" --version
+```
+
+Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
 
 <a id="commands"></a>
 ## Commandes
@@ -575,6 +578,10 @@ Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTT
 
 ## Plugins locaux
 
+Depuis la racine, lancer `scripts/build-all-plugins.sh` pour compiler les 14 plugins dans `build/all-plugins/`. Le [guide des scripts](scripts/README.fr.md#compiler-tous-les-plugins) détaille les chemins, les vérifications et la création des ZIP.
+
+Pour [installer les plugins compilés](scripts/README.fr.md#installer-les-plugins-compilés), vérifier la destination avec `scripts/install-all-plugins.sh --dry-run` puis lancer `scripts/install-all-plugins.sh`. Les plugins restent désactivés. Le script utilise la CLI du dépôt sans remplacer le binaire installé.
+
 Depuis le dépôt, utiliser `go run ./cmd/okx-mcp plugins list` pour tester la version en développement. Avec un binaire compilé depuis cette branche, les commandes suivantes fonctionnent hors ligne.
 
 ```sh
@@ -604,6 +611,7 @@ Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples`
 |---|---|
 | `plugins doctor` | Vérifie les paquets, les schémas et les exemples. Renvoie un code non nul si un paquet est invalide ou incompatible. |
 | `plugins validate ID` | Contrôle un paquet sans exécution ni approbation. Les schémas JSON doivent être autonomes, sans `$ref`, `$dynamicRef` ou `$recursiveRef`. |
+| `plugins install [ID] -from DIR [-dry-run]` | Installe un plugin ou tout le lot depuis un répertoire parent absolu, sans écrasement ni approbation. `-dry-run` simule la copie. |
 | `plugins enable ID` | Enregistre localement l’approbation de la version vérifiée sans la lancer. |
 | `plugins test ID` | Exécute l’exemple du manifeste et vérifie la forme de la réponse. La correction métier nécessite des tests indépendants. |
 | `plugins run ID -input FILE` | Lit un objet JSON depuis un fichier. Remplacer `FILE` par `-` pour l’entrée standard. |
@@ -616,7 +624,7 @@ okx-mcp plugins test count-samples
 printf '%s\n' '{"samples":[1,2,3]}' | okx-mcp plugins run count-samples -input -
 ```
 
-La commande `config paths -json` indique le fichier d’approbations `plugins_file`. Pour utiliser un autre fichier, choisir le même `-config-dir` ou `OKX_CONFIG_DIR` à chaque appel. Une seule exécution ou modification des autorisations à la fois est permise pour ce fichier. Après un arrêt brutal, si le dossier de verrouillage `plugins.json.lock` subsiste, vérifier que toute exécution et toute écriture sont terminées avant de retirer ce dossier vide.
+La commande `config paths -json` indique le fichier d’approbations `plugins_file`. Pour utiliser un autre fichier, choisir le même `-config-dir` ou `OKX_CONFIG_DIR` à chaque appel. Les installations, les exécutions et les modifications des autorisations partagent le même verrou pour ce fichier. Après un arrêt brutal, si le dossier de verrouillage `plugins.json.lock` subsiste, vérifier que toute exécution et toute écriture sont terminées avant de retirer ce dossier vide.
 
 Avant chaque lancement, le cœur relit le paquet et vérifie le chemin, le manifeste complet et l’empreinte de l’exécutable. Une modification, y compris une simple réécriture du manifeste, rend l’approbation inapplicable au nouveau contenu. Exécuter de nouveau `validate` puis `enable` après vérification. `disable` supprime l’approbation même pour la version précédente.
 
@@ -688,7 +696,7 @@ Pour comparer les paquets Go aux références sans Python, lancer `go test -coun
 
 ### Vérifier la distribution modulaire
 
-Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile ensuite les plugins séparément, compare leurs licences, les valide et les approuve dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
+Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile les 14 plugins en une commande, vérifie leur détection et le refus d’écrasement, puis valide les licences et approuve les 13 plugins du catalogue dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
 
 Depuis la racine, avec Go 1.26, Bash, sed et sha256sum, lancer les contrôles suivants. Sous Linux, l’exécution des plugins nécessite aussi `/usr/bin/prlimit`. Vérifier que le test stdio est exécuté et ne porte pas la mention `SKIP`.
 
@@ -1924,7 +1932,7 @@ Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les va
 
 ## Intégration continue
 
-La [CI](.github/workflows/ci.yml) contrôle chaque envoi sur une branche et chaque PR. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
+La [CI](.github/workflows/ci.yml) ignore les envois et les PR qui modifient uniquement les README de la racine et de `scripts/`, `SUIVI_DEV.md` ou `CHANGELOG.md`. Les guides livrés avec les plugins restent contrôlés. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
 
 Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
 
@@ -1932,9 +1940,9 @@ Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snap
 
 ### Publier une version
 
-Chaque PR et chaque lancement manuel de la CI construisent une distribution temporaire et testent l’installation et la restauration. Seul un tag de version tel que `v1.0.0-beta.1` sur un commit de l’historique de `main` déclenche la [publication](.github/workflows/release.yml). Le tag détermine la version du cœur. Les plugins gardent leur version propre. Les tags avec un suffixe de préversion créent une préversion GitHub.
+Pour les PR contrôlées et les lancements manuels, la CI teste l’installation et la restauration avec une distribution temporaire. Ces fichiers disparaissent avec l’environnement de test. Fusionner une PR ne publie aucun binaire. Seul un tag de version tel que `v1.0.0-beta.1` sur un commit de l’historique de `main` déclenche la [publication](.github/workflows/release.yml). Le tag détermine la version du cœur. Les plugins gardent leur version propre. Les tags avec un suffixe de préversion créent une préversion GitHub.
 
-La publication attend les contrôles de qualité, de sécurité et de distribution. Elle vérifie les empreintes, atteste les fichiers et crée une version GitHub avec ses notes générées. Elle ne déclenche aucune installation ni aucun déploiement. Voir [CHANGELOG.md](CHANGELOG.md) pour la migration.
+La publication attend les contrôles de qualité, de sécurité et de distribution. Elle vérifie les empreintes, atteste les fichiers et joint les fichiers à une version GitHub avec ses notes générées. Elle ne déclenche aucune installation ni aucun déploiement. Voir [CHANGELOG.md](CHANGELOG.md) pour la migration.
 
 ## Licence
 

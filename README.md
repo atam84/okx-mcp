@@ -5,9 +5,8 @@
 [![Release](https://github.com/atam84/okx-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/atam84/okx-mcp/actions/workflows/release.yml)
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![GitHub Releases](https://img.shields.io/github/v/release/atam84/okx-mcp?include_prereleases)](https://github.com/atam84/okx-mcp/releases)
 
-**English** · [Français](README.fr.md) · **1.0.0-beta** · Linux, macOS and Windows · [MIT](#license)
+**English** · [Français](README.fr.md) · [Source version 1.0.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
 
 **okx-mcp** is a local [Model Context Protocol](https://modelcontextprotocol.io) server and command-line application written in Go. Use it to inspect OKX markets, review account balances and positions, replay Spot strategies, generate local reports and run independent analysis plugins.
 
@@ -86,19 +85,7 @@ The last command simulates two purchases of up to 25 USDT each, printing a JSON 
 <a id="1-install"></a>
 ## Installation
 
-### Install a release
-
-Use a matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
-
-For a portable Linux amd64 installation from a verified release, set `VERSION` to the published version without the leading `v`. Run these commands from the repository with the downloads in the current directory.
-
-```sh
-gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
-scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
-"$HOME/.local/bin/okx-mcp" --version
-```
-
-The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
+**Install this revision from source.** [VERSION](cmd/okx-mcp/VERSION) identifies the source tree. If the requested version has no matching [GitHub release](https://github.com/atam84/okx-mcp/releases), build it locally. The project does not publish to the GitHub Packages registry.
 
 ### Build from source
 
@@ -110,15 +97,31 @@ Pick the executable for the machine that runs the MCP server. The [build scripts
 | macOS | `dist/darwin-amd64/okx-mcp` | `dist/darwin-arm64/okx-mcp` |
 | Windows | `dist/windows-amd64/okx-mcp.exe` | `dist/windows-arm64/okx-mcp.exe` |
 
-Put the chosen binary on your `PATH` or configure its absolute path. For a fresh Linux x86-64 installation with `~/.local/bin` on your path, use the following commands. The install command replaces any existing file at that location.
+On Linux and macOS, [deploy from source](scripts/README.md#deploy-okx-mcp-from-source) with Go and Bash. The script builds only for the local machine. Preview the destination before replacing the shared executable.
 
 ```sh
-mkdir -p ~/.local/bin
-install -m 755 dist/linux-amd64/okx-mcp ~/.local/bin/okx-mcp
-okx-mcp --version
+scripts/deploy.sh --dry-run
+scripts/deploy.sh
+"$HOME/.local/bin/okx-mcp" --version
 ```
 
+Set the executable’s absolute path in each MCP client and restart those clients. Run `scripts/deploy.sh --rollback` to restore the backup. Install [plugins separately](#local-plugins).
+
 Expect `1.0.0-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
+
+### Install a release
+
+When a release is available, use the matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
+
+For a portable Linux amd64 installation from a verified release, set `VERSION` to the published version without the leading `v`. Run these commands from the repository with the downloads in the current directory.
+
+```sh
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp &&
+scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
+"$HOME/.local/bin/okx-mcp" --version
+```
+
+The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
 
 <a id="2-create-an-api-key"></a>
 ## Configuration and credentials
@@ -360,6 +363,10 @@ Use a trusted certificate for the specified IP and a private token file with mod
 
 ## Local plugins
 
+Run `scripts/build-all-plugins.sh` from the repository root to build all 14 plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
+
+To [install the built plugins](scripts/README.md#install-the-built-plugins), preview the destination with `scripts/install-all-plugins.sh --dry-run`, then run `scripts/install-all-plugins.sh`. Plugins stay disabled. The script uses the checkout’s CLI and leaves the installed binary untouched.
+
 The executable and its plugin packages are distributed separately. The core scans direct subdirectories of the configured plugin directory. It never installs or approves packages during discovery. Use `go run ./cmd/okx-mcp plugins list` to inspect the checkout’s CLI without replacing an installed binary.
 
 ```sh
@@ -388,12 +395,13 @@ Only the CLI can grant or revoke trust. Verify the source and executable before 
 | `list`, `scan` | Rescan without executing. Add `-json` for machine-readable output. |
 | `info ID`, `help ID` | Show the description, version constraints, example and schemas |
 | `doctor`, `validate ID` | Inspect the entire directory or one package without running it |
+| `install [ID] -from DIR [-dry-run]` | Install one plugin or the batch from an absolute parent directory without overwriting or approving packages. Use `-dry-run` to preview. |
 | `enable ID` | Record approval for the verified installation without executing it |
 | `test ID` | Run the approved example and check the response schema |
 | `run ID -input FILE` | Read an input object from a file or `-` for stdin |
 | `disable ID` | Revoke approval even after removing the package |
 
-`config paths -json` reports `plugins_dir` and `plugins_file`. Use the same settings for the CLI and server. Approval is tied to the installed path and manifest, including the executable digest. Changes require a new review and approval. Only one execution or approval update can hold the lock for a policy file. A stale `plugins.json.lock` should only be removed after verifying no operation is active.
+`config paths -json` reports `plugins_dir` and `plugins_file`. Use the same settings for the CLI and server. Approval is tied to the installed path and manifest, including the executable digest. Changes require a new review and approval. Installation, execution and approval updates share a lock for each policy file. A stale `plugins.json.lock` should only be removed after verifying no operation is active.
 
 The server caches the catalog at startup. After installation or approval, call `refresh_plugins`, check `list_plugins` and inspect `get_plugin_schema`. Before every launch, the manager rechecks the package and approval, then runs a verified temporary copy. Revocation blocks execution even with an old catalog. Treat documentation and results as untrusted data.
 
@@ -838,7 +846,7 @@ With Bash, sed and sha256sum installed, run the [stdio integration test](interna
 go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
 ```
 
-It starts the core alone in an empty directory, then builds and approves the 13 plugins separately in temporary paths. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
+It starts the core alone in an empty directory, then builds all 14 plugins, checks discovery and overwrite protection, and approves the 13 catalog plugins in a temporary configuration. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
 
 ### Replay reference cases
 
@@ -879,7 +887,7 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 
 ## Continuous integration
 
-[CI](.github/workflows/ci.yml) runs on branch pushes and pull requests. It checks formatting, module integrity, vet, lint and race tests across the core, SDK and all plugins, then cross-compiles six targets. In a clean checkout with the Go toolchain from `go.mod` and golangci-lint v2, run `scripts/ci/check.sh`. The exact Linux amd64 tool versions and checksums are in [tools.lock](scripts/ci/tools.lock).
+[CI](.github/workflows/ci.yml) skips pushes and pull requests that change only the root and `scripts/` READMEs, `SUIVI_DEV.md` or `CHANGELOG.md`. Guides shipped with plugins still trigger CI. It checks formatting, module integrity, vet, lint and race tests across the core, SDK and all plugins, then cross-compiles six targets. In a clean checkout with the Go toolchain from `go.mod` and golangci-lint v2, run `scripts/ci/check.sh`. The exact Linux amd64 tool versions and checksums are in [tools.lock](scripts/ci/tools.lock).
 
 The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
 
@@ -887,9 +895,9 @@ From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with G
 
 ### Publish a version
 
-Pull requests and manual CI runs build a disposable snapshot and test installation and rollback. Only a version tag such as `v1.0.0-beta.1` on a commit reachable from `main` starts the [release workflow](.github/workflows/release.yml). The tag determines the core version. Plugins retain their own versions. Tags with a prerelease suffix create a GitHub prerelease.
+For eligible pull requests and manual runs, CI tests installation and rollback using a temporary snapshot. The files disappear with the runner. Merging a pull request does not publish binaries. Only a version tag such as `v1.0.0-beta.1` on a commit reachable from `main` starts the [release workflow](.github/workflows/release.yml). The tag determines the core version. Plugins retain their own versions. Tags with a prerelease suffix create a GitHub prerelease.
 
-The publication job waits for CI, security and packaging. It verifies the checksums, attests the files and creates a GitHub release with generated notes. It has no installation or deployment step. See [CHANGELOG.md](CHANGELOG.md) for migration notes.
+The publication job waits for CI, security and packaging. It verifies the checksums, attests the files and attaches them to a GitHub release with generated notes. It has no installation or deployment step. See [CHANGELOG.md](CHANGELOG.md) for migration notes.
 
 ## License
 

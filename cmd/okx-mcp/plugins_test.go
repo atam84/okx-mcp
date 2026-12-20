@@ -65,6 +65,18 @@ func TestPluginsCLI(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(path, m.Executable), payload, 0700); err != nil {
 		t.Fatal(err)
 	}
+	target := filepath.Join(t.TempDir(), "installed")
+	code, out = cliOutput(t, "plugins", "install", m.ID, "-from", dir, "-plugins-dir", target, "-dry-run", "-json")
+	if code != 0 || !json.Valid([]byte(out)) || !strings.Contains(out, `"dry_run":true`) {
+		t.Fatal(code, out)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatal("preview wrote to destination", err)
+	}
+	code, out = cliOutput(t, "plugins", "install", m.ID, "-from", dir, "-plugins-dir", target)
+	if code != 0 || !strings.Contains(out, "Installed "+m.ID) {
+		t.Fatal(code, out)
+	}
 	for _, sub := range []string{"list", "scan"} {
 		code, out = cliOutput(t, "plugins", sub)
 		flat := strings.Join(strings.Fields(out), " ")
@@ -93,7 +105,7 @@ func TestPluginsCLI(t *testing.T) {
 			t.Fatal(args, code, out)
 		}
 	}
-	for _, args := range [][]string{{"test", m.ID}, {"run", m.ID}, {"enable", m.ID, "-input", "-"}, {"validate"}, {"disable", m.ID}, {"run", m.ID, "-input", filepath.Join(path, "manifest.json")}} {
+	for _, args := range [][]string{{"install"}, {"install", "", "-from", dir, "-dry-run"}, {"enable", m.ID, "-dry-run"}, {"test", m.ID}, {"run", m.ID}, {"enable", m.ID, "-input", "-"}, {"validate"}, {"disable", m.ID}, {"run", m.ID, "-input", filepath.Join(path, "manifest.json")}} {
 		if code, out = cliOutput(t, append([]string{"plugins"}, args...)...); code == 0 {
 			t.Fatal(args, out)
 		}

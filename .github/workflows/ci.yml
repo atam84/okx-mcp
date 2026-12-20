@@ -1,8 +1,22 @@
 name: CI
 on:
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'README.fr.md'
+      - 'scripts/README.md'
+      - 'scripts/README.fr.md'
+      - 'SUIVI_DEV.md'
+      - 'CHANGELOG.md'
   push:
     branches: ['**']
+    paths-ignore:
+      - 'README.md'
+      - 'README.fr.md'
+      - 'scripts/README.md'
+      - 'scripts/README.fr.md'
+      - 'SUIVI_DEV.md'
+      - 'CHANGELOG.md'
   workflow_call:
   workflow_dispatch:
 
@@ -24,6 +38,8 @@ jobs:
       - run: scripts/ci/tools.sh golangci-lint actionlint
       - run: actionlint
       - run: scripts/ci/check.sh
+      - name: Test local deployment and rollback in a temporary home
+        run: scripts/ci/test-deploy.sh
       - name: Cross-compile Linux, macOS and Windows
         run: scripts/build.sh && (cd dist && sha256sum -c SHA256SUMS)
 
