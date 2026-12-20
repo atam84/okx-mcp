@@ -73,7 +73,7 @@
   },
   {
     "name":"trade-hypothesis-ideator",
-    "inputs":"Crypto objective, strategy_context, constraints and market_context. Optional hypotheses array in the project's pass-two format.",
+    "inputs":"Crypto objective, strategy_context, constraints and market_context. Optional 1-5 pass-two hypotheses with unique identifiers, evidence and kill criteria. All six scores must be in [1,5].",
     "output":"Extracted evidence and, when supplied, ranked hypothesis cards.",
     "example":{"market":"crypto","objective":{"goal":"Measure costs","focus_area":"slippage"},"strategy_context":{"strategy_name":"sample","summary":"Paper strategy on BTC-USDT"},"constraints":{"execution_constraints":["Spot"],"risk_constraints":["Paper only"]},"market_context":{"summary":"Recorded quotes"}}
   }

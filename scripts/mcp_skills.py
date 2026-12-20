@@ -117,12 +117,13 @@ def execute(name, data):
         from pipeline.evidence_extractor import extract_evidence
         from pipeline.ranking import rank_hypotheses
 
+        supplied = "hypotheses" in data
         cards = data.pop("hypotheses", None)
         normalized, errors = normalize(data)
         if errors or data.get("market") != "crypto":
             raise ValueError("invalid crypto context")
         result = {"evidence": asdict(extract_evidence(normalized))}
-        if cards is not None:
+        if supplied:
             if validate_raw_hypotheses({"hypotheses": cards}):
                 raise ValueError("invalid hypotheses")
             result["ranked"] = rank_hypotheses(cards)

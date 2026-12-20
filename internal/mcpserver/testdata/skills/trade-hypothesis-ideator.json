@@ -370,5 +370,759 @@
     },
     "id": "empty-cards",
     "rejected": true
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "hypotheses": [
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "b",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 3.02,
+            "expected_payoff": 3,
+            "feasibility": 3,
+            "mechanism_clarity": 3,
+            "novelty": 3,
+            "test_efficiency": 3
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        },
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "a",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 3,
+            "expected_payoff": 3,
+            "feasibility": 3,
+            "mechanism_clarity": 3,
+            "novelty": 3,
+            "test_efficiency": 3
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        },
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "c",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 3.06,
+            "expected_payoff": 3,
+            "feasibility": 3,
+            "mechanism_clarity": 3,
+            "novelty": 3,
+            "test_efficiency": 3
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        }
+      ],
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "stable-half-even",
+    "result": {
+      "evidence": {
+        "available_features": [],
+        "execution_constraints": [
+          "Spot",
+          "Paper only"
+        ],
+        "losing_patterns": [],
+        "market": "crypto",
+        "market_structure": [
+          "OKX trades 24/7: there is no session open and no opening gap (CME futures gaps and exchange outages excepted); daily bars are UTC days (OKX 1Dutc).",
+          "Perpetual swaps exchange funding every 8 hours, every 4 hours on many contracts; extreme funding marks crowded positioning and is a cost for the crowded side.",
+          "OKX publishes open interest, funding history and liquidation orders as public data; a hypothesis that uses them needs them in the feature inventory.",
+          "Most altcoin moves are largely BTC's move: an edge must hold beyond BTC beta (residual-edge-analyzer with a BTC baseline).",
+          "Costs per round trip: OKX taker fees (0.10% Spot, 0.05% perpetual per side), slippage, and funding while a perpetual is held (backtest-expert --market crypto-spot or crypto-perp).",
+          "Spot cannot be shorted; shorts use perpetual swaps. Leverage adds liquidation risk that can come before the stop.",
+          "Liquidity thins at weekends and varies across the Asia, Europe and US sessions."
+        ],
+        "primary_issues": [],
+        "regime_characteristics": [],
+        "rejected_directions": [],
+        "winning_patterns": []
+      },
+      "ranked": [
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "c",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 3.02,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 3.06,
+            "expected_payoff": 3,
+            "feasibility": 3,
+            "mechanism_clarity": 3,
+            "novelty": 3,
+            "test_efficiency": 3
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        },
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "b",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 3.0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 3.02,
+            "expected_payoff": 3,
+            "feasibility": 3,
+            "mechanism_clarity": 3,
+            "novelty": 3,
+            "test_efficiency": 3
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        },
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "a",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 3.0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 3,
+            "expected_payoff": 3,
+            "feasibility": 3,
+            "mechanism_clarity": 3,
+            "novelty": 3,
+            "test_efficiency": 3
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        }
+      ]
+    }
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "market": "crypto",
+      "market_context": {
+        "observations": [
+          "low volume"
+        ],
+        "regime_tags": [
+          "range"
+        ],
+        "summary": "observed"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "known_pain_points": [
+          "depth"
+        ],
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "evidence-order",
+    "result": {
+      "evidence": {
+        "available_features": [],
+        "execution_constraints": [
+          "Spot",
+          "Paper only"
+        ],
+        "losing_patterns": [],
+        "market": "crypto",
+        "market_structure": [
+          "OKX trades 24/7: there is no session open and no opening gap (CME futures gaps and exchange outages excepted); daily bars are UTC days (OKX 1Dutc).",
+          "Perpetual swaps exchange funding every 8 hours, every 4 hours on many contracts; extreme funding marks crowded positioning and is a cost for the crowded side.",
+          "OKX publishes open interest, funding history and liquidation orders as public data; a hypothesis that uses them needs them in the feature inventory.",
+          "Most altcoin moves are largely BTC's move: an edge must hold beyond BTC beta (residual-edge-analyzer with a BTC baseline).",
+          "Costs per round trip: OKX taker fees (0.10% Spot, 0.05% perpetual per side), slippage, and funding while a perpetual is held (backtest-expert --market crypto-spot or crypto-perp).",
+          "Spot cannot be shorted; shorts use perpetual swaps. Leverage adds liquidation risk that can come before the stop.",
+          "Liquidity thins at weekends and varies across the Asia, Europe and US sessions."
+        ],
+        "primary_issues": [
+          "depth"
+        ],
+        "regime_characteristics": [
+          "range",
+          "low volume"
+        ],
+        "rejected_directions": [],
+        "winning_patterns": []
+      }
+    }
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "hypotheses": null,
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "null-cards",
+    "rejected": true
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "hypotheses": [
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "paper1",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 1,
+            "expected_payoff": 3,
+            "feasibility": 4,
+            "mechanism_clarity": 3,
+            "novelty": 2,
+            "test_efficiency": 4
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        },
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "paper1",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 1,
+            "expected_payoff": 3,
+            "feasibility": 4,
+            "mechanism_clarity": 3,
+            "novelty": 2,
+            "test_efficiency": 4
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        }
+      ],
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "duplicate-id",
+    "rejected": true
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "hypotheses": [
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            null
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "paper1",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 1,
+            "expected_payoff": 3,
+            "feasibility": 4,
+            "mechanism_clarity": 3,
+            "novelty": 2,
+            "test_efficiency": 4
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        }
+      ],
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "absent-evidence",
+    "rejected": true
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "hypotheses": [
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "paper1",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            " "
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 1,
+            "expected_payoff": 3,
+            "feasibility": 4,
+            "mechanism_clarity": 3,
+            "novelty": 2,
+            "test_efficiency": 4
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        }
+      ],
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "blank-kill-rule",
+    "rejected": true
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          "Paper only"
+        ]
+      },
+      "hypotheses": [
+        {
+          "assumptions": [],
+          "confidence": "low",
+          "dependencies": [],
+          "evidence_basis": [
+            "fictional quotes"
+          ],
+          "expected_impact": "lower costs",
+          "hypothesis_id": "paper1",
+          "key_risks": [
+            "low sample size"
+          ],
+          "kill_criteria": [
+            "no change"
+          ],
+          "mechanism": "filter quotes",
+          "minimum_viable_experiment": {
+            "duration": "1d",
+            "goal": "Test depth",
+            "metrics": [
+              "slippage"
+            ],
+            "sample_size": 100,
+            "setup": "replay"
+          },
+          "priority_score": 0,
+          "problem_target": "costs",
+          "proposed_rule_changes": [
+            "filter"
+          ],
+          "rationale": "paper",
+          "recommendation": "park",
+          "score_components": {
+            "evidence_strength": 1,
+            "expected_payoff": 3,
+            "feasibility": 4,
+            "mechanism_clarity": 3,
+            "novelty": true,
+            "test_efficiency": 4
+          },
+          "thesis": "Test depth as a filter",
+          "title": "Test depth"
+        }
+      ],
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "boolean-score",
+    "rejected": true
+  },
+  {
+    "data": {
+      "constraints": {
+        "execution_constraints": [
+          "Spot"
+        ],
+        "risk_constraints": [
+          false
+        ]
+      },
+      "market": "crypto",
+      "market_context": {
+        "summary": "Recorded quotes"
+      },
+      "objective": {
+        "focus_area": "slippage",
+        "goal": "Measure costs"
+      },
+      "strategy_context": {
+        "strategy_name": "sample",
+        "summary": "Paper strategy on BTC-USDT"
+      }
+    },
+    "id": "invalid-constraint",
+    "rejected": true
   }
 ]
