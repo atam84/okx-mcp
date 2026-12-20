@@ -84,8 +84,9 @@ func TestSkillDistributionStdio(t *testing.T) {
 			t.Fatal("core ran missing plugin")
 		}
 	}()
+	built := filepath.Join(root, "built plugins")
 	buildAll := func() *exec.Cmd {
-		return exec.CommandContext(t.Context(), "bash", "../../scripts/build-all-plugins.sh", dir)
+		return exec.CommandContext(t.Context(), "bash", "../../scripts/build-all-plugins.sh", built)
 	}
 	if out, err := buildAll().CombinedOutput(); err != nil {
 		t.Fatalf("build all: %v %s", err, out)
@@ -93,6 +94,11 @@ func TestSkillDistributionStdio(t *testing.T) {
 	if out, err := buildAll().CombinedOutput(); err == nil || !strings.Contains(string(out), "already exists") {
 		t.Fatalf("expected refusal to overwrite plugins: %v %s", err, out)
 	}
+	cli("plugins", "install", "-from", built, "-dry-run")
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("preview created plugin directory", err)
+	}
+	cli("plugins", "install", "-from", built)
 	modules, err := filepath.Glob("../../plugins/*/go.mod")
 	if err != nil {
 		t.Fatal(err)

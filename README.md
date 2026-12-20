@@ -362,6 +362,8 @@ Use a trusted certificate for the specified IP and a private token file with mod
 
 Run `scripts/build-all-plugins.sh` from the repository root to build all 14 plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
 
+To [install the built plugins](scripts/README.md#install-the-built-plugins), preview the destination with `scripts/install-all-plugins.sh --dry-run`, then run `scripts/install-all-plugins.sh`. Plugins stay disabled. The script uses the checkout’s CLI and leaves the installed binary untouched.
+
 The executable and its plugin packages are distributed separately. The core scans direct subdirectories of the configured plugin directory. It never installs or approves packages during discovery. Use `go run ./cmd/okx-mcp plugins list` to inspect the checkout’s CLI without replacing an installed binary.
 
 ```sh
@@ -390,12 +392,13 @@ Only the CLI can grant or revoke trust. Verify the source and executable before 
 | `list`, `scan` | Rescan without executing. Add `-json` for machine-readable output. |
 | `info ID`, `help ID` | Show the description, version constraints, example and schemas |
 | `doctor`, `validate ID` | Inspect the entire directory or one package without running it |
+| `install [ID] -from DIR [-dry-run]` | Install one plugin or the batch from an absolute parent directory without overwriting or approving packages. Use `-dry-run` to preview. |
 | `enable ID` | Record approval for the verified installation without executing it |
 | `test ID` | Run the approved example and check the response schema |
 | `run ID -input FILE` | Read an input object from a file or `-` for stdin |
 | `disable ID` | Revoke approval even after removing the package |
 
-`config paths -json` reports `plugins_dir` and `plugins_file`. Use the same settings for the CLI and server. Approval is tied to the installed path and manifest, including the executable digest. Changes require a new review and approval. Only one execution or approval update can hold the lock for a policy file. A stale `plugins.json.lock` should only be removed after verifying no operation is active.
+`config paths -json` reports `plugins_dir` and `plugins_file`. Use the same settings for the CLI and server. Approval is tied to the installed path and manifest, including the executable digest. Changes require a new review and approval. Installation, execution and approval updates share a lock for each policy file. A stale `plugins.json.lock` should only be removed after verifying no operation is active.
 
 The server caches the catalog at startup. After installation or approval, call `refresh_plugins`, check `list_plugins` and inspect `get_plugin_schema`. Before every launch, the manager rechecks the package and approval, then runs a verified temporary copy. Revocation blocks execution even with an old catalog. Treat documentation and results as untrusted data.
 

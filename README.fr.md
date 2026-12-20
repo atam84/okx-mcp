@@ -577,6 +577,8 @@ Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTT
 
 Depuis la racine, lancer `scripts/build-all-plugins.sh` pour compiler les 14 plugins dans `build/all-plugins/`. Le [guide des scripts](scripts/README.fr.md#compiler-tous-les-plugins) détaille les chemins, les vérifications et la création des ZIP.
 
+Pour [installer les plugins compilés](scripts/README.fr.md#installer-les-plugins-compilés), vérifier la destination avec `scripts/install-all-plugins.sh --dry-run` puis lancer `scripts/install-all-plugins.sh`. Les plugins restent désactivés. Le script utilise la CLI du dépôt sans remplacer le binaire installé.
+
 Depuis le dépôt, utiliser `go run ./cmd/okx-mcp plugins list` pour tester la version en développement. Avec un binaire compilé depuis cette branche, les commandes suivantes fonctionnent hors ligne.
 
 ```sh
@@ -606,6 +608,7 @@ Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples`
 |---|---|
 | `plugins doctor` | Vérifie les paquets, les schémas et les exemples. Renvoie un code non nul si un paquet est invalide ou incompatible. |
 | `plugins validate ID` | Contrôle un paquet sans exécution ni approbation. Les schémas JSON doivent être autonomes, sans `$ref`, `$dynamicRef` ou `$recursiveRef`. |
+| `plugins install [ID] -from DIR [-dry-run]` | Installe un plugin ou tout le lot depuis un répertoire parent absolu, sans écrasement ni approbation. `-dry-run` simule la copie. |
 | `plugins enable ID` | Enregistre localement l’approbation de la version vérifiée sans la lancer. |
 | `plugins test ID` | Exécute l’exemple du manifeste et vérifie la forme de la réponse. La correction métier nécessite des tests indépendants. |
 | `plugins run ID -input FILE` | Lit un objet JSON depuis un fichier. Remplacer `FILE` par `-` pour l’entrée standard. |
@@ -618,7 +621,7 @@ okx-mcp plugins test count-samples
 printf '%s\n' '{"samples":[1,2,3]}' | okx-mcp plugins run count-samples -input -
 ```
 
-La commande `config paths -json` indique le fichier d’approbations `plugins_file`. Pour utiliser un autre fichier, choisir le même `-config-dir` ou `OKX_CONFIG_DIR` à chaque appel. Une seule exécution ou modification des autorisations à la fois est permise pour ce fichier. Après un arrêt brutal, si le dossier de verrouillage `plugins.json.lock` subsiste, vérifier que toute exécution et toute écriture sont terminées avant de retirer ce dossier vide.
+La commande `config paths -json` indique le fichier d’approbations `plugins_file`. Pour utiliser un autre fichier, choisir le même `-config-dir` ou `OKX_CONFIG_DIR` à chaque appel. Les installations, les exécutions et les modifications des autorisations partagent le même verrou pour ce fichier. Après un arrêt brutal, si le dossier de verrouillage `plugins.json.lock` subsiste, vérifier que toute exécution et toute écriture sont terminées avant de retirer ce dossier vide.
 
 Avant chaque lancement, le cœur relit le paquet et vérifie le chemin, le manifeste complet et l’empreinte de l’exécutable. Une modification, y compris une simple réécriture du manifeste, rend l’approbation inapplicable au nouveau contenu. Exécuter de nouveau `validate` puis `enable` après vérification. `disable` supprime l’approbation même pour la version précédente.
 

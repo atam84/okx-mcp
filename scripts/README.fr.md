@@ -1,10 +1,10 @@
-# Compiler et tester les plugins okx-mcp
+# Compiler, installer et tester les plugins okx-mcp
 
 [English](README.md) · **Français** · [Documentation du projet](../README.fr.md#plugins-locaux)
 
 Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Prévoir la version de Go indiquée dans [go.mod](../go.mod), `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
 
-[Compiler les 14 plugins en une commande](#compiler-tous-les-plugins)
+[Compiler les 14 plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
 
 ## Compiler un plugin
 
@@ -79,25 +79,6 @@ Pour essayer tout le cycle avec une configuration temporaire, exécuter ce bloc 
 
 `test` et `run` renvoient tous deux `{"count":3}`. Le tableau imbriqué compte pour un élément. `plugins enable` approuve un exécutable local qui dispose des droits de l’utilisateur. Cette commande n’active pas le trading et ne demande aucun identifiant OKX. Pour vérifier aussi le refus d’exécution avant approbation, lancer [`scripts/test-plugin.sh`](test-plugin.sh).
 
-## Rendre un plugin disponible dans un client MCP
-
-1. Exécuter `okx-mcp config paths -json` avec la même configuration que le serveur. Repérer `plugins_dir` pour les paquets installés et `plugins_file` pour les approbations. L’option du serveur `-plugins-dir` a priorité sur `OKX_PLUGINS_DIR` et sur le chemin par défaut.
-2. Utiliser le chemin absolu de `plugins_dir` comme deuxième argument de `scripts/build-plugin.sh` ou y copier le répertoire complet du plugin compilé. Le manifeste doit se trouver dans `<plugins_dir>/<id>/manifest.json`. Garder les sauvegardes en dehors du répertoire analysé.
-3. Examiner le paquet installé avec `okx-mcp plugins doctor` puis `okx-mcp plugins help ID`. Remplacer `ID` par le nom réel. Pour un plugin de confiance, utiliser `okx-mcp plugins enable ID` puis `okx-mcp plugins test ID`. Un changement de chemin ou de manifeste exige une nouvelle vérification.
-4. Appeler `refresh_plugins` puis `list_plugins` dans le client MCP ou redémarrer le serveur. Voir [la gestion des plugins locaux](../README.fr.md#plugins-locaux).
-
-Exemple facultatif avec `jq` et une CLI `okx-mcp` installée. Ce bloc ajoute `weekly-performance-digest` au répertoire configuré pour cette CLI, sans l’approuver. Vérifier le chemin affiché par `okx-mcp config paths -json` avant de poursuivre.
-
-```bash
-(
-  set -eu
-  parent=$(okx-mcp config paths -json | jq -er '.plugins_dir')
-  scripts/build-plugin.sh weekly-performance-digest "$parent"
-  okx-mcp plugins validate weekly-performance-digest
-  okx-mcp plugins list
-)
-```
-
 ## Compiler tous les plugins
 
 [`build-all-plugins.sh`](build-all-plugins.sh) détecte chaque module `plugins/*/go.mod` et appelle `build-plugin.sh` pour chacun. Depuis la racine, lancer le script sans argument pour créer les 14 paquets de la plateforme actuelle dans `build/all-plugins/`.
@@ -126,6 +107,41 @@ Pour compiler les 14 plugins pour Windows ARM64, choisir une sortie distincte. V
 ```bash
 GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"
 ```
+
+## Installer les plugins compilés
+
+Depuis la racine du dépôt, utiliser [`install-all-plugins.sh`](install-all-plugins.sh) après la [compilation](#compiler-tous-les-plugins). Si `build/all-plugins/` contient déjà les paquets de la machine, passer directement à la simulation. Le script utilise Go et la CLI du dépôt. Il laisse le binaire installé en place.
+
+```bash
+go run ./cmd/okx-mcp config paths -json
+scripts/install-all-plugins.sh --dry-run
+```
+
+Vérifier `plugins_dir` et `plugins_file` avec la même configuration que le serveur MCP. Sous Linux, la destination habituelle est `~/.local/share/okx-mcp/plugins/`. Pour changer la destination, utiliser `--plugins-dir` ou définir `OKX_PLUGINS_DIR`. L’option a priorité. Pour changer la source, utiliser `--from`. Les deux chemins doivent être absolus.
+
+**Installer tout le lot** après vérification des chemins et de la provenance des paquets.
+
+```bash
+scripts/install-all-plugins.sh
+go run ./cmd/okx-mcp plugins doctor
+go run ./cmd/okx-mcp plugins list
+```
+
+**Pour installer un seul plugin**, remplacer l’installation du lot par les deux commandes suivantes. Le chemin donné à `-from` désigne le dossier qui contient `count-samples/`.
+
+```bash
+go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins" -dry-run
+go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins"
+```
+
+L’installation vérifie les manifestes, les empreintes des exécutables, les schémas et la compatibilité. Un paquet invalide ou un identifiant déjà installé bloque tout le lot. Aucun fichier existant n’est remplacé. Les plugins restent `Disabled` et aucune approbation n’est modifiée. Si une ancienne approbation s’applique encore à un paquet retiré, examiner son identifiant puis révoquer cette approbation avec `plugins disable ID` avant de réessayer.
+
+## Rendre un plugin disponible dans un client MCP
+
+Le serveur doit prendre en charge les plugins. Si `okx-mcp help plugins` échoue, utiliser la CLI du dépôt pour les vérifications et mettre à jour le serveur avant de lui demander de charger les plugins.
+
+1. Examiner le paquet installé avec `okx-mcp plugins doctor` puis `okx-mcp plugins help ID`. Remplacer `ID` par le nom réel. Pour un plugin de confiance, utiliser `okx-mcp plugins enable ID` puis `okx-mcp plugins test ID`. Un changement de chemin ou de manifeste exige une nouvelle vérification.
+2. Appeler `refresh_plugins` puis `list_plugins` dans le client MCP ou redémarrer le serveur. Voir [la gestion des plugins locaux](../README.fr.md#plugins-locaux).
 
 ## Créer les ZIP d’un plugin
 
