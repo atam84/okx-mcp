@@ -118,13 +118,15 @@ Choisir le binaire correspondant au système et au processeur. Les fichiers ci-d
 | macOS | `dist/darwin-amd64/okx-mcp` | `dist/darwin-arm64/okx-mcp` |
 | Windows | `dist/windows-amd64/okx-mcp.exe` | `dist/windows-arm64/okx-mcp.exe` |
 
-Placer le binaire dans un dossier du `PATH` ou fournir son chemin absolu au client MCP. Sous Linux x86-64, par exemple, si `~/.local/bin` figure dans le `PATH`. La commande `install` remplace tout exécutable existant à cet emplacement.
+Sous Linux et macOS, [déployer depuis les sources](scripts/README.fr.md#déployer-okx-mcp-depuis-les-sources) avec Go et Bash. Le script compile uniquement pour la machine locale. Vérifier la destination avec la simulation avant de remplacer le binaire partagé.
 
 ```sh
-mkdir -p ~/.local/bin
-install -m 755 dist/linux-amd64/okx-mcp ~/.local/bin/okx-mcp
-okx-mcp --version
+scripts/deploy.sh --dry-run
+scripts/deploy.sh
+"$HOME/.local/bin/okx-mcp" --version
 ```
+
+Indiquer le chemin absolu du binaire dans chaque client MCP puis redémarrer les clients concernés. Pour restaurer la sauvegarde, lancer `scripts/deploy.sh --rollback`. Les plugins s’installent [séparément](#plugins-locaux).
 
 Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
 

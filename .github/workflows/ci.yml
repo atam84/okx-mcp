@@ -24,6 +24,8 @@ jobs:
       - run: scripts/ci/tools.sh golangci-lint actionlint
       - run: actionlint
       - run: scripts/ci/check.sh
+      - name: Test local deployment and rollback in a temporary home
+        run: scripts/ci/test-deploy.sh
       - name: Cross-compile Linux, macOS and Windows
         run: scripts/build.sh && (cd dist && sha256sum -c SHA256SUMS)
 

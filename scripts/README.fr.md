@@ -1,10 +1,39 @@
-# Compiler, installer et tester les plugins okx-mcp
+# Déployer okx-mcp et gérer ses plugins
 
-[English](README.md) · **Français** · [Documentation du projet](../README.fr.md#plugins-locaux)
+[English](README.md) · **Français** · [Documentation du projet](../README.fr.md#installation)
 
-Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Prévoir la version de Go indiquée dans [go.mod](../go.mod), `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
+Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Utiliser la version de Go indiquée dans [go.mod](../go.mod). Le déploiement nécessite `tar` et `sha256sum` ou `shasum`. Les scripts de compilation des plugins utilisent `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
 
-[Compiler les 14 plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
+[Déployer okx-mcp depuis les sources](#déployer-okx-mcp-depuis-les-sources) · [Compiler les 14 plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
+
+## Déployer okx-mcp depuis les sources
+
+[`deploy.sh`](deploy.sh) compile le serveur depuis le dépôt courant, y compris les changements locaux. Il prend en charge Linux et macOS sur amd64 et arm64. Utiliser une copie des sources de confiance. La simulation compile un binaire temporaire, vérifie sa version et l’aide des plugins puis affiche la destination (`~/.local/bin/okx-mcp` par défaut). Elle ne crée pas le répertoire cible.
+
+```bash
+scripts/deploy.sh --dry-run
+```
+
+Pour remplacer le binaire partagé après vérification, lancer les commandes suivantes. Donner le même chemin absolu aux clients MCP concernés et les redémarrer manuellement.
+
+```bash
+scripts/deploy.sh
+"$HOME/.local/bin/okx-mcp" --version
+"$HOME/.local/bin/okx-mcp" help plugins
+```
+
+Le script crée une archive locale temporaire et utilise [`install.sh`](install.sh) pour vérifier son empreinte et remplacer le binaire. Il conserve une sauvegarde `okx-mcp.previous` dans le même dossier. Une nouvelle exécution avec un binaire identique préserve la sauvegarde, même si plusieurs révisions portent le même numéro de version.
+
+**Retour arrière** — si une sauvegarde existe, la restauration la déplace à la place du binaire courant. Redémarrer les clients après la restauration.
+
+```bash
+scripts/deploy.sh --rollback --dry-run
+scripts/deploy.sh --rollback
+```
+
+Pour une autre destination, ajouter `--bin-dir "/chemin/absolu/bin"` à chaque commande, y compris pour la restauration. Le script laisse `dist/`, les réglages RO/RW, les identifiants et les approbations intacts. Il ne démarre aucun serveur. L’[installation des plugins](#installer-les-plugins-compilés) et l’[installation d’une version publiée](../README.fr.md#installer-une-version-publiée) sont décrites séparément.
+
+Pour tester le déploiement dans un répertoire temporaire, utiliser [`scripts/ci/test-deploy.sh`](ci/test-deploy.sh).
 
 ## Compiler un plugin
 

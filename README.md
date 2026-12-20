@@ -110,13 +110,15 @@ Pick the executable for the machine that runs the MCP server. The [build scripts
 | macOS | `dist/darwin-amd64/okx-mcp` | `dist/darwin-arm64/okx-mcp` |
 | Windows | `dist/windows-amd64/okx-mcp.exe` | `dist/windows-arm64/okx-mcp.exe` |
 
-Put the chosen binary on your `PATH` or configure its absolute path. For a fresh Linux x86-64 installation with `~/.local/bin` on your path, use the following commands. The install command replaces any existing file at that location.
+On Linux and macOS, [deploy from source](scripts/README.md#deploy-okx-mcp-from-source) with Go and Bash. The script builds only for the local machine. Preview the destination before replacing the shared executable.
 
 ```sh
-mkdir -p ~/.local/bin
-install -m 755 dist/linux-amd64/okx-mcp ~/.local/bin/okx-mcp
-okx-mcp --version
+scripts/deploy.sh --dry-run
+scripts/deploy.sh
+"$HOME/.local/bin/okx-mcp" --version
 ```
+
+Set the executable’s absolute path in each MCP client and restart those clients. Run `scripts/deploy.sh --rollback` to restore the backup. Install [plugins separately](#local-plugins).
 
 Expect `1.0.0-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
 

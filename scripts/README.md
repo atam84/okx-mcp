@@ -1,10 +1,39 @@
-# Build, install and test okx-mcp plugins
+# Deploy okx-mcp and manage its plugins
 
-**English** · [Français](README.fr.md) · [Project README](../README.md#local-plugins)
+**English** · [Français](README.fr.md) · [Project README](../README.md#installation)
 
-Run these commands in **Bash from the repository root**, where `go.mod`, `plugins/` and `scripts/` are visible. If you are in `scripts/`, first run `cd ..`. Use the Go toolchain in [go.mod](../go.mod), `sed` and `sha256sum`. ZIP packaging also needs `unzip`. Go may download dependencies on the first build.
+Run these commands in **Bash from the repository root**, where `go.mod`, `plugins/` and `scripts/` are visible. If you are in `scripts/`, first run `cd ..`. Use the Go toolchain in [go.mod](../go.mod). Deployment needs `tar` and either `sha256sum` or `shasum`. Plugin builds use `sed` and `sha256sum`. ZIP packaging also needs `unzip`. Go may download dependencies on the first build.
 
-[Build all 14 plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
+[Deploy okx-mcp from source](#deploy-okx-mcp-from-source) · [Build all 14 plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
+
+## Deploy okx-mcp from source
+
+[`deploy.sh`](deploy.sh) builds the server from the current checkout, including local changes. It supports Linux and macOS on amd64 and arm64. Use a trusted checkout. The preview builds a temporary executable, checks its version and plugin help, and shows the destination (default `~/.local/bin/okx-mcp`) without creating the target directory.
+
+```bash
+scripts/deploy.sh --dry-run
+```
+
+To replace the shared executable after checking the preview, run the following commands. Point the relevant MCP clients at the same absolute path and restart them manually.
+
+```bash
+scripts/deploy.sh
+"$HOME/.local/bin/okx-mcp" --version
+"$HOME/.local/bin/okx-mcp" help plugins
+```
+
+The script creates a temporary local archive and uses [`install.sh`](install.sh) to verify its checksum and replace the executable. It keeps one backup named `okx-mcp.previous` in the same directory. Running it again with an identical binary preserves that backup, even when multiple revisions share a version number.
+
+**Rollback** — if a backup exists, restoring it moves it back into place and consumes the backup. Restart the clients after restoring.
+
+```bash
+scripts/deploy.sh --rollback --dry-run
+scripts/deploy.sh --rollback
+```
+
+For a different destination, add `--bin-dir "/absolute/path/bin"` to each command, including rollback. The script leaves `dist/`, RO/RW settings, credentials and approvals untouched. It starts no server. See separate instructions for [installing plugins](#install-the-built-plugins) and [installing a release](../README.md#install-a-release).
+
+Run [`scripts/ci/test-deploy.sh`](ci/test-deploy.sh) to test deployment in a temporary home directory.
 
 ## Build one plugin
 
