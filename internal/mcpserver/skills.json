@@ -61,7 +61,7 @@
   },
   {
     "name":"residual-edge-analyzer",
-    "inputs":"Aligned strategy_returns and factor_columns (one array per baseline), factor_names. At most 10 factors.",
+    "inputs":"Aligned strategy_returns and factor_columns (one array per baseline), unique nonempty factor_names excluding intercept. At most 10 factors, finite numbers and at least two more observations than factors.",
     "output":"OLS coefficients and residual diagnostics.",
     "example":{"strategy_returns":[0.02,0.01,-0.03,0.04,0.02,0.01],"factor_names":["BTC"],"factor_columns":[[0.01,0.02,-0.02,0.03,0.01,0.01]]}
   },

@@ -680,7 +680,7 @@ Pour `drawdown-circuit-breaker`, fournir un capital positif et une date ou un ho
 | Module de recherche | Contenu de `data` | Résultat principal |
 |---|---|---|
 | `backtest-expert` | Statistiques de backtest crypto, taux en pourcentage | [Score et coûts simulés](docs/AUDITS_PYTHON.md#aud-10--backtest-expert). `avg_holding_hours` obligatoire pour un perpétuel, `costs_included` évite la double déduction. |
-| `residual-edge-analyzer` | Rendements alignés dans `strategy_returns`, `factor_columns` et `factor_names` | Régression et diagnostics résiduels, 10 facteurs maximum |
+| `residual-edge-analyzer` | Rendements alignés dans `strategy_returns`, `factor_columns` et `factor_names` | [Régression et diagnostics résiduels](docs/AUDITS_PYTHON.md#aud-11--residual-edge-analyzer), 1 à 10 facteurs distincts et au moins deux observations de plus que de facteurs |
 | `strategy-pivot-designer` | `history` avec identifiant et itérations évaluées | Stagnation, trajectoire et recommandation |
 | `trade-hypothesis-ideator` | Objectif crypto, contexte, contraintes, éventuellement `hypotheses` | Éléments observés et classement des cartes fournies |
 

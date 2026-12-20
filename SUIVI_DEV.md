@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · AUD-11 · À faire** — Vérifier la régression, les rangs et les résidus de `residual-edge-analyzer`. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · AUD-12 · À faire** — Contrôler l’historique et les déclencheurs de `strategy-pivot-designer`. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -64,7 +64,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 - [x] **AUD-08** · `trader-memory-core` avant G08.
 - [x] **AUD-09** · `weekly-performance-digest` avant G09.
 - [x] **AUD-10** · `backtest-expert` avant G10.
-- [ ] **AUD-11** · `residual-edge-analyzer` avant G11.
+- [x] **AUD-11** · `residual-edge-analyzer` avant G11.
 - [ ] **AUD-12** · `strategy-pivot-designer` avant G12.
 - [ ] **AUD-13** · `trade-hypothesis-ideator` avant G13.
 
@@ -353,3 +353,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | AUD-08 | Validé | [Audit de `trader-memory-core`](docs/AUDITS_PYTHON.md#aud-08--trader-memory-core). Historique complet, vérification des dates et des contrats fractionnaires, 561 tests Python du module et 13 références MCP. Tests Go et go vet réussis. Commit local `AUD-08 Verify complete thesis lifecycles and timestamp formats`. |
 | 2026-12-20 | AUD-09 | Validé | [Audit de `weekly-performance-digest`](docs/AUDITS_PYTHON.md#aud-09--weekly-performance-digest). Montants cumulés et devises, 54 tests Python du module, 10 références MCP, 1 782 tests Python hors réseau et 30 avertissements. Tests Go et go vet réussis. Commit local `AUD-09 Keep closure amounts separate from weekly return percentages`. |
 | 2026-12-20 | AUD-10 | Validé | [Audit de `backtest-expert`](docs/AUDITS_PYTHON.md#aud-10--backtest-expert). Frais, alerte de perte et scores avant arrondi, 110 tests Python du module et 12 références MCP. Tests Go et go vet réussis. Commit local `AUD-10 Align crypto score boundaries and loss alerts with net expectancy`. |
+| 2026-12-20 | AUD-11 | Validé | [Audit de `residual-edge-analyzer`](docs/AUDITS_PYTHON.md#aud-11--residual-edge-analyzer). Deux échelles, erreurs types et facteurs distincts, 52 tests Python du module et 13 références MCP. Tests Go et go vet réussis. Commit local `AUD-11 Scale variance checks and preserve unique regression factor identities`. |

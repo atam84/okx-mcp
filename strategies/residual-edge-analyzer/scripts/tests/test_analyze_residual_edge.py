@@ -466,3 +466,46 @@ def test_cli_writes_json_and_markdown(tmp_path):
     assert completed.returncode == 0, completed.stderr
     assert json.loads(output_json.read_text(encoding="utf-8"))["schema_version"] == "1.0"
     assert output_markdown.read_text(encoding="utf-8").startswith("# Residual Edge Analysis")
+
+
+def test_orthogonal_model_and_bartlett_covariance(analyzer_module):
+    import math
+
+    x = [-1, 1] * 4
+    z = [-1, -1, 1, 1] * 2
+    noise = [-1] * 4 + [1] * 4
+    for unit in (0.01, 1e-8):
+        y = [unit * (1 + 2*a - 3*b + e) for a, b, e in zip(x, z, noise)]
+        factors = [[unit * v for v in col] for col in (x, z)]
+        r = analyzer_module.fit_regression(y, factors, ["x", "z"])
+        assert r["intercept"] == pytest.approx(unit)
+        assert r["loadings"] == pytest.approx({"x": 2, "z": -3})
+        assert r["vif"] == pytest.approx({"x": 1, "z": 1})
+        assert r["r_squared"] == pytest.approx(13 / 14)
+        assert r["adjusted_r_squared"] == pytest.approx(0.9)
+        assert r["durbin_watson"] == pytest.approx(0.5)
+        assert r["lag_one_residual_autocorrelation"] == pytest.approx(5 / 8)
+        assert r["active_returns"] == pytest.approx([unit * (1 + e) for e in noise])
+        # Orthonormal columns up to scale. Direct double sum over all ordered pairs
+        # gives the Newey-West variance without matrix inversion or lag loops.
+        assert r["hac_lags"] == 2
+        for c, col, scale in zip(r["coefficients"], [[1]*8, x, z], [unit, 1, 1]):
+            total = sum(noise[i] * col[i] * noise[j] * col[j] * max(0, 3 - abs(i-j))
+                        for i in range(8) for j in range(8))
+            expected = scale * math.sqrt(total / 3 / 64 * 8 / 5)
+            assert c["hac_standard_error"] == pytest.approx(expected, rel=1e-10, abs=1e-20)
+
+
+@pytest.mark.parametrize("names", [["x", "x"], ["x", " "], ["x", "intercept"], "xy", [0, 1]])
+def test_factor_identity(analyzer_module, names):
+    with pytest.raises(analyzer_module.AnalysisError):
+        analyzer_module.fit_regression([0, 1, 2, 3], [[0, 1, 1, 0], [0, 0, 1, 1]], names)
+
+
+@pytest.mark.parametrize("bad", [True, None, float("nan"), float("inf"), "0"])
+def test_return_type(analyzer_module, bad):
+    valid = [0, 1, 2, 3]
+    invalid = [bad, 1, 1, 0]
+    for y, x in ((invalid, valid), (valid, invalid)):
+        with pytest.raises(analyzer_module.AnalysisError):
+            analyzer_module.fit_regression(y, [x], ["x"])
