@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G12 · À faire** — Porter en Go la détection de stagnation de `strategy-pivot-designer`. **11/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · G13 · À faire** — Porter en Go le classement de `trade-hypothesis-ideator`. **12/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -84,7 +84,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 
 - [x] **G10 · `backtest-expert`** — Reproduire les scores, alertes et verdicts Spot et perpétuels. Vérifier les frais, le glissement, le financement et les coûts déjà inclus.
 - [x] **G11 · `residual-edge-analyzer`** — Comparer les coefficients de régression et les diagnostics des résidus. Tester les séries mal alignées, les facteurs colinéaires et la limite de dix facteurs.
-- [ ] **G12 · `strategy-pivot-designer`** — Détecter la stagnation et reproduire la recommandation à partir des évaluations de G10. Vérifier les historiques courts et les seuils de déclenchement.
+- [x] **G12 · `strategy-pivot-designer`** — Détecter la stagnation et reproduire la recommandation à partir des évaluations de G10. Vérifier les historiques courts et les seuils de déclenchement.
 - [ ] **G13 · `trade-hypothesis-ideator`** — Normaliser le contexte crypto, extraire les observations et classer les hypothèses fournies. Tester les entrées sans hypothèses et les fiches invalides.
 
 ### Intégration et livraison
@@ -367,3 +367,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | G09 | Validé | [Plugin Go `weekly-performance-digest`](plugins/weekly-performance-digest/) 1.0.0. 10 références et 100 semaines synthétiques comparées sans écart. Agrégats par devise, durées UTC, multiples de risque et arrondis décimaux. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G09 Port weekly performance metrics in an independent Go plugin`. |
 | 2026-12-20 | G10 | Validé | [Plugin Go `backtest-expert`](plugins/backtest-expert/) 1.0.0. 12 références et 300 évaluations synthétiques sans écart. Seuils décimaux, frais par côté, financement au prorata, coûts inclus, priorité des décisions. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G10 Port backtest grading and friction stress checks to Go`. |
 | 2026-12-20 | G11 | Validé | [Plugin Go `residual-edge-analyzer`](plugins/residual-edge-analyzer/) 1.0.0. 13 références et 40 séries synthétiques à 1–10 facteurs dans la tolérance de G00. Contrôle analytique orthogonal et refus des séries mal alignées ou colinéaires. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G11 Port residual diagnostics and Newey-West regression to Go`. |
+| 2026-12-20 | G12 | Validé | [Plugin Go `strategy-pivot-designer`](plugins/strategy-pivot-designer/) 1.0.0. 11 références et 150 historiques d’évaluations Python de G10 sans écart hors horodatage. Tests des seuils stricts, de la chronologie et des priorités. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G12 Detect stagnation from backtest histories in a Go plugin`. |
