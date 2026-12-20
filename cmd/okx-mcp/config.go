@@ -50,6 +50,7 @@ func serverPaths(dir string) (settingsPaths, error) {
 type locations struct {
 	settingsPaths
 	Executable string `json:"executable"`
+	Plugins    string `json:"plugins_dir"`
 	Books      string `json:"books_dir"`
 	Candles    string `json:"candles_dir"`
 	Keychain   string `json:"keychain_entry"`
@@ -58,10 +59,14 @@ type locations struct {
 }
 
 // These are conventional client locations, not a scan of MCP registrations.
-func configPaths(dir string, demo bool) (locations, error) {
+func configPaths(dir string, demo bool, pluginRoot string) (locations, error) {
 	var result locations
 	var err error
 	result.settingsPaths, err = settings(dir)
+	if err != nil {
+		return result, err
+	}
+	result.Plugins, err = pluginsDir(pluginRoot)
 	if err != nil {
 		return result, err
 	}
@@ -97,12 +102,13 @@ func runConfig(args []string) error {
 	}
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	dir := configDirFlag(fs)
+	pluginRoot := pluginsDirFlag(fs)
 	demo := fs.Bool("demo", envBool(envDemo), "show demo cache paths and keychain entry")
 	asJSON := fs.Bool("json", false, "print the paths as JSON")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	p, err := configPaths(*dir, *demo)
+	p, err := configPaths(*dir, *demo, *pluginRoot)
 	if err != nil {
 		return err
 	}
@@ -111,6 +117,7 @@ func runConfig(args []string) error {
 	}
 	fmt.Printf(`Executable      %s
 Config dir      %s
+Plugins dir     %s
 Buckets file    %s
 Risk state      %s
 Order books     %s
@@ -122,6 +129,6 @@ Codex           %s
 Claude Code     %s
 
 Paths may not exist yet. No files or credentials were read.
-`, p.Executable, p.Dir, p.Buckets, p.Risk, p.Books, p.Candles, p.Keychain, p.Codex, p.Claude)
+`, p.Executable, p.Dir, p.Plugins, p.Buckets, p.Risk, p.Books, p.Candles, p.Keychain, p.Codex, p.Claude)
 	return nil
 }

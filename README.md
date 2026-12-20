@@ -65,6 +65,7 @@ Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide so
 | `backtest -input FILE` | Rejeu chronologique. Ajouter `-dashboard FILE` pour un rapport HTML. |
 | `paper -journal DIR` | Relire le journal fictif. Ajouter `-input FILE` pour y inscrire des événements. |
 | `automate -input FILE` | Simuler un DCA, une grille ou une stratégie. `-watch` avec `-count` utilise des cotations publiques. |
+| `plugins list` | [Inventaire local](#plugins-locaux) avec langage, version, compatibilité et état. |
 | `config paths` | Afficher le binaire, les fichiers locaux, les caches, le nom de l’entrée du trousseau et les chemins habituels des clients. |
 | `setup`, `status`, `forget` | Enregistrer, vérifier ou supprimer une clé locale. `-demo` sélectionne l’environnement de démonstration. |
 | `snapshot [-demo]` | Exporter les soldes Trading en JSON et CSV dans `./private-exports` ou le dossier `-out`. |
@@ -89,6 +90,7 @@ Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer
 | Binaire commun aux deux clients | `~/.local/bin/okx-mcp` si installé comme indiqué plus haut |
 | Déclaration du serveur dans Codex | `~/.codex/config.toml` ou `$CODEX_HOME/config.toml` |
 | Déclaration Claude Code par projet | `~/.claude.json`, dans l’entrée du projet |
+| Plugins locaux | `~/.local/share/okx-mcp/plugins/` ou `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
 | Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
 | Caches publics | `~/.cache/okx-mcp/books/` et `~/.cache/okx-mcp/candles/`, séparés en `live` et `demo` |
@@ -284,6 +286,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `OKX_ENABLE_TRADING` | Ajout des outils de trading dans `serve`, désactivé par défaut |
 | `OKX_MAX_ORDER_USDT` | Plafond estimé par ordre, 1 000 USDT par défaut |
 | `OKX_HIDE_AMOUNTS` | Masquage des montants du compte dans `serve` et blocage de l’export `dashboard` |
+| `OKX_PLUGINS_DIR` | Répertoire absolu des [plugins locaux](#plugins-locaux). |
 | `OKX_CONFIG_DIR` | Dossier absolu des poches et du suivi du risque. Voir [Emplacements de configuration](#emplacements-de-configuration). |
 | `OKX_BUCKETS_FILE` | Fichier de répartition du portefeuille |
 | `OKX_BOOKS_DIR` | Dernières captures MCP vérifiées, par défaut `okx-mcp/books` dans le cache utilisateur |
@@ -478,13 +481,34 @@ Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTT
 
 ## Plugins locaux
 
+Depuis le dépôt, utiliser `go run ./cmd/okx-mcp plugins list` pour tester la version en développement. Avec un binaire compilé depuis cette branche, les commandes suivantes fonctionnent hors ligne.
+
+```sh
+okx-mcp plugins list
+okx-mcp plugins scan -json
+okx-mcp plugins list -plugins-dir "$HOME/.local/share/okx-mcp/plugins"
+okx-mcp config paths -json
+```
+
+`list` et `scan` relisent tous les paquets sans cache, sans installation et sans exécution. L’option `-plugins-dir` prime sur `OKX_PLUGINS_DIR`, puis sur le chemin utilisateur affiché par `config paths` (`plugins_dir` en JSON). Ce chemin reste indépendant de `-config-dir`. Sous macOS et Windows, le répertoire par défaut est `okx-mcp/plugins` sous le dossier de configuration utilisateur du système.
+
+Exemple fictif avec deux paquets installés.
+
+```text
+PLUGIN         VERSION  LANGUAGE  COMPATIBILITY  STATUS    REASON
+count-samples  1.2.0    Go        Compatible     Disabled
+weekly-report  0.4.1    Python    Incompatible   Disabled  core version outside supported range
+```
+
+Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples` ou `okx-mcp plugins help count-samples` affiche la description, les contraintes de version, un exemple et les deux schémas. Ajouter `-json` pour obtenir le manifeste complet. Les modules historiques de `skills/` et `strategies/` restent visibles via `list_skills` et ne sont pas automatiquement installés comme plugins.
+
 ### Architecture retenue
 
 Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses Python](#modules-python-via-mcp) gardent leur passerelle pendant la transition.
 
 - **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec un SDK commun prévu sous `sdk/go/`. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
 - **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
-- **Découverte** — Le serveur local devra pouvoir relire le catalogue au démarrage et sur demande. La CLI affichera `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP prévues sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conserveront `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
+- **Découverte** — Le serveur local devra pouvoir relire le catalogue au démarrage et sur demande. La CLI affiche `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP prévues sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conserveront `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
 - **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution future exigera une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exigera une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
 - **Isolation prévue** — Réserver la première version aux programmes locaux de confiance. Un processus enfant hérite des droits système de son utilisateur. Une isolation système devra précéder toute prise en charge de code tiers non fiable. Prévoir un environnement minimal sans identifiants, aucune commande shell, des limites de ressources et l’arrêt sur annulation. Aucun chemin, argument de lancement ou droit supplémentaire fourni par le modèle.
 

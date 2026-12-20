@@ -64,7 +64,7 @@ func TestConfigPrecedence(t *testing.T) {
 	}
 	file := filepath.Join(root, "override.json")
 	t.Setenv(buckets.EnvFile, file)
-	loc, err := configPaths(explicit, false)
+	loc, err := configPaths(explicit, false, "")
 	if err != nil || loc.Buckets != file || loc.Risk != filepath.Join(explicit, "risk") {
 		t.Fatal(loc, err)
 	}
