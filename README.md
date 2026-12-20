@@ -548,7 +548,7 @@ Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans 
 
 Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses Python](#modules-python-via-mcp) gardent leur passerelle pendant la transition.
 
-- **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec un SDK commun prévu sous `sdk/go/`. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
+- **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec le [SDK Go](sdk/go/) partagé. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
 - **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
 - **Découverte** — Le serveur local peut relire le catalogue au démarrage et sur demande. La CLI affiche `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conservent `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
 - **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution exige une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exige une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
@@ -585,6 +585,14 @@ Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule e
 Le [gestionnaire](internal/pluginmanager/scan.go) inspecte chaque sous-dossier direct à chaque scan. Un répertoire absent donne un catalogue vide. Les liens symboliques vers des dossiers sont ignorés. Le manifeste et l’exécutable doivent être des fichiers ordinaires sans lien symbolique. L’exécutable doit être non vide, limité à 128 Mio, conforme à son empreinte et marqué exécutable sur les systèmes Unix ciblés.
 
 La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indépendante de l’état du paquet. Un paquet complet est `Disabled` par défaut, puis `Enabled` après une approbation compatible. Un manifeste illisible, un exécutable altéré ou un identifiant dupliqué entraîne `Invalid`. Toutes les copies en conflit sont signalées. Les autres plugins restent visibles.
+
+### Développer avec le SDK Go
+
+Le [SDK](sdk/go/README.md) est un module Go indépendant utilisant la bibliothèque standard. Le cœur et les plugins du dépôt le référencent par un remplacement local dans leurs `go.mod`. Conserver le dossier `sdk/go` pour les compilations. Les exécutables distribués ne requièrent pas ses sources. Les commandes Go lancées à la racine ne parcourent pas les modules imbriqués.
+
+```sh
+(cd sdk/go && go test -race -count=1 ./... && go vet ./...)
+```
 
 ### Protocole des exécutables
 

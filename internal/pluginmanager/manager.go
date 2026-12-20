@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/atam84/okx-mcp/sdk/go"
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"okx-mcp/internal/localdata"
@@ -48,7 +49,7 @@ func (m Manager) approvals() (approvals, error) {
 		return a, errors.New("invalid plugin approval file")
 	}
 	b, err := os.ReadFile(m.Policy)
-	if err != nil || !uniqueFields(b, true) || json.Unmarshal(b, &a) != nil {
+	if err != nil || !plugin.ValidObject(b, true) || json.Unmarshal(b, &a) != nil {
 		return a, errors.New("cannot read plugin approvals")
 	}
 	return a, a.check()

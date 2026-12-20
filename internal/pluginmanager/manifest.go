@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
+	"github.com/atam84/okx-mcp/sdk/go"
 	"golang.org/x/mod/semver"
 )
 
-const Protocol = "1.0"
+const Protocol = plugin.Protocol
 const maxManifest = 64 << 10
 
 type Manifest struct {
@@ -55,55 +55,9 @@ func validVersion(v string) bool {
 	return len(v) <= 80 && strings.Count(base, ".") == 2 && semver.IsValid("v"+v)
 }
 
-// Reject duplicate keys at every level before decoding into maps. For
-// protocol objects also disallow case aliases of top-level struct fields.
-func uniqueFields(raw []byte, protocolObject bool) bool {
-	if !utf8.Valid(raw) || !json.Valid(raw) {
-		return false
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var visit func(int) bool
-	visit = func(depth int) bool {
-		if depth > 64 {
-			return false
-		}
-		tok, err := dec.Token()
-		if err != nil || depth == 0 && tok != json.Delim('{') {
-			return false
-		}
-		switch tok {
-		case json.Delim('{'):
-			seen := make(map[string]bool)
-			for dec.More() {
-				k, err := dec.Token()
-				key, ok := k.(string)
-				if err != nil || !ok || seen[key] || protocolObject && depth == 0 && strings.ToLower(key) != key {
-					return false
-				}
-				seen[key] = true
-				if !visit(depth + 1) {
-					return false
-				}
-			}
-		case json.Delim('['):
-			for dec.More() {
-				if !visit(depth + 1) {
-					return false
-				}
-			}
-		default:
-			return true
-		}
-		_, err = dec.Token()
-		return err == nil
-	}
-	return visit(0)
-}
-
 func parseManifest(raw []byte) (Manifest, error) {
 	var m Manifest
-	if len(raw) > maxManifest || !uniqueFields(raw, true) {
+	if len(raw) > maxManifest || !plugin.ValidObject(raw, true) {
 		return m, errors.New("invalid manifest or duplicate fields")
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))

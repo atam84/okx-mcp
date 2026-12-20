@@ -1,0 +1,17 @@
+# SDK Go des plugins OKX MCP
+
+Module `github.com/atam84/okx-mcp/sdk/go`, paquet `plugin`, protocole 1.0. Développement depuis le dépôt avec Go 1.26 ou supérieur. Aucune publication du SDK n’est requise.
+
+Pour un module dans `plugins/<id>/`, ajouter dans son `go.mod` les deux directives suivantes.
+
+```go
+require github.com/atam84/okx-mcp/sdk/go v0.0.0
+replace github.com/atam84/okx-mcp/sdk/go => ../../sdk/go
+```
+
+- Écrire une fonction `func(I) (O, error)` avec des objets JSON pour l’entrée et le résultat. Valider les champs requis et les invariants métier dans la fonction. Les schémas du manifeste sont contrôlés séparément par le cœur.
+- Appeler `plugin.Main("mon-id", analyse)` depuis le programme principal. La sortie standard est réservée à la réponse. `plugin.Handle` accepte un lecteur et un écrivain pour les tests en mémoire.
+- Chaque requête se termine par une fin de flux. Limites de 256 Kio en entrée, 1 Mio en sortie et 64 niveaux d’imbrication. Une demande invalide ou une écriture impossible produit une erreur de transport. Une erreur métier produit une réponse générique sans le message interne.
+- Importer le sous-paquet `plugintest` et appeler `plugintest.Check(t, "mon-id", analyse, entrée, résultatAttendu)` avec des structures typées. Il vérifie le résultat après un aller-retour JSON, le refus d’un autre identifiant ou protocole, des doublons et des documents concaténés. Ajouter les tests de domaine propres au plugin.
+
+Exécuter `go test -race ./...` puis `go vet ./...` depuis ce dossier et depuis celui de chaque plugin. Voir le [contrat du serveur](../../README.md#protocole-des-exécutables).

@@ -12,11 +12,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/atam84/okx-mcp/sdk/go"
 )
 
 const (
-	MaxInput  = 256 << 10
-	maxOutput = 1 << 20
+	MaxInput  = plugin.MaxInput
+	maxOutput = plugin.MaxOutput
 )
 
 // Test exercises the published example through the same contract as Run.
@@ -75,14 +77,10 @@ func (m Manager) invoke(ctx context.Context, id string, data []byte, example boo
 		}
 	}
 	var obj map[string]any
-	if !uniqueFields(data, false) || json.Unmarshal(data, &obj) != nil || schemas.input.Validate(obj) != nil {
+	if !plugin.ValidObject(data, false) || json.Unmarshal(data, &obj) != nil || schemas.input.Validate(obj) != nil {
 		return nil, errors.New("invalid plugin input, check the input schema")
 	}
-	request, err := json.Marshal(struct {
-		Protocol string          `json:"protocol"`
-		ID       string          `json:"id"`
-		Data     json.RawMessage `json:"data"`
-	}{Protocol, id, data})
+	request, err := json.Marshal(plugin.Request{Protocol: Protocol, ID: id, Data: data})
 	if err != nil || len(request)+1 > MaxInput {
 		return nil, errors.New("plugin request exceeds 256 KiB")
 	}
@@ -169,15 +167,10 @@ func (w *boundedOutput) Write(p []byte) (int, error) {
 }
 
 func (c contract) response(id string, raw []byte) (json.RawMessage, error) {
-	var reply struct {
-		Protocol string          `json:"protocol"`
-		ID       string          `json:"id"`
-		Result   json.RawMessage `json:"result"`
-		Error    json.RawMessage `json:"error"`
-	}
+	var reply plugin.Response
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if !uniqueFields(raw, true) || dec.Decode(&reply) != nil || reply.ID != id || reply.Protocol != Protocol || (reply.Result == nil) == (reply.Error == nil) {
+	if !plugin.ValidObject(raw, true) || dec.Decode(&reply) != nil || reply.ID != id || reply.Protocol != Protocol || (reply.Result == nil) == (reply.Error == nil) {
 		return nil, errors.New("invalid plugin response envelope")
 	}
 	if reply.Error != nil {

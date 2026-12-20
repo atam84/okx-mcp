@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · PLG-05 · À faire** — Partager le protocole et les tests de conformité dans le SDK Go. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · PLG-06 · À faire** — Créer un plugin de démonstration compilable et testable séparément. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -42,7 +42,7 @@
 - [x] **PLG-03a · Inventaire CLI** — `plugins list`, `scan`, `info`, aide, sortie JSON, emplacement configurable et visible dans `config paths`.
 - [x] **PLG-03b · Exécution locale** — Diagnostic, validation, approbation, désactivation, autotests et exécution avec contrôle des schémas et limites de ressources.
 - [x] **PLG-04 · MCP local** — Découverte au démarrage, rafraîchissement, description, aide, schémas et exécution autorisée. Maintenir la compatibilité F24.
-- [ ] **PLG-05 · SDK Go** — Partager le contrat et les tests de conformité entre plugins autonomes.
+- [x] **PLG-05 · SDK Go** — Partager le contrat et les tests de conformité entre plugins autonomes.
 - [ ] **PLG-06 · Démonstration** — Compiler un exemple indépendant sans accès réseau ni compte et tester son cycle de vie.
 - [ ] **PLG-07 · Distribution** — Construire et vérifier chaque paquet séparément pour les plateformes prises en charge.
 
@@ -340,3 +340,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | PLG-03a | Validé | [CLI](cmd/okx-mcp/plugins_test.go) et binaire Linux vérifiés avec deux paquets fictifs Go et Python. Colonne LANGUAGE, JSON, aide et chemins. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Windows amd64 et macOS arm64 réussis. Commit local `List local plugins with language, version, compatibility and status`. |
 | 2026-12-20 | PLG-03b | Validé | [Commandes locales](README.md#approbation-et-exécution-locales) et [tests du gestionnaire](internal/pluginmanager/run_test.go). Exécutable Go fictif sous Linux, schémas, approbation et révocation, empreintes, lecture fichier et stdin, refus des doublons JSON, erreurs, verrou, délai et taille des échanges. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Windows amd64 et macOS arm64 réussis. Plafond mémoire système sous Linux uniquement. Commit local `PLG-03b Validate, approve and run trusted local plugins`. |
 | 2026-12-20 | PLG-04 | Validé | Six [outils MCP locaux](README.md#plugins-via-mcp), cache et rafraîchissement, aide, révocation, changement de version et exclusion mobile. 44 outils possibles dans le manifeste. Tests Go et go vet réussis. Commit local `PLG-04 Expose approved local plugins and discovery over MCP`. |
+| 2026-12-20 | PLG-05 | Validé | [SDK Go](sdk/go/) sans dépendance externe. Formats partagés avec le cœur, test de conformité réutilisable, erreurs et limites vérifiées. Tests Go du dépôt, SDK avec détection des accès concurrents et go vet réussis. Commit local `PLG-05 Share the Go plugin protocol and conformance tests`. |
