@@ -531,7 +531,7 @@ Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples`
 | `plugins run ID -input FILE` | Lit un objet JSON depuis un fichier. Remplacer `FILE` par `-` pour l’entrée standard. |
 | `plugins disable ID` | Révoque l’approbation, même si le paquet a été supprimé. |
 
-Pour le plugin fictif du manifeste ci-dessous, une fois celui-ci installé et approuvé localement, les deux appels suivants produiraient `{"count":3}`. Fournir uniquement les données. Le cœur ajoute l’enveloppe du protocole puis restitue l’objet `result`.
+Avec le [plugin de démonstration](plugins/count-samples/) installé et approuvé localement, les deux appels suivants produisent `{"count":3}`. Fournir uniquement les données. Le cœur ajoute l’enveloppe du protocole puis restitue l’objet `result`.
 
 ```sh
 okx-mcp plugins test count-samples
@@ -586,6 +586,22 @@ Le [gestionnaire](internal/pluginmanager/scan.go) inspecte chaque sous-dossier d
 
 La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indépendante de l’état du paquet. Un paquet complet est `Disabled` par défaut, puis `Enabled` après une approbation compatible. Un manifeste illisible, un exécutable altéré ou un identifiant dupliqué entraîne `Invalid`. Toutes les copies en conflit sont signalées. Les autres plugins restent visibles.
 
+### Tester le plugin de démonstration
+
+Le programme [count-samples](plugins/count-samples/) version 1.0.0 compte les éléments directs d’un tableau JSON. Il dispose de son propre module Go, de tests, d’un modèle de manifeste et d’un [guide d’utilisation](plugins/count-samples/SKILL.md). Le script de test compile et approuve uniquement une copie temporaire, puis révoque cette approbation. Il ne lit pas le compte.
+
+```sh
+(cd plugins/count-samples && go test -race ./... && go vet ./...)
+scripts/test-plugin.sh
+```
+
+Pour compiler le paquet seul, choisir un répertoire parent absolu distinct des sources. [Le script](scripts/build-plugin.sh) nécessite Bash, Go, sed et sha256sum. Il crée un sous-dossier avec l’exécutable et son empreinte dans le manifeste. Il refuse de remplacer un dossier existant. La compilation ne donne aucune autorisation.
+
+```sh
+scripts/build-plugin.sh count-samples "$PWD/build/local-plugins"
+go run ./cmd/okx-mcp plugins list -plugins-dir "$PWD/build/local-plugins"
+```
+
 ### Développer avec le SDK Go
 
 Le [SDK](sdk/go/README.md) est un module Go indépendant utilisant la bibliothèque standard. Le cœur et les plugins du dépôt le référencent par un remplacement local dans leurs `go.mod`. Conserver le dossier `sdk/go` pour les compilations. Les exécutables distribués ne requièrent pas ses sources. Les commandes Go lancées à la racine ne parcourent pas les modules imbriqués.
@@ -596,7 +612,7 @@ Le [SDK](sdk/go/README.md) est un module Go indépendant utilisant la bibliothè
 
 ### Protocole des exécutables
 
-Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’entrée standard contient un objet JSON UTF-8 terminé par une fin de ligne, puis est fermée. La sortie standard doit contenir un seul objet JSON. Exemple de requête et de réponse avec un plugin fictif de comptage.
+Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’entrée standard contient un objet JSON UTF-8 terminé par une fin de ligne, puis est fermée. La sortie standard doit contenir un seul objet JSON. Exemple de requête et de réponse avec le plugin de comptage.
 
 ```json
 {"protocol":"1.0","id":"count-samples","data":{"samples":[1,2,3]}}
