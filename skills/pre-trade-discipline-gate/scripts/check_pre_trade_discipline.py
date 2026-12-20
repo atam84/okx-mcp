@@ -699,6 +699,26 @@ def evaluate_pre_trade_gate(
     return result
 
 
+def evaluate_crypto_input(candidates: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Evaluate the offline MCP checklist with no external reports or state."""
+    if not isinstance(as_of, str) or not as_of.strip():
+        raise ValueError("as_of must be an explicit ISO date or datetime")
+    if not candidates:
+        raise ValueError("empty checklist")
+    for candidate in candidates:
+        symbol = candidate.get("symbol")
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("each candidate needs a non-empty symbol")
+    result = evaluate_pre_trade_gate(
+        candidates, as_of=parse_as_of(as_of, "crypto"),
+        calendar="crypto", state_dir=None, revenge_window_hours=24,
+        market_regime_decision=None, circuit_breaker_decision=None,
+        output_dir=Path("."), json_only=True,
+    )
+    result.pop("artifact_paths", None)
+    return result
+
+
 def finalize_links(
     result: dict[str, Any],
     *,

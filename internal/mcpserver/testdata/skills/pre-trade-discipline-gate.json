@@ -187,5 +187,316 @@
     },
     "id": "empty-checklist",
     "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "candidates": [
+        {
+          "order_intent": "WATCHLIST",
+          "symbol": "X-USDT"
+        }
+      ]
+    },
+    "id": "watchlist",
+    "result": {
+      "as_of": "2026-12-01T23:59:59.999999+00:00",
+      "calendar": "crypto",
+      "candidate_results": [
+        {
+          "actionable": false,
+          "checklist_answers": {
+            "actual_risk_dollars": null,
+            "entry_in_written_plan": null,
+            "notes": null,
+            "planned_risk_dollars": null,
+            "size_within_plan": null,
+            "stop_predefined": null
+          },
+          "decision": "NO_ACTIONABLE_ORDERS",
+          "link_status": "not_requested",
+          "order_intent": "WATCHLIST",
+          "reasons": [
+            "order_intent WATCHLIST has no manual order to place"
+          ],
+          "symbol": "X-USDT",
+          "thesis_id": null
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "inputs": {
+        "circuit_breaker_decision": null,
+        "market_regime_decision": null,
+        "state_dir": null
+      },
+      "market_context": null,
+      "metrics": {
+        "actionable_candidates": 0,
+        "candidates_total": 1,
+        "revenge_window_hours": 24,
+        "theses_scanned": 0
+      },
+      "overall_decision": "NO_ACTIONABLE_ORDERS",
+      "rationale": "",
+      "schema_version": "1.0",
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "candidates": [
+        {
+          "order_intent": "WATCHLIST",
+          "symbol": "X-USDT"
+        },
+        {
+          "symbol": "X-USDT"
+        }
+      ]
+    },
+    "id": "unknown-intent",
+    "result": {
+      "as_of": "2026-12-01T23:59:59.999999+00:00",
+      "calendar": "crypto",
+      "candidate_results": [
+        {
+          "actionable": false,
+          "checklist_answers": {
+            "actual_risk_dollars": null,
+            "entry_in_written_plan": null,
+            "notes": null,
+            "planned_risk_dollars": null,
+            "size_within_plan": null,
+            "stop_predefined": null
+          },
+          "decision": "NO_ACTIONABLE_ORDERS",
+          "link_status": "not_requested",
+          "order_intent": "WATCHLIST",
+          "reasons": [
+            "order_intent WATCHLIST has no manual order to place"
+          ],
+          "symbol": "X-USDT",
+          "thesis_id": null
+        },
+        {
+          "actionable": false,
+          "checklist_answers": {
+            "actual_risk_dollars": null,
+            "entry_in_written_plan": null,
+            "notes": null,
+            "planned_risk_dollars": null,
+            "size_within_plan": null,
+            "stop_predefined": null
+          },
+          "decision": "REVIEW_REQUIRED",
+          "link_status": "not_requested",
+          "order_intent": "UNKNOWN",
+          "reasons": [
+            "order_intent <missing> is unknown; review before acting"
+          ],
+          "symbol": "X-USDT",
+          "thesis_id": null
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "inputs": {
+        "circuit_breaker_decision": null,
+        "market_regime_decision": null,
+        "state_dir": null
+      },
+      "market_context": null,
+      "metrics": {
+        "actionable_candidates": 0,
+        "candidates_total": 2,
+        "revenge_window_hours": 24,
+        "theses_scanned": 0
+      },
+      "overall_decision": "REVIEW_REQUIRED",
+      "rationale": "",
+      "schema_version": "1.0",
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-02T00:30:00+01:00",
+      "candidates": [
+        {
+          "order_intent": "WATCHLIST",
+          "symbol": "X-USDT"
+        },
+        {
+          "actual_risk_dollars": "5.0000000000000001",
+          "entry_in_written_plan": true,
+          "order_intent": "ENTRY_READY",
+          "planned_risk_dollars": 5,
+          "size_within_plan": true,
+          "stop_predefined": true,
+          "symbol": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "exact-decimal-risk",
+    "result": {
+      "as_of": "2026-12-01T23:30:00+00:00",
+      "calendar": "crypto",
+      "candidate_results": [
+        {
+          "actionable": false,
+          "checklist_answers": {
+            "actual_risk_dollars": null,
+            "entry_in_written_plan": null,
+            "notes": null,
+            "planned_risk_dollars": null,
+            "size_within_plan": null,
+            "stop_predefined": null
+          },
+          "decision": "NO_ACTIONABLE_ORDERS",
+          "link_status": "not_requested",
+          "order_intent": "WATCHLIST",
+          "reasons": [
+            "order_intent WATCHLIST has no manual order to place"
+          ],
+          "symbol": "X-USDT",
+          "thesis_id": null
+        },
+        {
+          "actionable": true,
+          "checklist_answers": {
+            "actual_risk_dollars": "5.0000000000000001",
+            "entry_in_written_plan": true,
+            "notes": null,
+            "planned_risk_dollars": 5,
+            "size_within_plan": true,
+            "stop_predefined": true
+          },
+          "decision": "NO_GO",
+          "link_status": "not_requested",
+          "order_intent": "ENTRY_READY",
+          "reasons": [
+            "actual risk 5.0000000000000001 exceeds planned risk 5",
+            "market_regime artifact not provided",
+            "circuit_breaker artifact not provided"
+          ],
+          "symbol": "BTC-USDT",
+          "thesis_id": null
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "inputs": {
+        "circuit_breaker_decision": null,
+        "market_regime_decision": null,
+        "state_dir": null
+      },
+      "market_context": null,
+      "metrics": {
+        "actionable_candidates": 1,
+        "candidates_total": 2,
+        "revenge_window_hours": 24,
+        "theses_scanned": 0
+      },
+      "overall_decision": "NO_GO",
+      "rationale": "",
+      "schema_version": "1.0",
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "candidates": [
+        {
+          "actual_risk_dollars": true,
+          "entry_in_written_plan": true,
+          "order_intent": "ENTRY_READY",
+          "planned_risk_dollars": 5,
+          "size_within_plan": true,
+          "stop_predefined": true,
+          "symbol": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "invalid-risk",
+    "result": {
+      "as_of": "2026-12-01T23:59:59.999999+00:00",
+      "calendar": "crypto",
+      "candidate_results": [
+        {
+          "actionable": true,
+          "checklist_answers": {
+            "actual_risk_dollars": null,
+            "entry_in_written_plan": true,
+            "notes": null,
+            "planned_risk_dollars": 5,
+            "size_within_plan": true,
+            "stop_predefined": true
+          },
+          "decision": "REVIEW_REQUIRED",
+          "link_status": "not_requested",
+          "order_intent": "ENTRY_READY",
+          "reasons": [
+            "actual_risk_dollars is required and must be a finite non-negative number",
+            "market_regime artifact not provided",
+            "circuit_breaker artifact not provided"
+          ],
+          "symbol": "BTC-USDT",
+          "thesis_id": null
+        }
+      ],
+      "generated_at": "2026-12-01T00:00:00Z",
+      "inputs": {
+        "circuit_breaker_decision": null,
+        "market_regime_decision": null,
+        "state_dir": null
+      },
+      "market_context": null,
+      "metrics": {
+        "actionable_candidates": 1,
+        "candidates_total": 1,
+        "revenge_window_hours": 24,
+        "theses_scanned": 0
+      },
+      "overall_decision": "REVIEW_REQUIRED",
+      "rationale": "",
+      "schema_version": "1.0",
+      "warnings": []
+    }
+  },
+  {
+    "data": {
+      "as_of": null,
+      "candidates": [
+        {
+          "actual_risk_dollars": 6,
+          "entry_in_written_plan": true,
+          "order_intent": "ENTRY_READY",
+          "planned_risk_dollars": 5,
+          "size_within_plan": true,
+          "stop_predefined": true,
+          "symbol": "BTC-USDT"
+        }
+      ]
+    },
+    "id": "implicit-date",
+    "rejected": true
+  },
+  {
+    "data": {
+      "as_of": "2026-12-01",
+      "candidates": [
+        {
+          "actual_risk_dollars": 6,
+          "entry_in_written_plan": true,
+          "order_intent": "ENTRY_READY",
+          "planned_risk_dollars": 5,
+          "size_within_plan": true,
+          "stop_predefined": true,
+          "symbol": " "
+        }
+      ]
+    },
+    "id": "blank-symbol",
+    "rejected": true
   }
 ]

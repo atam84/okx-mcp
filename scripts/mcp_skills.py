@@ -74,16 +74,7 @@ def execute(name, data):
     if name == "pre-trade-discipline-gate":
         import check_pre_trade_discipline as gate
 
-        if not records(data["candidates"]):
-            raise ValueError("empty checklist")
-        result = gate.evaluate_pre_trade_gate(
-            data["candidates"], as_of=gate.parse_as_of(data["as_of"], "crypto"),
-            calendar="crypto", state_dir=None, revenge_window_hours=24,
-            market_regime_decision=None, circuit_breaker_decision=None,
-            output_dir=Path("."), json_only=True,
-        )
-        result.pop("artifact_paths", None)
-        return result
+        return gate.evaluate_crypto_input(records(data["candidates"]), data["as_of"])
     if name == "signal-postmortem":
         from postmortem_analyzer import calculate_skill_metrics
 

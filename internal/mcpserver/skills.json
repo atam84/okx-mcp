@@ -19,7 +19,7 @@
   },
   {
     "name":"pre-trade-discipline-gate",
-    "inputs":"candidates array and ISO as_of date. No files or external reports, missing evidence may require review.",
+    "inputs":"Non-empty candidates array with symbols and explicit ISO as_of date. Use decimal strings for exact risk amounts. Without external reports actionable candidates cannot receive GO.",
     "output":"Checklist per candidate and overall_decision. Does not authorize orders.",
     "example":{"as_of":"2026-12-01","candidates":[{"symbol":"BTC-USDT","order_intent":"ENTRY_READY","entry_in_written_plan":true,"stop_predefined":true,"size_within_plan":true,"planned_risk_dollars":5,"actual_risk_dollars":6}]}
   },

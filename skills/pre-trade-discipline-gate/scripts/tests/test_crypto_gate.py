@@ -263,3 +263,46 @@ def test_the_gate_is_offline_and_places_no_order():
         "subprocess",
     ):
         assert forbidden not in source, forbidden
+
+
+def test_offline_checklist_truth_table():
+    from itertools import product
+
+    for plan, stop, size in product((False, True), repeat=3):
+        for actual in ("0", "5", "5.0000000000000001", None, False, -1):
+            row = dict(symbol="btc-usdt", order_intent="ENTRY_READY",
+                       entry_in_written_plan=plan, stop_predefined=stop, size_within_plan=size,
+                       planned_risk_dollars=5, actual_risk_dollars=actual)
+            result = gate.evaluate_crypto_input([row], "2026-12-02T00:30:00+01:00")
+            blocked = not all((plan, stop, size)) or actual == "5.0000000000000001"
+            expected = "NO_GO" if blocked else "REVIEW_REQUIRED"
+            assert result["as_of"] == "2026-12-01T23:30:00+00:00"
+            assert result["overall_decision"] == expected
+            candidate = result["candidate_results"][0]
+            assert candidate["decision"] == expected
+            assert candidate["checklist_answers"]["actual_risk_dollars"] == (
+                actual if isinstance(actual, str) else None
+            )
+            assert "market_regime artifact not provided" in candidate["reasons"]
+            assert "circuit_breaker artifact not provided" in candidate["reasons"]
+            assert result["metrics"]["theses_scanned"] == 0
+            assert "artifact_paths" not in result
+
+
+def test_offline_checklist_priority_in_both_orders():
+    rows = []
+    for intent, expected in (("WATCHLIST", "NO_ACTIONABLE_ORDERS"),
+                             ("?", "REVIEW_REQUIRED"), ("MANUAL_ORDER", "NO_GO")):
+        rows.append({"symbol": "BTC-USDT", "order_intent": intent})
+        for batch in (rows, rows[::-1]):
+            result = gate.evaluate_crypto_input(batch, "2026-12-31")
+            assert result["overall_decision"] == expected
+            assert result["as_of"] == "2026-12-31T23:59:59.999999+00:00"
+
+
+@pytest.mark.parametrize("bad", [None, False, 0, "", "  ", []])
+def test_offline_checklist_requires_date_and_symbol(bad):
+    with pytest.raises(ValueError, match="as_of"):
+        gate.evaluate_crypto_input([{"symbol": "BTC-USDT"}], bad)
+    with pytest.raises(ValueError, match="symbol"):
+        gate.evaluate_crypto_input([{"symbol": bad}], "2026-12-01")
