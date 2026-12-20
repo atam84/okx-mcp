@@ -1364,7 +1364,7 @@ niveaux ni la stabilité de la liquidité. Un résultat favorable ne garantit au
 
 L’outil MCP `calculate_spot_profitability` calcule les résultats de deux cycles indépendants à partir
 de prix fournis. Il fonctionne hors ligne, sans clé, sans consultation du compte et sans envoi d’ordre.
-Pour reproduire l’exemple du [simulateur Python](#simulation-spot-hors-ligne), appelez l’outil avec ces arguments.
+Pour reproduire l’exemple du [simulateur Go](#simulation-spot-hors-ligne), appelez l’outil avec ces arguments.
 
 ```json
 {"buy_price":"99","sell_price":"100"}
@@ -1772,25 +1772,25 @@ sans surveillance en direct et sans notification externe. L’outil MCP ne crée
 
 ## Simulation Spot hors ligne
 
-Le [simulateur Python](new-features-gpt/simulation_scalping_okx.py) aide à répondre à deux questions.
+Le [simulateur Go](examples/scalping/main.go) aide à répondre à deux questions.
 La quantité affichée au meilleur prix suffit-elle pour la taille envisagée selon les filtres choisis ?
 Dans un scénario fictif, quel mouvement couvre les frais d’un aller-retour ?
 
-Le script fonctionne indépendamment du serveur MCP, avec **Python 3.9 ou plus récent** et la bibliothèque standard.
+Le simulateur Go fonctionne indépendamment du serveur MCP. Il accepte jusqu’à 100 paires distinctes et des décimaux avec au plus 20 chiffres de chaque côté du séparateur.
 Il ne demande aucune clé, ne lit aucun solde et ne transmet aucun ordre. Les options du serveur
-`-demo` et `-enable-trading` ne s’appliquent pas au script.
+`-demo` et `-enable-trading` ne s’appliquent pas au simulateur.
 
 ### Reproduire les exemples
 
 Depuis la racine du dépôt, ces commandes fonctionnent sans réseau.
 
 ```bash
-python3 new-features-gpt/simulation_scalping_okx.py
-python3 new-features-gpt/simulation_scalping_okx.py --taille 100
-python3 new-features-gpt/simulation_scalping_okx.py --taille 2000
-python3 new-features-gpt/simulation_scalping_okx.py --achat 101 --vente 100
-python3 new-features-gpt/simulation_scalping_okx.py --proba 70
-python3 new-features-gpt/simulation_scalping_okx.py --help
+go run ./examples/scalping
+go run ./examples/scalping --taille 100
+go run ./examples/scalping --taille 2000
+go run ./examples/scalping --achat 101 --vente 100
+go run ./examples/scalping --proba 70
+go run ./examples/scalping --help
 ```
 
 ### Lire les trois résultats
@@ -1798,7 +1798,7 @@ python3 new-features-gpt/simulation_scalping_okx.py --help
 **1. Liquidité observée.** Avec les paramètres par défaut, le volume sur 24 h doit atteindre 50 millions
 d’USDT, l’écart entre vente et achat doit rester inférieur ou égal à 2 points de base (pb)
 et chaque côté du premier niveau doit couvrir au moins cinq fois la taille demandée.
-Un point de base vaut 0,01 %. Le script retient le plus petit de `bidPx × bidSz` et `askPx × askSz`.
+Un point de base vaut 0,01 %. Le simulateur retient le plus petit de `bidPx × bidSz` et `askPx × askSz`.
 
 | Relevé embarqué | Plus petit côté au meilleur prix | 100 USDT | 500 USDT | 2 000 USDT |
 |---|---:|---|---|---|
@@ -1820,7 +1820,7 @@ est de 99,8001 USDT. Les calculs supposent une exécution complète sans arrondi
 avec une probabilité de succès fournie par l’utilisateur, puis retire 24 pb de coûts.
 À 60 % de succès, le résultat moyen théorique est de **−0,20 USDT** sur 500 USDT. Le seuil
 d’équilibre est de 64 %. Le scénario précédent décrit un cycle favorable précis, tandis que
-cette moyenne inclut les échecs. Le script n’estime pas la probabilité à partir du marché.
+cette moyenne inclut les échecs. Le simulateur n’estime pas la probabilité à partir du marché.
 
 Pour vérifier la sensibilité des calculs, `--achat 101 --vente 100` donne une perte de 5,940099 USDT
 sur le premier cycle. Dans un essai séparé, `--proba 70` porte l’espérance à +0,30 USDT sur 500 USDT
@@ -1840,7 +1840,7 @@ sans changer le filtre de liquidité.
 
 Les options `--json` et `--actualiser` sont exclusives. Une ligne de données doit contenir
 `instType` (`SPOT`), `instId`, `ts` (millisecondes UTC), `volCcy24h`, `bidPx`, `askPx`, `bidSz` et `askSz`.
-Si aucun relevé n’est exploitable, le script signale une erreur sans substituer les exemples embarqués.
+Si aucun relevé n’est exploitable, le simulateur signale une erreur sans substituer les exemples embarqués.
 
 Le [portefeuille fictif MCP](#portefeuille-fictif-spot) permet de comparer ces scénarios à la conservation passive.
 Le [cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md) décrit aussi le rejeu des ordres et un modèle à évaluer.

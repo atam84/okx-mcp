@@ -12,7 +12,7 @@ import (
 // The prices describe hypothetical complete fills. Spread and slippage are
 // already reflected in those prices. Only the separate binary model uses
 // other_costs_bps.
-type profitabilityInput struct {
+type ProfitabilityInput struct {
 	BuyPrice          string `json:"buy_price" jsonschema:"effective buy or repurchase price in USDT per unit, including execution slippage"`
 	SellPrice         string `json:"sell_price" jsonschema:"effective sale price in USDT per unit, including execution slippage"`
 	SizeUSDT          string `json:"size_usdt,omitempty" jsonschema:"positive starting notional in USDT, default 500"`
@@ -56,7 +56,7 @@ type binaryExpectation struct {
 	ExpectedNetUSDT         string `json:"expected_net_usdt"`
 }
 
-type profitabilityResult struct {
+type ProfitabilityResult struct {
 	BuyPrice     string            `json:"buy_price"`
 	SellPrice    string            `json:"sell_price"`
 	BuyFeeBps    string            `json:"buy_fee_bps"`
@@ -69,8 +69,14 @@ type profitabilityResult struct {
 
 // No service or exchange dependency: the calculator is deterministic even
 // when the MCP server has access to an account.
-func calculateSpotProfitability(_ context.Context, _ *mcp.CallToolRequest, in profitabilityInput) (*mcp.CallToolResult, profitabilityResult, error) {
-	var zero profitabilityResult
+func calculateSpotProfitability(_ context.Context, _ *mcp.CallToolRequest, in ProfitabilityInput) (*mcp.CallToolResult, ProfitabilityResult, error) {
+	out, err := SpotProfitability(in)
+	return nil, out, err
+}
+
+// SpotProfitability evaluates hypothetical fills and an independent binary scenario.
+func SpotProfitability(in ProfitabilityInput) (ProfitabilityResult, error) {
+	var zero ProfitabilityResult
 	var size, buy, sell, buyFee, sellFee, probability, gain, loss, other *big.Rat
 	defaults := []string{}
 	for _, p := range []struct {
@@ -94,20 +100,20 @@ func calculateSpotProfitability(_ context.Context, _ *mcp.CallToolRequest, in pr
 		}
 		value := marketDecimal(strings.TrimSpace(p.raw))
 		if value == nil {
-			return nil, zero, fmt.Errorf("%s must be a non-negative plain decimal (up to 20 digits on each side of the decimal point)", p.name)
+			return zero, fmt.Errorf("%s must be a non-negative plain decimal (up to 20 digits on each side of the decimal point)", p.name)
 		}
 		if !p.allowZero && value.Sign() == 0 {
-			return nil, zero, fmt.Errorf("%s must be greater than zero", p.name)
+			return zero, fmt.Errorf("%s must be greater than zero", p.name)
 		}
 		*p.dest = value
 	}
 	bps := big.NewRat(10000, 1)
 	hundred := big.NewRat(100, 1)
 	if buyFee.Cmp(bps) >= 0 || sellFee.Cmp(bps) >= 0 {
-		return nil, zero, fmt.Errorf("buy_fee_bps and sell_fee_bps must be less than 10000")
+		return zero, fmt.Errorf("buy_fee_bps and sell_fee_bps must be less than 10000")
 	}
 	if probability.Cmp(hundred) > 0 {
-		return nil, zero, fmt.Errorf("win_probability_pct must be between 0 and 100")
+		return zero, fmt.Errorf("win_probability_pct must be between 0 and 100")
 	}
 
 	// Each commission is deducted from the asset received on that leg.
@@ -129,7 +135,7 @@ func calculateSpotProfitability(_ context.Context, _ *mcp.CallToolRequest, in pr
 	repurchaseFee := mul(replacement, buyRate)
 	repurchased := new(big.Rat).Sub(replacement, repurchaseFee)
 
-	return nil, profitabilityResult{
+	return ProfitabilityResult{
 		BuyPrice:     preciseDecimal(buy),
 		SellPrice:    preciseDecimal(sell),
 		BuyFeeBps:    preciseDecimal(buyFee),

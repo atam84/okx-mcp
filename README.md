@@ -761,17 +761,17 @@ mkdir -p build
 go run ./examples/backtest dashboard | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
 ```
 
-### Standalone Python simulation
+### Standalone Go simulation
 
-The [original prototype](new-features-gpt/simulation_scalping_okx.py) runs independently of MCP with Python 3.9 or later. It uses recorded quotes and hypothetical inputs for a liquidity filter, two round trips and expected value calculations. Its CLI retains the original French option names.
+The [Go simulator](examples/scalping/main.go) runs independently of the MCP server. It uses recorded quotes and hypothetical inputs for a liquidity filter, two round trips and expected value calculations. Its CLI retains the original French option names. Use `--json examples/scalping/tickers.json` to replay a saved OKX response. Only `--actualiser` requests public Spot quotes. Neither source falls back to embedded samples on failure. Select up to 100 distinct USDT pairs and enter plain decimals with up to 20 digits on each side of the separator.
 
 ```bash
-python3 new-features-gpt/simulation_scalping_okx.py
-python3 new-features-gpt/simulation_scalping_okx.py --taille 100
-python3 new-features-gpt/simulation_scalping_okx.py --taille 2000
-python3 new-features-gpt/simulation_scalping_okx.py --achat 101 --vente 100
-python3 new-features-gpt/simulation_scalping_okx.py --proba 70
-python3 new-features-gpt/simulation_scalping_okx.py --help
+go run ./examples/scalping
+go run ./examples/scalping --taille 100
+go run ./examples/scalping --taille 2000
+go run ./examples/scalping --achat 101 --vente 100
+go run ./examples/scalping --proba 70
+go run ./examples/scalping --help
 ```
 
 ## Additional order behavior
