@@ -488,6 +488,32 @@ Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôle
 - **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution future exigera une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exigera une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
 - **Isolation prévue** — Réserver la première version aux programmes locaux de confiance. Un processus enfant hérite des droits système de son utilisateur. Une isolation système devra précéder toute prise en charge de code tiers non fiable. Prévoir un environnement minimal sans identifiants, aucune commande shell, des limites de ressources et l’arrêt sur annulation. Aucun chemin, argument de lancement ou droit supplémentaire fourni par le modèle.
 
+### Manifeste d’un plugin
+
+Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple de structure pour Linux x86-64, avec une empreinte fictive à remplacer par le SHA-256 du fichier distribué.
+
+```json
+{
+  "id": "count-samples",
+  "name": "Count Samples",
+  "description": "Count the supplied samples.",
+  "version": "1.2.0",
+  "language": "Go",
+  "protocol": "1.0",
+  "core_min": "1.0.0-beta",
+  "core_max_exclusive": "2.0.0",
+  "platform": "linux/amd64",
+  "executable": "plugin",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "permissions": [],
+  "input_schema": {"type":"object","properties":{"samples":{"type":"array"}},"required":["samples"]},
+  "output_schema": {"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]},
+  "example": {"samples":[1,2,3]}
+}
+```
+
+Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities` et `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms). L’inventaire contrôle la forme des schémas et de l’exemple. La validation complète des échanges relève de l’étape PLG-03b.
+
 ### Protocole prévu pour les exécutables
 
 Pour la version `1.0`, le cœur lancera un processus par demande autorisée. L’entrée standard contiendra un objet JSON UTF-8 terminé par une fin de ligne, puis sera fermée. La sortie standard devra contenir un seul objet JSON. Exemple de requête et de réponse avec un plugin fictif de comptage.
