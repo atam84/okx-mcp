@@ -26,6 +26,7 @@ func TestSkillReferenceGo(t *testing.T) {
 		"position-sizer",
 		"pre-trade-discipline-gate",
 		"signal-postmortem",
+		"technical-analyst",
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := pluginmanager.Manager{Dir: t.TempDir(), Core: "1.0.0-beta", Policy: filepath.Join(t.TempDir(), "policy", "plugins.json")}
