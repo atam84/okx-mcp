@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -23,19 +24,26 @@ func TestPluginsCLI(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	// Use the documented manifest, replacing the platform and placeholder digest.
-	doc, err := os.ReadFile("../../README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, section, ok := strings.Cut(string(doc), "### Manifeste d’un plugin")
-	if !ok {
-		t.Fatal("manifest section missing")
-	}
-	_, section, _ = strings.Cut(section, "```json\n")
-	raw, _, _ := strings.Cut(section, "\n```")
 	var m pluginmanager.Manifest
-	if err := json.Unmarshal([]byte(raw), &m); err != nil {
-		t.Fatal(err)
+	for file, heading := range map[string]string{"README.md": "### Plugin manifest", "README.fr.md": "### Manifeste d’un plugin"} {
+		doc, err := os.ReadFile(filepath.Join("../..", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, section, ok := strings.Cut(string(doc), heading)
+		if !ok {
+			t.Fatal(file, "manifest section missing")
+		}
+		_, section, _ = strings.Cut(section, "```json\n")
+		raw, _, _ := strings.Cut(section, "\n```")
+		var example pluginmanager.Manifest
+		if err := json.Unmarshal([]byte(raw), &example); err != nil {
+			t.Fatal(file, err)
+		}
+		if m.ID != "" && !reflect.DeepEqual(m, example) {
+			t.Fatal("manifest examples differ across languages")
+		}
+		m = example
 	}
 	path := filepath.Join(dir, m.ID)
 	if err := os.Mkdir(path, 0700); err != nil {

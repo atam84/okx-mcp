@@ -1,93 +1,20 @@
-# strategies/ — recherche et validation de stratégies, adaptées pour la crypto (OKX)
+# Strategy research and validation
 
-Quatre skills Claude copiées de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills)
-(commit `163ceb4`, 8 novembre 2026, licence MIT : voir [`LICENSE`](LICENSE)). Elles aident à
-formuler, tester et critiquer des stratégies ; elles ne passent aucun ordre.
+**English** · [Français](README.fr.md)
 
-Les skills d'analyse, de risque et de journal sont dans [`../skills/`](../skills/).
+These four agent guides and Python modules originated in [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills) at commit `163ceb4`, November 8, 2026. The [MIT license](LICENSE) is preserved. For journal and risk analysis, see [skills](../skills/README.md).
 
-## Modifications faites à l'isolation
+Each module exposes one audited calculation through an independent [Go plugin](../README.md#analysis-catalog). The modules can run in [RO or RW](../README.md#ro-and-rw-modes). No score, diagnosis or recommendation submits an order. The standalone Python commands provide additional reporting and research workflows.
 
-- Les chemins des `SKILL.md` et des scripts pointent vers `strategies/<skill>/` au lieu de `skills/<skill>/`.
-- `trade-hypothesis-ideator` chargeait `candidate_contract.py` depuis la skill `edge-candidate-agent`,
-  non copiée : le module est embarqué dans `scripts/pipeline/candidate_contract.py`.
-- `strategy-pivot-designer` : son test de cohérence avec ce contrat lit la copie embarquée.
-  Le test échoue désormais si elle manque, au lieu d'être ignoré.
+## Research workflow
 
-Liens entre skills : `strategy-pivot-designer` exploite les résultats de `backtest-expert`,
-et ses tickets suivent le même contrat que `trade-hypothesis-ideator`.
+1. **[trade-hypothesis-ideator](trade-hypothesis-ideator/SKILL.md)** extracts evidence from a crypto context and optionally ranks one to five supplied cards. It does not call a model. Ties keep their original order. The Python workflow includes crypto market structure in its prompt and skips the US equity export pipeline. See the [context](trade-hypothesis-ideator/examples/crypto_example_input.json) and [sample cards](trade-hypothesis-ideator/examples/crypto_raw_hypotheses.json).
+2. **[backtest-expert](backtest-expert/SKILL.md)** scores a backtest summary. Run a [historical replay](../README.md#backtesting-and-reports) separately. Choose `crypto-spot` or `crypto-perp`. Input rates are percentages and average losses are positive magnitudes. The model defaults to 0.10% Spot or 0.05% perpetual fees per side, 0.05% slippage per side and 0.01% funding per eight hours held for perpetuals. These are model assumptions. Use `costs_included` for net results. A nonpositive expectancy at 1.5 times modeled costs triggers `friction_sensitive`. A nonpositive result only at twice the cost triggers `thin_friction_margin`.
+3. **[residual-edge-analyzer](residual-edge-analyzer/SKILL.md)** fits aligned return series to one to ten factors. Inspect coefficients, Newey–West errors and residuals. Align dates, currency units and costs before fitting. The Python [baseline builder](residual-edge-analyzer/scripts/build_crypto_baselines.py) can fetch public BTC and ETH closes. The standalone crypto report uses 365-day annualization and a 91-day rolling window.
+4. **[strategy-pivot-designer](strategy-pivot-designer/SKILL.md)** consumes consecutive evaluations of the same strategy, in order. The latest evaluation can reveal tail risk. Two runs allow cost and overfitting checks. Three allow a plateau test. A missing profit factor can require review even when scores are declining. Crypto pivots in the Python workflow are research-only.
 
-## Tests
+The Python ideator includes its own copy of the [candidate contract](trade-hypothesis-ideator/scripts/pipeline/candidate_contract.py). The pivot designer checks that contract locally. The original upstream repository is not required.
 
-Voir [`../skills/README.md`](../skills/README.md#tests) : une seule commande teste les deux dossiers.
+## Tests and extensions
 
-## Adaptations faites
-
-### `backtest-expert` (évaluation de backtest)
-
-- **`--market crypto-spot | crypto-perp`** : l'évaluateur modélise lui-même la friction d'un
-  aller-retour (frais OKX taker 0,10 % Spot / 0,05 % perpétuel par côté, glissement 0,05 % par
-  côté, funding 0,01 %/8 h pendant `--avg-holding-hours`). Il la retire des résultats bruts
-  (exact pour l'espérance), sauf `--costs-included`. Le modèle tient lieu de test de glissement.
-- **Stress de friction** à 1,5x et 2x, comme le demande la méthode : un avantage négatif à 1,5x
-  est rejeté (`friction_sensitive`, décision `REJECT`), un avantage négatif à 2x seulement est
-  signalé (`thin_friction_margin`).
-- Exemple : un scalper à +0,10 % brut par trade tenu 2 h finit à −0,10 % net, rejeté ; une
-  stratégie tenue 36 h passe de 0,60 % à 0,355 % et reste positive à 2x.
-- `references/methodology.md`, section 8 : pièges propres à la crypto (liquidation, actifs
-  radiés, bougies `1D` en heure de Hong Kong contre `1Dutc`, prix mark/index/last, dépeg).
-- 88 tests d'origine intacts et 19 nouveaux (`scripts/tests/test_crypto_friction.py`).
-
-### `residual-edge-analyzer` (avantage au-delà du bêta)
-
-- **`"market": "crypto"`** : annualisation sur 365 jours et fenêtre glissante de 91 jours
-  (actions : 252 et 63). Une série crypto quotidienne à jours manquants est bloquée
-  (`CRYPTO_CALENDAR_GAPS`) ; une série actions qui contient des week-ends reçoit un indice
-  (`WEEKEND_OBSERVATIONS`).
-- **`scripts/build_crypto_baselines.py`** : ajoute à la série de la stratégie les rendements
-  quotidiens UTC de BTC et ETH tirés des clôtures publiques OKX (GET seulement, sans clé), et
-  écrit une configuration de départ (BTC en modèle principal, BTC+ETH en sensibilité,
-  déclarations à remplir). L'analyseur lui-même reste hors réseau.
-- Une stratégie qui n'est que du BTC à levier ressort `BASELINE_EXPLAINED`.
-- 26 tests d'origine intacts et 15 nouveaux (`scripts/tests/test_crypto_residual_edge.py`).
-
-### `trade-hypothesis-ideator` (hypothèses de trading)
-
-- **`"market": "crypto"`** dans le bundle d'entrée : la passe 1 ajoute au texte du prompt une
-  section « Market structure (crypto) » (24/7 sans gap d'ouverture, funding, open interest et
-  liquidations, bêta BTC, coûts OKX, pas de short Spot, liquidité du week-end).
-- **Pas d'export vers le pipeline actions** : `edge-finder-candidate/v1` décrit le pipeline
-  actions US (S&P 500, coûts par action, plafonds sectoriels, gaps d'ouverture) ; le manifeste
-  dit pourquoi (`skipped_reason`). Les prochaines actions renvoient vers `backtest-expert
-  --market crypto-perp` et `residual-edge-analyzer` contre BTC.
-- Avertissement sur les cartes dont l'entrée dépend d'un gap d'ouverture.
-- Familles d'hypothèses crypto dans `references/hypothesis_types.md` ; exemple complet dans
-  `examples/crypto_example_input.json` et `examples/crypto_raw_hypotheses.json`.
-- 78 tests d'origine intacts et 11 nouveaux (`scripts/tests/test_crypto_ideator.py`).
-
-### `strategy-pivot-designer` (pivots de stratégie)
-
-- **Catalogue d'archétypes crypto** (cassure de tendance, retour à la moyenne en range, fade des
-  extrêmes de funding, retournement après cascade de liquidations, rotation relative à BTC,
-  portage de base, régime crypto), utilisé quand le brouillon dit `market: crypto`, quand la
-  dernière évaluation vient de `backtest-expert --market crypto-*`, ou avec `--market crypto`.
-- Pivots crypto toujours `research_only`, sans ticket pour le pipeline actions ; coûts OKX, pas
-  de plafond sectoriel, critères de validation « positif à 1,5x la friction » et « alpha
-  résiduel au-delà de BTC ».
-- **`cost_defeat`** lit l'évaluation crypto : le modèle de friction compte comme test de
-  glissement, et `friction_sensitive` déclenche `cost_defeat` (sévérité haute).
-- 76 tests d'origine intacts et 14 nouveaux (`scripts/tests/test_crypto_pivots.py`), dont un
-  de bout en bout : évaluation crypto réelle → diagnostic → pivots crypto.
-
-## Plan d'adaptation crypto
-
-| Skill | État |
-|---|---|
-| `backtest-expert` | ✓ voir ci-dessus |
-| `residual-edge-analyzer` | ✓ voir ci-dessus |
-| `trade-hypothesis-ideator` | ✓ voir ci-dessus |
-| `strategy-pivot-designer` | ✓ voir ci-dessus |
-
-Chaîne de validation d'une idée crypto : `trade-hypothesis-ideator` (hypothèses) →
-backtest → `backtest-expert --market crypto-perp` (friction) → `residual-edge-analyzer` contre
-BTC → `strategy-pivot-designer` si l'itération stagne. Aucune de ces skills ne passe d'ordre.
+Use the [shared offline tests](../skills/README.md#tests) and [MCP reference corpus](../README.md#replay-reference-cases). To extend the system, [create a skill](../README.md#create-a-skill) to describe a workflow or [create a plugin](../README.md#create-a-go-plugin) to implement a calculation.

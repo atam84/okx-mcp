@@ -1,10 +1,27 @@
 # trade-hypothesis-ideator
 
-Extrait les observations d’un contexte crypto et classe les fiches fournies.
+**English** · [Français](README.fr.md)
 
-Plugin Go autonome, protocole 1.0. Compatible avec le cœur à partir de 1.0.0-beta et avant 2.0.0. Le fichier VERSION indique la version du plugin. Voir [le guide](SKILL.md) et le manifeste pour les champs, les contraintes et l’exemple.
+Extract evidence from a crypto strategy context and rank supplied hypotheses.
 
-Depuis la racine du dépôt avec Go 1.26, exécuter les tests et compiler dans un nouveau répertoire temporaire.
+Supply the objective, strategy and market context, and constraints. Omit `hypotheses` for extraction alone or supply one to five cards with six scores from 1 to 5. Ties keep their input order.
+
+## Usage
+
+This standalone Go plugin uses protocol 1.0 and supports okx-mcp from `1.0.0-beta` inclusive to `2.0.0` exclusive. See [VERSION](VERSION) and [SKILL.md](SKILL.md). It processes one JSON request offline in either RO or RW mode. It needs no credentials or account access and sends no orders.
+
+After installation, inspect the schemas and example with `help`. The `test` command runs the example and requires prior local approval.
+
+```sh
+okx-mcp plugins help trade-hypothesis-ideator
+okx-mcp plugins test trade-hypothesis-ideator
+```
+
+For local MCP, call `run_plugin` with `id` set to `trade-hypothesis-ideator` and the input object in `data`. The result is advisory.
+
+## Development
+
+From the repository root with Go 1.26, test and build in a temporary directory without installing the package.
 
 ```sh
 (cd plugins/trade-hypothesis-ideator && go test -race ./... && go vet ./...)
@@ -12,4 +29,4 @@ go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^trade-hypoth
 scripts/build-plugin.sh trade-hypothesis-ideator "$(mktemp -d)"
 ```
 
-Le plugin lit une requête JSON sur l’entrée standard. Il ne requiert ni Python, ni clé, ni réseau. Aucune installation ou approbation persistante pendant ces tests. La licence MIT des sources Python adaptées est conservée dans [LICENSE](LICENSE).
+The [MIT license](LICENSE) of the adapted Python sources is included.

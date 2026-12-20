@@ -21,5 +21,6 @@ sed -e "s|__VERSION__|$version|g" -e "s|__PLATFORM__|$target|g" \
     -e "s|__EXECUTABLE__|$exe|g" -e "s|__SHA256__|${hash%% *}|g" \
     manifest.template.json > "$out/manifest.json"
 cp VERSION README.md SKILL.md "$out/"
+if [[ -f README.fr.md ]]; then cp README.fr.md "$out/"; fi
 if [[ -f LICENSE ]]; then cp LICENSE "$out/"; fi
 printf '%s %s %s -> %s\n' "$id" "$version" "$target" "$out"

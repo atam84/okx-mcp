@@ -1,10 +1,27 @@
 # drawdown-circuit-breaker
 
-Évalue les pertes réalisées et les séries de clôtures perdantes sur un historique fourni, en UTC.
+**English** · [Français](README.fr.md)
 
-Plugin Go autonome, protocole 1.0. Compatible avec le cœur à partir de 1.0.0-beta et avant 2.0.0. Le fichier VERSION indique la version du plugin. Voir [le guide](SKILL.md) et le manifeste pour les champs, les contraintes et l’exemple.
+Calculate realized losses, losing streaks and a suggested pause from a supplied trading history.
 
-Depuis la racine du dépôt avec Go 1.26, exécuter les tests et compiler dans un nouveau répertoire temporaire.
+Supply `account_size`, an explicit `as_of` date and `theses` with distinct identifiers and status histories. Day boundaries use UTC. The result cannot pause the server.
+
+## Usage
+
+This standalone Go plugin uses protocol 1.0 and supports okx-mcp from `1.0.0-beta` inclusive to `2.0.0` exclusive. See [VERSION](VERSION) and [SKILL.md](SKILL.md). It processes one JSON request offline in either RO or RW mode. It needs no credentials or account access and sends no orders.
+
+After installation, inspect the schemas and example with `help`. The `test` command runs the example and requires prior local approval.
+
+```sh
+okx-mcp plugins help drawdown-circuit-breaker
+okx-mcp plugins test drawdown-circuit-breaker
+```
+
+For local MCP, call `run_plugin` with `id` set to `drawdown-circuit-breaker` and the input object in `data`. The result is advisory.
+
+## Development
+
+From the repository root with Go 1.26, test and build in a temporary directory without installing the package.
 
 ```sh
 (cd plugins/drawdown-circuit-breaker && go test -race ./... && go vet ./...)
@@ -12,4 +29,4 @@ go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^drawdown-cir
 scripts/build-plugin.sh drawdown-circuit-breaker "$(mktemp -d)"
 ```
 
-Le plugin lit une requête JSON sur l’entrée standard. Il ne requiert ni Python, ni clé, ni réseau. Aucune installation ou approbation persistante pendant ces tests. La licence MIT des sources Python adaptées est conservée dans [LICENSE](LICENSE).
+The [MIT license](LICENSE) of the adapted Python sources is included.

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,7 +36,7 @@ func TestPackage(t *testing.T) {
 	s := map[string]any{"type": "object"}
 	m := pluginmanager.Manifest{ID: "demo", Language: "Go", Version: "1.0.0", Name: "Demo", Description: "Demo", CoreMin: "1.0.0-beta", CoreMax: "2.0.0", Protocol: "1.0", InputSchema: s, OutputSchema: s, Permissions: []string{}, Example: map[string]any{}, Executable: "plugin", Platform: target, SHA256: fmt.Sprintf("%x", sha256.Sum256(data))}
 	b, _ := json.Marshal(m)
-	for f, content := range map[string]string{"manifest.json": string(b), "README.md": "sample", "SKILL.md": "sample", "VERSION": m.Version, "private.txt": "ignore"} {
+	for f, content := range map[string]string{"manifest.json": string(b), "README.md": "sample", "README.fr.md": "exemple", "SKILL.md": "sample", "VERSION": m.Version, "private.txt": "ignore"} {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -58,11 +59,20 @@ func TestPackage(t *testing.T) {
 		t.Fatal("ZIP not reproducible")
 	}
 	z, err := zip.NewReader(bytes.NewReader(first), int64(len(first)))
-	if err != nil || len(z.File) != 5 {
+	if err != nil || len(z.File) != 6 {
 		t.Fatal(err)
 	}
 	if z.File[1].Name != "demo/plugin" || z.File[1].Mode().Perm() != 0755 {
 		t.Fatal(z.File[1])
+	}
+	if doc, err := fs.ReadFile(z, "demo/README.fr.md"); err != nil || string(doc) != "exemple" {
+		t.Fatal("missing French guide", err)
+	}
+	if err := os.Remove(filepath.Join(dir, "README.fr.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := write("english-only.zip"); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(bin, []byte("tampered"), 0700); err != nil {
 		t.Fatal(err)
