@@ -1899,6 +1899,10 @@ Les tests ne réécrivent jamais les fichiers de référence. Examiner chaque é
 
 Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les validations et les décisions en attente. Les modes de marge et l’ouverture de futures à échéance restent à arbitrer dans EXT-07.
 
+## Intégration continue
+
+La [CI](.github/workflows/ci.yml) contrôle chaque envoi sur une branche et chaque PR. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
+
 ## Licence
 
 Le cœur, le SDK Go, les exemples et les 14 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.

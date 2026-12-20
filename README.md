@@ -854,6 +854,10 @@ scripts/package-mcpb.sh 1.0.0-beta
 
 See the [development log](SUIVI_DEV.md) for completed work, validations and open decisions. The [French reference](README.fr.md) includes the full parameter tables and detailed numerical examples for the simulation tools.
 
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on branch pushes and pull requests. It checks formatting, module integrity, vet, lint and race tests across the core, SDK and all plugins, then cross-compiles six targets. In a clean checkout with the Go toolchain from `go.mod` and golangci-lint v2, run `scripts/ci/check.sh`. The exact Linux amd64 tool versions and checksums are in [tools.lock](scripts/ci/tools.lock).
+
 ## License
 
 The core, Go SDK, example programs and 14 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.

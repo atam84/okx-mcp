@@ -1,0 +1,28 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: ['**']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go.sum'
+      - run: scripts/ci/tools.sh golangci-lint actionlint
+      - run: actionlint
+      - run: scripts/ci/check.sh
+      - name: Cross-compile Linux, macOS and Windows
+        run: scripts/build.sh && (cd dist && sha256sum -c SHA256SUMS)

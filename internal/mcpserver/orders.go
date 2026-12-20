@@ -59,7 +59,6 @@ type OrderView struct {
 
 	reference *big.Rat
 	remaining *big.Rat
-	tp, sl    *big.Rat
 }
 
 func (o *OrderView) hideAmounts() {
