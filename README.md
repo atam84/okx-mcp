@@ -588,7 +588,7 @@ La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indé
 
 ### Plugins d’analyse Go
 
-Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 158 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` après installation et approbation locales. La passerelle `run_skill` utilise encore Python. Aucun plugin n’est installé par le serveur.
+Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 160 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` après installation et approbation locales. La passerelle `run_skill` utilise encore Python. Aucun plugin n’est installé par le serveur.
 
 | Plugin | Version | Périmètre validé |
 |---|---|---|
@@ -598,6 +598,7 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [pre-trade-discipline-gate](plugins/pre-trade-discipline-gate/) | 1.0.0 | Checklist sans autorisation d’ordre, 10 références |
 | [signal-postmortem](plugins/signal-postmortem/) | 1.0.0 | Métriques par source et rendement des signaux courts, 10 références |
 | [technical-analyst](plugins/technical-analyst/) | 1.0.0 | Semaines ISO, retournements et pivots, 13 références |
+| [trade-performance-coach](plugins/trade-performance-coach/) | 1.0.0 | Revue du processus, risques et règles proposées, 12 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 

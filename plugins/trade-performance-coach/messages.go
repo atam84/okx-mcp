@@ -1,0 +1,57 @@
+// Report wording follows the audited Python contract. Templates are copied before use.
+package main
+
+type message map[string]string
+
+var (
+	thesisMissed       = message{"rule": "pre_entry_thesis_record", "status": "missed", "evidence": "planned.thesis_recorded_before_entry is false", "severity": "warning"}
+	thesisUnclear      = message{"rule": "pre_entry_thesis_record", "status": "unclear", "evidence": "No explicit thesis_recorded_before_entry field was provided", "severity": "warning"}
+	thesisMet          = message{"rule": "pre_entry_thesis_record", "status": "met", "evidence": "A pre-entry thesis record is present", "severity": "info"}
+	setupMissed        = message{"rule": "setup_confirmation", "status": "missed", "evidence": "Entry appears to have occurred before planned setup confirmation", "severity": "critical"}
+	regimeMissed       = message{"rule": "market_regime_gate", "status": "missed", "evidence": "Trade was taken while market_regime='%s' or actual.traded_against_regime=true", "severity": "critical"}
+	regimeUnclear      = message{"rule": "market_regime_gate", "status": "unclear", "evidence": "market_regime='%s' argues against a long but the record has no direction", "severity": "warning"}
+	stopMissed         = message{"rule": "stop_change_rule", "status": "missed", "evidence": "Stop was moved after entry without evidence of a pre-defined stop-change rule", "severity": "critical"}
+	gateMet            = message{"rule": "pre_trade_gate", "status": "met", "evidence": "The pre-trade gate returned GO", "severity": "info"}
+	gateReview         = message{"rule": "pre_trade_gate", "status": "missed", "evidence": "The order was placed while the pre-trade gate asked for a review (planned.pre_trade_gate=REVIEW_REQUIRED)", "severity": "warning"}
+	gateMissed         = message{"rule": "pre_trade_gate", "status": "missed", "evidence": "The order was placed although the pre-trade gate returned %s", "severity": "critical"}
+	breakerMet         = message{"rule": "circuit_breaker", "status": "met", "evidence": "The circuit breaker allowed trading", "severity": "info"}
+	breakerMissed      = message{"rule": "circuit_breaker", "status": "missed", "evidence": "A new position was opened while the drawdown circuit breaker was %s", "severity": "critical"}
+	leverageOver       = message{"topic": "leverage", "finding": "Leverage exceeded the provided maximum.", "severity": "critical", "evidence": "actual.leverage=%s, risk_plan.max_leverage=%s"}
+	leverageWithin     = message{"topic": "leverage", "finding": "Leverage was within the provided maximum.", "severity": "info", "evidence": "actual.leverage=%s, risk_plan.max_leverage=%s"}
+	liquidationUnknown = message{"topic": "leverage", "finding": "The liquidation price cannot be checked against the stop.", "severity": "warning", "evidence": "actual.liquidation_price is set but the stop or the direction is missing"}
+	liquidationBefore  = message{"topic": "leverage", "finding": "The estimated liquidation price came at or before the stop, so the stop could not limit the loss.", "severity": "critical", "evidence": "%s"}
+	liquidationBeyond  = message{"topic": "leverage", "finding": "The estimated liquidation price was beyond the stop.", "severity": "info", "evidence": "%s"}
+	riskCritical       = message{"topic": "position_size", "finding": "Actual risk materially exceeded the planned or maximum risk.", "severity": "critical", "evidence": "actual.risk_r=%s, reference_r=%s"}
+	riskWarning        = message{"topic": "position_size", "finding": "Actual risk exceeded the plan by a small amount.", "severity": "warning", "evidence": "actual.risk_r=%s, reference_r=%s"}
+	riskWithin         = message{"topic": "position_size", "finding": "Actual risk was within the provided risk limit.", "severity": "info", "evidence": "actual.risk_r=%s, reference_r=%s"}
+	riskMissing        = message{"topic": "position_size", "finding": "Risk comparison is unclear because actual risk or risk plan is missing.", "severity": "warning", "evidence": "Missing actual.risk_r, planned.risk_r, or risk_plan.max_risk_per_trade_r"}
+	heatOver           = message{"topic": "portfolio_heat", "finding": "Portfolio heat exceeded the provided maximum.", "severity": "critical", "evidence": "portfolio_heat_r=%s, max_portfolio_heat_r=%s"}
+	heatNear           = message{"topic": "portfolio_heat", "finding": "Portfolio heat is close to the provided maximum.", "severity": "warning", "evidence": "portfolio_heat_r=%s, max_portfolio_heat_r=%s"}
+	lossesHigh         = message{"topic": "drawdown", "finding": "Consecutive losses are elevated; consider temporary review-only mode.", "severity": "critical", "evidence": "monthly.consecutive_losses=%s"}
+	entryEarly         = message{"phase": "entry", "finding": "Entry appears to have occurred before planned confirmation.", "evidence": "actual.entry_before_confirmation is true", "severity": "critical"}
+	entryNormal        = message{"phase": "entry", "finding": "No explicit early-entry issue was detected from the provided record.", "evidence": "actual.entry_before_confirmation is false or absent", "severity": "info"}
+	stopChanged        = message{"phase": "stop", "finding": "Stop was moved after entry.", "evidence": "actual.stop_moved is true", "severity": "warning"}
+	exitEarly          = message{"phase": "exit", "finding": "Exit appears to have occurred before planned invalidation or target rules.", "evidence": "actual.premature_exit is true", "severity": "warning"}
+	fomo               = message{"tag": "fomo_entry", "confidence": "medium", "evidence": "Entry/journal evidence suggests fear of missing a move or entry before confirmation.", "reflection_question": "What evidence did you have before entry that would not have been available after waiting for confirmation?"}
+	revenge            = message{"tag": "revenge_trade", "confidence": "medium", "evidence": "Journal language suggests a possible attempt to recover prior losses.", "reflection_question": "Would you have taken this trade if the prior trade had been a winner?"}
+	premature          = message{"tag": "premature_exit", "confidence": "medium", "evidence": "Exit/journal evidence suggests the trade may have been closed before planned invalidation or target rules.", "reflection_question": "What rule did the exit satisfy, or was it driven by discomfort?"}
+	overconfidence     = message{"tag": "overconfidence_after_winner", "confidence": "medium", "evidence": "Journal language suggests possible confidence escalation after a winner.", "reflection_question": "Did a prior win change the size or quality threshold for this trade?"}
+	stopMoved          = message{"tag": "stop_moved", "confidence": "high", "evidence": "actual.stop_moved is true and no pre-planned stop-change rule was provided.", "reflection_question": "Was the new stop part of the plan before entry?"}
+	creep              = message{"tag": "size_creep", "confidence": "high", "evidence": "Actual risk exceeded the planned or maximum risk (actual.risk_r=%s > reference_r=%s).", "reflection_question": "What would this trade have looked like at the planned risk size?"}
+	unknownSize        = message{"tag": "unknown_size_discipline", "confidence": "medium", "evidence": "Risk discipline could not be assessed because actual.risk_r or risk_plan/planned risk reference is missing.", "reflection_question": "Can the risk plan or actual risk be recorded for the next trade so size discipline is verifiable?"}
+	leverageBreach     = message{"tag": "overleverage", "confidence": "high", "evidence": "Leverage exceeded the plan or put the liquidation price at or before the stop.", "reflection_question": "At what leverage would the stop have been reached before the liquidation price?"}
+	leverageMention    = message{"tag": "overleverage", "confidence": "medium", "evidence": "Journal language mentions high leverage or an all-in position.", "reflection_question": "What size and leverage did the written plan allow for this trade?"}
+	hesitation         = message{"tag": "hesitation", "confidence": "medium", "evidence": "Journal/action evidence suggests planned execution may have been delayed or missed.", "reflection_question": "What objective trigger would have removed the need for discretion?"}
+	drift              = message{"tag": "rule_drift", "confidence": "medium", "evidence": "Multiple process findings suggest possible rule drift.", "reflection_question": "Which single rule should be simplified and enforced next session?"}
+	noPattern          = message{"tag": "no_pattern_detected", "confidence": "low", "evidence": "No behavior pattern was detected from the available evidence.", "reflection_question": "Is there any additional journal context that should be added before finalizing this review?"}
+	capRule            = message{"rule": "Cap risk at 0.5R for the next two trades unless the trader explicitly modifies the risk plan in the journal.", "duration": "next_two_trades", "trigger": "size_creep tag", "reason": "Actual risk exceeded the stated risk plan."}
+	recordRule         = message{"rule": "On the next trade, record both planned risk_r and actual risk_r in the journal so risk discipline becomes verifiable.", "duration": "next_trade", "trigger": "unknown_size_discipline tag", "reason": "Risk discipline could not be assessed because planned or actual risk was missing."}
+	entryRule          = message{"rule": "No new entry without a pre-entry thesis record, invalidation point, and setup-confirmation note.", "duration": "next_week", "trigger": "possible FOMO entry pattern", "reason": "The review found evidence of entry before confirmation or fear of missing a move."}
+	pauseRule          = message{"rule": "Switch to review-only mode for the next session; do not add new risk until the rule review is journaled.", "duration": "next_session", "trigger": "possible revenge/cool-down condition", "reason": "Repeated losses or revenge-trade evidence can escalate risk-taking."}
+	stopRule           = message{"rule": "Any stop adjustment must be written before entry; unplanned stop changes require immediate post-trade review.", "duration": "next_month", "trigger": "unplanned stop move", "reason": "Stop discipline protects the loss limit and keeps outcomes reviewable."}
+	leverageRule       = message{"rule": "Size the next two trades from the stop with the crypto position sizer, keep leverage at or below the plan, and drop the order if the estimated liquidation comes before the stop.", "duration": "next_two_trades", "trigger": "possible overleverage pattern", "reason": "Leverage beyond the plan lets a liquidation, not the stop, set the loss."}
+	gateRule           = message{"rule": "Place the next order only after a GO from pre-trade-discipline-gate run on a fresh crypto regime report and a TRADING_ALLOWED circuit breaker.", "duration": "next_week", "trigger": "order placed without a GO", "reason": "The gate and the breaker only protect the account when no order bypasses them."}
+	keepRule           = message{"rule": "Keep the current process rules unchanged and continue journaling every trade outcome.", "duration": "next_session", "trigger": "no material process issue detected", "reason": "The available evidence did not show a rule violation."}
+)
+
+const disclaimer = "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk."
