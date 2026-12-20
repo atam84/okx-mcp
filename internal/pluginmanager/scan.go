@@ -136,3 +136,24 @@ func openRegular(root *os.Root, name string, limit int64, executable bool) (*os.
 	}
 	return f, nil
 }
+
+// ValidatePackage checks a single cross-compiled package against the intended
+// host. Runtime discovery always uses Scan with the actual host platform.
+func ValidatePackage(dir, id, version, core, target string) (Manifest, error) {
+	if !identifier.MatchString(id) || !platform.MatchString(target) {
+		return Manifest{}, errors.New("invalid plugin ID or target")
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return Manifest{}, err
+	}
+	defer root.Close()
+	e := inspect(root, id, core, target)
+	if err := e.Validate(); err != nil {
+		return Manifest{}, err
+	}
+	if e.ID != id || e.Version != version {
+		return Manifest{}, errors.New("unexpected plugin identity or version")
+	}
+	return *e.Manifest, nil
+}

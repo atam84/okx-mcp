@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · PLG-07 · À faire** — Construire les paquets indépendants pour les six cibles et vérifier leurs empreintes. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · AUD-01 · À faire** — Auditer le score composite de `crypto-regime-analyzer` sur des données synthétiques. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -44,7 +44,7 @@
 - [x] **PLG-04 · MCP local** — Découverte au démarrage, rafraîchissement, description, aide, schémas et exécution autorisée. Maintenir la compatibilité F24.
 - [x] **PLG-05 · SDK Go** — Partager le contrat et les tests de conformité entre plugins autonomes.
 - [x] **PLG-06 · Démonstration** — Compiler un exemple indépendant sans accès réseau ni compte et tester son cycle de vie.
-- [ ] **PLG-07 · Distribution** — Construire et vérifier chaque paquet séparément pour les plateformes prises en charge.
+- [x] **PLG-07 · Distribution** — Construire et vérifier chaque paquet séparément pour les plateformes prises en charge.
 
 ### Préparation
 
@@ -342,3 +342,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | PLG-04 | Validé | Six [outils MCP locaux](README.md#plugins-via-mcp), cache et rafraîchissement, aide, révocation, changement de version et exclusion mobile. 44 outils possibles dans le manifeste. Tests Go et go vet réussis. Commit local `PLG-04 Expose approved local plugins and discovery over MCP`. |
 | 2026-12-20 | PLG-05 | Validé | [SDK Go](sdk/go/) sans dépendance externe. Formats partagés avec le cœur, test de conformité réutilisable, erreurs et limites vérifiées. Tests Go du dépôt, SDK avec détection des accès concurrents et go vet réussis. Commit local `PLG-05 Share the Go plugin protocol and conformance tests`. |
 | 2026-12-20 | PLG-06 | Validé | [Plugin count-samples](README.md#tester-le-plugin-de-démonstration) compilé seul. Cycle CLI et MCP stdio en environnement temporaire, détection après démarrage, tableau imbriqué, refus avant activation et après révocation. Tests Go et go vet réussis. Commit local `PLG-06 Build and test an independent counting plugin`. |
+| 2026-12-20 | PLG-07 | Validé | [Distribution](README.md#distribuer-un-plugin-indépendamment) locale de count-samples 1.0.0, six ZIP vérifiés, empreintes et reproductibilité, refus de remplacement et de binaire altéré. Tests Go et go vet réussis. Commit local `PLG-07 Package and verify standalone plugin releases for six targets`. |

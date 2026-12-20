@@ -602,6 +602,19 @@ scripts/build-plugin.sh count-samples "$PWD/build/local-plugins"
 go run ./cmd/okx-mcp plugins list -plugins-dir "$PWD/build/local-plugins"
 ```
 
+### Distribuer un plugin indépendamment
+
+Depuis la racine, choisir un **nouveau** répertoire de sortie absolu. Le [script de distribution](scripts/package-plugin.sh) demande les prérequis de compilation du plugin et `unzip`. Il lance les tests du module et `go vet`, compile les six cibles Linux, macOS et Windows en amd64 et arm64, puis vérifie chaque archive ZIP et le fichier `SHA256SUMS`. Le répertoire `dist/` du cœur reste intact.
+
+```sh
+scripts/package-plugin.sh count-samples "$PWD/build/plugins/count-samples-1.0.0"
+(cd build/plugins/count-samples-1.0.0 && sha256sum -c SHA256SUMS)
+```
+
+[La création des archives](cmd/pluginpack/) vérifie la version du cœur, le manifeste, les schémas, l’exemple, la cible de compilation et l’empreinte de l’exécutable. Chaque ZIP contient un seul sous-dossier nommé comme le plugin, avec le binaire, le manifeste, la version, les deux guides et la licence si elle existe. Aucun fichier de configuration utilisateur n’est inclus.
+
+Pour une installation manuelle, vérifier la provenance et les empreintes, puis extraire uniquement l’archive de la plateforme voulue dans le dossier indiqué par `config paths`, sans écraser une installation existante. Utiliser `plugins doctor` et consulter `plugins info ID` avant toute approbation. La distribution reste locale.
+
 ### Développer avec le SDK Go
 
 Le [SDK](sdk/go/README.md) est un module Go indépendant utilisant la bibliothèque standard. Le cœur et les plugins du dépôt le référencent par un remplacement local dans leurs `go.mod`. Conserver le dossier `sdk/go` pour les compilations. Les exécutables distribués ne requièrent pas ses sources. Les commandes Go lancées à la racine ne parcourent pas les modules imbriqués.
