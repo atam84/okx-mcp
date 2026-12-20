@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G01 · À faire** — Porter `crypto-regime-analyzer` et comparer ses résultats aux 11 cas de G00. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · PLG-01 · À faire** — Valider le manifeste de chaque plugin et son langage déclaré. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -29,11 +29,44 @@
 
 ## Migration des modules Python vers Go
 
-**Objectif** — Exécuter les 13 fonctions du [catalogue MCP](internal/mcpserver/skills.json) avec le seul binaire Go, sans Python, environnement virtuel ni copie du dépôt. F24 reste validée pour la [passerelle actuelle](scripts/mcp_skills.py). Le portage couvre les fonctions appelées par `run_skill`. Les commandes Python autonomes et le prototype `new-features-gpt/` restent hors périmètre.
+**Objectif révisé le 20 décembre 2026** — Livrer les 13 analyses du [catalogue MCP](internal/mcpserver/skills.json) sous forme de plugins indépendants du cœur. Chaque plugin Go pourra être compilé, testé, installé et mis à jour séparément. F24 reste validée pour la [passerelle Python](scripts/mcp_skills.py). Les commandes Python autonomes et le prototype `new-features-gpt/` restent hors périmètre.
+
+### Architecture et gestionnaire de plugins
+
+- [x] **ARCH-01 · Architecture** — [Cœur et plugins locaux](README.md#plugins-locaux) dans un monorepo. Un exécutable par plugin, avec tests, version et documentation propres.
+- [x] **ARCH-02 · Protocole** — [JSON sur les flux standard](README.md#protocole-prévu-pour-les-exécutables), versionné indépendamment du cœur et des plugins.
+- [x] **ARCH-03 · Métadonnées** — Manifeste par plugin, langage déclaré visible dans la colonne `LANGUAGE`, versions, compatibilité du cœur, plateforme, empreinte, permissions, schémas et exemples.
+- [x] **ARCH-04 · Modèle de confiance** — Découverte sans exécution, approbation locale avant lancement, aucune clé ni autorité de trading, isolation à traiter avant toute ouverture aux plugins tiers.
+- [ ] **PLG-01 · Manifeste** — Vérifier les champs requis et les bornes de version. Distinguer langage et plateforme d’exécution.
+- [ ] **PLG-02 · Découverte** — Scanner les répertoires, signaler les doublons, vérifier compatibilité, intégrité et état sans lancer les exécutables.
+- [ ] **PLG-03a · Inventaire CLI** — `plugins list`, `scan`, `info`, aide, sortie JSON, emplacement configurable et visible dans `config paths`.
+- [ ] **PLG-03b · Exécution locale** — Diagnostic, validation, approbation, désactivation, autotests et exécution avec contrôle des schémas et limites de ressources.
+- [ ] **PLG-04 · MCP local** — Découverte au démarrage, rafraîchissement, description, aide, schémas et exécution autorisée. Maintenir la compatibilité F24.
+- [ ] **PLG-05 · SDK Go** — Partager le contrat et les tests de conformité entre plugins autonomes.
+- [ ] **PLG-06 · Démonstration** — Compiler un exemple indépendant sans accès réseau ni compte et tester son cycle de vie.
+- [ ] **PLG-07 · Distribution** — Construire et vérifier chaque paquet séparément pour les plateformes prises en charge.
 
 ### Préparation
 
 - [x] **G00 · Référence Python** — Enregistrer hors ligne les entrées, résultats et rejets des 13 fonctions à partir de données fictives. Couvrir chaque exemple du catalogue, les cas limites et les entrées invalides. Fixer les dates, décrire les éventuels champs variables et justifier les tolérances numériques par champ. Conserver une comparaison exacte pour les décisions, seuils et tailles arrondies.
+
+### Audits Python avant portage
+
+Les références G00 décrivent le comportement existant. Pour chaque AUD, documenter la spécification, les hypothèses et les sources, vérifier indépendamment les calculs, unités, coûts, arrondis, seuils, données manquantes et éventuels biais temporels. Justifier toute correction avec un test de régression, puis actualiser les références concernées. Valider l’audit avant de commencer le plugin correspondant.
+
+- [ ] **AUD-01** · `crypto-regime-analyzer` avant G01.
+- [ ] **AUD-02** · `drawdown-circuit-breaker` avant G02.
+- [ ] **AUD-03** · `position-sizer` avant G03.
+- [ ] **AUD-04** · `pre-trade-discipline-gate` avant G04.
+- [ ] **AUD-05** · `signal-postmortem` avant G05.
+- [ ] **AUD-06** · `technical-analyst` avant G06.
+- [ ] **AUD-07** · `trade-performance-coach` avant G07.
+- [ ] **AUD-08** · `trader-memory-core` avant G08.
+- [ ] **AUD-09** · `weekly-performance-digest` avant G09.
+- [ ] **AUD-10** · `backtest-expert` avant G10.
+- [ ] **AUD-11** · `residual-edge-analyzer` avant G11.
+- [ ] **AUD-12** · `strategy-pivot-designer` avant G12.
+- [ ] **AUD-13** · `trade-hypothesis-ideator` avant G13.
 
 ### Analyse et gestion du risque
 
@@ -56,8 +89,8 @@
 
 ### Intégration et livraison
 
-- [ ] **G14 · Exécution native via MCP** — Relier les 13 fonctions aux [outils locaux](internal/mcpserver/skills.go). Préserver `list_skills`, `configured`, les noms, les exemples et le contrat `name` / `data` → `name` / `result`. Documenter l’activation explicite et la transition pour `-skills-dir`. Vérifier le refus des noms inconnus, les limites de 256 Kio en entrée et 1 Mio en sortie, le délai de 10 s, l’annulation et un seul appel simultané. Garder ces outils hors du serveur mobile.
-- [ ] **G15 · Binaire autonome** — Rejouer les 13 exemples via MCP stdio depuis un répertoire vide, sans Python ni dépôt. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les mentions de licence de [skills](skills/LICENSE) et [strategies](strategies/LICENSE). Examiner séparément le devenir des sources Python après validation des 13 portages.
+- [ ] **G14 · Plugins via MCP** — Relier les 13 plugins aux [outils locaux](internal/mcpserver/skills.go). Préserver `list_skills`, `configured`, les noms, les exemples et le contrat `name` / `data` → `name` / `result`. Documenter l’activation explicite et la transition pour `-skills-dir`. Vérifier le refus des noms inconnus, les limites de 256 Kio en entrée et 1 Mio en sortie, le délai de 10 s, l’annulation et un seul appel simultané. Garder ces outils hors du serveur mobile.
+- [ ] **G15 · Distribution modulaire** — Rejouer les 13 exemples via MCP stdio avec le cœur et les plugins installés séparément, sans Python ni dépôt. Vérifier aussi le cœur seul. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les mentions de licence de [skills](skills/LICENSE) et [strategies](strategies/LICENSE). Examiner séparément le devenir des sources Python après validation des 13 portages.
 
 **Validation par étape** — Traiter les cases dans l’ordre. Pour chaque module, comparer les tests Go aux résultats de G00 et expliquer tout écart avant de cocher la case. Tester hors ligne sans clé, accès au compte, écriture dans les journaux ni ordre. Exécuter `go test ./...` et `go vet ./...`, puis `go test -race -count=1 ./...` et `go mod verify` pour l’intégration finale. Actualiser le README si le comportement change, le compteur, la prochaine étape et le journal. Faire un commit local par étape.
 
@@ -301,3 +334,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-19 | 1.0.0-beta | Validé | [Emplacements de configuration](README.md#emplacements-de-configuration) et binaire partagé entre Claude Code et Codex. `config paths` et `--config-paths` affichent les chemins en texte ou JSON sans consulter le trousseau. Priorité de `-config-dir`, `OKX_CONFIG_DIR` et des options propres aux poches vérifiée. Aide, tests Go avec détection des accès concurrents, `go vet` et `go mod verify` validés. |
 | 2026-12-19 | DOC-02 · Plan de migration | Validé | Étapes G00 à G15 définies depuis `main` (`e7fbe7a`). Concordance des 13 noms avec le catalogue, la passerelle et les répertoires, liens locaux du plan et 38 cases F/N vérifiés. Aucun portage commencé. Commit local `Document the migration of thirteen MCP skills to Go`. |
 | 2026-12-19 | G00 · Référence Python | Validé | [60 cas fictifs](internal/mcpserver/testdata/skills/) pour les 13 modules, dont 13 exemples, 27 autres résultats et 20 rejets. [Rejeu hors ligne](README.md#rejouer-les-références-python-des-13-modules) intégral et ciblé G01, contrôle des horodatages et tolérances. Tests Go complets, détection des accès concurrents sur G00, `go vet`, `go mod verify` et 1 722 tests Python réussis, 30 avertissements. Commit local `G00 Record offline Python references for thirteen MCP skills`. |
+| 2026-12-20 | ARCH-01 à ARCH-04 | Validé | Architecture approuvée, protocole et modèle de confiance documentés. 13 audits planifiés avant portage. Commit local `Define external plugin architecture and independent Python audits`. |

@@ -4,7 +4,7 @@
 
 Interrogez les marchés OKX depuis un client [MCP](https://modelcontextprotocol.io) ou le terminal. Le même binaire permet de rejouer des stratégies Spot hors ligne, de consulter un compte et de produire des rapports HTML locaux.
 
-[Installation](#installation) · [Configuration](#emplacements-de-configuration) · [Commandes](#commandes) · [Connexion MCP](#connexion-mcp) · [Outils MCP](#outils-mcp) · [Sécurité](#sécurité-et-confidentialité) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
+[Installation](#installation) · [Configuration](#emplacements-de-configuration) · [Commandes](#commandes) · [Connexion MCP](#connexion-mcp) · [Outils MCP](#outils-mcp) · [Plugins locaux](#plugins-locaux) · [Sécurité](#sécurité-et-confidentialité) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
 
 ## Premier essai sans clé
 
@@ -475,6 +475,32 @@ okx-mcp mobile -listen IP_PRIVÉE:PORT -cert CHAÎNE.pem -key CLÉ.pem -token-fi
 Prévoir une IP privée explicite joignable par le téléphone sur le même réseau ou via un VPN privé, un certificat TLS valide pour cette IP et reconnu par le téléphone, et une clé TLS privée. Le fichier de jeton local doit être privé (0600), contenir 32 octets aléatoires encodés en 64 caractères hexadécimaux et rester distinct des clés OKX. Le jeton est lu au lancement. Pour le révoquer, arrêter le service, changer le fichier et reconfigurer le client.
 
 Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) sans session en POST sur `https://IP_PRIVÉE:PORT/mcp` et l’en-tête `Authorization: Bearer <jeton>`. Les clients imposant OAuth interactif ou un en-tête navigateur `Origin` ne sont pas compatibles. Aucun paramètre d’URL, aucune adresse générique. Quatre requêtes simultanées et corps de 64 Kio maximum par requête. Réserver cet accès au réseau privé.
+
+## Plugins locaux
+
+### Architecture retenue
+
+Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses Python](#modules-python-via-mcp) gardent leur passerelle pendant la transition.
+
+- **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec un SDK commun prévu sous `sdk/go/`. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
+- **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
+- **Découverte** — Le serveur local devra pouvoir relire le catalogue au démarrage et sur demande. La CLI affichera `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP prévues sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conserveront `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
+- **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution future exigera une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exigera une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
+- **Isolation prévue** — Réserver la première version aux programmes locaux de confiance. Un processus enfant hérite des droits système de son utilisateur. Une isolation système devra précéder toute prise en charge de code tiers non fiable. Prévoir un environnement minimal sans identifiants, aucune commande shell, des limites de ressources et l’arrêt sur annulation. Aucun chemin, argument de lancement ou droit supplémentaire fourni par le modèle.
+
+### Protocole prévu pour les exécutables
+
+Pour la version `1.0`, le cœur lancera un processus par demande autorisée. L’entrée standard contiendra un objet JSON UTF-8 terminé par une fin de ligne, puis sera fermée. La sortie standard devra contenir un seul objet JSON. Exemple de requête et de réponse avec un plugin fictif de comptage.
+
+```json
+{"protocol":"1.0","id":"count-samples","data":{"samples":[1,2,3]}}
+```
+
+```json
+{"protocol":"1.0","id":"count-samples","result":{"count":3}}
+```
+
+Le cœur vérifiera le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renverra `error` avec un code et un message à la place de `result`. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite seront des échecs sans résultat. Les diagnostics de la sortie d’erreur resteront locaux. Limites initiales de 256 Kio en entrée, 1 Mio en sortie, 10 secondes au plus et un appel actif à la fois.
 
 ## Modules Python via MCP
 
