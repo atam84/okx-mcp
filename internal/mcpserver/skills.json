@@ -31,7 +31,7 @@
   },
   {
     "name":"technical-analyst",
-    "inputs":"daily_bars with ISO date and numeric open, high, low, close, volume. Set as_of and direction CROWDED_LONG or CROWDED_SHORT.",
+    "inputs":"Unique daily_bars with positive consistent OHLC and optional nonnegative volume. Use YYYY-MM-DD for date and as_of, direction CROWDED_LONG or CROWDED_SHORT. Supply at least 30 consecutive completed weeks ending last Sunday.",
     "output":"Weekly price-action verdict, confidence and swing levels or insufficient data.",
     "example":{"as_of":"2026-12-01","direction":"CROWDED_LONG","daily_bars":[{"date":"2026-11-01","open":100,"high":102,"low":98,"close":101,"volume":50}]}
   },

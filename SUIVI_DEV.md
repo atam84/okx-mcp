@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · AUD-06 · À faire** — Vérifier la clôture et les seuils hebdomadaires de `technical-analyst`. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · AUD-07 · À faire** — Examiner le calcul du résultat et les verdicts de `trade-performance-coach`. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -59,7 +59,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 - [x] **AUD-03** · `position-sizer` avant G03.
 - [x] **AUD-04** · `pre-trade-discipline-gate` avant G04.
 - [x] **AUD-05** · `signal-postmortem` avant G05.
-- [ ] **AUD-06** · `technical-analyst` avant G06.
+- [x] **AUD-06** · `technical-analyst` avant G06.
 - [ ] **AUD-07** · `trade-performance-coach` avant G07.
 - [ ] **AUD-08** · `trader-memory-core` avant G08.
 - [ ] **AUD-09** · `weekly-performance-digest` avant G09.
@@ -348,3 +348,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | AUD-03 | Validé | [Audit de taille](docs/AUDITS_PYTHON.md#aud-03--position-sizer), comparaison au stop, minimum par lot, filtre des swaps. 187 tests Python du module, 11 références MCP, tests Go et go vet réussis. Commit local `AUD-03 Verify lot budgets and reject liquidation at the stop`. |
 | 2026-12-20 | AUD-04 | Validé | [Audit de `pre-trade-discipline-gate`](docs/AUDITS_PYTHON.md#aud-04--pre-trade-discipline-gate). Date et symbole explicites, 48 scénarios de décision, 78 tests Python du module et 10 références MCP. Tests Go et go vet réussis. Commit local `AUD-04 Require explicit offline checklist dates and symbols`. |
 | 2026-12-20 | AUD-05 | Validé | [Audit de `signal-postmortem`](docs/AUDITS_PYTHON.md#aud-05--signal-postmortem). Données complètes, rendements signés, 120 permutations, 82 tests Python du module et 10 références MCP. Tests Go et go vet réussis. Commit local `AUD-05 Validate complete five-day observations and aggregate decimal returns`. |
+| 2026-12-20 | AUD-06 | Validé | [Audit de `technical-analyst`](docs/AUDITS_PYTHON.md#aud-06--technical-analyst). Semaines consécutives, bornes des pivots, 150 tests Python du module et 13 références MCP. Tests Go et go vet réussis. Commit local `AUD-06 Validate weekly history and bound pivot dates to the lookback`. |

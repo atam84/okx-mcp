@@ -80,13 +80,9 @@ def execute(name, data):
 
         return {"metrics": calculate_crypto_metrics(records(data["postmortems"]))}
     if name == "technical-analyst":
-        from weekly_price_action import run_weekly_price_action
+        from weekly_price_action import evaluate_crypto_input
 
-        if data["direction"] not in ("CROWDED_LONG", "CROWDED_SHORT"):
-            raise ValueError("invalid direction")
-        return run_weekly_price_action(
-            records(data["daily_bars"]), data["direction"], data["as_of"]
-        )
+        return evaluate_crypto_input(records(data["daily_bars"]), data["direction"], data["as_of"])
     if name == "trade-performance-coach":
         from review_trade_performance import build_review
 
