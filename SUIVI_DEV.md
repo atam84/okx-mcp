@@ -6,12 +6,13 @@
 
 **Migration G00 à G15 · Validée le 20 décembre 2026** — **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
-**Nettoyage après fusion · T01 à T04 validées** — `feature/go-only-mit` part de la [PR nº 2 fusionnée](https://github.com/atam84/okx-mcp/pull/2). Les étapes suivantes sont locales.
+**Nettoyage après fusion · T01 à T05 validées** — `feature/go-only-mit` part de la [PR nº 2 fusionnée](https://github.com/atam84/okx-mcp/pull/2). Les étapes suivantes sont locales.
 
 - [x] **T01** · Remplacer les deux générateurs de backtest en conservant les scénarios (`8da56f2`).
 - [x] **T02** · Porter le simulateur Spot et ses tests hors ligne (`dd6c18f`).
 - [x] **T03** · Retirer la passerelle et les dépendances Python, conserver les guides anglais et les références JSON (`63daf73`).
 - [x] **T04** · Appliquer la [licence MIT du projet](LICENSE) aux plugins et contrôler les mentions d’origine dans les archives.
+- [x] **T05** · Unifier les fichiers `LICENSE` et distribuer les [mentions de tiers](THIRD_PARTY_NOTICES.md) séparément.
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -97,7 +98,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 ### Intégration et livraison
 
 - [x] **G14 · Plugins via MCP** — Relier les 13 plugins aux [outils locaux](internal/mcpserver/skills.go). Préserver `list_skills`, `configured`, les noms, les exemples et le contrat `name` / `data` → `name` / `result`. Documenter l’activation explicite et la transition pour `-skills-dir`. Vérifier le refus des noms inconnus, les limites de 256 Kio en entrée et 1 Mio en sortie, le délai de 10 s, l’annulation et un seul appel simultané. Garder ces outils hors du serveur mobile.
-- [x] **G15 · Distribution modulaire** — Rejouer les 13 exemples via MCP stdio avec le cœur et les plugins installés séparément, sans Python ni dépôt. Vérifier aussi le cœur seul. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les mentions de licence de [skills](skills/LICENSE) et [strategies](strategies/LICENSE). Examiner séparément le devenir des sources Python après validation des 13 portages.
+- [x] **G15 · Distribution modulaire** — Rejouer les 13 exemples via MCP stdio avec le cœur et les plugins installés séparément, sans Python ni dépôt. Vérifier aussi le cœur seul. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les [mentions d’origine des guides d’analyse et de recherche](THIRD_PARTY_NOTICES.md). Examiner séparément le devenir des sources Python après validation des 13 portages.
 
 **Fin de migration** — [Distribution modulaire vérifiée](README.fr.md#vérifier-la-distribution-modulaire). Aucune étape G restante. Après la fusion, T01 et T02 remplacent les simulations. T03 retire les commandes autonomes et la passerelle. Les [références JSON](internal/mcpserver/testdata/skills/) restent inchangées. Les compilations de contrôle sont temporaires. Aucune installation ni publication.
 
@@ -387,3 +388,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | T02 · Simulation Spot | Validé | [Exemple Go](examples/scalping/main.go) avec les trois relevés historiques et les calculs du serveur. Sorties identiques au prototype sur huit cas avant retrait. [Tests hors ligne](examples/scalping/main_test.go) des filtres, frais, sources, doublons, horodatages et refus sans substitution. Validation et vet ciblés réussis. |
 | 2026-12-20 | T03 · Retrait de Python | Validé | Après T01 (`8da56f2`) et T02 (`dd6c18f`), suppression de la passerelle, des derniers modules, de pytest et des dépendances. `serve` refuse `-skills-dir`. [Migration](README.fr.md#migrer-une-configuration-existante) vers les plugins approuvés. 27 guides anglais conservés, sources des audits accessibles à la révision `c8b5d7e`. Les 160 cas JSON et le catalogue sont inchangés. Tests Go, vet, vérification des modules et contrôle de l’aide réussis sur une extraction sans environnement Python. |
 | 2026-12-20 | T04 · Licence MIT | Validé | Licence MIT d’Amine Tamdy pour le projet, le SDK et les 14 plugins. Mention de TraderMonty conservée dans les 13 portages. Vérification des licences des six compilations, des quatre extensions MCPB et des 84 ZIP temporaires. Tests avec détection de concurrence, `go vet` et `go mod verify` réussis pour les 16 modules Go. Documentation bilingue et liens locaux vérifiés. Commit local `T04 Ship the project MIT license and retain upstream notices in Go ports`. |
+| 2026-12-20 | T05 · Mentions de tiers | Validé | Après T04 (`267d45b`), les 17 fichiers `LICENSE` sont identiques à celui du projet. Les anciennes licences de `skills/` et `strategies/` sont regroupées dans `THIRD_PARTY_NOTICES.md`. Vérification des 84 ZIP, avec la notice dans les 78 archives des 13 portages. Tests Go sur extraction propre, vet, contrôle des modules et des liens réussis. Commit local `T05 Separate upstream notices from the project MIT license`. |

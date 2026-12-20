@@ -36,7 +36,7 @@ func TestPackage(t *testing.T) {
 	s := map[string]any{"type": "object"}
 	m := pluginmanager.Manifest{ID: "demo", Language: "Go", Version: "1.0.0", Name: "Demo", Description: "Demo", CoreMin: "1.0.0-beta", CoreMax: "2.0.0", Protocol: "1.0", InputSchema: s, OutputSchema: s, Permissions: []string{}, Example: map[string]any{}, Executable: "plugin", Platform: target, SHA256: fmt.Sprintf("%x", sha256.Sum256(data))}
 	b, _ := json.Marshal(m)
-	for f, content := range map[string]string{"manifest.json": string(b), "README.md": "sample", "README.fr.md": "exemple", "SKILL.md": "sample", "VERSION": m.Version, "LICENSE": "MIT notice", "private.txt": "ignore"} {
+	for f, content := range map[string]string{"manifest.json": string(b), "README.md": "sample", "README.fr.md": "exemple", "SKILL.md": "sample", "VERSION": m.Version, "LICENSE": "MIT notice", "THIRD_PARTY_NOTICES.md": "original terms", "private.txt": "ignore"} {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +59,7 @@ func TestPackage(t *testing.T) {
 		t.Fatal("ZIP not reproducible")
 	}
 	z, err := zip.NewReader(bytes.NewReader(first), int64(len(first)))
-	if err != nil || len(z.File) != 7 {
+	if err != nil || len(z.File) != 8 {
 		t.Fatal(err)
 	}
 	if z.File[1].Name != "demo/plugin" || z.File[1].Mode().Perm() != 0755 {
@@ -71,11 +71,13 @@ func TestPackage(t *testing.T) {
 	if doc, err := fs.ReadFile(z, "demo/LICENSE"); err != nil || string(doc) != "MIT notice" {
 		t.Fatal("missing license", err)
 	}
-	if err := os.Remove(filepath.Join(dir, "LICENSE")); err != nil {
-		t.Fatal(err)
+	if doc, err := fs.ReadFile(z, "demo/THIRD_PARTY_NOTICES.md"); err != nil || string(doc) != "original terms" {
+		t.Fatal("missing third-party notice", err)
 	}
-	if err := os.Remove(filepath.Join(dir, "README.fr.md")); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"LICENSE", "THIRD_PARTY_NOTICES.md", "README.fr.md"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := write("english-only.zip"); err != nil {
 		t.Fatal(err)

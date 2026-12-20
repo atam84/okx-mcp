@@ -479,7 +479,7 @@ From the repository root, copy the [working counter](plugins/count-samples/READM
   set -eu
   dst=plugins/count-records
   mkdir "$dst"
-  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md
+  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md LICENSE
   do
     sed -e 's/count-samples/count-records/g' -e 's/Count Samples/Count Records/g' \
       "plugins/count-samples/$file" > "$dst/$file"
@@ -496,7 +496,7 @@ The copy counts top-level elements. When changing the calculation, keep these fi
 | `main_test.go` | Cover a normal request, empty input, invalid data and boundaries. Exercise the protocol with `plugintest.Check`. |
 | `manifest.template.json` | Match the ID, schemas and example to the code. Keep the build placeholders for version, platform, executable and SHA-256. |
 | `README.md`, `README.fr.md` and `SKILL.md` | Explain units, limits, expected results and workflow. |
-| `LICENSE` | Include the terms for your code and preserve applicable upstream notices. The build and packaging scripts copy this file when present. |
+| `LICENSE` | Include the terms for your code. Put any applicable upstream notices in `THIRD_PARTY_NOTICES.md`. The scripts copy these files into the package. |
 
 Review the files before running this test. It builds a temporary core and approves only your local copy in a temporary configuration. Linux requires `/usr/bin/prlimit`.
 
@@ -815,7 +815,7 @@ With Bash, sed and sha256sum installed, run the [stdio integration test](interna
 go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
 ```
 
-It starts the core alone in an empty directory, then builds and approves the 13 plugins separately in temporary paths. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it verifies both the project and original copyright notices.
+It starts the core alone in an empty directory, then builds and approves the 13 plugins separately in temporary paths. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
 
 ### Replay reference cases
 
@@ -837,7 +837,7 @@ out=$(mktemp -d)
 scripts/package-plugin.sh weekly-performance-digest "$out/weekly-performance-digest"
 ```
 
-Each archive contains one directory with an executable, manifest, version, English README, French README when provided, `SKILL.md` and applicable license. Inspect the package and checksums before extracting the matching archive under `plugins_dir`. Avoid overwriting another installation. Review and approve each plugin locally.
+Each archive contains one directory with an executable, manifest, version, English README, French README when provided, `SKILL.md`, the license and any applicable third-party notices. Inspect the package and checksums before extracting the matching archive under `plugins_dir`. Avoid overwriting another installation. Review and approve each plugin locally.
 
 ### Build the core and desktop bundles
 
@@ -858,4 +858,4 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 
 The core, Go SDK, example programs and 14 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
 
-The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Their licenses include both Amine Tamdy’s project notice and TraderMonty’s original notice. Keep both when redistributing the ports. The original notices remain in [skills/LICENSE](skills/LICENSE) and [strategies/LICENSE](strategies/LICENSE).
+The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Every `LICENSE` is identical to the root MIT license, credited to Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) preserves TraderMonty’s original attribution and MIT terms for the adapted material, including the guides. The 13 plugin packages include both files. Keep them together when redistributing a port.

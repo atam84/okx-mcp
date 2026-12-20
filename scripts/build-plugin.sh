@@ -23,4 +23,17 @@ sed -e "s|__VERSION__|$version|g" -e "s|__PLATFORM__|$target|g" \
 cp VERSION README.md SKILL.md "$out/"
 if [[ -f README.fr.md ]]; then cp README.fr.md "$out/"; fi
 if [[ -f LICENSE ]]; then cp LICENSE "$out/"; fi
+# Include the original terms even in builds without the documentation tree.
+case "$id" in
+  crypto-regime-analyzer|drawdown-circuit-breaker|position-sizer|\
+  pre-trade-discipline-gate|signal-postmortem|technical-analyst|\
+  trade-performance-coach|trader-memory-core|weekly-performance-digest|\
+  backtest-expert|residual-edge-analyzer|strategy-pivot-designer|\
+  trade-hypothesis-ideator)
+    cp ../../THIRD_PARTY_NOTICES.md "$out/"
+    ;;
+  *)
+    if [[ -f THIRD_PARTY_NOTICES.md ]]; then cp THIRD_PARTY_NOTICES.md "$out/"; fi
+    ;;
+esac
 printf '%s %s %s -> %s\n' "$id" "$version" "$target" "$out"

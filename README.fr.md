@@ -680,7 +680,7 @@ out=$(mktemp -d)
 scripts/package-plugin.sh weekly-performance-digest "$out/weekly-performance-digest"
 ```
 
-Le test vérifie les mentions du projet et d’origine dans la [licence](#licence) des 13 portages.
+Pour les 13 portages, le test compare la [licence](#licence) et la notice de tiers aux deux fichiers de la racine.
 
 ### Tester le plugin de démonstration
 
@@ -707,7 +707,7 @@ scripts/package-plugin.sh count-samples "$PWD/build/plugins/count-samples-1.0.0"
 (cd build/plugins/count-samples-1.0.0 && sha256sum -c SHA256SUMS)
 ```
 
-[La création des archives](cmd/pluginpack/) vérifie la version du cœur, le manifeste, les schémas, l’exemple, la cible de compilation et l’empreinte de l’exécutable. Chaque ZIP contient un seul sous-dossier nommé comme le plugin, avec le binaire, le manifeste, la version, les README anglais et français du dépôt, le guide SKILL.md et la licence si elle existe. Aucun fichier de configuration utilisateur n’est inclus.
+[La création des archives](cmd/pluginpack/) vérifie la version du cœur, le manifeste, les schémas, l’exemple, la cible de compilation et l’empreinte de l’exécutable. Chaque ZIP contient un seul sous-dossier nommé comme le plugin, avec le binaire, le manifeste, la version, les README anglais et français du dépôt, le guide SKILL.md, la licence et les éventuelles mentions de tiers. Aucun fichier de configuration utilisateur n’est inclus.
 
 Pour une installation manuelle, vérifier la provenance et les empreintes, puis extraire uniquement l’archive de la plateforme voulue dans le dossier indiqué par `config paths`, sans écraser une installation existante. Utiliser `plugins doctor` et consulter `plugins info ID` avant toute approbation. La distribution reste locale.
 
@@ -742,7 +742,7 @@ Depuis la racine du dépôt, copier le [compteur fonctionnel](plugins/count-samp
   set -eu
   dst=plugins/count-records
   mkdir "$dst"
-  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md
+  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md LICENSE
   do
     sed -e 's/count-samples/count-records/g' -e 's/Count Samples/Count Records/g' \
       "plugins/count-samples/$file" > "$dst/$file"
@@ -759,7 +759,7 @@ La copie compte les éléments directs du tableau. Pour changer le calcul, modif
 | `main_test.go` | Tester une requête habituelle, l’entrée vide, les valeurs invalides et les seuils. Vérifier le protocole avec `plugintest.Check`. |
 | `manifest.template.json` | Aligner l’identifiant, les schémas et l’exemple sur le code. Conserver les marqueurs de version, plateforme, exécutable et SHA-256 pour la compilation. |
 | `README.md`, `README.fr.md` et `SKILL.md` | Décrire les unités, les limites, le résultat attendu et le déroulement de l’analyse. |
-| `LICENSE` | Inclure les conditions applicables au code et conserver les mentions d’origine. Les scripts de compilation et de création d’archives copient ce fichier lorsqu’il est présent. |
+| `LICENSE` | Inclure les conditions applicables au code. Placer les mentions de tiers éventuelles dans `THIRD_PARTY_NOTICES.md`. Les scripts copient ces fichiers dans le paquet. |
 
 Examiner les fichiers avant cet essai. Le bloc compile un cœur temporaire et approuve uniquement la copie locale dans une configuration temporaire. Sous Linux, l’exécution exige `/usr/bin/prlimit`.
 
@@ -1903,4 +1903,4 @@ Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les va
 
 Le cœur, le SDK Go, les exemples et les 14 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
-Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Leurs licences réunissent la mention du projet d’Amine Tamdy et la mention d’origine de TraderMonty. Conserver les deux lors de la redistribution des portages. Les mentions originales restent dans [skills/LICENSE](skills/LICENSE) et [strategies/LICENSE](strategies/LICENSE).
+Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

@@ -89,15 +89,15 @@ func TestSkillDistributionStdio(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v %s", s.Name, err, out)
 		}
-		license, err := os.ReadFile(filepath.Join(dir, s.Name, "LICENSE"))
-		if err != nil {
-			t.Fatal(err)
+		for _, file := range []string{"LICENSE", "THIRD_PARTY_NOTICES.md"} {
+			bundled, err := os.ReadFile(filepath.Join(dir, s.Name, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(bundled) != projectDocument(t, file) {
+				t.Fatalf("%s: unexpected %s", s.Name, file)
+			}
 		}
-		group := "skills"
-		if _, err := os.Stat(filepath.Join("../..", group, s.Name)); os.IsNotExist(err) {
-			group = "strategies"
-		}
-		checkPluginLicense(t, group, s.Name, string(license))
 		cli("plugins", "validate", s.Name)
 		cli("plugins", "enable", s.Name)
 	}
@@ -205,21 +205,9 @@ func TestMCPBToolCatalog(t *testing.T) {
 	}
 }
 
-// A port adds the project's notice while retaining the complete original MIT terms.
-func checkPluginLicense(t *testing.T, group, id, bundled string) {
+func projectDocument(t *testing.T, name string) string {
 	t.Helper()
-	const project = "Copyright (c) 2026 Amine Tamdy\n"
-	const upstream = "Copyright (c) 2026 TraderMonty\n"
-	if !strings.Contains(bundled, project+upstream) ||
-		strings.Replace(bundled, project, "", 1) != readLicense(t, group) ||
-		strings.Replace(bundled, upstream, "", 1) != readLicense(t, ".") {
-		t.Fatalf("%s: expected project and upstream MIT notices", id)
-	}
-}
-
-func readLicense(t *testing.T, dir string) string {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("../..", dir, "LICENSE"))
+	data, err := os.ReadFile(filepath.Join("../..", name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,12 +215,17 @@ func readLicense(t *testing.T, dir string) string {
 }
 
 func TestProjectLicenses(t *testing.T) {
-	project := readLicense(t, ".")
-	if !strings.HasPrefix(project, "MIT License\n") {
-		t.Fatal("expected MIT license")
+	project := projectDocument(t, "LICENSE")
+	const owner = "Copyright (c) 2026 Amine Tamdy"
+	if !strings.HasPrefix(project, "MIT License\n\n"+owner+"\n\nPermission is hereby granted") {
+		t.Fatal("expected the project's MIT license")
 	}
-	for _, dir := range []string{"sdk/go", "plugins/count-samples", "packaging/claude-code-plugin"} {
-		if readLicense(t, dir) != project {
+	notices := projectDocument(t, "THIRD_PARTY_NOTICES.md")
+	if !strings.Contains(notices, strings.Replace(project, "Amine Tamdy", "TraderMonty", 1)) {
+		t.Fatal("missing original MIT notice or terms")
+	}
+	for _, dir := range []string{"sdk/go", "packaging/claude-code-plugin", "plugins/count-samples"} {
+		if projectDocument(t, filepath.Join(dir, "LICENSE")) != project {
 			t.Errorf("%s: license differs from root", dir)
 		}
 	}

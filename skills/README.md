@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-The English agent guides and reference material in this directory originated in [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills) at revision `163ceb4`. The [original MIT notice](LICENSE) is preserved. See also the [analysis catalog](../README.md#analysis-catalog).
+The English agent guides and reference material in this directory originated in [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills) at revision `163ceb4`. The [original MIT notice](../THIRD_PARTY_NOTICES.md) is preserved. See also the [analysis catalog](../README.md#analysis-catalog).
 
 Each calculation runs in a separate Go executable after local approval. In [RO and RW](../README.md#ro-and-rw-modes), `list_skills` gives the input contract and an example. Check `list_plugins` for the enabled version and call `run_skill` with `name` and `data`. Results are advisory. The server never executes these Markdown files. Historical workflows outside the catalog, including standalone collectors and file management, are archived.
 

@@ -29,4 +29,4 @@ go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^signal-postm
 scripts/build-plugin.sh signal-postmortem "$(mktemp -d)"
 ```
 
-Ce plugin suit la [licence MIT du projet](LICENSE). Le paquet conserve la mention d’origine de TraderMonty aux côtés de celle du portage Go.
+Ce plugin suit la [licence MIT du projet](LICENSE). Le fichier `THIRD_PARTY_NOTICES.md` du paquet conserve la mention et les conditions d’origine.

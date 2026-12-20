@@ -1,3 +1,13 @@
+# Third-party notices
+
+## claude-trading-skills
+
+The guides and reference materials under `skills/` and `strategies/` and the
+corresponding analysis and research plugins include material adapted from
+[claude-trading-skills](https://github.com/tradermonty/claude-trading-skills)
+at revision `163ceb4`. The original notice and permission terms follow.
+
+```text
 MIT License
 
 Copyright (c) 2026 TraderMonty
@@ -19,3 +29,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
