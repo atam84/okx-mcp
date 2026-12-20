@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G15 · À faire** — Vérifier la distribution modulaire, les exemples MCP stdio et les paquets multiplateformes. **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Migration G00 à G15 · Validée le 20 décembre 2026** — **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -29,7 +29,7 @@
 
 ## Migration des modules Python vers Go
 
-**Objectif révisé le 20 décembre 2026** — Livrer les 13 analyses du [catalogue MCP](internal/mcpserver/skills.json) sous forme de plugins indépendants du cœur. Chaque plugin Go pourra être compilé, testé, installé et mis à jour séparément. F24 reste validée pour la [passerelle Python](scripts/mcp_skills.py). Les commandes Python autonomes et le prototype `new-features-gpt/` restent hors périmètre.
+**Objectif révisé le 20 décembre 2026** — Livrer les 13 analyses du [catalogue MCP](internal/mcpserver/skills.json) sous forme de plugins indépendants du cœur. Chaque plugin Go peut être compilé, testé, installé et mis à jour séparément. F24 reste validée pour la [passerelle Python](scripts/mcp_skills.py). Les commandes Python autonomes et le prototype `new-features-gpt/` restent hors périmètre.
 
 ### Architecture et gestionnaire de plugins
 
@@ -90,7 +90,9 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 ### Intégration et livraison
 
 - [x] **G14 · Plugins via MCP** — Relier les 13 plugins aux [outils locaux](internal/mcpserver/skills.go). Préserver `list_skills`, `configured`, les noms, les exemples et le contrat `name` / `data` → `name` / `result`. Documenter l’activation explicite et la transition pour `-skills-dir`. Vérifier le refus des noms inconnus, les limites de 256 Kio en entrée et 1 Mio en sortie, le délai de 10 s, l’annulation et un seul appel simultané. Garder ces outils hors du serveur mobile.
-- [ ] **G15 · Distribution modulaire** — Rejouer les 13 exemples via MCP stdio avec le cœur et les plugins installés séparément, sans Python ni dépôt. Vérifier aussi le cœur seul. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les mentions de licence de [skills](skills/LICENSE) et [strategies](strategies/LICENSE). Examiner séparément le devenir des sources Python après validation des 13 portages.
+- [x] **G15 · Distribution modulaire** — Rejouer les 13 exemples via MCP stdio avec le cœur et les plugins installés séparément, sans Python ni dépôt. Vérifier aussi le cœur seul. Vérifier les compilations Linux, macOS et Windows, les paquets MCPB, l’aide, le manifeste et le README. Conserver les mentions de licence de [skills](skills/LICENSE) et [strategies](strategies/LICENSE). Examiner séparément le devenir des sources Python après validation des 13 portages.
+
+**Fin de migration** — [Distribution modulaire vérifiée](README.md#vérifier-la-distribution-modulaire). Aucune étape G restante. Les sources Python, les licences et les tests restent dans le dépôt pour les comparaisons, les utilisateurs de `-skills-dir` et les commandes autonomes hors périmètre. Une éventuelle suppression relève d’une décision distincte. Les compilations de contrôle sont temporaires. Aucune installation ni publication.
 
 **Validation par étape** — Traiter les cases dans l’ordre. Pour chaque module, comparer les tests Go aux résultats de G00 et expliquer tout écart avant de cocher la case. Tester hors ligne sans clé, accès au compte, écriture dans les journaux ni ordre. Exécuter `go test ./...` et `go vet ./...`, puis `go test -race -count=1 ./...` et `go mod verify` pour l’intégration finale. Actualiser le README si le comportement change, le compteur, la prochaine étape et le journal. Faire un commit local par étape.
 
@@ -370,3 +372,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | G12 | Validé | [Plugin Go `strategy-pivot-designer`](plugins/strategy-pivot-designer/) 1.0.0. 11 références et 150 historiques d’évaluations Python de G10 sans écart hors horodatage. Tests des seuils stricts, de la chronologie et des priorités. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G12 Detect stagnation from backtest histories in a Go plugin`. |
 | 2026-12-20 | G13 | Validé | [Plugin Go `trade-hypothesis-ideator`](plugins/trade-hypothesis-ideator/) 1.0.0. 12 références sans écart, extraction seule et classement stable. Comparaison sur les 401 niveaux de preuve par centièmes entre 1 et 5. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G13 Extract crypto context and rank supplied hypothesis cards in Go`. |
 | 2026-12-20 | G14 | Validé | Les deux outils locaux utilisent le même catalogue et la même vérification des approbations. Le mode Python reste explicite via `-skills-dir`. Refus des identifiants externes, installation partielle, révocation, concurrence, annulation, seuils de taille et délai réel de 10 s testés. Tests Go et go vet réussis, serveur mobile inchangé. Commit local `G14 Route local skills through approved plugins with explicit Python compatibility`. |
+| 2026-12-20 | G15 | Validé | [Test stdio](internal/mcpserver/skills_stdio_test.go) sur Linux amd64 avec cœur seul puis 13 exemples par les deux interfaces, sans Python à l’exécution. Les 160 références passent en Go et via la passerelle Python. Tests Go, détection de concurrence, go vet et go mod verify du cœur, du SDK et des plugins réussis. 1 808 tests Python hors ligne réussis, 30 avertissements de dépendance. Six binaires du cœur, quatre MCPB et 78 archives de plugins vérifiés en répertoire temporaire, avec licences et empreintes. Aide, manifeste et liens vérifiés. Comparaison du schéma de thèse déplacée dans les tests du dépôt pour rendre le paquet autonome. Commit local `G15 Verify standalone skill distribution and MCP stdio compatibility`. |

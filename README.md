@@ -152,7 +152,7 @@ claude plugin install okx@okx-mcp-marketplace
 
 ### Claude Desktop
 
-Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. La configuration fournie ne lance ni Python ni serveur mobile.
+Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance ni Python ni serveur mobile.
 
 ### Codex CLI
 
@@ -607,6 +607,25 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [trade-hypothesis-ideator](plugins/trade-hypothesis-ideator/) | 1.0.0 | Extraction et classement stable des hypothèses, 12 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
+
+### Vérifier la distribution modulaire
+
+Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile ensuite les plugins séparément, compare leurs licences, les valide et les approuve dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
+
+Depuis la racine, avec Go 1.26, Bash, sed et sha256sum, lancer les contrôles suivants. Sous Linux, l’exécution des plugins nécessite aussi `/usr/bin/prlimit`. Vérifier que le test stdio est exécuté et ne porte pas la mention `SKIP`.
+
+```sh
+go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
+```
+
+Pour produire les six archives d’un module, suivre la procédure de distribution avec son identifiant. Par exemple, dans un répertoire de sortie temporaire neuf.
+
+```sh
+out=$(mktemp -d)
+scripts/package-plugin.sh weekly-performance-digest "$out/weekly-performance-digest"
+```
+
+Les neuf plugins d’analyse reprennent la [licence des modules Python](skills/LICENSE) et les quatre plugins de recherche la [licence des stratégies](strategies/LICENSE). Les sources Python sont conservées pour la compatibilité de `-skills-dir`, les tests comparatifs et les commandes autonomes. Leur retrait éventuel nécessiterait de traiter ces trois usages séparément.
 
 ### Tester le plugin de démonstration
 
@@ -1755,6 +1774,7 @@ Sans `.venv`, Go signale le rejeu Python comme ignoré (`SKIP`). Les contrôles 
 | [internal/portfolio](internal/portfolio/), [internal/buckets](internal/buckets/) et [internal/history](internal/history/) | Valorisation, poches, exécutions et capital |
 | [internal/simulation](internal/simulation/) et [examples](examples/) | Courtier fictif, stratégies et exemples de rejeu |
 | [internal/dashboard](internal/dashboard/), [internal/export](internal/export/) et [internal/localdata](internal/localdata/) | Rapports locaux et fichiers privés |
+| [plugins](plugins/), [sdk/go](sdk/go/) et [internal/pluginmanager](internal/pluginmanager/) | Modules autonomes, protocole et gestion des approbations |
 | [skills](skills/), [strategies](strategies/) et [new-features-gpt](new-features-gpt/) | Analyse, recherche et prototype Python |
 | [scripts](scripts/) et [packaging](packaging/) | Passerelle Python, compilation et extensions |
 

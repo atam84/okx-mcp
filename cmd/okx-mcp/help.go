@@ -69,7 +69,7 @@ func printUsage(w io.Writer) {
 		case "backtest":
 			fmt.Fprintln(w, "\nSimulation · no key or real orders")
 		case "plugins":
-			fmt.Fprintln(w, "\nLocal plugins · no execution")
+			fmt.Fprintln(w, "\nLocal plugins · approval required to run")
 		case "config":
 			fmt.Fprintln(w, "\nConfiguration and API keys")
 		case "snapshot":
@@ -104,7 +104,7 @@ func printCommandHelp(fs *flag.FlagSet) {
 	case "config":
 		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.")
 	case "serve":
-		fmt.Fprintln(w, "Public data and simulations work without an API key.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
+		fmt.Fprintln(w, "Public data and simulations work without an API key.\nlist_skills shows 13 examples. run_skill uses approved plugins by default.\nAfter approving a plugin locally, call refresh_plugins or restart serve.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
 	case "mobile":
 		fmt.Fprintln(w, "Requires a private or loopback IP, TLS 1.3 and a private token file.\nOnly the /mcp endpoint is exposed. No OKX credentials are loaded.")
 	case "alerts", "automate":

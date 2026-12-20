@@ -12,7 +12,7 @@ import (
 	"okx-mcp/internal/pluginmanager"
 )
 
-// Only build packages explicitly ported in this checkout. No user approval
+// Every catalog entry must have an independent package. No user approval
 // file, plugin installation or Python interpreter participates in this test.
 func TestSkillReferenceGo(t *testing.T) {
 	for _, tool := range []string{"bash", "sed", "sha256sum"} {
@@ -20,21 +20,12 @@ func TestSkillReferenceGo(t *testing.T) {
 			t.Skipf("scripts/build-plugin.sh needs %s", tool)
 		}
 	}
-	for _, name := range []string{
-		"crypto-regime-analyzer",
-		"drawdown-circuit-breaker",
-		"position-sizer",
-		"pre-trade-discipline-gate",
-		"signal-postmortem",
-		"technical-analyst",
-		"trade-performance-coach",
-		"trader-memory-core",
-		"weekly-performance-digest",
-		"backtest-expert",
-		"residual-edge-analyzer",
-		"strategy-pivot-designer",
-		"trade-hypothesis-ideator",
-	} {
+	var specs []skillSpec
+	if err := json.Unmarshal(skillCatalog, &specs); err != nil {
+		t.Fatal(err)
+	}
+	for _, spec := range specs {
+		name := spec.Name
 		t.Run(name, func(t *testing.T) {
 			m := pluginmanager.Manager{Dir: t.TempDir(), Core: "1.0.0-beta", Policy: filepath.Join(t.TempDir(), "policy", "plugins.json")}
 			cmd := exec.CommandContext(t.Context(), "bash", "../../scripts/build-plugin.sh", name, m.Dir)
