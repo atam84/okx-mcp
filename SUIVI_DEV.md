@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G01 · À faire** — Porter le score de `crypto-regime-analyzer` dans son plugin Go indépendant. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · G02 · À faire** — Porter `drawdown-circuit-breaker` en Go avec ses seuils et fenêtres UTC. **1/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -70,7 +70,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 
 ### Analyse et gestion du risque
 
-- [ ] **G01 · `crypto-regime-analyzer`** — Reproduire le score pondéré, la couverture et la zone de marché. Tester les composantes absentes et les bornes des scores.
+- [x] **G01 · `crypto-regime-analyzer`** — Reproduire le score pondéré, la couverture et la zone de marché. Tester les composantes absentes et les bornes des scores.
 - [ ] **G02 · `drawdown-circuit-breaker`** — Calculer les pertes, les séries et la recommandation de suspension. Vérifier les seuils personnalisés et le changement de jour UTC.
 - [ ] **G03 · `position-sizer`** — Calculer la taille et le risque en Spot et perpétuel. Vérifier les deux sens, le stop ou l’ATR, la valeur du contrat et l’arrondi au lot.
 - [ ] **G04 · `pre-trade-discipline-gate`** — Évaluer chaque candidat et la décision globale. Tester les preuves manquantes et les dépassements de risque, sans autoriser d’ordre.
@@ -356,3 +356,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | AUD-11 | Validé | [Audit de `residual-edge-analyzer`](docs/AUDITS_PYTHON.md#aud-11--residual-edge-analyzer). Deux échelles, erreurs types et facteurs distincts, 52 tests Python du module et 13 références MCP. Tests Go et go vet réussis. Commit local `AUD-11 Scale variance checks and preserve unique regression factor identities`. |
 | 2026-12-20 | AUD-12 | Validé | [Audit de `strategy-pivot-designer`](docs/AUDITS_PYTHON.md#aud-12--strategy-pivot-designer). Contrôle chronologique et facteur manquant, 99 tests Python du module et 11 références MCP. Tests Go et go vet réussis. Commit local `AUD-12 Review missing profit factors and validate iteration evidence`. |
 | 2026-12-20 | AUD-13 | Validé | [Audit de `trade-hypothesis-ideator`](docs/AUDITS_PYTHON.md#aud-13--trade-hypothesis-ideator). Scores rationnels, ordre stable, 92 tests du module et 12 références MCP. Bilan des 13 audits, 152 références et 1 808 tests Python hors réseau réussis, 30 avertissements. Tests Go et go vet réussis. Commit local `AUD-13 Make card ranking deterministic and reject incomplete evidence`. |
+| 2026-12-20 | G01 | Validé | [Plugin Go `crypto-regime-analyzer`](plugins/crypto-regime-analyzer/) 1.0.0. 15 références sans écart et 64 combinaisons de couverture, validation via le gestionnaire temporaire. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G01 Port weighted crypto regime scoring as a standalone Go plugin`. |

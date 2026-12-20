@@ -586,6 +586,16 @@ Le [gestionnaire](internal/pluginmanager/scan.go) inspecte chaque sous-dossier d
 
 La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indépendante de l’état du paquet. Un paquet complet est `Disabled` par défaut, puis `Enabled` après une approbation compatible. Un manifeste illisible, un exécutable altéré ou un identifiant dupliqué entraîne `Invalid`. Toutes les copies en conflit sont signalées. Les autres plugins restent visibles.
 
+### Plugins d’analyse Go
+
+Les [13 audits Python](docs/AUDITS_PYTHON.md) couvrent 152 cas de référence, exemples et rejets compris. Les plugins ci-dessous se compilent séparément. Ils sont accessibles via `run_plugin` après installation et approbation locales. La passerelle `run_skill` utilise encore Python. Aucun plugin n’est installé par le serveur.
+
+| Plugin | Version | Périmètre validé |
+|---|---|---|
+| [crypto-regime-analyzer](plugins/crypto-regime-analyzer/) | 1.0.0 | Score pondéré, zone et couverture, 15 références |
+
+Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
+
 ### Tester le plugin de démonstration
 
 Le programme [count-samples](plugins/count-samples/) version 1.0.0 compte les éléments directs d’un tableau JSON. Il dispose de son propre module Go, de tests, d’un modèle de manifeste et d’un [guide d’utilisation](plugins/count-samples/SKILL.md). Le script de test compile et approuve uniquement une copie temporaire, puis révoque cette approbation. Il ne lit pas le compte.
