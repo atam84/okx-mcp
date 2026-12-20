@@ -87,6 +87,22 @@ La dernière commande simule deux achats fictifs de 25 USDT maximum. Elle affich
 <a id="1-install"></a>
 ## Installation
 
+### Installer une version publiée
+
+Choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
+
+Pour une installation portable Linux amd64, définir `VERSION` avec le numéro publié sans le `v` initial. Depuis la racine du dépôt avec les fichiers téléchargés dans ce répertoire, exécuter les commandes suivantes.
+
+```sh
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp
+scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
+"$HOME/.local/bin/okx-mcp" --version
+```
+
+Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
+
+### Compiler depuis les sources
+
 Choisir le binaire correspondant au système et au processeur. Les fichiers ci-dessous sont produits par le [script de compilation](#compiler-la-distribution).
 
 | Système | x86-64 | ARM64 |
@@ -1904,6 +1920,8 @@ Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les va
 La [CI](.github/workflows/ci.yml) contrôle chaque envoi sur une branche et chaque PR. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
 
 Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
+
+Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snapshot` avec Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip et dpkg-deb. Les fichiers dans `build/packages/` comprennent le cœur, quatre extensions MCPB, les ZIP individuels des plugins, un inventaire CycloneDX et les empreintes. Le [script de distribution](scripts/ci/package.sh) vérifie chaque exécutable extrait. Il refuse de remplacer les répertoires de sortie et ne publie rien.
 
 ## Licence
 

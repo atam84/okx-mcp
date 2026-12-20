@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 id=$1
 out=$2
 core=$(<cmd/okx-mcp/VERSION)
+core=${OKX_RELEASE_VERSION:-$core}
 version=$(<"plugins/$id/VERSION")
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.+-]+)?$ ]] || exit 1
 (cd "plugins/$id" && go test -count=1 ./... && go vet ./...)

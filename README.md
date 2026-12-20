@@ -79,6 +79,22 @@ The last command simulates two purchases of up to 25 USDT each, printing a JSON 
 <a id="1-install"></a>
 ## Installation
 
+### Install a release
+
+Use a matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
+
+For a portable Linux amd64 installation from a verified release, set `VERSION` to the published version without the leading `v`. Run these commands from the repository with the downloads in the current directory.
+
+```sh
+gh attestation verify SHA256SUMS --repo atam84/okx-mcp
+scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
+"$HOME/.local/bin/okx-mcp" --version
+```
+
+The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
+
+### Build from source
+
 Pick the executable for the machine that runs the MCP server. The [build scripts](#build-and-test) produce these files.
 
 | System | x86-64 | ARM64 |
@@ -859,6 +875,8 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 [CI](.github/workflows/ci.yml) runs on branch pushes and pull requests. It checks formatting, module integrity, vet, lint and race tests across the core, SDK and all plugins, then cross-compiles six targets. In a clean checkout with the Go toolchain from `go.mod` and golangci-lint v2, run `scripts/ci/check.sh`. The exact Linux amd64 tool versions and checksums are in [tools.lock](scripts/ci/tools.lock).
 
 The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
+
+From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, individual plugin ZIPs, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) checks every unpacked executable. It refuses existing build directories and cannot publish.
 
 ## License
 
