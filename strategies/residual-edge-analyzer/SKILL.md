@@ -1,9 +1,24 @@
 ---
 name: residual-edge-analyzer
-description: Separate a strategy return series into declared baseline exposure and residual edge with returns-based OLS attribution, HAC inference, rolling stability, alternate-baseline sensitivity, and regime breakdowns. Use when evaluating whether backtest, out-of-sample, or live returns contain independent alpha beyond market, equal-weight, momentum, sector, or user-supplied factor returns; when explaining whether a drawdown came from baseline exposure or strategy-specific behavior; or when a strategy needs an attribution quality gate after backtesting. Do not use for holdings-based Brinson attribution, feature-level Shapley explanations, or analysis from summary metrics without a dated return series.
+description: "OLS coefficients and residual diagnostics."
 ---
 
 # Residual Edge Analyzer
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/residual-edge-analyzer/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `residual-edge-analyzer` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — Aligned strategy_returns and factor_columns (one array per baseline), unique nonempty factor_names excluding intercept. At most 10 factors, finite numbers and at least two more observations than factors.
+
+**Result** — OLS coefficients and residual diagnostics.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/residual-edge-analyzer/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -12,16 +27,6 @@ predeclared baseline return series. Produce an auditable JSON artifact and a con
 Markdown report without fetching data or changing trading exposure.
 
 Treat this as a falsification gate after `backtest-expert`, not as trade authorization.
-
-## Prerequisites
-
-- Use Python 3.9+.
-- Prepare one CSV containing an ISO date, strategy return, and every baseline return on
-  the same row.
-- Prepare a JSON specification following the
-  [input contract](references/input-contract.md).
-- Supply actual period returns. Do not substitute CAGR, Sharpe, cumulative P&L, or other
-  summary metrics.
 
 ## Workflow
 
@@ -59,13 +64,7 @@ insufficient rather than inventing observations.
 
 ### 3. Run the analyzer
 
-```bash
-python3 strategies/residual-edge-analyzer/scripts/analyze_residual_edge.py \
-  --input reports/strategy_returns.csv \
-  --config reports/residual_edge_config.json \
-  --output-json reports/residual_edge_report.json \
-  --output-markdown reports/residual_edge_report.md
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/residual-edge-analyzer/SKILL.md#L62)
 
 The script runs the predeclared primary model and all sensitivity models in one execution.
 It uses an intercept OLS model and HAC/Newey-West standard errors. It reports the residual
@@ -115,12 +114,7 @@ calling it one.
 2. Add the baselines from OKX's public daily closes (no API key; the only step that
    uses the network):
 
-   ```bash
-   python3 strategies/residual-edge-analyzer/scripts/build_crypto_baselines.py \
-     --strategy-csv reports/strategy_returns.csv \
-     --output-csv reports/residual_input.csv \
-     --config-template reports/residual_edge_config.json
-   ```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/strategies/residual-edge-analyzer/SKILL.md#L118)
 
    This adds `btc_return` and `eth_return` (BTC-USDT and ETH-USDT close-to-close UTC
    returns; `--instruments` takes any OKX instruments, e.g. `BTC-USDT-SWAP` for
@@ -161,3 +155,5 @@ universe that includes delisted coins.
   CSV (public market data, GET only).
 - `references/input-contract.md` — CSV/config contract and runnable example.
 - `references/methodology.md` — statistical definitions, interpretation, and limitations.
+
+</details>

@@ -53,18 +53,8 @@ floors to the requested decimal precision instead of rounding up.
 
 ### Fractional-Share Mode
 
-Fractional shares can make the risk budget usable for small accounts, high-priced stocks, or very tight risk budgets:
-
-```bash
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 1000 \
-  --entry 155 \
-  --stop 148.50 \
-  --risk-pct 1.0 \
-  --fractional \
-  --share-precision 4 \
-  --output-dir reports/
-```
+Consider a fictional $1,000 account with a 1% risk limit, a $155 entry,
+a $148.50 stop and four decimal places of share precision.
 
 With the inputs above, the risk budget is $10 and risk per share is $6.50.
 Whole-share mode returns 1 share. Fractional mode floors to 1.5384 shares,

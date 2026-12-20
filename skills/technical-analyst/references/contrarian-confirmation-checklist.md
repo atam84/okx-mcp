@@ -1,5 +1,7 @@
 # Contrarian Confirmation Checklist (Shapiro Step 3)
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/technical-analyst/SKILL.md) for supported inputs and outputs.
+
 ## Overview
 
 Step 3 of Jason Shapiro's COT contrarian process: once a market is flagged

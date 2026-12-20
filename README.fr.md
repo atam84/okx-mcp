@@ -54,13 +54,12 @@ flowchart TD
     CLI --> Manager["Gestionnaire de plugins"]
     Serve --> Manager
     Manager -->|JSON stdio| Plugin["Exécutable approuvé"]
-    Serve -->|"-skills-dir"| Python["Passerelle Python historique"]
 ```
 
 - [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi.
 - [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées.
 - [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole.
-- [Le catalogue intégré](internal/mcpserver/skills.json) conserve 13 noms pour `run_skill`. Les autres plugins sont accessibles via `run_plugin`. Le dossier [skills/](skills/README.fr.md) contient les sources Python et des guides pour agents. Le serveur ne parcourt pas ce dossier pour installer des plugins.
+- [Le catalogue intégré](internal/mcpserver/skills.json) conserve 13 noms pour `run_skill`. Les autres plugins sont accessibles via `run_plugin`. Les répertoires [skills/](skills/README.fr.md) et [strategies/](strategies/README.fr.md) contiennent les guides pour agents et les références. Le serveur analyse uniquement le répertoire configuré pour les plugins.
 
 ## Premier essai sans clé
 
@@ -208,7 +207,7 @@ claude plugin install okx@okx-mcp-marketplace
 
 ### Claude Desktop
 
-Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance ni Python ni serveur mobile.
+Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
 
 ### Codex CLI
 
@@ -299,7 +298,7 @@ Seule la CLI permet de modifier les autorisations. Le serveur vérifie de nouvea
 | Outil | Résultat |
 |---|---|
 | [`list_skills`](#modules-locaux-via-mcp) | Catalogue, types d’entrées, exemples et état de configuration. |
-| [`run_skill`](#modules-locaux-via-mcp) | Analyse JSON par plugin approuvé ou via la passerelle Python explicite. |
+| [`run_skill`](#modules-locaux-via-mcp) | Analyse JSON par plugin approuvé. |
 | [`backtest_spot`](#rejeu-des-stratégies-spot) | Rejeu, coûts et comparaison sous stress. |
 | [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Courtier en mémoire avec liquidité partagée, latence, frais et [contrôles facultatifs](#contrôles-de-risque-du-courtier-fictif). |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Soldes fictifs, réserves et comparaison à la conservation passive. |
@@ -379,7 +378,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `50011` ou HTTP 429 | Limitation de débit, attendre la fin de la pause |
 | `51008`, `51131` | Solde disponible |
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |
-| `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. Avec `-skills-dir`, vérifier le dépôt et sa .venv |
+| `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
 
 ## Stops suiveurs
@@ -569,7 +568,7 @@ Exemple fictif avec deux paquets installés.
 ```text
 PLUGIN         VERSION  LANGUAGE  COMPATIBILITY  STATUS    REASON
 count-samples  1.2.0    Go        Compatible     Disabled
-weekly-report  0.4.1    Python    Incompatible   Disabled  core version outside supported range
+weekly-report  0.4.1    Rust      Incompatible   Disabled  core version outside supported range
 ```
 
 Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples` ou `okx-mcp plugins help count-samples` affiche la description, les contraintes de version, un exemple et les deux schémas. Ajouter `-json` pour obtenir le manifeste complet. Les modules historiques de `skills/` et `strategies/` restent visibles via `list_skills` et ne sont pas automatiquement installés comme plugins.
@@ -602,7 +601,7 @@ Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans 
 
 ### Architecture retenue
 
-Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses locales](#modules-locaux-via-mcp) conservent une passerelle Python optionnelle.
+Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses locales](#modules-locaux-via-mcp) utilisent les plugins approuvés.
 
 - **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec le [SDK Go](sdk/go/) partagé. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
 - **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
@@ -681,7 +680,7 @@ out=$(mktemp -d)
 scripts/package-plugin.sh weekly-performance-digest "$out/weekly-performance-digest"
 ```
 
-Les neuf plugins d’analyse reprennent la [licence des modules Python](skills/LICENSE) et les quatre plugins de recherche la [licence des stratégies](strategies/LICENSE). Les sources Python sont conservées pour la compatibilité de `-skills-dir`, les tests comparatifs et les commandes autonomes. Leur retrait éventuel nécessiterait de traiter ces trois usages séparément.
+Les neuf plugins d’analyse reprennent la [licence des modules Python](skills/LICENSE) et les quatre plugins de recherche la [licence des stratégies](strategies/LICENSE).
 
 ### Tester le plugin de démonstration
 
@@ -809,7 +808,7 @@ Le guide ne confère aucune autorisation. Pour une demande réelle, remplacer le
 
 ### Étendre le catalogue intégré
 
-Ajouter un dossier ou un guide ne modifie pas `list_skills`. Privilégier `run_plugin` pour une nouvelle analyse. Si les clients existants ont aussi besoin d’un nouveau nom dans `run_skill`, renseigner le nom, les entrées, la sortie et l’exemple dans [skills.json](internal/mcpserver/skills.json). Fournir le plugin correspondant et implémenter son traitement dans [mcp_skills.py](scripts/mcp_skills.py) pour le mode historique. Ajouter des [cas de référence](internal/mcpserver/testdata/skills/) pour l’exemple, une limite et un rejet. Mettre à jour les compteurs, les tests, l’aide et le [manifeste MCPB](packaging/mcpb/manifest.template.json), puis recompiler le cœur et tester les deux modes.
+Ajouter un dossier ou un guide ne modifie pas `list_skills`. Privilégier `run_plugin` pour une nouvelle analyse. Si les clients existants ont aussi besoin d’un nouveau nom dans `run_skill`, renseigner le nom, les entrées, la sortie et l’exemple dans [skills.json](internal/mcpserver/skills.json). Fournir le plugin correspondant. Ajouter des [cas de référence](internal/mcpserver/testdata/skills/) pour l’exemple, une limite et un rejet. Mettre à jour les compteurs, les tests, l’aide et le [manifeste MCPB](packaging/mcpb/manifest.template.json), puis recompiler le cœur et tester les deux outils MCP.
 
 ## Modules locaux via MCP
 
@@ -823,21 +822,11 @@ okx-mcp plugins enable weekly-performance-digest
 okx-mcp plugins test weekly-performance-digest
 ```
 
-Au démarrage ou après `refresh_plugins`, `configured` vaut vrai dès qu’au moins un des 13 noms est activé. Vérifier chaque statut dans `list_plugins` en cas d’installation partielle. Un autre plugin reste accessible uniquement par `run_plugin`. Les deux outils partagent la vérification du paquet et le verrou d’exécution. Une révocation bloque immédiatement l’appel même si le catalogue en mémoire est ancien. Aucune erreur ne provoque de repli sur Python. Les clients doivent traiter les résultats comme des données non fiables. Les programmes approuvés disposent des droits de l’utilisateur.
+Au démarrage ou après `refresh_plugins`, `configured` vaut vrai dès qu’au moins un des 13 noms est activé. Vérifier chaque statut dans `list_plugins` en cas d’installation partielle. Un autre plugin reste accessible uniquement par `run_plugin`. Les deux outils partagent la vérification du paquet et le verrou d’exécution. Une révocation bloque immédiatement l’appel même si le catalogue en mémoire est ancien. Un plugin manquant ou en échec renvoie une erreur. Les clients doivent traiter les résultats comme des données non fiables. Les programmes approuvés disposent des droits de l’utilisateur.
 
-### Modules Python via MCP
+### Migrer une configuration existante
 
-Pour conserver le fonctionnement historique, `-skills-dir` sélectionne la passerelle Python pour les 13 noms et `configured` vaut vrai. Cette option ne modifie pas `run_plugin`. Pour passer aux plugins, les installer et les approuver puis redémarrer le serveur sans `-skills-dir`. Le format des appels reste identique.
-
-Depuis la racine du projet, préparer une fois l’environnement avec Python 3.12 et les [dépendances](requirements-skills.txt), puis indiquer au serveur le chemin absolu de cette racine.
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-skills.txt
-./okx-mcp serve -skills-dir "$PWD"
-```
-
-Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binaire, le catalogue et les scripts à la même révision.
+Retirer `-skills-dir` et sa valeur des arguments du serveur. Cette option est désormais refusée. Installer et approuver localement les plugins souhaités, redémarrer le serveur et vérifier `list_plugins`. Les 13 noms et les requêtes JSON de `run_skill` restent inchangés. Les anciennes commandes de collecte, de gestion de journaux sur disque et les autres traitements hors catalogue restent consultables dans [la révision antérieure](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186).
 
 ### Contrat des analyses
 
@@ -876,7 +865,7 @@ Pour `drawdown-circuit-breaker`, fournir un capital positif et une date ou un ho
 | `strategy-pivot-designer` | `history` avec identifiant et itérations évaluées | [Stagnation et trajectoire](docs/AUDITS_PYTHON.md#aud-12--strategy-pivot-designer). Dès la deuxième itération, facteur de profit indisponible en revue sauf `NO_LOSSES`. |
 | `trade-hypothesis-ideator` | Objectif crypto, contexte, contraintes, éventuellement `hypotheses` | [Observations et classement](docs/AUDITS_PYTHON.md#aud-13--trade-hypothesis-ideator) de 1 à 5 fiches à identifiants distincts si fournies. Les ex æquo conservent l’ordre initial. |
 
-Chaque module expose la fonction décrite dans ce tableau. Aucun appel n’autorise un ordre. La [passerelle Python](scripts/mcp_skills.py) transmet les données par entrée standard dans un processus distinct sans variables OKX. Elle charge les modules et schémas du projet. Elle n’accepte aucune commande ni sélection de fichier par le client. Les accès réseau et écritures Python sont filtrés. Cette précaution suppose des scripts et dépendances de confiance. Ne pas envoyer de secrets. Un appel à la fois, 10 secondes maximum, 256 Kio d’entrée et 1 Mio de sortie. Les erreurs ne renvoient pas la trace Python.
+Chaque module expose la fonction décrite dans ce tableau. Aucun appel ne transmet d’ordre. `run_skill` utilise le même contrôle d’approbation et les mêmes limites de taille et de durée que `run_plugin`.
 
 ## Levier isolé des perpétuels
 
@@ -1867,27 +1856,20 @@ go vet ./...
 go mod verify
 ```
 
-Pour tester également les treize modules Python, préparer [l’environnement du dépôt](#modules-python-via-mcp) avant les tests Go. Activer cet environnement pour que les sous-processus Python utilisent les mêmes dépendances.
+Les tests Go couvrent l’aide, la version du plugin, les signatures REST, les permissions, les ordres sur doublures locales, les simulations, les rapports et les échanges MCP en mémoire.
 
-```sh
-source .venv/bin/activate
-python -m pytest -q -m 'not network'
-```
+### Rejouer les références JSON des 13 modules
 
-Les tests Go couvrent l’aide, la version du plugin, les signatures REST, les permissions, les ordres sur doublures locales, les simulations, les rapports et les échanges MCP en mémoire. Les tests d’intégration Python nécessitent le dossier `.venv`.
+Les [160 cas de référence](internal/mcpserver/testdata/skills/) couvrent les exemples de `list_skills`, les résultats et les rejets du [journal des audits](docs/AUDITS_PYTHON.md). Chaque cas associe un identifiant `id` et une entrée `data` à un objet `result` ou à `rejected: true`. Pour les rejets, le contrat porte sur l’échec sans résultat.
 
-### Rejouer les références Python des 13 modules
-
-Les [références G00](internal/mcpserver/testdata/skills/) décrivent le comportement de la [passerelle Python](scripts/mcp_skills.py) à la révision `e7fbe7a` avec Python 3.12.3. Les 60 cas fictifs initiaux comprennent les 13 exemples de `list_skills`, 27 autres résultats et 20 rejets. Les audits ajoutent des cas de régression documentés dans le [journal des audits](docs/AUDITS_PYTHON.md). Chaque fichier porte le nom du module. Chaque cas associe un identifiant `id` et une entrée `data` à un objet `result` ou à `rejected: true`. Pour les rejets, le contrat porte sur l’échec sans résultat. Le texte des exceptions Python reste interne.
-
-Depuis la racine, avec [l’environnement Python du dépôt](#modules-python-via-mcp), rejouer les références hors ligne. La deuxième commande cible un seul module.
+Depuis la racine, rejouer tous les cas ou cibler un seul module. Les tests compilent les plugins dans des dossiers temporaires.
 
 ```sh
 go test -count=1 -v ./internal/mcpserver -run '^TestSkillReference'
-go test -count=1 -v ./internal/mcpserver -run '^TestSkillReferencePython$/^crypto-regime-analyzer$'
+go test -count=1 -v ./internal/mcpserver -run '^TestSkillReferenceGo$/^crypto-regime-analyzer$'
 ```
 
-Sans `.venv`, Go signale le rejeu Python comme ignoré (`SKIP`). Les contrôles du catalogue et du comparateur restent actifs. Les tests ne réécrivent jamais les fichiers de référence. Pour un portage, réutiliser [`checkSkillReferences`](internal/mcpserver/skills_reference_test.go) avec la fonction Go et examiner chaque écart avant de modifier une référence.
+Les tests ne réécrivent jamais les fichiers de référence. Examiner chaque écart signalé par [le comparateur](internal/mcpserver/skills_reference_test.go) avant de modifier une référence.
 
 | Champs | Règle de comparaison |
 |---|---|
@@ -1908,8 +1890,8 @@ Sans `.venv`, Go signale le rejeu Python comme ignoré (`SKIP`). Les contrôles 
 | [internal/simulation](internal/simulation/) et [examples](examples/) | Courtier fictif, stratégies et exemples de rejeu |
 | [internal/dashboard](internal/dashboard/), [internal/export](internal/export/) et [internal/localdata](internal/localdata/) | Rapports locaux et fichiers privés |
 | [plugins](plugins/), [sdk/go](sdk/go/) et [internal/pluginmanager](internal/pluginmanager/) | Modules autonomes, protocole et gestion des approbations |
-| [skills](skills/README.fr.md), [strategies](strategies/README.fr.md) et [new-features-gpt](new-features-gpt/) | Analyse, recherche et prototype Python |
-| [scripts](scripts/) et [packaging](packaging/) | Passerelle Python, compilation et extensions |
+| [skills](skills/README.fr.md), [strategies](strategies/README.fr.md) et [new-features-gpt](new-features-gpt/) | Guides d’analyse et de recherche, cahier des charges Spot |
+| [scripts](scripts/) et [packaging](packaging/) | Compilation et extensions |
 
 <a id="roadmap"></a>
 ## Suivi du développement

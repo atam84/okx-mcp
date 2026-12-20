@@ -1,5 +1,7 @@
 # Pivot Proposal Schema
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/strategy-pivot-designer/SKILL.md) for supported inputs and outputs.
+
 Pivot drafts are `strategy_draft`-compatible YAML files with an additive `pivot_metadata` extension. Downstream tools can ignore the extension and treat pivots as regular strategy drafts.
 
 ## Required Fields (strategy_draft compatible)

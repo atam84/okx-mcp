@@ -1,9 +1,24 @@
 ---
 name: crypto-regime-analyzer
-description: Quantifies crypto market regime health using free, keyless public data (CoinGecko + OKX funding). Generates a 0-100 composite score across 6 components (100 = risk-on) with a posture recommendation. No API key required. Use when user asks about crypto market conditions, whether it's alt season, BTC dominance, crypto risk-on vs risk-off, funding rates, or whether crypto exposure should be increased or reduced.
+description: "Composite regime score, coverage and zone."
 ---
 
 # Crypto Regime Analyzer Skill
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/crypto-regime-analyzer/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `crypto-regime-analyzer` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — components keyed by btc_trend, alt_breadth, dominance, funding, drawdown_vol or momentum_thrust. Supply numeric scores from 0 to 100 and data_available.
+
+**Result** — Composite regime score, coverage and zone.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/crypto-regime-analyzer/SKILL.md) for the original CLI examples.
 
 ## Purpose
 
@@ -26,12 +41,6 @@ Quantify the crypto market regime using a data-driven 6-component scoring system
 - No coin picks, no buy/sell signals, no price targets
 - No execution or portfolio changes — regime description only
 - Human decision gates remain central, consistent with the project vision
-
-## Prerequisites
-
-- **Python 3.9+** with `requests` (live mode only; offline mode is stdlib-only)
-- **Internet access** to `api.coingecko.com` and `openapi.okx.com` (live mode)
-- **No API keys required**
 
 ## Component Model
 
@@ -66,19 +75,11 @@ required before making quantitative performance claims.
 
 **Live mode** (fetches CoinGecko + OKX; first run of the day takes ~2-4 minutes at the default `--top-n 20` due to free-tier rate-limit throttling; same-day re-runs hit the cache and are instant):
 
-```bash
-mkdir -p reports/<routine-or-date>
-python3 skills/crypto-regime-analyzer/scripts/crypto_regime_analyzer.py \
-  --output-dir reports/<routine-or-date>
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/crypto-regime-analyzer/SKILL.md#L69)
 
 **Offline mode** (no network; snapshot schema in the methodology reference):
 
-```bash
-python3 skills/crypto-regime-analyzer/scripts/crypto_regime_analyzer.py \
-  --input-json snapshot.json \
-  --output-dir reports/<routine-or-date>
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/crypto-regime-analyzer/SKILL.md#L77)
 
 Options: `--top-n <int>` universe size (default 20), `--cache-dir <path>` fetch cache location (default `.crypto_regime_cache`), `--quiet`.
 
@@ -126,3 +127,5 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 ## Disclaimer
 
 Educational and process-improvement use only. This skill describes market conditions; it does not provide financial advice, signals, or buy/sell instructions. All decisions remain the user's responsibility.
+
+</details>

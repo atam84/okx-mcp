@@ -1,9 +1,24 @@
 ---
 name: pre-trade-discipline-gate
-description: Evaluate a local pre-trade checklist before an order is placed — by hand or through okx-mcp's place_order — blocking planless, oversized, revenge-risk, market-regime-blocked, or circuit-breaker-blocked entries while journaling the decision for trader-memory-core review. Accepts a crypto-regime-analyzer report as the market context.
+description: "Checklist per candidate and overall_decision. Does not authorize orders."
 ---
 
 # Pre-Trade Discipline Gate
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/pre-trade-discipline-gate/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `pre-trade-discipline-gate` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — Non-empty candidates array with symbols and explicit ISO as_of date. Use decimal strings for exact risk amounts. Without external reports actionable candidates cannot receive GO.
+
+**Result** — Checklist per candidate and overall_decision. Does not authorize orders.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/pre-trade-discipline-gate/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -18,14 +33,6 @@ The gate is intentionally offline. It does not place orders, cancel orders, call
 - After a recent loss, to avoid revenge trades during the cooldown window
 - When the workflow has an upstream `exposure_decision` and `circuit_breaker_decision`
 - When you want checklist adherence to be visible in later trader-memory-core reviews
-
-## Prerequisites
-
-- Python 3.9+
-- A local JSON or YAML answers file with candidate-level checklist answers
-- Optional trader-memory-core thesis state under `state/theses/`
-- Optional market context: a `crypto_regime.json` report from crypto-regime-analyzer (crypto), or an `exposure_decision` JSON from market-regime-daily / exposure-coach (stocks)
-- Optional `circuit_breaker_decision` JSON from drawdown-circuit-breaker
 
 ## Workflow
 
@@ -66,15 +73,7 @@ Provide both `planned_risk_dollars` and `actual_risk_dollars` for every actionab
 
 ### Step 2: Run the Gate
 
-```bash
-python3 skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py \
-  --answers-file state/manual-entry-checklist.json \
-  --state-dir state/theses \
-  --market-regime-decision reports/exposure_decision_latest.json \
-  --circuit-breaker-decision reports/circuit_breaker_decision_latest.json \
-  --output-dir reports/pre-trade-discipline \
-  --journal-dir state/journal/pre-trade-discipline
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/pre-trade-discipline-gate/SKILL.md#L69)
 
 With okx-mcp, the order of operations before any `place_order` is:
 
@@ -82,25 +81,14 @@ With okx-mcp, the order of operations before any `place_order` is:
 2. `drawdown-circuit-breaker` writes its decision from the trader-memory-core state.
 3. This gate reads both plus the checklist:
 
-```bash
-python3 skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py \
-  --answers-file state/manual-entry-checklist.json \
-  --state-dir state/theses \
-  --market-regime-decision reports/crypto_regime.json \
-  --circuit-breaker-decision reports/circuit_breaker_decision_latest.json \
-  --output-dir reports/pre-trade-discipline
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/pre-trade-discipline-gate/SKILL.md#L85)
 
 4. Call `place_order` only when the decision is `GO`. The gate is advisory: the
    okx-mcp server does not check it, so following it is the caller's discipline.
 
 Set `--as-of` for deterministic testing or backfills:
 
-```bash
-python3 skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py \
-  --answers-file state/manual-entry-checklist.json \
-  --as-of 2026-11-10T20:00:00Z
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/pre-trade-discipline-gate/SKILL.md#L99)
 
 Bare dates in trader-memory-core state (a close recorded as `2026-11-09`) and
 date-only `--as-of` values are UTC days by default (`--calendar crypto`);
@@ -166,3 +154,5 @@ If a candidate includes `thesis_id` and `--state-dir` is provided, the JSON repo
 2. **Written plan first** - No written entry plan, stop, or size confirmation means no manual entry.
 3. **Producer-compatible state reading** - Revenge-risk detection follows trader-memory-core timestamp and outcome behavior.
 4. **Journal without review side effects** - The gate links reports to theses without advancing review schedules.
+
+</details>

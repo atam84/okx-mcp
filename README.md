@@ -54,13 +54,12 @@ flowchart TD
     CLI --> Manager["Plugin manager"]
     Serve --> Manager
     Manager -->|JSON stdio| Plugin["Approved executable"]
-    Serve -->|"-skills-dir"| Python["Legacy Python bridge"]
 ```
 
 - The [CLI](cmd/okx-mcp/) resolves options, [credentials](internal/credentials/) and paths. The [MCP server](internal/mcpserver/) registers tools for the selected mode.
 - The [OKX client](internal/okx/) restricts REST routes and signs private requests. The [order book](internal/orderbook/) processes public WebSocket data. The [simulation engine](internal/simulation/) uses supplied or recorded inputs.
 - The [plugin manager](internal/pluginmanager/) discovers packages, verifies compatibility and approval, and starts a process per request. The [Go SDK](sdk/go/README.md) handles protocol messages.
-- The [built-in catalog](internal/mcpserver/skills.json) preserves 13 names for `run_skill`. Use `run_plugin` for additional plugins. The [skills directory](skills/README.md) contains Python sources and agent guides. The server does not scan it for plugins.
+- The [built-in catalog](internal/mcpserver/skills.json) preserves 13 names for `run_skill`. Use `run_plugin` for additional plugins. The [analysis](skills/README.md) and [research](strategies/README.md) directories hold agent guides and reference material. The server scans only the configured plugin directory.
 
 ## Quick start
 
@@ -168,7 +167,7 @@ claude plugin install okx@okx-mcp-marketplace
 
 ### Claude Desktop
 
-Open the `.mcpb` bundle for your system and architecture. The four Windows and macOS extensions contain the core only. Their form accepts the three OKX credentials, demo mode, optional trading, an order limit and amount masking. Install and approve analysis plugins separately. This configuration leaves Python and mobile serving off.
+Open the `.mcpb` bundle for your system and architecture. The four Windows and macOS extensions contain the core only. Their form accepts the three OKX credentials, demo mode, optional trading, an order limit and amount masking. Install and approve analysis plugins separately. This configuration leaves mobile serving off.
 
 ### Codex CLI
 
@@ -354,7 +353,7 @@ Example inventory with two fictional packages.
 ```text
 PLUGIN         VERSION  LANGUAGE  COMPATIBILITY  STATUS    REASON
 count-samples  1.2.0    Go        Compatible     Disabled
-weekly-report  0.4.1    Python    Incompatible   Disabled  core version outside supported range
+weekly-report  0.4.1    Rust      Incompatible   Disabled  core version outside supported range
 ```
 
 ### Approval and execution
@@ -423,7 +422,7 @@ The core checks the ID, protocol and both schemas. A domain error returns `error
 
 ## Analysis catalog
 
-`list_skills` always returns the 13 names with input descriptions, outputs and JSON examples. In plugin mode `configured` is true if the current catalog includes at least one enabled skill. Check `list_plugins` for individual availability. The core alone lists the names with `configured` false.
+`list_skills` always returns the 13 names with input descriptions, outputs and JSON examples. `configured` is true if the current catalog includes at least one enabled skill. Check `list_plugins` for individual availability. The core alone lists the names with `configured` false.
 
 The following independent Go plugins are version 1.0.0. Their [Python audits](docs/AUDITS_PYTHON.md) and [160 reference cases](internal/mcpserver/testdata/skills/) cover expected results and rejections.
 
@@ -465,19 +464,11 @@ After refreshing the server catalog, call `run_skill` with this argument object.
 }
 ```
 
-The response contains `name` and `result`. In this example `result.summary.total_realized_pnl` is 5. For `run_plugin` replace `name` with `id` in both request and response. Both interfaces use the same local approval and execution checks. Missing or failed plugins never trigger a fallback to Python.
+The response contains `name` and `result`. In this example `result.summary.total_realized_pnl` is 5. For `run_plugin` replace `name` with `id` in both request and response. Both interfaces use the same local approval and execution checks. Missing or failed plugins return an error.
 
-### Legacy Python bridge
+### Upgrading an older client
 
-An explicit `-skills-dir` selects the trusted Python checkout for **all 13** `run_skill` names. It leaves `run_plugin` unchanged. The bridge requires an absolute checkout path, the [bridge script](scripts/mcp_skills.py) and a local virtual environment. Use Python 3.12 and [these dependencies](requirements-skills.txt).
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-skills.txt
-./okx-mcp serve -skills-dir "$PWD"
-```
-
-On Windows the interpreter is `.venv/Scripts/python.exe`. Keep the checkout and server revisions aligned. To switch to plugins, install and approve the desired packages, then restart without `-skills-dir`. The Python [analysis modules](skills/README.md) and [research modules](strategies/README.md) remain available for comparison and standalone workflows.
+Remove `-skills-dir` and its value from the server arguments. The server rejects that option. Install and approve the desired plugins locally, restart the server and check `list_plugins`. The 13 `run_skill` names and JSON requests are unchanged. Each call requires its matching enabled plugin. Standalone collection, file-based journals and other workflows outside the catalog are archived in [the last main revision with those scripts](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186).
 
 ## Create a Go plugin
 
@@ -554,7 +545,7 @@ The guide cannot grant permissions. For a real request, replace the sample array
 
 ### Extend the built-in skill catalog
 
-Adding a directory or a guide leaves `list_skills` unchanged. Prefer `run_plugin` for new analyses. If existing clients also need a new `run_skill` name, add its name, inputs, output and example to [skills.json](internal/mcpserver/skills.json). Supply a matching plugin and implement the legacy mapping in [mcp_skills.py](scripts/mcp_skills.py). Add [reference cases](internal/mcpserver/testdata/skills/) for the example, a boundary and a rejection. Update the catalog counts, tests, help and [MCPB manifest](packaging/mcpb/manifest.template.json), then rebuild the core and test both backends.
+Adding a directory or a guide leaves `list_skills` unchanged. Prefer `run_plugin` for new analyses. If existing clients also need a new `run_skill` name, add its name, inputs, output and example to [skills.json](internal/mcpserver/skills.json). Supply a matching plugin. Add [reference cases](internal/mcpserver/testdata/skills/) for the example, a boundary and a rejection. Update the catalog counts, tests, help and [MCPB manifest](packaging/mcpb/manifest.template.json), then rebuild the core and test both MCP tools.
 
 ## Market data examples
 
@@ -792,7 +783,7 @@ These notes describe the RW tools. Review the [mode](#ro-and-rw-modes) and [limi
 | `50105`, `50111`, `50119` or `50113` | Check the credential set and signature without sharing the secrets. |
 | `50110` or `50120` | Check the IP allowlist, key permissions and server mode. |
 | No plugins appear | Compare `config paths` for the server and CLI, run `plugins doctor` and refresh the catalog. |
-| `run_skill` is unavailable | Check the exact ID and approval. In legacy mode verify the absolute path, script and virtual environment. |
+| `run_skill` is unavailable | Check the exact ID and approval. Call `refresh_plugins` and check the plugin status in `list_plugins`. |
 | A changed plugin refuses to run | Inspect the new package, validate it and review its approval before refreshing the catalog. |
 
 <a id="development"></a>
@@ -827,19 +818,14 @@ It starts the core alone in an empty directory, then builds and approves the 13 
 
 ### Replay reference cases
 
-`go test -count=1 -v ./internal/mcpserver -run '^TestSkillReferenceGo$'` builds the Go plugins in temporary directories and checks the [reference corpus](internal/mcpserver/testdata/skills/). To compare against the historic Python bridge, prepare the [virtual environment](#legacy-python-bridge) first.
-
-```sh
-source .venv/bin/activate
-python -m pytest -q -m 'not network'
-```
+Run the full [JSON corpus](internal/mcpserver/testdata/skills/) or select one module. Tests build plugins in temporary directories.
 
 ```sh
 go test -count=1 -v ./internal/mcpserver -run '^TestSkillReference'
-go test -count=1 -v ./internal/mcpserver -run '^TestSkillReferencePython$/^crypto-regime-analyzer$'
+go test -count=1 -v ./internal/mcpserver -run '^TestSkillReferenceGo$/^crypto-regime-analyzer$'
 ```
 
-Without `.venv`, Python integration tests are skipped. The [comparator](internal/mcpserver/skills_reference_test.go) checks JSON structure, decisions and rounded amounts exactly. Only selected regression fields and the backtest profit factor allow a numerical tolerance. Generated execution timestamps must be valid UTC values. Retain Python sources for the explicit legacy bridge, independent CLI workflows and cross-language tests.
+The [comparator](internal/mcpserver/skills_reference_test.go) checks JSON structure, decisions and rounded amounts exactly. Only selected regression fields and the backtest profit factor allow a numerical tolerance. Generated execution timestamps must be valid UTC values.
 
 ### Package a plugin
 

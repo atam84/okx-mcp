@@ -1,5 +1,7 @@
 # Stagnation Triggers
 
+> Historical methodology. References to standalone scripts describe the [archived revision](https://github.com/atam84/okx-mcp/tree/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186). See the [current plugin guide](../../../plugins/strategy-pivot-designer/SKILL.md) for supported inputs and outputs.
+
 Five deterministic triggers detect when a strategy's backtest iteration loop has stalled. Each trigger maps directly to fields in `evaluate_backtest.py` output accumulated in an iteration history file.
 
 ## Field Reference Mapping

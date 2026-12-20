@@ -1,9 +1,24 @@
 ---
 name: position-sizer
-description: Calculate risk-based position sizes for long stock trades, and for crypto on OKX — Spot pairs (long) and linear perpetual swaps (long or short, in contracts, with leverage and an estimated liquidation check). Use when user asks about position sizing, how many shares or contracts to buy or sell, risk per trade, Kelly criterion, ATR-based sizing, fractional-share sizing, leverage, or portfolio risk allocation. Supports stop-loss distance calculation, volatility scaling, and concentration checks.
+description: "Rounded crypto size and risk estimates."
 ---
 
 # Position Sizer
+
+## Use with okx-mcp
+
+Consult the [Go plugin guide](../../plugins/position-sizer/SKILL.md) for the current calculation and limitations. Use `list_skills` for a fictional example. Check that `position-sizer` is enabled in `list_plugins` before calling `run_skill` with that name and a `data` object.
+
+**Input** — CryptoSizingInputs including instrument, account_size, side (long or short), entry, stop or atr, lot_size and optional risk_pct. Only linear USDT or USDC swaps with contract_value in base units are supported for perpetuals.
+
+**Result** — Rounded crypto size and risk estimates.
+
+Keep credentials and file paths out of the request. Treat results as advisory. If the plugin is unavailable, report that to the user.
+
+<details>
+<summary>Historical methodology and standalone workflow</summary>
+
+The following material documents the original design. Only the calculation above is available in okx-mcp. Ignore retired command and installation instructions. See the [archived guide](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/position-sizer/SKILL.md) for the original CLI examples.
 
 ## Overview
 
@@ -24,11 +39,6 @@ All methods apply portfolio constraints (max position %, max sector %) and outpu
 - User has a small account where whole-share rounding would under-deploy a defined risk budget
 - User wants to check if a position fits within portfolio concentration limits
 
-## Prerequisites
-
-- No API keys required
-- Python 3.9+ with standard library only
-
 ## Workflow
 
 ### Step 1: Gather Trade Parameters
@@ -48,52 +58,7 @@ If the user provides a stock ticker but not specific prices, use available tools
 
 Run the position sizing calculation:
 
-```bash
-# Fixed Fractional (most common)
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 100000 \
-  --entry 155 \
-  --stop 148.50 \
-  --risk-pct 1.0 \
-  --output-dir reports/
-
-# Fractional shares for small accounts or high-priced stocks
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 1000 \
-  --entry 155 \
-  --stop 148.50 \
-  --risk-pct 1.0 \
-  --fractional \
-  --share-precision 4 \
-  --output-dir reports/
-
-# ATR-Based
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 100000 \
-  --entry 155 \
-  --atr 3.20 \
-  --atr-multiplier 2.0 \
-  --risk-pct 1.0 \
-  --output-dir reports/
-
-# Kelly Criterion (budget mode - no entry)
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 100000 \
-  --win-rate 0.55 \
-  --avg-win 2.5 \
-  --avg-loss 1.0 \
-  --output-dir reports/
-
-# Kelly Criterion (shares mode - with entry/stop)
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 100000 \
-  --entry 155 \
-  --stop 148.50 \
-  --win-rate 0.55 \
-  --avg-win 2.5 \
-  --avg-loss 1.0 \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/position-sizer/SKILL.md#L51)
 
 ### Step 3: Load Methodology Reference
 
@@ -110,17 +75,7 @@ If the user has not specified a single method, run multiple scenarios for compar
 
 Add constraints if the user has portfolio context:
 
-```bash
-python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 100000 \
-  --entry 155 \
-  --stop 148.50 \
-  --risk-pct 1.0 \
-  --max-position-pct 10 \
-  --max-sector-pct 30 \
-  --current-sector-exposure 22 \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/position-sizer/SKILL.md#L113)
 
 Explain which constraint is binding and why it limits the position.
 
@@ -143,13 +98,7 @@ account (default 1%). It is offline and sends nothing: take the instrument's
 rules from okx-mcp's `get_instrument`, and the account size from
 `get_portfolio` (`total_estimated_usdt`) or the trading balances.
 
-```bash
-python3 skills/position-sizer/scripts/crypto_position_sizer.py \
-  --account-size 10000 --instrument BTC-USDT-SWAP --side short \
-  --entry 78000 --stop 80000 --risk-pct 1 \
-  --lot-size 0.01 --contract-value 0.01 --leverage 5 \
-  --output-dir reports/
-```
+[Archived standalone example](https://github.com/atam84/okx-mcp/blob/c8b5d7e4ac2ed1dbd2142aadef7ffd8e93575186/skills/position-sizer/SKILL.md#L146)
 
 - **Perpetual swaps** (`-SWAP`): long or short; the size is in contracts of
   `--contract-value` base units (get_instrument's `contract_value`, OKX ctVal).
@@ -241,3 +190,5 @@ Reports are saved to `reports/` with filenames `position_sizer_YYYY-MM-DD_HHMMSS
 7. **Portfolio heat**: Total open risk should not exceed 6-8% of account equity
 8. **Intraday rules are broker-specific**: FINRA replaced the old pattern-day-trader day-count and $25,000 minimum-equity requirements with intraday margin standards effective 2026-06-04, with broker phase-in allowed through 2027-10-20. Check the broker's current rules before repeated same-day trading in a margin account.
 9. **Asymmetry of losses**: A 50% loss requires a 100% gain to recover; size accordingly
+
+</details>

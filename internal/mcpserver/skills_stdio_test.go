@@ -54,7 +54,7 @@ func TestSkillDistributionStdio(t *testing.T) {
 		}
 		return string(out)
 	}
-	if help := cli("help", "serve"); !strings.Contains(help, "-skills-dir") || !strings.Contains(help, "approved plugins") || !strings.Contains(help, "-plugins-dir") {
+	if help := cli("help", "serve"); strings.Contains(help, "-skills-dir") || !strings.Contains(help, "approved plugins") || !strings.Contains(help, "-plugins-dir") {
 		t.Fatal(help)
 	}
 	connectServer := func() *mcp.ClientSession {
