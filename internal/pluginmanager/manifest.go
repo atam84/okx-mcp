@@ -55,31 +55,55 @@ func validVersion(v string) bool {
 	return len(v) <= 80 && strings.Count(base, ".") == 2 && semver.IsValid("v"+v)
 }
 
-// Reject ambiguous top-level keys before encoding/json can merge duplicates
-// or match struct fields case-insensitively.
-func uniqueFields(raw []byte) bool {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+// Reject duplicate keys at every level before decoding into maps. For
+// protocol objects also disallow case aliases of top-level struct fields.
+func uniqueFields(raw []byte, protocolObject bool) bool {
+	if !utf8.Valid(raw) || !json.Valid(raw) {
 		return false
 	}
-	seen := make(map[string]bool)
-	for dec.More() {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var visit func(int) bool
+	visit = func(depth int) bool {
+		if depth > 64 {
+			return false
+		}
 		tok, err := dec.Token()
-		key, ok := tok.(string)
-		if err != nil || !ok || seen[key] || strings.ToLower(key) != key {
+		if err != nil || depth == 0 && tok != json.Delim('{') {
 			return false
 		}
-		seen[key] = true
-		if dec.Decode(new(json.RawMessage)) != nil {
-			return false
+		switch tok {
+		case json.Delim('{'):
+			seen := make(map[string]bool)
+			for dec.More() {
+				k, err := dec.Token()
+				key, ok := k.(string)
+				if err != nil || !ok || seen[key] || protocolObject && depth == 0 && strings.ToLower(key) != key {
+					return false
+				}
+				seen[key] = true
+				if !visit(depth + 1) {
+					return false
+				}
+			}
+		case json.Delim('['):
+			for dec.More() {
+				if !visit(depth + 1) {
+					return false
+				}
+			}
+		default:
+			return true
 		}
+		_, err = dec.Token()
+		return err == nil
 	}
-	return true
+	return visit(0)
 }
 
 func parseManifest(raw []byte) (Manifest, error) {
 	var m Manifest
-	if len(raw) > maxManifest || !utf8.Valid(raw) || !uniqueFields(raw) {
+	if len(raw) > maxManifest || !uniqueFields(raw, true) {
 		return m, errors.New("invalid manifest or duplicate fields")
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))

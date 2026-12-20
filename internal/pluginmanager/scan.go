@@ -30,6 +30,7 @@ type Entry struct {
 	Status        string    `json:"status"`
 	Reason        string    `json:"reason,omitempty"`
 	Manifest      *Manifest `json:"-"`
+	manifestHash  [sha256.Size]byte
 }
 
 // Scan returns a fresh snapshot. A missing installation is an empty catalog.
@@ -94,6 +95,7 @@ func inspect(root *os.Root, dir, core, platform string) Entry {
 		e.Reason = err.Error()
 		return e
 	}
+	e.manifestHash = sha256.Sum256(raw)
 	e.ID, e.Version, e.Language, e.Manifest = m.ID, m.Version, m.Language, &m
 	e.Compatibility = "Compatible"
 	e.Reason = m.incompatibility(core, platform)

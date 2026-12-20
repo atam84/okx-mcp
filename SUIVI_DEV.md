@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · PLG-03b · À faire** — Développer la validation complète, les autorisations et l’exécution locale contrôlée. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · PLG-04 · À faire** — Exposer le catalogue et les exécutions déjà autorisées au serveur MCP local, sans déléguer l’approbation au modèle. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -34,13 +34,13 @@
 ### Architecture et gestionnaire de plugins
 
 - [x] **ARCH-01 · Architecture** — [Cœur et plugins locaux](README.md#plugins-locaux) dans un monorepo. Un exécutable par plugin, avec tests, version et documentation propres.
-- [x] **ARCH-02 · Protocole** — [JSON sur les flux standard](README.md#protocole-prévu-pour-les-exécutables), versionné indépendamment du cœur et des plugins.
+- [x] **ARCH-02 · Protocole** — [JSON sur les flux standard](README.md#protocole-des-exécutables), versionné indépendamment du cœur et des plugins.
 - [x] **ARCH-03 · Métadonnées** — Manifeste par plugin, langage déclaré visible dans la colonne `LANGUAGE`, versions, compatibilité du cœur, plateforme, empreinte, permissions, schémas et exemples.
 - [x] **ARCH-04 · Modèle de confiance** — Découverte sans exécution, approbation locale avant lancement, aucune clé ni autorité de trading, isolation à traiter avant toute ouverture aux plugins tiers.
 - [x] **PLG-01 · Manifeste** — Vérifier les champs requis et les bornes de version. Distinguer langage et plateforme d’exécution.
 - [x] **PLG-02 · Découverte** — Scanner les répertoires, signaler les doublons, vérifier compatibilité, intégrité et état sans lancer les exécutables.
 - [x] **PLG-03a · Inventaire CLI** — `plugins list`, `scan`, `info`, aide, sortie JSON, emplacement configurable et visible dans `config paths`.
-- [ ] **PLG-03b · Exécution locale** — Diagnostic, validation, approbation, désactivation, autotests et exécution avec contrôle des schémas et limites de ressources.
+- [x] **PLG-03b · Exécution locale** — Diagnostic, validation, approbation, désactivation, autotests et exécution avec contrôle des schémas et limites de ressources.
 - [ ] **PLG-04 · MCP local** — Découverte au démarrage, rafraîchissement, description, aide, schémas et exécution autorisée. Maintenir la compatibilité F24.
 - [ ] **PLG-05 · SDK Go** — Partager le contrat et les tests de conformité entre plugins autonomes.
 - [ ] **PLG-06 · Démonstration** — Compiler un exemple indépendant sans accès réseau ni compte et tester son cycle de vie.
@@ -338,3 +338,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | PLG-01 | Validé | [Tests du manifeste](internal/pluginmanager/manifest_test.go), cinq langages, syntaxe, versions bêta et bornes de compatibilité. Tests Go et `go vet ./...` réussis. Commit local `Validate plugin manifests and declared implementation languages`. |
 | 2026-12-20 | PLG-02 | Validé | [Tests du scan](internal/pluginmanager/scan_test.go) avec répertoire absent, ajout, doublon, version incompatible, fichier altéré et liens symboliques. Tests Go et `go vet ./...` réussis. Commit local `Discover local plugin packages and verify compatibility without execution`. |
 | 2026-12-20 | PLG-03a | Validé | [CLI](cmd/okx-mcp/plugins_test.go) et binaire Linux vérifiés avec deux paquets fictifs Go et Python. Colonne LANGUAGE, JSON, aide et chemins. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Windows amd64 et macOS arm64 réussis. Commit local `List local plugins with language, version, compatibility and status`. |
+| 2026-12-20 | PLG-03b | Validé | [Commandes locales](README.md#approbation-et-exécution-locales) et [tests du gestionnaire](internal/pluginmanager/run_test.go). Exécutable Go fictif sous Linux, schémas, approbation et révocation, empreintes, lecture fichier et stdin, refus des doublons JSON, erreurs, verrou, délai et taille des échanges. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Windows amd64 et macOS arm64 réussis. Plafond mémoire système sous Linux uniquement. Commit local `PLG-03b Validate, approve and run trusted local plugins`. |

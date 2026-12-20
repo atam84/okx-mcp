@@ -14,7 +14,7 @@ import (
 )
 
 func configDirFlag(fs *flag.FlagSet) *string {
-	return fs.String("config-dir", "", "absolute directory for buckets and risk state (default: $OKX_CONFIG_DIR or the OS config directory under okx-mcp)")
+	return fs.String("config-dir", "", "absolute directory for buckets, risk state and plugin approvals (default: $OKX_CONFIG_DIR or the OS config directory under okx-mcp)")
 }
 
 type settingsPaths struct {
@@ -49,13 +49,14 @@ func serverPaths(dir string) (settingsPaths, error) {
 
 type locations struct {
 	settingsPaths
-	Executable string `json:"executable"`
-	Plugins    string `json:"plugins_dir"`
-	Books      string `json:"books_dir"`
-	Candles    string `json:"candles_dir"`
-	Keychain   string `json:"keychain_entry"`
-	Codex      string `json:"codex_config"`
-	Claude     string `json:"claude_config"`
+	Executable   string `json:"executable"`
+	Plugins      string `json:"plugins_dir"`
+	PluginPolicy string `json:"plugins_file"`
+	Books        string `json:"books_dir"`
+	Candles      string `json:"candles_dir"`
+	Keychain     string `json:"keychain_entry"`
+	Codex        string `json:"codex_config"`
+	Claude       string `json:"claude_config"`
 }
 
 // These are conventional client locations, not a scan of MCP registrations.
@@ -66,6 +67,7 @@ func configPaths(dir string, demo bool, pluginRoot string) (locations, error) {
 	if err != nil {
 		return result, err
 	}
+	result.PluginPolicy = filepath.Join(result.Dir, "plugins.json")
 	result.Plugins, err = pluginsDir(pluginRoot)
 	if err != nil {
 		return result, err
@@ -118,6 +120,7 @@ func runConfig(args []string) error {
 	fmt.Printf(`Executable      %s
 Config dir      %s
 Plugins dir     %s
+Plugin policy   %s
 Buckets file    %s
 Risk state      %s
 Order books     %s
@@ -129,6 +132,6 @@ Codex           %s
 Claude Code     %s
 
 Paths may not exist yet. No files or credentials were read.
-`, p.Executable, p.Dir, p.Plugins, p.Buckets, p.Risk, p.Books, p.Candles, p.Keychain, p.Codex, p.Claude)
+`, p.Executable, p.Dir, p.Plugins, p.PluginPolicy, p.Buckets, p.Risk, p.Books, p.Candles, p.Keychain, p.Codex, p.Claude)
 	return nil
 }

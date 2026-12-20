@@ -90,13 +90,14 @@ Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer
 | Binaire commun aux deux clients | `~/.local/bin/okx-mcp` si installé comme indiqué plus haut |
 | Déclaration du serveur dans Codex | `~/.codex/config.toml` ou `$CODEX_HOME/config.toml` |
 | Déclaration Claude Code par projet | `~/.claude.json`, dans l’entrée du projet |
+| Autorisations des plugins | `~/.config/okx-mcp/plugins.json` |
 | Plugins locaux | `~/.local/share/okx-mcp/plugins/` ou `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
 | Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
 | Caches publics | `~/.cache/okx-mcp/books/` et `~/.cache/okx-mcp/candles/`, séparés en `live` et `demo` |
 | Identifiants | Trousseau système, service `okx-mcp`, entrée `live` ou `demo`, sauf identifiants fournis par l’environnement |
 
-Pour choisir un autre dossier, passer `-config-dir` avec un chemin absolu à `config paths`, `serve`, `buckets show` ou `buckets set`. Cette option prime sur `OKX_CONFIG_DIR`, puis sur le dossier de configuration système. Pour les poches, `-file` sur les commandes `buckets` et ensuite `OKX_BUCKETS_FILE` sont prioritaires sur le chemin dérivé du dossier.
+Pour choisir un autre dossier, passer `-config-dir` avec un chemin absolu à `config paths`, `plugins`, `serve`, `buckets show` ou `buckets set`. Cette option prime sur `OKX_CONFIG_DIR`, puis sur le dossier de configuration système. Pour les poches, `-file` sur les commandes `buckets` et ensuite `OKX_BUCKETS_FILE` sont prioritaires sur le chemin dérivé du dossier.
 
 ```sh
 okx-mcp config paths -config-dir "$HOME/.config/okx-mcp"
@@ -287,7 +288,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `OKX_MAX_ORDER_USDT` | Plafond estimé par ordre, 1 000 USDT par défaut |
 | `OKX_HIDE_AMOUNTS` | Masquage des montants du compte dans `serve` et blocage de l’export `dashboard` |
 | `OKX_PLUGINS_DIR` | Répertoire absolu des [plugins locaux](#plugins-locaux). |
-| `OKX_CONFIG_DIR` | Dossier absolu des poches et du suivi du risque. Voir [Emplacements de configuration](#emplacements-de-configuration). |
+| `OKX_CONFIG_DIR` | Dossier absolu des poches, du suivi du risque et des approbations de plugins. Voir [Emplacements de configuration](#emplacements-de-configuration). |
 | `OKX_BUCKETS_FILE` | Fichier de répartition du portefeuille |
 | `OKX_BOOKS_DIR` | Dernières captures MCP vérifiées, par défaut `okx-mcp/books` dans le cache utilisateur |
 | `OKX_CANDLES_DIR` | Bougies Spot publiques, par défaut `okx-mcp/candles` dans le cache utilisateur |
@@ -502,6 +503,32 @@ weekly-report  0.4.1    Python    Incompatible   Disabled  core version outside 
 
 Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples` ou `okx-mcp plugins help count-samples` affiche la description, les contraintes de version, un exemple et les deux schémas. Ajouter `-json` pour obtenir le manifeste complet. Les modules historiques de `skills/` et `strategies/` restent visibles via `list_skills` et ne sont pas automatiquement installés comme plugins.
 
+### Approbation et exécution locales
+
+**Utiliser uniquement des exécutables locaux de confiance.** Le processus enfant conserve les droits de l’utilisateur sur les fichiers et le réseau. Les limites ci-dessous encadrent les échanges et la consommation de ressources. Elles ne fournissent pas de sandbox. Vérifier la provenance et le code du paquet avant de l’approuver. Ne jamais fournir de secrets dans les entrées.
+
+| Commande | Effet |
+|---|---|
+| `plugins doctor` | Vérifie les paquets, les schémas et les exemples. Renvoie un code non nul si un paquet est invalide ou incompatible. |
+| `plugins validate ID` | Contrôle un paquet sans exécution ni approbation. Les schémas JSON doivent être autonomes, sans `$ref`, `$dynamicRef` ou `$recursiveRef`. |
+| `plugins enable ID` | Enregistre localement l’approbation de la version vérifiée sans la lancer. |
+| `plugins test ID` | Exécute l’exemple du manifeste et vérifie la forme de la réponse. La correction métier nécessite des tests indépendants. |
+| `plugins run ID -input FILE` | Lit un objet JSON depuis un fichier. Remplacer `FILE` par `-` pour l’entrée standard. |
+| `plugins disable ID` | Révoque l’approbation, même si le paquet a été supprimé. |
+
+Pour le plugin fictif du manifeste ci-dessous, une fois celui-ci installé et approuvé localement, les deux appels suivants produiraient `{"count":3}`. Fournir uniquement les données. Le cœur ajoute l’enveloppe du protocole puis restitue l’objet `result`.
+
+```sh
+okx-mcp plugins test count-samples
+printf '%s\n' '{"samples":[1,2,3]}' | okx-mcp plugins run count-samples -input -
+```
+
+La commande `config paths -json` indique le fichier d’approbations `plugins_file`. Pour utiliser un autre fichier, choisir le même `-config-dir` ou `OKX_CONFIG_DIR` à chaque appel. Une seule exécution ou modification des autorisations à la fois est permise pour ce fichier. Après un arrêt brutal, si le dossier de verrouillage `plugins.json.lock` subsiste, vérifier que toute exécution et toute écriture sont terminées avant de retirer ce dossier vide.
+
+Avant chaque lancement, le cœur relit le paquet et vérifie le chemin, le manifeste complet et l’empreinte de l’exécutable. Une modification, y compris une simple réécriture du manifeste, rend l’approbation inapplicable au nouveau contenu. Exécuter de nouveau `validate` puis `enable` après vérification. `disable` supprime l’approbation même pour la version précédente.
+
+Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans un dossier privé autorisant l’exécution. Aucun argument de commande ni identifiant OKX n’est transmis par le cœur. Le programme reçoit un environnement minimal, avec une cible mémoire Go de 512 Mio. Sous Linux, `/usr/bin/prlimit` est requis et limite chaque processus à 2 Gio d’espace d’adressage et 10 secondes de processeur. macOS et Windows conservent les limites de temps et d’échanges du protocole, sans plafond système de mémoire imposé par le cœur. L’annulation vise le groupe de processus sous Unix et le processus direct sous Windows.
+
 ### Architecture retenue
 
 Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôles de risque et des ordres. Les plugins d’analyse reçoivent des données et produisent des résultats consultatifs. Le [suivi](SUIVI_DEV.md#migration-des-modules-python-vers-go) distingue les étapes livrées des spécifications ci-dessous. Les [13 analyses Python](#modules-python-via-mcp) gardent leur passerelle pendant la transition.
@@ -509,8 +536,8 @@ Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôle
 - **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec un SDK commun prévu sous `sdk/go/`. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
 - **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
 - **Découverte** — Le serveur local devra pouvoir relire le catalogue au démarrage et sur demande. La CLI affiche `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP prévues sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conserveront `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
-- **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution future exigera une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exigera une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
-- **Isolation prévue** — Réserver la première version aux programmes locaux de confiance. Un processus enfant hérite des droits système de son utilisateur. Une isolation système devra précéder toute prise en charge de code tiers non fiable. Prévoir un environnement minimal sans identifiants, aucune commande shell, des limites de ressources et l’arrêt sur annulation. Aucun chemin, argument de lancement ou droit supplémentaire fourni par le modèle.
+- **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution exige une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exige une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
+- **Isolation** — Réserver la première version aux programmes locaux de confiance. Un processus enfant hérite des droits système de son utilisateur. Une isolation système devra précéder toute prise en charge de code tiers non fiable. Aucun chemin, argument de lancement ou droit supplémentaire fourni par le modèle.
 
 ### Manifeste d’un plugin
 
@@ -536,17 +563,17 @@ Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple 
 }
 ```
 
-Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities` et `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms). L’inventaire contrôle la forme des schémas et de l’exemple. La validation complète des échanges relève de l’étape PLG-03b.
+Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities` et `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms). L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
 
 ### Règles de découverte
 
 Le [gestionnaire](internal/pluginmanager/scan.go) inspecte chaque sous-dossier direct à chaque scan. Un répertoire absent donne un catalogue vide. Les liens symboliques vers des dossiers sont ignorés. Le manifeste et l’exécutable doivent être des fichiers ordinaires sans lien symbolique. L’exécutable doit être non vide, limité à 128 Mio, conforme à son empreinte et marqué exécutable sur les systèmes Unix ciblés.
 
-La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indépendante de l’état du paquet. Un paquet complet est `Disabled`. Un manifeste illisible, un exécutable altéré ou un identifiant dupliqué entraîne `Invalid`. Toutes les copies en conflit sont signalées. Les autres plugins restent visibles.
+La compatibilité déclarée (`Compatible`, `Incompatible`, `Unknown`) est indépendante de l’état du paquet. Un paquet complet est `Disabled` par défaut, puis `Enabled` après une approbation compatible. Un manifeste illisible, un exécutable altéré ou un identifiant dupliqué entraîne `Invalid`. Toutes les copies en conflit sont signalées. Les autres plugins restent visibles.
 
-### Protocole prévu pour les exécutables
+### Protocole des exécutables
 
-Pour la version `1.0`, le cœur lancera un processus par demande autorisée. L’entrée standard contiendra un objet JSON UTF-8 terminé par une fin de ligne, puis sera fermée. La sortie standard devra contenir un seul objet JSON. Exemple de requête et de réponse avec un plugin fictif de comptage.
+Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’entrée standard contient un objet JSON UTF-8 terminé par une fin de ligne, puis est fermée. La sortie standard doit contenir un seul objet JSON. Exemple de requête et de réponse avec un plugin fictif de comptage.
 
 ```json
 {"protocol":"1.0","id":"count-samples","data":{"samples":[1,2,3]}}
@@ -556,7 +583,7 @@ Pour la version `1.0`, le cœur lancera un processus par demande autorisée. L�
 {"protocol":"1.0","id":"count-samples","result":{"count":3}}
 ```
 
-Le cœur vérifiera le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renverra `error` avec un code et un message à la place de `result`. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite seront des échecs sans résultat. Les diagnostics de la sortie d’erreur resteront locaux. Limites initiales de 256 Kio en entrée, 1 Mio en sortie, 10 secondes au plus et un appel actif à la fois.
+Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus. Les clés JSON dupliquées sont refusées.
 
 ## Modules Python via MCP
 

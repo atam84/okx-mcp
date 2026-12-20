@@ -16,6 +16,7 @@ import (
 func TestPluginsCLI(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OKX_PLUGINS_DIR", dir)
+	t.Setenv("OKX_CONFIG_DIR", t.TempDir())
 	t.Setenv("OKX_API_KEY", "plugin-test-secret")
 	code, out := cliOutput(t, "plugins", "list", "-json")
 	if code != 0 || !strings.Contains(out, `"plugins":[]`) {
@@ -78,6 +79,23 @@ func TestPluginsCLI(t *testing.T) {
 			t.Fatal(code, out)
 		}
 	}
+	for _, args := range [][]string{{"doctor"}, {"validate", m.ID}, {"enable", m.ID}, {"list", "-json"}, {"disable", m.ID}} {
+		code, out = cliOutput(t, append([]string{"plugins"}, args...)...)
+		if code != 0 || args[0] == "list" && !strings.Contains(out, `"status":"Enabled"`) {
+			t.Fatal(args, code, out)
+		}
+	}
+	for _, args := range [][]string{{"test", m.ID}, {"run", m.ID}, {"enable", m.ID, "-input", "-"}, {"validate"}, {"disable", m.ID}, {"run", m.ID, "-input", filepath.Join(path, "manifest.json")}} {
+		if code, out = cliOutput(t, append([]string{"plugins"}, args...)...); code == 0 {
+			t.Fatal(args, out)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(path, m.Executable), []byte("changed"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if code, out = cliOutput(t, "plugins", "doctor"); code == 0 || !strings.Contains(out, "checksum mismatch") {
+		t.Fatal(code, out)
+	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatal("plugin was executed", err)
 	}
@@ -86,6 +104,7 @@ func TestPluginsCLI(t *testing.T) {
 func TestPluginPathsAndHelp(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OKX_PLUGINS_DIR", dir)
+	t.Setenv("OKX_CONFIG_DIR", t.TempDir())
 	for _, override := range []string{"", filepath.Join(dir, "override")} {
 		code, out := cliOutput(t, "config", "paths", "-json", "-plugins-dir", override)
 		var loc locations

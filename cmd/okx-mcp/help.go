@@ -34,7 +34,7 @@ func commands() []command {
 		{"backtest", "Replay a Spot strategy offline and optionally export HTML.", "-input FILE|- [-dashboard FILE]", "backtest -input examples/backtest/up.json", runBacktest},
 		{"paper", "Replay a paper journal or append simulated events.", "-journal DIR [-input FILE|-]", "paper -journal state/paper -input examples/paper/entry.json", runPaper},
 		{"automate", "Simulate DCA, a grid or entry and exit rules.", "-input FILE [-watch DURATION -count N] [-journal FILE]", "automate -input examples/automation/dca.json", runAutomate},
-		{"plugins", "Inspect local plugins without executing them.", "list|scan|info ID|help ID [-plugins-dir DIR] [-json]", "plugins list", runPlugins},
+		{"plugins", "Inspect, approve and run trusted local plugins.", "list|scan|doctor [options]\n       okx-mcp plugins info|help|validate|enable|disable|test ID [options]\n       okx-mcp plugins run ID -input FILE|- [options]", "plugins list", runPlugins},
 		{"config", "Locate configuration, caches and the system keychain entry.", "[paths] [-config-dir DIR] [-plugins-dir DIR] [-demo] [-json]", "config paths", runConfig},
 		{"setup", "Check and store an API key in the OS keychain.", "[-demo]", "setup -demo", runSetup},
 		{"status", "Check the configured key and its permissions.", "[-demo]", "status -demo", runStatus},
@@ -100,7 +100,7 @@ func printCommandHelp(fs *flag.FlagSet) {
 	fmt.Fprintf(w, "Usage: okx-mcp %s %s\n\n%s\n", c.name, c.syntax, c.summary)
 	switch c.name {
 	case "plugins":
-		fmt.Fprintln(w, "list and scan read the current directory contents. LANGUAGE is declared by the plugin.\ninfo and help show the manifest, schemas and example for one ID.")
+		fmt.Fprintln(w, "list and scan read the current directory contents. LANGUAGE is declared by the plugin.\ninfo and help show the manifest, schemas and example for one ID.\nvalidate and doctor check schemas without execution. enable trusts the local program.\ntest runs the example. run reads JSON. Both require approval. disable revokes it.")
 	case "config":
 		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.")
 	case "serve":
@@ -135,7 +135,7 @@ Defaults for supported flags (explicit flags take precedence)
 
 Local files and caches
   OKX_PLUGINS_DIR       Absolute directory of installed local plugins
-  OKX_CONFIG_DIR        Absolute base directory for buckets and risk state
+  OKX_CONFIG_DIR        Absolute base directory for buckets, risk state and plugin approvals
   OKX_BUCKETS_FILE      Core and trading allocations
   OKX_CANDLES_DIR       Confirmed public Spot candles
   OKX_BOOKS_DIR         Latest verified public MCP order book captures
@@ -162,7 +162,7 @@ func dispatch(args []string) int {
 			return 0
 		case len(rest) == 1:
 			name, rest = rest[0], []string{"--help"}
-		case len(rest) == 2 && rest[0] == "plugins" && (rest[1] == "list" || rest[1] == "scan" || rest[1] == "info" || rest[1] == "help"):
+		case len(rest) == 2 && rest[0] == "plugins" && pluginAction(rest[1]):
 			name, rest = "plugins", []string{"--help"}
 		case len(rest) == 2 && rest[0] == "config" && rest[1] == "paths":
 			name, rest = "config", []string{"--help"}

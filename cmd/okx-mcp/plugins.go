@@ -1,15 +1,21 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"syscall"
 	"text/tabwriter"
 
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/pluginmanager"
 )
 
@@ -45,60 +51,131 @@ func pluginsDir(dir string) (string, error) {
 	return filepath.Clean(dir), nil
 }
 
+func pluginAction(sub string) bool {
+	switch sub {
+	case "list", "scan", "doctor", "info", "help", "validate", "enable", "disable", "test", "run":
+		return true
+	}
+	return false
+}
+
 func runPlugins(args []string) error {
 	fs := flag.NewFlagSet("plugins", flag.ContinueOnError)
 	root := pluginsDirFlag(fs)
-	asJSON := fs.Bool("json", false, "print the inventory or plugin details as JSON")
+	config := configDirFlag(fs)
+	asJSON := fs.Bool("json", false, "print machine-readable JSON (run and test always return JSON)")
+	input := fs.String("input", "", "run only: read a JSON data object from FILE or - for stdin")
 	sub, id := "", ""
 	if len(args) > 0 && !helpFlag(args[0]) {
 		sub, args = args[0], args[1:]
-		if (sub == "info" || sub == "help") && len(args) > 0 && !helpFlag(args[0]) {
+		if sub != "list" && sub != "scan" && sub != "doctor" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 			id, args = args[0], args[1:]
 		}
 	}
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	switch sub {
-	case "list", "scan":
-	case "info", "help":
-		if id == "" {
-			return errors.New("expected a plugin id")
-		}
-	default:
-		return errors.New("expected plugins list, scan, info ID or help ID")
+	if !pluginAction(sub) {
+		return errors.New("unknown plugin action")
+	}
+	if sub != "list" && sub != "scan" && sub != "doctor" && id == "" {
+		return errors.New("expected a plugin id")
+	}
+	if (sub == "run") != (*input != "") {
+		return errors.New("plugins run requires -input FILE or -input -")
 	}
 	dir, err := pluginsDir(*root)
 	if err != nil {
 		return err
 	}
-	catalog, err := pluginmanager.Scan(dir, version)
+	base, err := localdata.ConfigDir(*config)
+	if err != nil {
+		return err
+	}
+	manager := pluginmanager.Manager{Dir: dir, Core: version, Policy: filepath.Join(base, "plugins.json")}
+	switch sub {
+	case "enable", "disable":
+		if err := manager.SetEnabled(id, sub == "enable"); err != nil {
+			return err
+		}
+		status := "Disabled"
+		if sub == "enable" {
+			status = "Enabled"
+		}
+		return pluginStatus(id, status, *asJSON)
+	case "test", "run":
+		var raw []byte
+		if sub == "run" {
+			raw, err = readPluginInput(*input)
+			if err != nil {
+				return err
+			}
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		var result json.RawMessage
+		if sub == "test" {
+			result, err = manager.Test(ctx, id)
+		} else {
+			result, err = manager.Run(ctx, id, raw)
+		}
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	catalog, err := manager.Catalog()
 	if err != nil {
 		return err
 	}
 	if id != "" {
-		var found *pluginmanager.Entry
-		for i := range catalog.Plugins {
-			e := &catalog.Plugins[i]
-			if e.ID == id {
-				if found != nil {
-					return errors.New("duplicate plugin id, see plugins list")
-				}
-				found = e
-			}
+		found, err := catalog.Find(id)
+		if err != nil {
+			return err
 		}
-		if found == nil {
-			return errors.New("unknown plugin, see plugins list")
+		if sub == "validate" {
+			if err := found.Validate(); err != nil {
+				return err
+			}
+			return pluginStatus(id, "Valid", *asJSON)
 		}
 		if !*asJSON {
-			return printPluginInfo(*found)
+			return printPluginInfo(found)
 		}
 		return json.NewEncoder(os.Stdout).Encode(struct {
 			pluginmanager.Entry
 			Details *pluginmanager.Manifest `json:"manifest"`
-		}{*found, found.Manifest})
+		}{found, found.Manifest})
 	}
-	if *asJSON {
+	failed := false
+	if sub == "doctor" {
+		for i := range catalog.Plugins {
+			e := &catalog.Plugins[i]
+			if err := e.Validate(); err != nil {
+				e.Status, e.Reason = "Invalid", err.Error()
+				failed = true
+			}
+		}
+	}
+	if err := printPlugins(catalog, dir, *asJSON); err != nil {
+		return err
+	}
+	if failed {
+		return errors.New("plugin diagnostics failed")
+	}
+	return nil
+}
+
+func pluginStatus(id, status string, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(os.Stdout).Encode(map[string]string{"id": id, "status": status})
+	}
+	fmt.Printf("%s  %s\n", id, status)
+	return nil
+}
+
+func printPlugins(catalog pluginmanager.Catalog, dir string, asJSON bool) error {
+	if asJSON {
 		return json.NewEncoder(os.Stdout).Encode(catalog)
 	}
 	fmt.Printf("okx-mcp %s  |  Plugin protocol %s  |  %s\n", catalog.CoreVersion, catalog.Protocol, catalog.Platform)
@@ -138,4 +215,17 @@ func printPluginInfo(e pluginmanager.Entry) error {
 		}
 	}
 	return nil
+}
+
+func readPluginInput(path string) ([]byte, error) {
+	f := os.Stdin
+	if path != "-" {
+		var err error
+		f, err = os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+	}
+	return io.ReadAll(io.LimitReader(f, pluginmanager.MaxInput+1))
 }
