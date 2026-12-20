@@ -13,7 +13,7 @@
   },
   {
     "name":"position-sizer",
-    "inputs":"CryptoSizingInputs including instrument, account_size, side (long or short), entry, stop or atr, lot_size and optional risk_pct. Perpetuals need contract_value.",
+    "inputs":"CryptoSizingInputs including instrument, account_size, side (long or short), entry, stop or atr, lot_size and optional risk_pct. Only linear USDT or USDC swaps with contract_value in base units are supported for perpetuals.",
     "output":"Rounded crypto size and risk estimates.",
     "example":{"account_size":10000,"instrument":"BTC-USDT","side":"long","entry":60000,"stop":58000,"lot_size":0.00001,"risk_pct":0.1}
   },

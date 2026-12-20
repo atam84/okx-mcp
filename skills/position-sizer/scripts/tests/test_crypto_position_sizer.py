@@ -210,3 +210,51 @@ def test_the_sizer_is_offline_and_sends_nothing():
     assert {f.name for f in dataclasses.fields(position_sizer.SizingParameters)} >= {
         "fractional_shares"
     }
+
+
+@pytest.mark.parametrize("instrument", ["BTC-SWAP", "BTC-USD-SWAP", "BTC-EUR-SWAP"])
+def test_unsupported_contract_model(instrument):
+    with pytest.raises(ValueError, match="linear"):
+        calculate(perp(instrument=instrument))
+
+
+@pytest.mark.parametrize("minimum, expected, risk", [(0, 1, 10), (1.1, 2, 20)])
+def test_minimum_risk_uses_first_positive_tradable_lot(minimum, expected, risk):
+    result = calculate(spot(account_size=100, entry=100, stop=90, lot_size=1,
+                            min_size=minimum, fee_pct=0))
+    assert "order_template" not in result
+    assert f"minimum order size ({expected})" in result["reasons"][0]
+    assert f"risk {risk}.00," in result["reasons"][0]
+    assert result["parameters"]["min_size"] == minimum
+
+
+def test_fractional_lot_cannot_round_up_past_budget():
+    result = calculate(spot(account_size=100, entry=10, stop=4, lot_size=1e-28, fee_pct=0))
+    assert result["size"] == "0.1" + "6" * 27
+
+
+@pytest.mark.parametrize("side,stop", [("long", 8), ("short", 10)])
+def test_liquidation_at_stop_excludes_template(side, stop):
+    for lev in (8.99, 9, 9.01):
+        result = calculate(perp(entry=9, stop=stop, side=side, leverage=lev,
+                                maint_margin_rate=0, fee_pct=0))
+        assert result["max_leverage_before_stop"] == 9
+        assert ("order_template" in result) == (lev < 9)
+
+
+def test_largest_lot_within_three_budgets_in_integer_millionths():
+    # One lot is 0.25 contracts of 0.04 base units = 0.01 base.
+    for side, stop in (("long", 96), ("short", 104)):
+        for bps in (0, 5, 10):
+            loss = 4 * 10_000 + (100 + stop) * bps
+            for cap in (10, 100, 200):
+                for margin in (0, 1, 14, 25):
+                    r = calculate(perp(instrument="BTC-USDC-SWAP", account_size=100, entry=100,
+                                       stop=stop, side=side, contract_value=0.04, leverage=2,
+                                       fee_pct=bps / 100, lot_size=0.25,
+                                       max_position_pct=cap, available_margin=margin))
+                    # Each lot consumes one unit of notional and half a unit of margin.
+                    lots = min(1_000_000 // loss, cap, 2 * margin)
+                    assert Decimal(r["size"]) * 4 == lots
+                    assert Decimal(r["base_quantity"]) * 100 == lots
+                    assert ("order_template" in r) == (lots > 0)

@@ -667,7 +667,7 @@ Sous Windows, le serveur cherche `.venv/Scripts/python.exe`. Conserver le binair
 |---|---|---|
 | `crypto-regime-analyzer` | Scores et disponibilité des composantes dans `components` | Score composite, couverture, régime. [Règles et arrondi](docs/AUDITS_PYTHON.md#aud-01--crypto-regime-analyzer) |
 | `drawdown-circuit-breaker` | `theses`, `account_size`, `as_of`, éventuellement `config` | Pertes, séries et recommandation en UTC. [Seuils et précision](docs/AUDITS_PYTHON.md#aud-02--drawdown-circuit-breaker) |
-| `position-sizer` | Instrument, capital, côté, entrée, lot et stop ou ATR | Taille arrondie et risque estimé |
+| `position-sizer` | Instrument, capital, côté, entrée, lot et stop ou ATR | [Taille et risque estimé](docs/AUDITS_PYTHON.md#aud-03--position-sizer). Spot long ou swap linéaire USDT/USDC avec `contract_value` en unités de base. Minimum arrondi au lot supérieur, liquidation au stop incluse dans `NO_TRADE`. |
 | `pre-trade-discipline-gate` | `candidates` et `as_of` | Décision par candidat et bilan, sans historique ni rapport externe |
 | `signal-postmortem` | `postmortems` avec origine, direction et rendement | Précision et rendement par source |
 | `technical-analyst` | `daily_bars`, `direction` et `as_of` | Diagnostic hebdomadaire ou historique insuffisant |
