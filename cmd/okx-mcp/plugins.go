@@ -84,15 +84,10 @@ func runPlugins(args []string) error {
 	if (sub == "run") != (*input != "") {
 		return errors.New("plugins run requires -input FILE or -input -")
 	}
-	dir, err := pluginsDir(*root)
+	manager, err := localPlugins(*root, *config)
 	if err != nil {
 		return err
 	}
-	base, err := localdata.ConfigDir(*config)
-	if err != nil {
-		return err
-	}
-	manager := pluginmanager.Manager{Dir: dir, Core: version, Policy: filepath.Join(base, "plugins.json")}
 	switch sub {
 	case "enable", "disable":
 		if err := manager.SetEnabled(id, sub == "enable"); err != nil {
@@ -157,7 +152,7 @@ func runPlugins(args []string) error {
 			}
 		}
 	}
-	if err := printPlugins(catalog, dir, *asJSON); err != nil {
+	if err := printPlugins(catalog, manager.Dir, *asJSON); err != nil {
 		return err
 	}
 	if failed {
@@ -228,4 +223,16 @@ func readPluginInput(path string) ([]byte, error) {
 		defer f.Close()
 	}
 	return io.ReadAll(io.LimitReader(f, pluginmanager.MaxInput+1))
+}
+
+func localPlugins(root, config string) (pluginmanager.Manager, error) {
+	dir, err := pluginsDir(root)
+	if err != nil {
+		return pluginmanager.Manager{}, err
+	}
+	base, err := localdata.ConfigDir(config)
+	if err != nil {
+		return pluginmanager.Manager{}, err
+	}
+	return pluginmanager.Manager{Dir: dir, Core: version, Policy: filepath.Join(base, "plugins.json")}, nil
 }

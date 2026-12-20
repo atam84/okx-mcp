@@ -97,6 +97,7 @@ func runServe(args []string) error {
 	hide := fs.Bool("hide-amounts", envBool(envHideAmounts), "hide quantities, values and totals; keep prices and allocation percentages")
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
+	pluginRoot := pluginsDirFlag(fs)
 	skillsDir := fs.String("skills-dir", "", "trusted absolute checkout with a Python .venv for local offline analysis")
 	risk := fs.String("max-risk-usdt", mcpserver.DefaultRiskUSDT, "maximum planned loss per entry or batch, USDT")
 	drawdown := fs.Int("max-drawdown-bps", mcpserver.DefaultDrawdownBps, "suspend new exposure at this equity drawdown in basis points")
@@ -111,6 +112,10 @@ func runServe(args []string) error {
 	}
 	paths, err := serverPaths(*dir)
 	if err != nil {
+		return err
+	}
+	plugins, err := localPlugins(*pluginRoot, *dir)
+	if err != nil && (*pluginRoot != "" || os.Getenv("OKX_PLUGINS_DIR") != "") {
 		return err
 	}
 	if *skillsDir != "" {
@@ -165,7 +170,7 @@ func runServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := mcpserver.New(client, mcpserver.Options{Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
-		Trading: *trading, MaxLeverage: *leverage, SkillsDir: *skillsDir, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
+		Trading: *trading, MaxLeverage: *leverage, SkillsDir: *skillsDir, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err
 	}

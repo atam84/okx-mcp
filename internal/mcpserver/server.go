@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"okx-mcp/internal/okx"
+	"okx-mcp/internal/pluginmanager"
 	"okx-mcp/internal/portfolio"
 	"okx-mcp/internal/simulation"
 )
@@ -59,6 +60,7 @@ type Exchange interface {
 
 type Options struct {
 	SkillsDir string
+	Plugins   pluginmanager.Manager
 	Version   string
 	// HideAmounts removes quantities, values and totals from account tools.
 	HideAmounts bool
@@ -327,6 +329,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		return nil, report, err
 	})
 	registerSkills(server, opts.SkillsDir, annotations)
+	registerPlugins(server, opts.Plugins, annotations)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {

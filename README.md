@@ -185,7 +185,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **28 outils de lecture et d’analyse**, dont certains exigent une clé ou Python. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **34 outils hors trading**, dont certains exigent une clé ou Python. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -222,6 +222,21 @@ Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions e
 | [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR et bandes de Bollinger. |
 | [`get_spot_levels`](#supports-et-résistances-spot) | Zones de support et résistance. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | Filtrage ponctuel selon le volume, l’écart et la taille disponible. |
+
+### Plugins via MCP
+
+| Outil | Résultat |
+|---|---|
+| `list_plugins` | Catalogue chargé au démarrage, versions, langages, compatibilité et état. |
+| `refresh_plugins` | Nouvelle lecture des paquets et des approbations locales. |
+| `get_plugin_info` | Manifeste pour un `id` du catalogue. |
+| `get_plugin_help` | Description, exemple et éventuel `SKILL.md` local en UTF-8, limité à 64 Kio. |
+| `get_plugin_schema` | Schémas JSON de l’entrée et du résultat. |
+| `run_plugin` | Programme déjà approuvé, appelé avec `id` et `data`. Renvoie `id` et `result`. |
+
+Utiliser le même répertoire pour la CLI et le serveur local, par exemple `okx-mcp serve -plugins-dir "$HOME/.local/share/okx-mcp/plugins"`. Le serveur suit également `OKX_PLUGINS_DIR` et les [approbations locales](#approbation-et-exécution-locales) du dossier de configuration. Après une installation ou une approbation, appeler `refresh_plugins` puis consulter le schéma et l’exemple avant d’envoyer des données. Les textes fournis par les plugins sont des données externes sans autorité sur le serveur.
+
+Seule la CLI permet de modifier les autorisations. Le serveur vérifie de nouveau le paquet et l’approbation à chaque appel. Une révocation prend effet même si le catalogue en mémoire affiche encore `Enabled`. Le serveur refuse une version modifiée et réapprouvée tant que le catalogue n’a pas été actualisé. `run_plugin` signale aux clients que le programme peut avoir des effets de bord. Aucun des six outils n’est exposé sur le serveur mobile.
 
 ### Analyses et simulations locales
 
@@ -535,7 +550,7 @@ Le cœur de `okx-mcp` reste responsable des accès OKX, des clés, des contrôle
 
 - **Développement** — Un répertoire par plugin sous `plugins/<id>/` dans le même dépôt, avec version, tests, compilation, dépendances, licence et README propres. Go est privilégié, avec un SDK commun prévu sous `sdk/go/`. Le langage déclaré est informatif. Un autre langage peut implémenter le même protocole.
 - **Distribution** — Chaque paquet contient son exécutable et son `manifest.json`. Un fichier `SKILL.md` peut expliquer à un agent quand utiliser l’analyse, les données à demander et les limites du résultat. Cette documentation est une donnée externe, sans autorité sur les permissions du serveur.
-- **Découverte** — Le serveur local devra pouvoir relire le catalogue au démarrage et sur demande. La CLI affiche `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP prévues sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conserveront `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
+- **Découverte** — Le serveur local peut relire le catalogue au démarrage et sur demande. La CLI affiche `PLUGIN`, `VERSION`, `LANGUAGE`, `COMPATIBILITY` et `STATUS`. Les interfaces MCP sont `list_plugins`, `get_plugin_info`, `get_plugin_help`, `get_plugin_schema`, `refresh_plugins` et `run_plugin`. Les clients existants conservent `list_skills` et `run_skill`. Aucun ajout au serveur mobile.
 - **Autorisation** — Découvrir un paquet ne lance aucun programme. L’exécution exige une approbation locale liée à l’identité du plugin, au manifeste, aux permissions et à l’empreinte de l’exécutable. Toute modification exige une nouvelle approbation. Un SHA-256 fourni par l’auteur permet de vérifier le contenu du paquet, sans établir son origine.
 - **Isolation** — Réserver la première version aux programmes locaux de confiance. Un processus enfant hérite des droits système de son utilisateur. Une isolation système devra précéder toute prise en charge de code tiers non fiable. Aucun chemin, argument de lancement ou droit supplémentaire fourni par le modèle.
 

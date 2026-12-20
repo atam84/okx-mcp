@@ -21,14 +21,19 @@ const (
 
 // Test exercises the published example through the same contract as Run.
 func (m Manager) Test(ctx context.Context, id string) (json.RawMessage, error) {
-	return m.invoke(ctx, id, nil, true)
+	return m.invoke(ctx, id, nil, true, nil)
 }
 
 func (m Manager) Run(ctx context.Context, id string, data []byte) (json.RawMessage, error) {
-	return m.invoke(ctx, id, data, false)
+	return m.invoke(ctx, id, data, false, nil)
 }
 
-func (m Manager) invoke(ctx context.Context, id string, data []byte, example bool) (json.RawMessage, error) {
+// RunListed prevents execution against a stale MCP contract after an upgrade.
+func (m Manager) RunListed(ctx context.Context, listed Entry, data []byte) (json.RawMessage, error) {
+	return m.invoke(ctx, listed.ID, data, false, &listed)
+}
+
+func (m Manager) invoke(ctx context.Context, id string, data []byte, example bool, listed *Entry) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -52,6 +57,9 @@ func (m Manager) invoke(ctx context.Context, id string, data []byte, example boo
 	e, err := c.Find(id)
 	if err != nil {
 		return nil, err
+	}
+	if listed != nil && (listed.Status != "Enabled" || m.pin(e) != m.pin(*listed)) {
+		return nil, errors.New("plugin changed or disabled, refresh the catalog")
 	}
 	if e.Status != "Enabled" {
 		return nil, errors.New("plugin disabled or changed, check plugins validate and local approval")

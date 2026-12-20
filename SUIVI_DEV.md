@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · PLG-04 · À faire** — Exposer le catalogue et les exécutions déjà autorisées au serveur MCP local, sans déléguer l’approbation au modèle. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · PLG-05 · À faire** — Partager le protocole et les tests de conformité dans le SDK Go. **0/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -41,7 +41,7 @@
 - [x] **PLG-02 · Découverte** — Scanner les répertoires, signaler les doublons, vérifier compatibilité, intégrité et état sans lancer les exécutables.
 - [x] **PLG-03a · Inventaire CLI** — `plugins list`, `scan`, `info`, aide, sortie JSON, emplacement configurable et visible dans `config paths`.
 - [x] **PLG-03b · Exécution locale** — Diagnostic, validation, approbation, désactivation, autotests et exécution avec contrôle des schémas et limites de ressources.
-- [ ] **PLG-04 · MCP local** — Découverte au démarrage, rafraîchissement, description, aide, schémas et exécution autorisée. Maintenir la compatibilité F24.
+- [x] **PLG-04 · MCP local** — Découverte au démarrage, rafraîchissement, description, aide, schémas et exécution autorisée. Maintenir la compatibilité F24.
 - [ ] **PLG-05 · SDK Go** — Partager le contrat et les tests de conformité entre plugins autonomes.
 - [ ] **PLG-06 · Démonstration** — Compiler un exemple indépendant sans accès réseau ni compte et tester son cycle de vie.
 - [ ] **PLG-07 · Distribution** — Construire et vérifier chaque paquet séparément pour les plateformes prises en charge.
@@ -172,7 +172,7 @@ Ces propositions issues du [cahier des charges](new-features-gpt/strategie_scalp
 
 | Élément vérifié | Réutilisation possible | Limite actuelle |
 |---|---|---|
-| [Serveur MCP](internal/mcpserver/server.go) | 28 outils de lecture, 9 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
+| [Serveur MCP](internal/mcpserver/server.go) | 34 outils hors trading, 9 outils optionnels de trading et un réglage du levier à activation distincte | Le scanner MCP reste ponctuel. La commande locale `scan` assure la surveillance périodique |
 | [Client marché Go](internal/okx/market.go) | Instruments, tickers groupés, prix, tailles au meilleur prix, volume coté et horodatage | Le scanner utilise uniquement le premier niveau |
 | [Carnet WebSocket](internal/orderbook/) | Instantané et mises à jour du canal public `books`, contrôles de séquence, captures JSONL et relecture locale | La capture MCP est trop courte pour estimer le 95ᵉ centile sur 30 minutes. La commande de relecture accepte les enregistrements longs |
 | [Prototype Python](new-features-gpt/simulation_scalping_okx.py) | Préfiltre, frais, cycles en USDT ou unités, espérance et seuil d’équilibre | Relevés ponctuels, prix et probabilités saisis, aucune exécution historique simulée |
@@ -339,3 +339,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | PLG-02 | Validé | [Tests du scan](internal/pluginmanager/scan_test.go) avec répertoire absent, ajout, doublon, version incompatible, fichier altéré et liens symboliques. Tests Go et `go vet ./...` réussis. Commit local `Discover local plugin packages and verify compatibility without execution`. |
 | 2026-12-20 | PLG-03a | Validé | [CLI](cmd/okx-mcp/plugins_test.go) et binaire Linux vérifiés avec deux paquets fictifs Go et Python. Colonne LANGUAGE, JSON, aide et chemins. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Windows amd64 et macOS arm64 réussis. Commit local `List local plugins with language, version, compatibility and status`. |
 | 2026-12-20 | PLG-03b | Validé | [Commandes locales](README.md#approbation-et-exécution-locales) et [tests du gestionnaire](internal/pluginmanager/run_test.go). Exécutable Go fictif sous Linux, schémas, approbation et révocation, empreintes, lecture fichier et stdin, refus des doublons JSON, erreurs, verrou, délai et taille des échanges. Tests Go avec détection des accès concurrents, `go vet`, `go mod verify`, compilations Windows amd64 et macOS arm64 réussis. Plafond mémoire système sous Linux uniquement. Commit local `PLG-03b Validate, approve and run trusted local plugins`. |
+| 2026-12-20 | PLG-04 | Validé | Six [outils MCP locaux](README.md#plugins-via-mcp), cache et rafraîchissement, aide, révocation, changement de version et exclusion mobile. 44 outils possibles dans le manifeste. Tests Go et go vet réussis. Commit local `PLG-04 Expose approved local plugins and discovery over MCP`. |
