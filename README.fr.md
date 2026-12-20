@@ -1903,6 +1903,8 @@ Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les va
 
 La [CI](.github/workflows/ci.yml) contrôle chaque envoi sur une branche et chaque PR. Elle vérifie le formatage, les modules, vet, le lint et les accès concurrents sur le cœur, le SDK et les plugins, puis compile six cibles. Depuis une copie propre, avec la version de Go indiquée dans `go.mod` et golangci-lint v2, lancer `scripts/ci/check.sh`. Les versions et empreintes des outils Linux amd64 figurent dans [tools.lock](scripts/ci/tools.lock).
 
+Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
+
 ## Licence
 
 Le cœur, le SDK Go, les exemples et les 14 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.

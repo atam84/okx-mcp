@@ -11,7 +11,7 @@
 Branche `feature/ci-cd` créée depuis `7a129e0` après la [fusion nº 3](https://github.com/atam84/okx-mcp/pull/3). Les essais locaux se déroulent sans compte OKX, sans publication ni déploiement.
 
 - [x] **CI01** · Contrôler le formatage, les 16 modules, le lint, les tests avec détection de concurrence et les six compilations.
-- [ ] **CI02** · Scanner les dépendances, les secrets et le code sur PR et chaque jour. Configurer Dependabot.
+- [x] **CI02** · Scanner les dépendances, les secrets et le code sur PR et chaque jour. Configurer Dependabot.
 - [ ] **CI03** · Produire les archives, DEB, RPM, MCPB, ZIP des plugins, inventaire logiciel et sommes de contrôle. Vérifier installation et retour arrière.
 - [ ] **CI04** · Réserver la publication GitHub Releases aux tags validés, attester les fichiers et afficher les badges dans les deux README.
 
@@ -399,3 +399,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | T04 · Licence MIT | Validé | Licence MIT d’Amine Tamdy pour le projet, le SDK et les 14 plugins. Mention de TraderMonty conservée dans les 13 portages. Vérification des licences des six compilations, des quatre extensions MCPB et des 84 ZIP temporaires. Tests avec détection de concurrence, `go vet` et `go mod verify` réussis pour les 16 modules Go. Documentation bilingue et liens locaux vérifiés. Commit local `T04 Ship the project MIT license and retain upstream notices in Go ports`. |
 | 2026-12-20 | T05 · Mentions de tiers | Validé | Après T04 (`267d45b`), les 17 fichiers `LICENSE` sont identiques à celui du projet. Les anciennes licences de `skills/` et `strategies/` sont regroupées dans `THIRD_PARTY_NOTICES.md`. Vérification des 84 ZIP, avec la notice dans les 78 archives des 13 portages. Tests Go sur extraction propre, vet, contrôle des modules et des liens réussis. Commit local `T05 Separate upstream notices from the project MIT license`. |
 | 2026-12-20 | CI01 | Validé localement | Go 1.27.5 après cinq alertes de bibliothèque standard. Correction de l’erreur masquée du rejeu `books` et retrait de deux champs inutilisés. Test de régression, lint, vet, vérification des modules, tests avec détection de concurrence et six compilations vérifiés dans une extraction temporaire. Commit `CI01 Check all Go modules and cross-build six targets`. |
+| 2026-12-20 | CI02 | Validé localement | Gitleaks sur 91 commits après revue de sept occurrences dans les tests. Aucun appel vulnérable signalé par govulncheck sur les 16 modules avec Go 1.27.5. Trivy sans alerte critique. Compilation et seuil SARIF testés. Analyse complète CodeQL à confirmer sur GitHub. Commit `CI02 Scan Go modules, Git history and CodeQL alerts`. |

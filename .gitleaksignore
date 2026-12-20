@@ -1,0 +1,7 @@
+1e5803e2f21e6d28c140eb3324e6819e56da5b6d:internal/credentials/credentials_test.go:generic-api-key:11
+1e5803e2f21e6d28c140eb3324e6819e56da5b6d:internal/credentials/credentials_test.go:generic-api-key:18
+1e5803e2f21e6d28c140eb3324e6819e56da5b6d:internal/okx/client_test.go:generic-api-key:128
+1e5803e2f21e6d28c140eb3324e6819e56da5b6d:internal/okx/client_test.go:generic-api-key:25
+6bd840841f57b4f7cdf425c155ba352e1478c4c1:internal/mcpserver/mobile_test.go:generic-api-key:11
+a2bd025fd4cb76bd528878a7d94b7ce29a8ace84:internal/binance/client_test.go:generic-api-key:22
+a2bd025fd4cb76bd528878a7d94b7ce29a8ace84:internal/credentials/credentials_test.go:generic-api-key:15

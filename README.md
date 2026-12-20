@@ -858,6 +858,8 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 
 [CI](.github/workflows/ci.yml) runs on branch pushes and pull requests. It checks formatting, module integrity, vet, lint and race tests across the core, SDK and all plugins, then cross-compiles six targets. In a clean checkout with the Go toolchain from `go.mod` and golangci-lint v2, run `scripts/ci/check.sh`. The exact Linux amd64 tool versions and checksums are in [tools.lock](scripts/ci/tools.lock).
 
+The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
+
 ## License
 
 The core, Go SDK, example programs and 14 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.

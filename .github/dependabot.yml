@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /sdk/go
+      - /plugins/*
+    schedule:
+      interval: weekly
+    groups:
+      go-patches:
+        update-types: [patch]
