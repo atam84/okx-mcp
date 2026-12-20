@@ -4,7 +4,7 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
-**Prochaine étape · G09 · À faire** — Porter en Go le bilan de `weekly-performance-digest`. **8/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
+**Prochaine étape · G10 · À faire** — Porter en Go le score de `backtest-expert`. **9/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 **Point de départ du 18 décembre 2026** · Branche `feature/okx-enhancements` · Base `64e4cef`
 
@@ -78,7 +78,7 @@ Les références G00 décrivent le comportement existant. Pour chaque AUD, docum
 - [x] **G06 · `technical-analyst`** — Reconstituer le diagnostic hebdomadaire, la confiance et les niveaux de retournement. Vérifier les deux directions, la date de référence et l’historique insuffisant.
 - [x] **G07 · `trade-performance-coach`** — Reproduire le bilan d’une opération, le verdict et les règles de la séance suivante avec ou sans justificatifs.
 - [x] **G08 · `trader-memory-core`** — Valider une thèse selon le [schéma](skills/trader-memory-core/schemas/thesis.schema.json) et renvoyer son identifiant sans sauvegarde. Tester les champs obligatoires et les statuts invalides.
-- [ ] **G09 · `weekly-performance-digest`** — Produire les comptages, gains et pertes réalisés et statistiques de la semaine fournie. Tester les semaines vides et les résultats nuls.
+- [x] **G09 · `weekly-performance-digest`** — Produire les comptages, gains et pertes réalisés et statistiques de la semaine fournie. Tester les semaines vides et les résultats nuls.
 
 ### Recherche
 
@@ -364,3 +364,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | G06 | Validé | [Plugin Go `technical-analyst`](plugins/technical-analyst/) 1.0.0. 13 références sans écart, limites des fenêtres, deux sens et 320 séries fictives comparées au calcul Python. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G06 Port weekly reversals continuation checks and fractal pivots to Go`. |
 | 2026-12-20 | G07 | Validé | [Plugin Go `trade-performance-coach`](plugins/trade-performance-coach/) 1.0.0. 12 références dont deux nouveaux cas, 25 couples de seuils et 256 comparaisons supplémentaires sans écart hors horloge. 160 références au total pour les 13 modules. Tests avec détection de concurrence et vérification des modules du cœur réussis. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G07 Port offline trade process review and next-session rules to Go`. |
 | 2026-12-20 | G08 | Validé | [Plugin Go `trader-memory-core`](plugins/trader-memory-core/) 1.0.0. 13 références sans écart. Le schéma embarqué conserve les règles du fichier audité et omet son identifiant relatif, sans résolution externe. Contrôle de chaque champ obligatoire. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G08 Validate complete thesis histories in a standalone Go plugin`. |
+| 2026-12-20 | G09 | Validé | [Plugin Go `weekly-performance-digest`](plugins/weekly-performance-digest/) 1.0.0. 10 références et 100 semaines synthétiques comparées sans écart. Agrégats par devise, durées UTC, multiples de risque et arrondis décimaux. Tests Go du cœur, tests du plugin avec détection de concurrence et go vet réussis. Commit local `G09 Port weekly performance metrics in an independent Go plugin`. |

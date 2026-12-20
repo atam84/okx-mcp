@@ -600,6 +600,7 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [technical-analyst](plugins/technical-analyst/) | 1.0.0 | Semaines ISO, retournements et pivots, 13 références |
 | [trade-performance-coach](plugins/trade-performance-coach/) | 1.0.0 | Revue du processus, risques et règles proposées, 12 références |
 | [trader-memory-core](plugins/trader-memory-core/) | 1.0.0 | Schéma et cycle de vie des thèses, 13 références |
+| [weekly-performance-digest](plugins/weekly-performance-digest/) | 1.0.0 | Résultats réalisés par devise et durées de détention, 10 références |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 
