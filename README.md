@@ -1,6 +1,6 @@
 # okx-mcp
 
-**English** · [Français](README.fr.md) · **1.0.0-beta** · Linux, macOS and Windows
+**English** · [Français](README.fr.md) · **1.0.0-beta** · Linux, macOS and Windows · [MIT](#license)
 
 **okx-mcp** is a local [Model Context Protocol](https://modelcontextprotocol.io) server and command-line application written in Go. Use it to inspect OKX markets, review account balances and positions, replay Spot strategies, generate local reports and run independent analysis plugins.
 
@@ -495,7 +495,8 @@ The copy counts top-level elements. When changing the calculation, keep these fi
 | `main.go` | Define typed request and result objects. Validate domain rules and pass the exact ID and handler to `plugin.Main`. Reserve stdout for the protocol. |
 | `main_test.go` | Cover a normal request, empty input, invalid data and boundaries. Exercise the protocol with `plugintest.Check`. |
 | `manifest.template.json` | Match the ID, schemas and example to the code. Keep the build placeholders for version, platform, executable and SHA-256. |
-| `README.md`, `README.fr.md` and `SKILL.md` | Explain units, limits, expected results and workflow. Preserve applicable licenses. |
+| `README.md`, `README.fr.md` and `SKILL.md` | Explain units, limits, expected results and workflow. |
+| `LICENSE` | Include the terms for your code and preserve applicable upstream notices. The build and packaging scripts copy this file when present. |
 
 Review the files before running this test. It builds a temporary core and approves only your local copy in a temporary configuration. Linux requires `/usr/bin/prlimit`.
 
@@ -814,7 +815,7 @@ With Bash, sed and sha256sum installed, run the [stdio integration test](interna
 go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
 ```
 
-It starts the core alone in an empty directory, then builds and approves the 13 plugins separately in temporary paths. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. The nine analysis plugins retain the [skills license](skills/LICENSE) and the four research plugins the [strategies license](strategies/LICENSE).
+It starts the core alone in an empty directory, then builds and approves the 13 plugins separately in temporary paths. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it verifies both the project and original copyright notices.
 
 ### Replay reference cases
 
@@ -852,3 +853,9 @@ scripts/package-mcpb.sh 1.0.0-beta
 ## Project status
 
 See the [development log](SUIVI_DEV.md) for completed work, validations and open decisions. The [French reference](README.fr.md) includes the full parameter tables and detailed numerical examples for the simulation tools.
+
+## License
+
+The core, Go SDK, example programs and 14 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
+
+The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Their licenses include both Amine Tamdy’s project notice and TraderMonty’s original notice. Keep both when redistributing the ports. The original notices remain in [skills/LICENSE](skills/LICENSE) and [strategies/LICENSE](strategies/LICENSE).

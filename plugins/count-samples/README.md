@@ -27,3 +27,5 @@ From the repository root with Go 1.26, test and build in a temporary directory w
 (cd plugins/count-samples && go test -race ./... && go vet ./...)
 scripts/build-plugin.sh count-samples "$(mktemp -d)"
 ```
+
+This module uses the [MIT license](LICENSE) of okx-mcp.

@@ -2,6 +2,7 @@
   "name": "okx",
   "version": "1.0.0-beta",
   "description": "Local OKX market data, Spot simulations and account reports. Requires okx-mcp on PATH. Public data and simulations work without a key. Account reads require a configured key.",
+  "license": "MIT",
   "author": {
     "name": "amine tamdy"
   }

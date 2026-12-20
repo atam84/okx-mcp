@@ -97,10 +97,7 @@ func TestSkillDistributionStdio(t *testing.T) {
 		if _, err := os.Stat(filepath.Join("../..", group, s.Name)); os.IsNotExist(err) {
 			group = "strategies"
 		}
-		source, err := os.ReadFile(filepath.Join("../..", group, "LICENSE"))
-		if err != nil || len(source) == 0 || string(source) != string(license) {
-			t.Fatal("license mismatch", s.Name, err)
-		}
+		checkPluginLicense(t, group, s.Name, string(license))
 		cli("plugins", "validate", s.Name)
 		cli("plugins", "enable", s.Name)
 	}
@@ -205,5 +202,38 @@ func TestMCPBToolCatalog(t *testing.T) {
 	}
 	if len(expected) != 0 {
 		t.Fatal("missing tools", expected)
+	}
+}
+
+// A port adds the project's notice while retaining the complete original MIT terms.
+func checkPluginLicense(t *testing.T, group, id, bundled string) {
+	t.Helper()
+	const project = "Copyright (c) 2026 Amine Tamdy\n"
+	const upstream = "Copyright (c) 2026 TraderMonty\n"
+	if !strings.Contains(bundled, project+upstream) ||
+		strings.Replace(bundled, project, "", 1) != readLicense(t, group) ||
+		strings.Replace(bundled, upstream, "", 1) != readLicense(t, ".") {
+		t.Fatalf("%s: expected project and upstream MIT notices", id)
+	}
+}
+
+func readLicense(t *testing.T, dir string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("../..", dir, "LICENSE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestProjectLicenses(t *testing.T) {
+	project := readLicense(t, ".")
+	if !strings.HasPrefix(project, "MIT License\n") {
+		t.Fatal("expected MIT license")
+	}
+	for _, dir := range []string{"sdk/go", "plugins/count-samples", "packaging/claude-code-plugin"} {
+		if readLicense(t, dir) != project {
+			t.Errorf("%s: license differs from root", dir)
+		}
 	}
 }

@@ -1,6 +1,6 @@
 # okx-mcp
 
-[English](README.md) · **Français** · **1.0.0-beta** · Linux, macOS et Windows
+[English](README.md) · **Français** · **1.0.0-beta** · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
 
@@ -680,7 +680,7 @@ out=$(mktemp -d)
 scripts/package-plugin.sh weekly-performance-digest "$out/weekly-performance-digest"
 ```
 
-Les neuf plugins d’analyse reprennent la [licence des modules Python](skills/LICENSE) et les quatre plugins de recherche la [licence des stratégies](strategies/LICENSE).
+Le test vérifie les mentions du projet et d’origine dans la [licence](#licence) des 13 portages.
 
 ### Tester le plugin de démonstration
 
@@ -758,7 +758,8 @@ La copie compte les éléments directs du tableau. Pour changer le calcul, modif
 | `main.go` | Définir les objets typés d’entrée et de sortie, valider les règles métier, puis passer l’identifiant exact et la fonction à `plugin.Main`. Réserver la sortie standard au protocole. |
 | `main_test.go` | Tester une requête habituelle, l’entrée vide, les valeurs invalides et les seuils. Vérifier le protocole avec `plugintest.Check`. |
 | `manifest.template.json` | Aligner l’identifiant, les schémas et l’exemple sur le code. Conserver les marqueurs de version, plateforme, exécutable et SHA-256 pour la compilation. |
-| `README.md`, `README.fr.md` et `SKILL.md` | Décrire les unités, les limites, le résultat attendu et le déroulement de l’analyse. Conserver les licences applicables. |
+| `README.md`, `README.fr.md` et `SKILL.md` | Décrire les unités, les limites, le résultat attendu et le déroulement de l’analyse. |
+| `LICENSE` | Inclure les conditions applicables au code et conserver les mentions d’origine. Les scripts de compilation et de création d’archives copient ce fichier lorsqu’il est présent. |
 
 Examiner les fichiers avant cet essai. Le bloc compile un cœur temporaire et approuve uniquement la copie locale dans une configuration temporaire. Sous Linux, l’exécution exige `/usr/bin/prlimit`.
 
@@ -1897,3 +1898,9 @@ Les tests ne réécrivent jamais les fichiers de référence. Examiner chaque é
 ## Suivi du développement
 
 Le [suivi du développement](SUIVI_DEV.md) regroupe les fonctionnalités, les validations et les décisions en attente. Les modes de marge et l’ouverture de futures à échéance restent à arbitrer dans EXT-07.
+
+## Licence
+
+Le cœur, le SDK Go, les exemples et les 14 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+
+Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Leurs licences réunissent la mention du projet d’Amine Tamdy et la mention d’origine de TraderMonty. Conserver les deux lors de la redistribution des portages. Les mentions originales restent dans [skills/LICENSE](skills/LICENSE) et [strategies/LICENSE](strategies/LICENSE).

@@ -29,4 +29,4 @@ go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$/^trade-hypoth
 scripts/build-plugin.sh trade-hypothesis-ideator "$(mktemp -d)"
 ```
 
-The [MIT license](LICENSE) of the adapted Python sources is included.
+This plugin uses the [project’s MIT license](LICENSE). The package retains the original TraderMonty copyright notice alongside the notice for the Go port.

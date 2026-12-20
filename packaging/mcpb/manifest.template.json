@@ -5,6 +5,7 @@
   "version": "__VERSION__",
   "description": "OKX market data, portfolio reports and offline Spot simulations with optional trading.",
   "long_description": "Runs locally with read-only access by default. The extension requires API credentials. Withdrawal permissions are refused. Trading requires explicit opt-in and Trade permission. New exposure requires a risk plan and a drawdown check. Defaults include a 5 USDT planned loss limit and a 500 basis point drawdown threshold. Analysis plugins are installed and approved separately. Leverage changes and mobile serving are outside this extension configuration.",
+  "license": "MIT",
   "author": {
     "name": "amine tamdy"
   },
