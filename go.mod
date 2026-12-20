@@ -6,10 +6,10 @@ toolchain go1.27.5
 
 require (
 	github.com/atam84/okx-mcp/sdk/go v0.0.0
-	github.com/coder/websocket v1.8.15
-	github.com/google/jsonschema-go v0.4.3
+	github.com/coder/websocket v1.8.16
+	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/mod v0.40.0
 	golang.org/x/term v0.47.0
 )
