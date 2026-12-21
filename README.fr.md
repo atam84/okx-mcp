@@ -138,6 +138,8 @@ Le plugin Claude Code reste en `1.0.0-beta`. Sa version et celles des plugins Go
 
 ### Installer une version publiée
 
+Depuis l’archive extraite, `./install.sh --rollback` échange les liens gérés `current` et `previous`. `./uninstall.sh` retire ces liens et conserve les dossiers de versions et les réglages. Utiliser `--dry-run` et le même `--prefix` pour simuler ces opérations. Adapter le chemin des plugins du client après un changement de version.
+
 Sous Linux ou macOS, lancer `./install.sh --all --dry-run` dans le dossier extrait et vérifié. Retirer `--dry-run` pour créer une installation isolée dans `~/.local/share/okx-mcp/portable` ou indiquer un nouveau répertoire absolu avec `--prefix`. Choisir `--core-only`, `--plugins-only` ou `--plugins count-samples,technical-analyst` pour une sélection. `--upgrade` crée une nouvelle installation avec la sélection demandée. Utiliser `current/bin/okx-mcp` pour le serveur et définir `OKX_PLUGINS_DIR` avec le chemin physique affiché suivi de `/plugins`. Examiner chaque plugin avant approbation. Le binaire partagé reste intact.
 
 Après vérification de l’archive téléchargée, extraire son contenu puis vérifier `SHA256SUMS` dans `okx-mcp/` avec `sha256sum -c SHA256SUMS` ou `shasum -a 256 -c SHA256SUMS`. Le fichier `manifest.json` décrit le cœur, la plateforme, les versions, protocoles et empreintes des plugins. `docs/okx.json` est une configuration de démonstration.

@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 src=$PWD
 prefix="$HOME/.local/share/okx-mcp/portable"
+operation=install
 mode=
 ids=
 preview=false
@@ -12,6 +13,7 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [--all | --core-only | --plugins-only | --plugins ID,ID]
                     [--prefix ABSOLUTE_DIR] [--dry-run] [--upgrade]
+       ./install.sh --rollback|--uninstall [--prefix ABSOLUTE_DIR] [--dry-run]
 Each installation creates a separate version directory. An upgrade selects a
 new set of components. Without a selection, the entire bundle is installed.
 EOF
@@ -21,6 +23,9 @@ while (( $# )); do
     --prefix) [[ $# -ge 2 && $2 == /* ]] || { usage >&2; exit 2; }; prefix=$2; shift ;;
     --dry-run) preview=true ;;
     --upgrade) upgrade=true ;;
+    --rollback|--uninstall)
+      [[ $operation == install ]] || { usage >&2; exit 2; }
+      operation=$1 ;;
     --core-only|--all|--plugins-only|--plugins)
       [[ -z $mode ]] || { usage >&2; exit 2; }
       mode=$1
@@ -34,18 +39,69 @@ while (( $# )); do
   esac
   shift
 done
-mode=${mode:---all}
 fail() { echo "$*" >&2; exit 1; }
 [[ $prefix != / && ! -L $prefix ]] || fail "Unsafe prefix"
-if [[ -e $prefix || -L $prefix ]]; then
-  [[ -d $prefix && -f $prefix/.okx-portable && ! -L $prefix/.okx-portable ]] || fail "Choose a new or managed prefix"
-  $upgrade || fail "Already installed. Use --upgrade with the desired selection."
-fi
 case "$(uname -s)" in
   Linux) os=linux ;;
   Darwin) os=darwin ;;
   *) fail "Expected Linux or macOS" ;;
 esac
+point_to() {
+  local target=$1 link=$2
+  ln -s "$target" "$prefix/.lock/$link"
+  if [[ $os == linux ]]; then
+    mv -Tf "$prefix/.lock/$link" "$prefix/$link"
+  else
+    mv -fh "$prefix/.lock/$link" "$prefix/$link"
+  fi
+}
+lock_prefix() {
+  mkdir "$prefix/.lock" || fail "Portable installation busy"
+  trap cleanup EXIT
+  stage=
+}
+stage=
+cleanup() {
+  if [[ -n $stage ]]; then rm -r -- "$stage"; fi
+  rm -f "$prefix/.lock/current" "$prefix/.lock/previous"
+  rmdir "$prefix/.lock"
+}
+
+
+managed_release() {
+  local name
+  name=$(readlink "$prefix/$1") || fail "Missing managed $1"
+  [[ $name =~ ^release\.[a-zA-Z0-9]{8}$ && -d $prefix/$name && ! -L $prefix/$name && -f $prefix/$name/VERSION ]] || fail "Invalid managed $1"
+  echo "$name"
+}
+if [[ -e $prefix ]]; then
+  [[ -d $prefix && -f $prefix/.okx-portable && ! -L $prefix/.okx-portable && $(<"$prefix/.okx-portable") == 1 ]] || fail "Choose a new or managed prefix"
+  if [[ $operation == install ]]; then
+    $upgrade || fail "Already installed. Use --upgrade with the desired selection."
+  fi
+fi
+if [[ $operation != install ]]; then
+  [[ -z $mode && $upgrade == false ]] || { usage >&2; exit 2; }
+  if ! $preview; then lock_prefix; fi
+  current=$(managed_release current)
+  if [[ $operation == --rollback ]]; then
+    backup=$(managed_release previous)
+    echo "Restore $prefix/$backup"
+    if ! $preview; then
+      point_to "$backup" current
+      point_to "$current" previous
+    fi
+  else
+    if [[ -e $prefix/previous || -L $prefix/previous ]]; then managed_release previous >/dev/null; fi
+    echo "Detach $prefix/current and previous. Version directories are retained for recovery."
+    if ! $preview; then
+      unlink "$prefix/current"
+      if [[ -L $prefix/previous ]]; then unlink "$prefix/previous"; fi
+    fi
+  fi
+  exit 0
+fi
+mode=${mode:---all}
 case "$(uname -m)" in
   x86_64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;
@@ -81,13 +137,7 @@ if [[ ! -e $prefix ]]; then
   mkdir "$prefix"
   printf '1\n' > "$prefix/.okx-portable"
 fi
-mkdir "$prefix/.lock" || fail "Portable installation busy"
-stage=
-cleanup() {
-  if [[ -n $stage ]]; then rm -r -- "$stage"; fi
-  rmdir "$prefix/.lock"
-}
-trap cleanup EXIT
+lock_prefix
 stage=$(mktemp -d "$prefix/release.XXXXXXXX")
 cp VERSION LICENSE THIRD_PARTY_NOTICES.md "$stage/"
 cp -R docs "$stage/"
@@ -102,18 +152,9 @@ if [[ $mode != --core-only ]]; then
   done
   bin/okx-mcp plugins doctor -plugins-dir "$stage/plugins" >/dev/null
 fi
-point_to() {
-  local target=$1 link=$2
-  ln -s "$target" "$prefix/.lock/$link"
-  if [[ $os == linux ]]; then
-    mv -Tf "$prefix/.lock/$link" "$prefix/$link"
-  else
-    mv -fh "$prefix/.lock/$link" "$prefix/$link"
-  fi
-}
 if [[ -L $prefix/current ]]; then
-  old=$(readlink "$prefix/current")
-  [[ $old =~ ^release\.[a-zA-Z0-9]+$ && -d $prefix/$old && ! -L $prefix/$old ]] || fail "Invalid previous installation"
+  old=$(managed_release current)
+  if [[ -e $prefix/previous || -L $prefix/previous ]]; then managed_release previous >/dev/null; fi
   point_to "$old" previous
 elif [[ -e $prefix/current ]]; then
   fail "Refusing to replace unmanaged files"

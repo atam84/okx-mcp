@@ -20,7 +20,7 @@ Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`,
 - [x] **R02** · Regrouper les plugins dans chaque archive portable sans perdre la compilation individuelle.
 - [x] **R03** · Manifeste des versions, empreintes internes et guides.
 - [x] **R04** · Installation sélective, simulation et mise à jour sans approbation implicite.
-- [ ] **R05** · Désinstallation et restauration des fichiers gérés.
+- [x] **R05** · Désinstallation et restauration des fichiers gérés.
 - [ ] **R06** · CI, inventaire et contrôles de sécurité des exécutables et des archives.
 - [ ] **R07** · Validation des six distributions et guide de migration.
 
@@ -460,3 +460,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | R02 | Validé localement | Archive Linux avec plugin de démonstration, contrôle des empreintes, installation et retour arrière isolés. Les ZIP individuels restent disponibles via le script dédié. |
 | 2026-12-21 | R03 | Validé localement | Manifeste global, modèle JSON et second niveau SHA-256. Vérification de l’archive extraite et détection d’une modification de documentation. |
 | 2026-12-21 | R04 | Validé localement | Simulation sans écriture, sélection, refus d’identifiant inconnu et deux mises à jour dans un chemin temporaire avec espaces. |
+| 2026-12-21 | R05 | Validé localement | Restauration et désinstallation simulées puis exécutées sous Linux dans un préfixe temporaire. Dossiers de récupération et fichier tiers conservés. |
