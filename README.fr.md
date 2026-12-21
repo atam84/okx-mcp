@@ -124,6 +124,26 @@ Pour comparer une rotation, renseigner `alternative` avec `asset`, `price` et `f
 
 `go run ./cmd/news-collector -source okx -watch 5m -count 3` émet les nouvelles observations en lignes JSON. Le premier passage inclut les importations historiques. Un compte nul poursuit la surveillance jusqu’à interruption. Une erreur de source arrête le suivi.
 
+### Commandes des actualités
+
+`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. Utiliser `-since-ms` et `-as-of-ms` pour l’historique. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
+
+```sh
+okx-mcp news sources
+okx-mcp news sync -source okx -pages 2
+okx-mcp news sync -source solana
+okx-mcp news sync-prices -pair ADA-USDT
+okx-mcp news prices -pair ADA-USDT
+okx-mcp news latest -asset ADA,SOL
+okx-mcp news history -asset SOL -limit 50
+okx-mcp news search -query upgrade
+okx-mcp news calendar
+okx-mcp news portfolio -input examples/account.json
+okx-mcp news alerts -source okx -watch 5m -count 2
+```
+
+MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`) et `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
@@ -327,7 +347,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **34 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **45 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 

@@ -116,6 +116,26 @@ For rotation, supply `alternative` with `asset`, `price` and `future`. The model
 
 `go run ./cmd/news-collector -source okx -watch 5m -count 3` emits new observations as JSON lines. The first poll includes newly imported history. A count of zero runs until interrupted. Source errors stop the watch.
 
+### News commands
+
+`sync`, `sync-prices` and `alerts` fetch public data. Set `common.news-db` in your JSON file, or pass `-news-db`. Use `-since-ms` and `-as-of-ms` for history. `portfolio` reads a local dashboard snapshot. `news impact`, `news backtest` and `news compare` accept `-input FILE` via the approved plugin runner.
+
+```sh
+okx-mcp news sources
+okx-mcp news sync -source okx -pages 2
+okx-mcp news sync -source solana
+okx-mcp news sync-prices -pair ADA-USDT
+okx-mcp news prices -pair ADA-USDT
+okx-mcp news latest -asset ADA,SOL
+okx-mcp news history -asset SOL -limit 50
+okx-mcp news search -query upgrade
+okx-mcp news calendar
+okx-mcp news portfolio -input examples/account.json
+okx-mcp news alerts -source okx -watch 5m -count 2
+```
+
+MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (supply `assets`) and `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` and `compare_news_scenarios` require the corresponding approved plugin. Use `get_plugin_schema` and pass its input object as `data`. These plugins also support `run_plugin`. The 13-entry legacy skill catalog remains separate.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
@@ -307,7 +327,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **34 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **45 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 

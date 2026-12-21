@@ -12,6 +12,7 @@ import (
 	"okx-mcp/internal/buckets"
 	"okx-mcp/internal/credentials"
 	"okx-mcp/internal/localdata"
+	"okx-mcp/internal/news"
 )
 
 func configDirFlag(fs *flag.FlagSet) *string {
@@ -50,6 +51,7 @@ func serverPaths(dir string) (settingsPaths, error) {
 
 type locations struct {
 	settingsPaths
+	NewsDB       string `json:"news_db"`
 	OptionsFile  string `json:"config_file,omitempty"`
 	Executable   string `json:"executable"`
 	Plugins      string `json:"plugins_dir"`
@@ -127,6 +129,7 @@ func runConfig(args []string) error {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	dir := configDirFlag(fs)
 	pluginRoot := pluginsDirFlag(fs)
+	newsDB := newsDBFlag(fs)
 	demo := fs.Bool("demo", envBool(envDemo), "show demo cache paths and keychain entry")
 	asJSON := fs.Bool("json", false, "print the paths as JSON")
 	if err := parseFlags(fs, args); err != nil {
@@ -152,6 +155,9 @@ func runConfig(args []string) error {
 	}
 	p, err := configPaths(*dir, *demo, *pluginRoot)
 	p.OptionsFile = file
+	if err == nil {
+		p.NewsDB, err = news.Path(*newsDB)
+	}
 	if err != nil {
 		return err
 	}
@@ -161,6 +167,7 @@ func runConfig(args []string) error {
 	if file != "" {
 		fmt.Println("Options file   ", file)
 	}
+	fmt.Println("News database  ", p.NewsDB)
 	fmt.Printf(`Executable      %s
 Config dir      %s
 Plugins dir     %s

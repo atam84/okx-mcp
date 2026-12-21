@@ -27,6 +27,17 @@
     }
   },
   "tools": [
+    { "name": "get_latest_news", "description": "Latest locally collected news" },
+    { "name": "search_news", "description": "Search local headlines" },
+    { "name": "get_asset_news", "description": "News for specified asset symbols" },
+    { "name": "get_news_history", "description": "Historical news available at a decision time" },
+    { "name": "get_portfolio_news", "description": "News for supplied portfolio symbols without account access" },
+    { "name": "get_news_alerts", "description": "Local news received since a supplied time" },
+    { "name": "get_news_prices", "description": "Confirmed local minute closes with BTC benchmark" },
+    { "name": "get_news_impact", "description": "Analyze one headline with news-impact-analyzer" },
+    { "name": "backtest_news_event", "description": "Replay an event with news-event-backtester" },
+    { "name": "get_event_statistics", "description": "Summarize prior event windows using news-event-backtester" },
+    { "name": "compare_news_scenarios", "description": "Compare hypothetical portfolio scenarios using news-market-strategy" },
     { "name": "get_portfolio", "description": "Holdings across the Trading, Funding and Simple Earn Flexible accounts, valued in USDT" },
     { "name": "get_trading_balances", "description": "Trading account balances with available, frozen and OKX's Spot average cost" },
     { "name": "get_funding_balances", "description": "Funding account balances, valued in USDT" },

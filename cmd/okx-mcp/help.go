@@ -28,6 +28,7 @@ func commands() []command {
 	return []command{
 		{"serve", "Start the local MCP server on stdin/stdout (read-only by default).", "[options]", "serve -hide-amounts", runServe},
 		{"mobile", "Serve four public tools over authenticated private HTTPS.", "-listen IP:PORT -cert FILE -key FILE -token-file FILE", "", runMobile},
+		{"news", "Collect public news, inspect local history or run approved news plugins.", "sources|sync|sync-prices|prices|latest|history|search|portfolio|calendar|alerts [options]\n       okx-mcp news impact|backtest|compare -input FILE|-", "news latest -asset ADA,SOL", runNews},
 		{"books", "Stream, record or replay a Spot order book.", "-instrument PAIR [-record FILE | -replay FILE] [options]", "books -instrument BTC-USDT -updates 0", runBooks},
 		{"scan", "Watch Spot liquidity and report changes as JSON lines.", "-pairs PAIR[,PAIR...] [options]", "scan -pairs BTC-USDT,ETH-USDT -count 1", runScan},
 		{"alerts", "Notify locally when a Spot price crosses a threshold.", "-rules FILE -state FILE [-replay FILE | -interval DURATION] [options]", "alerts -rules examples/alerts.json -state alerts.json -replay examples/prices.json", runAlerts},
@@ -64,7 +65,7 @@ func printUsage(w io.Writer) {
 		switch c.name {
 		case "serve":
 			fmt.Fprintln(w, "\nMCP servers")
-		case "books":
+		case "news":
 			fmt.Fprintln(w, "\nPublic markets · no key")
 		case "backtest":
 			fmt.Fprintln(w, "\nSimulation · no key or real orders")
@@ -134,6 +135,7 @@ Defaults for supported flags (explicit flags take precedence)
   Boolean values accepted as true: 1, true, yes.
 
 Local files and caches
+  OKX_NEWS_DB           Absolute path of the local news database
   OKX_PLUGINS_DIR       Absolute directory of installed local plugins
   OKX_CONFIG_FILE       Optional JSON options file, overridden by -config FILE
   OKX_CONFIG_DIR        Absolute base directory for buckets, risk state and plugin approvals
