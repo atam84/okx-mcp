@@ -37,6 +37,11 @@ func main() {
 }
 
 func parseFlags(fs *flag.FlagSet, args []string) error {
+	return parseActionFlags(fs, args, "")
+}
+
+func parseActionFlags(fs *flag.FlagSet, args []string, action string) error {
+	config := fs.String("config", os.Getenv(envFile), "JSON options file (default: $OKX_CONFIG_FILE)")
 	if len(args) == 1 && helpFlag(args[0]) {
 		fs.SetOutput(os.Stdout)
 	}
@@ -47,7 +52,7 @@ func parseFlags(fs *flag.FlagSet, args []string) error {
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
 	}
-	return nil
+	return applyOptions(fs, action, *config)
 }
 
 func envBool(name string) bool {

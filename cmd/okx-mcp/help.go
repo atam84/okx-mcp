@@ -135,6 +135,7 @@ Defaults for supported flags (explicit flags take precedence)
 
 Local files and caches
   OKX_PLUGINS_DIR       Absolute directory of installed local plugins
+  OKX_CONFIG_FILE       Optional JSON options file, overridden by -config FILE
   OKX_CONFIG_DIR        Absolute base directory for buckets, risk state and plugin approvals
   OKX_BUCKETS_FILE      Core and trading allocations
   OKX_CANDLES_DIR       Confirmed public Spot candles

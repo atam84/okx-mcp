@@ -11,7 +11,7 @@ Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`,
 ### Socle
 
 - [x] **V01** · Mettre à jour la version du cœur et vérifier les compatibilités.
-- [ ] **C01** · Configuration JSON facultative, typée, par commande. Priorité aux options explicites, puis à l’environnement, au fichier et aux valeurs intégrées. Exclure les secrets.
+- [x] **C01** · Configuration JSON facultative, typée, par commande. Priorité aux options explicites, puis à l’environnement, au fichier et aux valeurs intégrées. Exclure les secrets.
 - [ ] **C02** · Exemple complet généré, validation hors ligne, chemins et documentation des options.
 
 ### Distribution
@@ -454,3 +454,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | DOC-06 · Installation et diffusion | Vérifié localement | Installation depuis les sources en premier, distinction entre version du dépôt, fichiers temporaires de CI, GitHub Releases et GitHub Packages. La CI ignore les changements limités aux README de la racine et de scripts, au journal et au suivi. Workflow de sécurité indépendant. Aucun tag ni publication. Commit `DOC-06 Clarify source installs and skip CI for documentation-only changes`. |
 | 2026-12-21 | CI05 · Reprise de publication | Validé localement | Création ou ajout des fichiers manquants, sans écrasement. Tests hors ligne et actionlint réussis. |
 | 2026-12-21 | V01 | Validé localement | Version du cœur 1.0.1-beta et plugin Claude Code 1.0.0-beta. Tests CLI, plugins et serveur MCP réussis. |
+| 2026-12-21 | C01 | Validé localement | Tests des priorités, des commandes, des options typées et du refus des secrets. Tests CLI et lint réussis. |

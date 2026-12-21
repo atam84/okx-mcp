@@ -82,6 +82,14 @@ go build -trimpath -o okx-mcp ./cmd/okx-mcp
 
 The last command simulates two purchases of up to 25 USDT each, printing a JSON line per decision and a summary. It needs no network, API key or keychain. The [example files](examples/) are relative to the checkout and ship separately from the binary.
 
+## JSON configuration
+
+Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
+
+```json
+{"common":{"demo":true},"serve":{"enable-trading":false,"hide-amounts":true},"scan":{"pairs":"ADA-USDT,SOL-USDT","interval":"1m","count":1}}
+```
+
 <a id="1-install"></a>
 ## Installation
 

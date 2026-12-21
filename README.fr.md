@@ -90,6 +90,14 @@ La dernière commande simule deux achats fictifs de 25 USDT maximum. Elle affich
 
 **Migration depuis 0.4.0.** Les clients qui utilisent les outils de trading optionnels doivent fournir un [plan](#plan-obligatoire-avant-une-entrée) pour toute nouvelle exposition. Un [contrôle de drawdown](#blocage-des-entrées-selon-le-drawdown) s’applique aussi. Les simulations restent indépendantes de ces outils.
 
+## Configuration JSON
+
+Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
+
+```json
+{"common":{"demo":true},"serve":{"enable-trading":false,"hide-amounts":true},"scan":{"pairs":"ADA-USDT,SOL-USDT","interval":"1m","count":1}}
+```
+
 <a id="1-install"></a>
 ## Installation
 

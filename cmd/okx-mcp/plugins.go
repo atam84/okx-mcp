@@ -77,7 +77,7 @@ func runPlugins(args []string) error {
 			}
 		}
 	}
-	if err := parseFlags(fs, args); err != nil {
+	if err := parseActionFlags(fs, args, "plugins "+sub); err != nil {
 		return err
 	}
 	if !pluginAction(sub) {
