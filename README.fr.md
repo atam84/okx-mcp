@@ -108,6 +108,8 @@ La [détection des actifs](sdk/go/news/assets.go) utilise une liste limitée de 
 
 Les [règles de classification](sdk/go/news/classify.go) associent aux titres anglais les mots détectés. Négation, incertitude et signaux contradictoires neutralisent la tonalité. Ces indications ne sont pas des probabilités.
 
+[news-impact-analyzer](plugins/news-impact-analyzer/README.fr.md) rapproche un article disponible de deux prix observés facultatifs. `REVIEW` indique un élément à examiner. Aucun ordre n’est émis.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
@@ -623,7 +625,7 @@ Le client natif doit prendre en charge TLS 1.3, le [transport MCP Streamable HTT
 
 ## Plugins locaux
 
-Depuis la racine, lancer `scripts/build-all-plugins.sh` pour compiler les 14 plugins dans `build/all-plugins/`. Le [guide des scripts](scripts/README.fr.md#compiler-tous-les-plugins) détaille les chemins, les vérifications et la création des ZIP.
+Depuis la racine, lancer `scripts/build-all-plugins.sh` pour compiler tous les plugins dans `build/all-plugins/`. Le [guide des scripts](scripts/README.fr.md#compiler-tous-les-plugins) détaille les chemins, les vérifications et la création des ZIP.
 
 Pour [installer les plugins compilés](scripts/README.fr.md#installer-les-plugins-compilés), vérifier la destination avec `scripts/install-all-plugins.sh --dry-run` puis lancer `scripts/install-all-plugins.sh`. Les plugins restent désactivés. Le script utilise la CLI du dépôt sans remplacer le binaire installé.
 
@@ -741,7 +743,7 @@ Pour comparer les paquets Go aux références sans Python, lancer `go test -coun
 
 ### Vérifier la distribution modulaire
 
-Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile les 14 plugins en une commande, vérifie leur détection et le refus d’écrasement, puis valide les licences et approuve les 13 plugins du catalogue dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
+Le [test MCP stdio](internal/mcpserver/skills_stdio_test.go) compile le cœur, le démarre seul depuis un dossier vide et vérifie les 13 entrées du catalogue avec `configured` à faux. Il compile tous les plugins en une commande, vérifie leur détection et le refus d’écrasement, puis valide les licences et approuve les 13 plugins du catalogue dans une configuration temporaire. Un second démarrage vérifie les 13 exemples par `run_skill` et `run_plugin` face aux références G00. Les exécutables fonctionnent sans dépôt ni interpréteur Python. Le compte, le trousseau et les approbations de l’utilisateur restent hors du test.
 
 Depuis la racine, avec Go 1.26, Bash, sed et sha256sum, lancer les contrôles suivants. Sous Linux, l’exécution des plugins nécessite aussi `/usr/bin/prlimit`. Vérifier que le test stdio est exécuté et ne porte pas la mention `SKIP`.
 

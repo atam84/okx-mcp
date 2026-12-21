@@ -4,7 +4,7 @@
 
 Run these commands in **Bash from the repository root**, where `go.mod`, `plugins/` and `scripts/` are visible. If you are in `scripts/`, first run `cd ..`. Use the Go toolchain in [go.mod](../go.mod). Deployment needs `tar` and either `sha256sum` or `shasum`. Plugin builds use `sed` and `sha256sum`. ZIP packaging also needs `unzip`. Go may download dependencies on the first build.
 
-[Deploy okx-mcp from source](#deploy-okx-mcp-from-source) · [Build all 14 plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
+[Deploy okx-mcp from source](#deploy-okx-mcp-from-source) · [Build all plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
 
 ## Portable releases
 
@@ -123,7 +123,7 @@ Both `test` and `run` return `{"count":3}`. The nested array counts as one item.
 
 ## Build all plugins
 
-[`build-all-plugins.sh`](build-all-plugins.sh) discovers each `plugins/*/go.mod` and calls `build-plugin.sh` for each module. Run it from the repository root with no arguments to build all 14 packages for the current platform under `build/all-plugins/`.
+[`build-all-plugins.sh`](build-all-plugins.sh) discovers each `plugins/*/go.mod` and calls `build-plugin.sh` for each module. Run it from the repository root with no arguments to build all packages for the current platform under `build/all-plugins/`.
 
 ```bash
 scripts/build-all-plugins.sh
@@ -144,7 +144,7 @@ Each package has its own directory, for example `build/all-plugins/count-samples
 )
 ```
 
-To build all 14 plugins for Windows ARM64, use a separate destination. Verify the packages on the target system.
+To build all plugins for Windows ARM64, use a separate destination. Verify the packages on the target system.
 
 ```bash
 GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"

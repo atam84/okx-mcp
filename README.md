@@ -100,6 +100,8 @@ Exact normalized headlines within 24 hours are grouped by scheduled event time. 
 
 English [classification rules](sdk/go/news/classify.go) report matched words. Negation, uncertainty and conflicting tones suppress directional labels. These are heuristics, not probabilities.
 
+[news-impact-analyzer](plugins/news-impact-analyzer/README.md) relates an available article to an optional pair of observed prices. `REVIEW` flags an item for inspection. It never issues an order.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
@@ -408,7 +410,7 @@ Use a trusted certificate for the specified IP and a private token file with mod
 
 ## Local plugins
 
-Run `scripts/build-all-plugins.sh` from the repository root to build all 14 plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
+Run `scripts/build-all-plugins.sh` from the repository root to build all plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
 
 To [install the built plugins](scripts/README.md#install-the-built-plugins), preview the destination with `scripts/install-all-plugins.sh --dry-run`, then run `scripts/install-all-plugins.sh`. Plugins stay disabled. The script uses the checkout’s CLI and leaves the installed binary untouched.
 
@@ -891,7 +893,7 @@ With Bash, sed and sha256sum installed, run the [stdio integration test](interna
 go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
 ```
 
-It starts the core alone in an empty directory, then builds all 14 plugins, checks discovery and overwrite protection, and approves the 13 catalog plugins in a temporary configuration. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
+It starts the core alone in an empty directory, then builds all plugins, checks discovery and overwrite protection, and approves the 13 catalog plugins in a temporary configuration. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
 
 ### Replay reference cases
 

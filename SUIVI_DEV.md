@@ -36,7 +36,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N05** · Normalisation, déduplication et provenance.
 - [x] **NEWS-N06** · Identification des actifs et gestion des ambiguïtés.
 - [x] **NEWS-N07** · Typologie des événements et degré de confirmation.
-- [ ] **NEWS-N08** · Plugin `news-impact-analyzer`, sentiment et impact potentiel.
+- [x] **NEWS-N08** · Plugin `news-impact-analyzer`, sentiment et impact potentiel.
 - [ ] **NEWS-N09** · Prix, volumes et comparaison au marché avant et après événement.
 - [ ] **NEWS-N10** · Plugin `news-event-backtester` sans données futures.
 - [ ] **NEWS-N11** · Statistiques et contrôle de la qualité des échantillons.
@@ -471,3 +471,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N05 | Validé localement | Tests de regroupement, répétitions sur le même domaine et visibilité historique. |
 | 2026-12-21 | NEWS-N06 | Validé localement | Tests ADA, SOL, symboles multiples et faux positifs par sous-chaîne. |
 | 2026-12-21 | NEWS-N07 | Validé localement | Tests des négations, signaux contradictoires et rumeurs. Aucune confirmation implicite. |
+| 2026-12-21 | NEWS-N08 | Validé localement | Plugin MIT 1.0.0-beta, SKILL en anglais, exemples, tests et exécution avec approbation temporaire. |

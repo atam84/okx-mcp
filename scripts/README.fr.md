@@ -4,7 +4,7 @@
 
 Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Utiliser la version de Go indiquée dans [go.mod](../go.mod). Le déploiement nécessite `tar` et `sha256sum` ou `shasum`. Les scripts de compilation des plugins utilisent `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
 
-[Déployer okx-mcp depuis les sources](#déployer-okx-mcp-depuis-les-sources) · [Compiler les 14 plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
+[Déployer okx-mcp depuis les sources](#déployer-okx-mcp-depuis-les-sources) · [Compiler tous les plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
 
 ## Versions portables
 
@@ -123,7 +123,7 @@ Pour essayer tout le cycle avec une configuration temporaire, exécuter ce bloc 
 
 ## Compiler tous les plugins
 
-[`build-all-plugins.sh`](build-all-plugins.sh) détecte chaque module `plugins/*/go.mod` et appelle `build-plugin.sh` pour chacun. Depuis la racine, lancer le script sans argument pour créer les 14 paquets de la plateforme actuelle dans `build/all-plugins/`.
+[`build-all-plugins.sh`](build-all-plugins.sh) détecte chaque module `plugins/*/go.mod` et appelle `build-plugin.sh` pour chacun. Depuis la racine, lancer le script sans argument pour créer tous les paquets de la plateforme actuelle dans `build/all-plugins/`.
 
 ```bash
 scripts/build-all-plugins.sh
@@ -144,7 +144,7 @@ Chaque paquet se trouve dans son propre répertoire, par exemple `build/all-plug
 )
 ```
 
-Pour compiler les 14 plugins pour Windows ARM64, choisir une sortie distincte. Vérifier les paquets sur la machine cible.
+Pour compiler tous les plugins pour Windows ARM64, choisir une sortie distincte. Vérifier les paquets sur la machine cible.
 
 ```bash
 GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"
