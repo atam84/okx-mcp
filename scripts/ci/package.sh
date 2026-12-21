@@ -36,12 +36,12 @@ for os in linux darwin windows; do
     format=tar.gz
     if [[ $os == windows ]]; then exe+=.exe; format=zip; fi
     archive="okx-mcp-$version-$target.$format"
-    cp "build/goreleaser/$archive" "$out/"
+    source_archive="build/goreleaser/$archive"
     mkdir -p "dist/$target"
     if [[ $format == zip ]]; then
-      unzip -p "$out/$archive" "$exe" > "dist/$target/$exe"
+      unzip -p "$source_archive" "$exe" > "dist/$target/$exe"
     else
-      tar -xOzf "$out/$archive" "$exe" > "dist/$target/$exe"
+      tar -xOzf "$source_archive" "$exe" > "dist/$target/$exe"
     fi
     test -s "dist/$target/$exe"
     chmod 755 "dist/$target/$exe"
@@ -74,9 +74,13 @@ for dir in plugins/*; do
     if [[ $id != count-samples ]]; then
       unzip -p "$zip" "$id/THIRD_PARTY_NOTICES.md" | cmp - THIRD_PARTY_NOTICES.md
     fi
-    mv "$zip" "$out/"
+
   done
-  [[ $(find "$out" -name "$id-*.zip" | wc -l) == 6 ]]
+  [[ $(find "$work/$id" -name "$id-*.zip" | wc -l) == 6 ]]
+done
+
+for target in linux-{amd64,arm64} darwin-{amd64,arm64} windows-{amd64,arm64}; do
+  scripts/ci/bundle.sh "$version" "$target" "$work" "$out"
 done
 
 # Inspect unpacked Go executables so nested archives cannot hide dependencies.

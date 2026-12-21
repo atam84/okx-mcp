@@ -142,7 +142,7 @@ scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
 "$HOME/.local/bin/okx-mcp" --version
 ```
 
-The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
+Portable archives contain the server in `okx-mcp/bin/` and the platform’s plugin packages in `okx-mcp/plugins/`. The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
 
 <a id="2-create-an-api-key"></a>
 ## Configuration and credentials
@@ -912,7 +912,7 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 
 The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
 
-From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, individual plugin ZIPs, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) checks every unpacked executable. It refuses existing build directories and cannot publish.
+From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, six portable archives containing the core and all plugin directories, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) checks every unpacked executable. It refuses existing build directories and cannot publish.
 
 ### Publish a version
 

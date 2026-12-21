@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Assemble a single portable release from previously validated ZIPs.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+version=${1:?version}
+target=${2:?os-arch}
+work=${3:?absolute directory with plugin ZIPs}
+out=${4:?absolute output directory}
+[[ $target =~ ^(linux|darwin|windows)-(amd64|arm64)$ && $work == /* && $out == /* ]]
+format=tar.gz
+exe=okx-mcp
+if [[ $target == windows-* ]]; then
+  format=zip
+  exe+=.exe
+fi
+archive="$out/okx-mcp-$version-$target.$format"
+[[ ! -e $archive && ! -L $archive ]]
+stage=$(mktemp -d)
+trap 'rm -r -- "$stage"' EXIT
+root="$stage/okx-mcp"
+mkdir -p "$root/bin" "$root/plugins" "$root/docs"
+cp "dist/$target/$exe" "$root/bin/"
+cp LICENSE THIRD_PARTY_NOTICES.md "$root/"
+cp README.md README.fr.md "$root/docs/"
+for mod in plugins/*/go.mod; do
+  id=$(basename "$(dirname "$mod")")
+  pv=$(<"plugins/$id/VERSION")
+  unzip -q "$work/$id/$id-$pv-$target.zip" -d "$root/plugins"
+  jq -e --arg id "$id" --arg pv "$pv" --arg platform "${target/-//}" \
+    '.id==$id and .version==$pv and .platform==$platform' "$root/plugins/$id/manifest.json" >/dev/null
+done
+cd "$stage"
+if [[ $format == zip ]]; then
+  zip -qr "$archive" okx-mcp
+else
+  tar -czf "$archive" okx-mcp
+fi

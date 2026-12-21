@@ -150,7 +150,7 @@ scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
 "$HOME/.local/bin/okx-mcp" --version
 ```
 
-Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
+Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugins/` les paquets de cette plateforme. Le script vérifie la cible et le SHA-256, remplace uniquement le binaire et conserve la version précédente. Pour la restaurer, utiliser `scripts/install.sh --rollback "$HOME/.local/bin"`. Redémarrer le client MCP manuellement. Identifiants, modes et approbations des plugins restent inchangés. Sous Windows, comparer l’empreinte du ZIP à la liste vérifiée avec `Get-FileHash` et sauvegarder l’exécutable avant remplacement.
 
 <a id="commands"></a>
 ## Commandes
@@ -1957,7 +1957,7 @@ La [CI](.github/workflows/ci.yml) ignore les envois et les PR qui modifient uniq
 
 Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
 
-Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snapshot` avec Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip et dpkg-deb. Les fichiers dans `build/packages/` comprennent le cœur, quatre extensions MCPB, les ZIP individuels des plugins, un inventaire CycloneDX et les empreintes. Le [script de distribution](scripts/ci/package.sh) vérifie chaque exécutable extrait. Il refuse de remplacer les répertoires de sortie et ne publie rien.
+Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snapshot` avec Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip et dpkg-deb. Les fichiers dans `build/packages/` comprennent le cœur, quatre extensions MCPB, six archives portables regroupant le cœur et tous les plugins, un inventaire CycloneDX et les empreintes. Le [script de distribution](scripts/ci/package.sh) vérifie chaque exécutable extrait. Il refuse de remplacer les répertoires de sortie et ne publie rien.
 
 ### Publier une version
 

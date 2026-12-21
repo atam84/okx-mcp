@@ -17,7 +17,7 @@ Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`,
 ### Distribution
 
 - [x] **R01** · Contrat de distribution pour six couples système et architecture. Seize fichiers publics, deux niveaux de contrôle SHA-256.
-- [ ] **R02** · Regrouper les plugins dans chaque archive portable sans perdre la compilation individuelle.
+- [x] **R02** · Regrouper les plugins dans chaque archive portable sans perdre la compilation individuelle.
 - [ ] **R03** · Manifeste des versions, empreintes internes et guides.
 - [ ] **R04** · Installation sélective, simulation et mise à jour sans approbation implicite.
 - [ ] **R05** · Désinstallation et restauration des fichiers gérés.
@@ -457,3 +457,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | C01 | Validé localement | Tests des priorités, des commandes, des options typées et du refus des secrets. Tests CLI et lint réussis. |
 | 2026-12-21 | C02 | Validé localement | Exemple de démonstration, liste des types, validation et chemin effectif. Tests CLI et lint réussis. |
 | 2026-12-21 | R01 | Validé localement | Liste contrôlée pour six plateformes, 16 noms uniques. ShellCheck réussi. |
+| 2026-12-21 | R02 | Validé localement | Archive Linux avec plugin de démonstration, contrôle des empreintes, installation et retour arrière isolés. Les ZIP individuels restent disponibles via le script dédié. |
