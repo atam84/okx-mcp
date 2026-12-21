@@ -22,6 +22,7 @@
 - Add `AI_README-eng.md`, a compact English reference of the tools, order controls, plugins and CLI for AI agents, and correct the English count of non-trading tools to 46 (DOC-AI).
 - news-impact-analyzer 1.0.1-beta: rebuilt with the shared asset matching of B02, so `assets` now recognizes more than 100 tickers and pair bases (B02).
 - Keep public candles in a local SQLite data store, one file per environment (`live.db`, `demo.db`, set by `-data-dir` or `OKX_DATA_DIR`). The candle tools read it first and ask OKX only for missing closed candles, reported in `fetched_candles`. Stored candles never change: a different value from OKX is refused and recorded. The JSON candle cache of earlier versions is imported once per series and left in place (P2, PL-15).
+- Add `okx-mcp data stats|verify|import|backfill|export|prune|vacuum` to inspect the local data store, find holes and conflicts, import the earlier cache, complete closed public candles without a key, export JSONL or CSV and apply retention (P2, PL-15).
 
 ### Upgrade notes
 

@@ -41,6 +41,7 @@ func commands() []command {
 		{"status", "Check the configured key and its permissions.", "[-demo]", "status -demo", runStatus},
 		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
 		{"risk", "Show the drawdown baseline or rebase it after a withdrawal.", "[show [-offline] | rebase [-confirm]] [-demo] [-max-drawdown-bps N]", "risk show -demo", runRisk},
+		{"data", "Inspect, verify, complete and export the local data store.", "[stats|verify|import|backfill|export|prune|vacuum] [options]", "data backfill -instrument BTC-USDT,ETH-USDT -timeframe 1h,1d_okx -days 90", runData},
 		{"snapshot", "Export Trading balances to private JSON or CSV files.", "[-format json|csv|both] [-out DIR] [-demo]", "snapshot -format csv -demo", runSnapshot},
 		{"buckets", "Show or configure core and trading allocations.", "show|set [options]", "buckets show", runBuckets},
 		{"archive", "Sync fills with a read-only key or inspect a local archive.", "-file FILE [-market MARKET] [-since DATE] [-demo]\n       okx-mcp archive -file FILE -show", "archive -file spot.json -show", runArchive},
@@ -74,6 +75,8 @@ func printUsage(w io.Writer) {
 			fmt.Fprintln(w, "\nLocal plugins · approval required to run")
 		case "config":
 			fmt.Fprintln(w, "\nConfiguration and API keys")
+		case "data":
+			fmt.Fprintln(w, "\nLocal data store · public market history, no key")
 		case "snapshot":
 			fmt.Fprintln(w, "\nPortfolio and reports")
 		}
@@ -109,6 +112,8 @@ func printCommandHelp(fs *flag.FlagSet) {
 		fmt.Fprintln(w, "Public data and simulations work without an API key.\nlist_skills shows 13 examples. run_skill uses approved plugins only.\nAfter approving a plugin locally, call refresh_plugins or restart serve.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
 	case "risk":
 		fmt.Fprintln(w, "show reads the stored peak and current Trading equity with a read-only check of the key.\n-offline lists stored peaks without contacting OKX. The directory name is a hash, not the UID.\nrebase replaces the peak with current equity. It prints the change and stops unless -confirm is given\non the command line, then appends it to rebase.jsonl. The MCP server can only raise the peak.")
+	case "data":
+		fmt.Fprintln(w, "stats, verify and export only read. verify exits with an error on gaps, conflicts or damage, and lists skipped legacy files.\nimport copies the JSON candle cache of earlier versions; files stay in place.\nbackfill completes closed public candles from OKX, without a key. Stored candles never change.\nprune applies -retention; vacuum compacts the file. Live and demo stores are separate (-demo).")
 	case "mobile":
 		fmt.Fprintln(w, "Requires a private or loopback IP, TLS 1.3 and a private token file.\nOnly the /mcp endpoint is exposed. No OKX credentials are loaded.")
 	case "alerts", "automate":

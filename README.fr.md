@@ -1332,7 +1332,25 @@ en 0700 et les fichiers en 0600. Aucune clé n’y est enregistrée.
   fichier en `live.db.schema-N.bak` ; un binaire plus ancien refuse un schéma plus récent. Pour revenir
   en arrière, arrêter tous les processus okx-mcp et remettre la copie à sa place.
 
-`okx-mcp config paths` affiche le magasin de l’environnement choisi.
+`okx-mcp config paths` affiche le magasin de l’environnement choisi. La commande `data` l’entretient
+sans clé ; ajouter `-demo` pour le magasin de démonstration.
+
+```sh
+okx-mcp data stats                       # séries, nombre de bougies, trous, conflits, taille
+okx-mcp data import                      # importer tout de suite l’ancien cache JSON (rejouable)
+okx-mcp data backfill -instrument SOL-USDT,ETH-USDT -timeframe 1h,1d_okx -days 365
+okx-mcp data verify                      # intégrité, trous, conflits ; code de sortie 1 en cas de problème
+okx-mcp data export -instrument SOL-USDT -timeframe 1h -since 2026-12-01 -format csv -out sol.csv
+okx-mcp data prune                       # 1m 30 jours, 5m 180 jours, 1h deux ans, tickers 7 jours
+okx-mcp data vacuum
+```
+
+`backfill` ne demande à OKX que les bougies clôturées manquantes de la fenêtre et ne modifie jamais
+une bougie enregistrée. Les créneaux qu’OKX ne fournit pas, par exemple avant la cotation, restent
+manquants. `export` n’écrase jamais un fichier et le crée en 0600. `prune` ne supprime que ce que
+nomme `-retention` ; les bougies 4h et quotidiennes sont gardées par défaut. Les fichiers de l’ancien
+cache ignorés à l’import sont listés par `stats` et `verify` sans faire échouer la vérification : leurs
+bougies peuvent être redemandées.
 
 ## Régime de marché Spot
 

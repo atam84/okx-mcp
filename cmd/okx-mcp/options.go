@@ -47,6 +47,7 @@ var optionTypes = map[string]map[string]string{
 	"status":          fields("config-dir", "demo offline", "", ""),
 	"forget":          fields("", "demo", "", ""),
 	"risk":            fields("config-dir", "demo offline", "max-drawdown-bps", ""),
+	"data":            fields("data-dir instrument timeframe since until format out legacy-dir retention", "demo", "days limit", ""),
 }
 
 func fields(str, boolean, integer, duration string) map[string]string {
@@ -101,7 +102,7 @@ func loadOptions(path string) (options, error) {
 				s, ok := v.(string)
 				valid = ok && !strings.ContainsRune(s, 0)
 				switch name {
-				case "config-dir", "plugins-dir", "news-db", "data-dir":
+				case "config-dir", "plugins-dir", "news-db", "data-dir", "legacy-dir":
 					valid = valid && (s == "" || filepath.IsAbs(s))
 				case "from":
 					// Only resolve this explicit prefix. Never interpolate arbitrary environment variables.

@@ -809,7 +809,19 @@ okx-mcp keeps public market data in one SQLite file per environment, `live.db` o
 - **Earlier cache.** The JSON day files of `~/.cache/okx-mcp/candles` (`OKX_CANDLES_DIR`) are imported once per pair and timeframe, on first use. They are only read; invalid files are skipped and listed.
 - **Schema.** The file carries its schema version. Before an upgrade, okx-mcp copies the file to `live.db.schema-N.bak`; an older binary refuses a newer schema. To roll back, stop every okx-mcp process and put the copy back in place.
 
-`okx-mcp config paths` shows the store of the selected environment.
+`okx-mcp config paths` shows the store of the selected environment. The `data` command maintains it without a key; add `-demo` for the demo store.
+
+```sh
+okx-mcp data stats                       # series, candle counts, holes, conflicts, size
+okx-mcp data import                      # import the earlier JSON cache now (idempotent)
+okx-mcp data backfill -instrument SOL-USDT,ETH-USDT -timeframe 1h,1d_okx -days 365
+okx-mcp data verify                      # integrity, holes, conflicts; exits 1 on a problem
+okx-mcp data export -instrument SOL-USDT -timeframe 1h -since 2026-12-01 -format csv -out sol.csv
+okx-mcp data prune                       # 1m 30 days, 5m 180 days, 1h two years, tickers 7 days
+okx-mcp data vacuum
+```
+
+`backfill` asks OKX only for the missing closed candles of the window and never changes a stored one. Slots OKX does not return, such as before a listing, stay missing. `export` never overwrites a file and creates it with mode 0600. `prune` deletes only what `-retention` names; 4-hour and daily candles are kept by default.
 
 ### Movers and liquidity
 

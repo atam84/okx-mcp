@@ -288,6 +288,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `serve`, `mobile` | MCP over stdio; private HTTPS server with 4 public tools only |
 | `setup [-demo]`, `status [-demo] [-offline]`, `forget [-demo]` | Store, check, remove a key. `status -offline` warns before an unused Trade key expires (OKX deletes a Trade key without IP allowlist after 14 days unused). |
 | `risk show [-offline]`, `risk rebase [-confirm]` | Inspect or reset the drawdown peak |
+| `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `config example`, `options`, `validate`, `paths` | Configuration |
 | `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management |
 | `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard` | Local news |

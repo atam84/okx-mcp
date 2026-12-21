@@ -51,6 +51,19 @@
   "config": {
     "json": false
   },
+  "data": {
+    "data-dir": "",
+    "days": 30,
+    "format": "jsonl",
+    "instrument": "BTC-USDT",
+    "legacy-dir": "",
+    "limit": 20,
+    "out": "-",
+    "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
+    "since": "",
+    "timeframe": "1h",
+    "until": ""
+  },
   "dashboard": {
     "account": false,
     "alerts": "state/alerts.json",

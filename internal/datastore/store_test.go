@@ -364,3 +364,21 @@ func TestConcurrentWriters(t *testing.T) {
 		t.Fatal(problems, err)
 	}
 }
+
+func TestRetentionSpec(t *testing.T) {
+	r, err := ParseRetention(" 1m=30d, 1h=0,tickers=36h ,1d_okx=3650d")
+	if err != nil || r["1m"] != 30*24*time.Hour || r["1h"] != 0 || r["tickers"] != 36*time.Hour || r["1d_okx"] != 3650*24*time.Hour {
+		t.Fatal(r, err)
+	}
+	if r.String() != "1m=30d,1h=0d,1d_okx=3650d,tickers=36h0m0s" {
+		t.Fatal(r.String())
+	}
+	if again, err := ParseRetention(DefaultRetention.String()); err != nil || again.String() != DefaultRetention.String() {
+		t.Fatal(again, err)
+	}
+	for _, bad := range []string{"1w=2d", "1h", "1h=-1d", "1h=5m", "1h=2d,1h=3d", "tickers=x"} {
+		if _, err := ParseRetention(bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}
