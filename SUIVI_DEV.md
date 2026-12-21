@@ -16,7 +16,7 @@ Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`,
 
 ### Distribution
 
-- [ ] **R01** · Contrat de distribution pour six couples système et architecture. Seize fichiers publics, deux niveaux de contrôle SHA-256.
+- [x] **R01** · Contrat de distribution pour six couples système et architecture. Seize fichiers publics, deux niveaux de contrôle SHA-256.
 - [ ] **R02** · Regrouper les plugins dans chaque archive portable sans perdre la compilation individuelle.
 - [ ] **R03** · Manifeste des versions, empreintes internes et guides.
 - [ ] **R04** · Installation sélective, simulation et mise à jour sans approbation implicite.
@@ -456,3 +456,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | V01 | Validé localement | Version du cœur 1.0.1-beta et plugin Claude Code 1.0.0-beta. Tests CLI, plugins et serveur MCP réussis. |
 | 2026-12-21 | C01 | Validé localement | Tests des priorités, des commandes, des options typées et du refus des secrets. Tests CLI et lint réussis. |
 | 2026-12-21 | C02 | Validé localement | Exemple de démonstration, liste des types, validation et chemin effectif. Tests CLI et lint réussis. |
+| 2026-12-21 | R01 | Validé localement | Liste contrôlée pour six plateformes, 16 noms uniques. ShellCheck réussi. |

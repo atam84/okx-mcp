@@ -130,6 +130,8 @@ The Claude Code plugin remains at `1.0.0-beta`. It and the Go plugins are versio
 
 ### Install a release
 
+The [release file list](scripts/ci/release-files.sh) for version 1.0.1-beta has 16 entries. Six portable archives cover Linux, macOS and Windows on amd64 and arm64. Four native Linux packages and four MCPB bundles install the core. The remaining two files are `SHA256SUMS` and `sbom.cdx.json`. The 1.0.0-beta.1 release retains separate plugin ZIPs.
+
 When a release is available, use the matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
 
 For a portable Linux amd64 installation from a verified release, set `VERSION` to the published version without the leading `v`. Run these commands from the repository with the downloads in the current directory.
