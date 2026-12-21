@@ -34,7 +34,7 @@
           "thesis_id": {
             "type": "string",
             "pattern": "^th_[A-Za-z0-9]+_[a-z]+_[0-9]{8}_[a-f0-9]{4}$",
-            "description": "Unique ID: th_{ticker}_{type_abbr}_{date}_{hash4}"
+            "description": "th_{ticker}_{type abbreviation}_{YYYYMMDD}_{4 lowercase hex characters}, e.g. th_BTC_mean_20261201_a3f9"
           },
           "ticker": {
             "type": "string",
@@ -82,7 +82,8 @@
               "PARTIALLY_CLOSED",
               "CLOSED",
               "INVALIDATED"
-            ]
+            ],
+            "description": "Current status, equal to the last status_history entry"
           },
           "status_history": {
             "type": "array",
@@ -107,7 +108,8 @@
                 },
                 "at": {
                   "type": "string",
-                  "format": "date-time"
+                  "format": "date-time",
+                  "description": "RFC 3339 time with seconds and a time zone, not earlier than the previous entry"
                 },
                 "reason": {
                   "type": "string"
@@ -130,7 +132,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "description": "Chronological history starting with IDEA. Allowed transitions: IDEA to ENTRY_READY or INVALIDATED; ENTRY_READY to ACTIVE or INVALIDATED; ACTIVE to PARTIALLY_CLOSED, CLOSED or INVALIDATED; PARTIALLY_CLOSED to PARTIALLY_CLOSED, CLOSED or INVALIDATED. The last entry must equal status",
+            "minItems": 1
           },
           "thesis_statement": {
             "type": "string",

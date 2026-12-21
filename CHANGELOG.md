@@ -34,4 +34,5 @@
 - Read `slippage_tested` in backtest-expert 1.0.1: false scores Execution Realism 0, flags `no_slippage_test` and requires validation, as the original script did. `years_tested` accepts fractions (B05).
 - Stop trade-performance-coach 1.0.1 from adding "did not show a rule violation" to a `RULE_VIOLATION` or `REVIEW_REQUIRED` review. A review rule replaces it (B08).
 - Document in signal-postmortem 1.0.1 that `false_positive_severe` is a subset of `false_positive`. Counts are unchanged (B10).
+- Describe every hypothesis card field in trade-hypothesis-ideator 1.0.1 and make `priority_score` optional. Describe the `thesis_id` format and status order in trader-memory-core 1.0.1. Both name the first invalid field (B07).
 - Return errors to the caller when `books -replay` encounters malformed input.

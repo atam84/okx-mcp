@@ -11,6 +11,8 @@ var structure = []string{
 	"Liquidity thins at weekends and varies across the Asia, Europe and US sessions.",
 }
 
+// Card fields required by the original schema. priority_score is optional
+// because rank recomputes it from score_components.
 var fields = []string{
 	"hypothesis_id",
 	"title",

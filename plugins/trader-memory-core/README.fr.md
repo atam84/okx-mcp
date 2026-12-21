@@ -4,7 +4,7 @@
 
 Valide une thèse et son historique complet en mémoire, sans accéder aux fichiers de l’utilisateur.
 
-Fournir `thesis` avec un historique `status_history` complet depuis `IDEA`. Les horodatages doivent comporter un fuseau. Le paquet contient le schéma de validation.
+Fournir `thesis` avec un historique `status_history` complet depuis `IDEA`. Étapes permises : `IDEA` vers `ENTRY_READY` ou `INVALIDATED`, `ENTRY_READY` vers `ACTIVE` ou `INVALIDATED`, puis `PARTIALLY_CLOSED`, `CLOSED` ou `INVALIDATED`. La dernière étape est égale à `status`. `thesis_id` suit le format `th_{ticker}_{type}_{AAAAMMJJ}_{4 caractères hexadécimaux minuscules}`, par exemple `th_BTC_mean_20261201_a3f9`. Les horodatages doivent comporter un fuseau. Une erreur indique le premier champ invalide, par exemple `thesis.status_history[0].status`. Le paquet contient le schéma de validation.
 
 ## Utilisation
 

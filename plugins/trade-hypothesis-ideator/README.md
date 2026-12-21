@@ -4,7 +4,7 @@
 
 Extract evidence from a crypto strategy context and rank supplied hypotheses.
 
-Supply the objective, strategy and market context, and constraints. Omit `hypotheses` for extraction alone or supply one to five cards with six scores from 1 to 5. Ties keep their input order.
+Supply the objective, strategy and market context, and constraints. Omit `hypotheses` for extraction alone or supply one to five cards with six scores from 1 to 5. Ties keep their input order. `help` lists every card field with its type. `priority_score` is optional: the plugin recomputes it. An error names the first missing field, such as `hypotheses[0].title`.
 
 ## Usage
 

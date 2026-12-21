@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 
+	"github.com/atam84/okx-mcp/sdk/go"
 	"github.com/atam84/okx-mcp/sdk/go/plugintest"
 )
 
@@ -51,5 +54,37 @@ func TestInvalid(t *testing.T) {
 		if _, err := analyze(request(t, row)); err == nil {
 			t.Fatal(field)
 		}
+	}
+}
+
+// The history order and identifier format are stated, and violations name
+// their field (B07).
+func TestNamedErrors(t *testing.T) {
+	for _, c := range []struct {
+		field string
+		value any
+		want  plugin.FieldError
+	}{
+		{"status_history", []any{object{"status": "ENTRY_READY", "at": "2026-12-01T00:00:00Z", "reason": "skip"}}, plugin.FieldError{Field: "thesis.status_history[0].status", Rule: "must_start_with_idea"}},
+		{"status", "ENTRY_READY", plugin.FieldError{Field: "thesis.status", Rule: "last_history_status_differs"}},
+		{"ticker", " ", plugin.FieldError{Field: "thesis.ticker", Rule: "required"}},
+		{"monitoring", object{"next_review_date": "2026-02-29"}, plugin.FieldError{Field: "thesis.monitoring.next_review_date", Rule: "date_required"}},
+	} {
+		row := example(t)
+		row[c.field] = c.value
+		var got plugin.FieldError
+		if _, err := analyze(request(t, row)); !errors.As(err, &got) || got != c.want {
+			t.Fatal(c.field, err)
+		}
+	}
+	var m struct {
+		Input struct{ Properties struct{ Thesis object } } `json:"input_schema"`
+	}
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		t.Fatal(err)
+	}
+	props := m.Input.Properties.Thesis["properties"].(object)
+	if !strings.Contains(props["thesis_id"].(object)["description"].(string), "4 lowercase hex") || !strings.Contains(props["status_history"].(object)["description"].(string), "starting with IDEA") {
+		t.Fatal("undocumented rules")
 	}
 }

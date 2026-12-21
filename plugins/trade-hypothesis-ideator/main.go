@@ -66,32 +66,39 @@ func rank(cards []any) ([]object, error) {
 	}
 	ids := map[string]bool{}
 	ranked := []object{}
-	for _, raw := range cards {
+	for i, raw := range cards {
 		c := obj(raw)
 		for _, k := range fields {
-			if _, ok := c[k]; !ok {
-				return nil, invalid
+			if _, ok := c[k]; !ok && k != "priority_score" {
+				return nil, plugin.Invalid("required", "hypotheses[%d].%s", i, k)
 			}
 		}
 		key := trimmed(c["hypothesis_id"])
-		if key == "" || ids[key] || len(list(c, "evidence_basis", false)) == 0 || len(list(c, "kill_criteria", false)) == 0 {
-			return nil, invalid
+		switch {
+		case key == "":
+			return nil, plugin.Invalid("required", "hypotheses[%d].hypothesis_id", i)
+		case ids[key]:
+			return nil, plugin.Invalid("duplicate", "hypotheses[%d].hypothesis_id", i)
+		case len(list(c, "evidence_basis", false)) == 0:
+			return nil, plugin.Invalid("non_empty_strings", "hypotheses[%d].evidence_basis", i)
+		case len(list(c, "kill_criteria", false)) == 0:
+			return nil, plugin.Invalid("non_empty_strings", "hypotheses[%d].kill_criteria", i)
 		}
 		ids[key] = true
 		switch c["recommendation"] {
 		case "pursue", "park", "reject":
 		default:
-			return nil, invalid
+			return nil, plugin.Invalid("pursue_park_or_reject", "hypotheses[%d].recommendation", i)
 		}
 		exp := obj(c["minimum_viable_experiment"])
 		for _, k := range []string{"goal", "setup", "metrics", "sample_size", "duration"} {
 			if _, ok := exp[k]; !ok {
-				return nil, invalid
+				return nil, plugin.Invalid("required", "hypotheses[%d].minimum_viable_experiment.%s", i, k)
 			}
 		}
 		priority, err := score(obj(c["score_components"]))
 		if err != nil {
-			return nil, err
+			return nil, plugin.Invalid("six_scores_from_1_to_5", "hypotheses[%d].score_components", i)
 		}
 		row := maps.Clone(c)
 		row["priority_score"] = priority

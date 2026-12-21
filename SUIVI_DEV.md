@@ -16,7 +16,7 @@ Branche `feature/distribution-config-news` à partir de `7950845`. Sources : [bu
 - [ ] **B04** · Parcours position-sizer puis pre-trade-discipline-gate cohérent : entrées facultatives de régime et de coupe-circuit, état GO atteignable.
 - [x] **B05** · backtest-expert : `slippage_tested` lu dans l’entrée, durée de test décimale.
 - [x] **B06** · Erreurs de plugin structurées : code et chemin du champ, sans recopie des données.
-- [ ] **B07** · Schémas complets pour trade-hypothesis-ideator et trader-memory-core.
+- [x] **B07** · Schémas complets pour trade-hypothesis-ideator et trader-memory-core.
 - [x] **B08** · trade-performance-coach n’écrit plus « aucune violation » à côté d’un verdict `RULE_VIOLATION`.
 - [x] **B09** · drawdown-circuit-breaker : égalités d’horodatage traitées de façon prudente.
 - [x] **B10** · signal-postmortem : relation entre `false_positive` et `false_positive_severe` explicite.
@@ -530,3 +530,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | B05 | Validé localement | Règle du script Python d’origine rétablie : sans test de glissement, Execution Realism à 0, drapeau `no_slippage_test` et `VALIDATION_REQUIRED`. `years_tested` décimal avec les mêmes paliers de robustesse. Tests du plugin et références réussis. Version 1.0.1. Le minimum de 5 ans reste inchangé. |
 | 2026-12-21 | B08 | Validé localement | Cas `market_regime_gate` critique reproduit : le test échoue avant correctif. La règle de maintien est réservée au verdict `OK`, une règle de revue la remplace sinon. Tests et références du plugin réussis. Version 1.0.1. |
 | 2026-12-21 | B10 | Validé localement | Double comptage voulu (`fallthrough`, taux et précision en dépendent) : comptes inchangés, relation décrite dans le schéma de sortie et les deux README. Test du sous-ensemble et références réussis. Version 1.0.1. |
+| 2026-12-21 | B07 | Validé localement | Fiches d’hypothèses : les 18 champs du schéma d’origine décrits et typés, règles textuelles ou objets acceptés comme avant, `priority_score` facultatif. trader-memory-core : format de `thesis_id` et transitions décrits dans le schéma, erreurs nommées (`thesis.status_history[0].status`). Tests, lint et références des deux plugins réussis. Versions 1.0.1. |
