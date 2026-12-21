@@ -56,6 +56,11 @@ type Order struct {
 	AttachAlgoOrds []AttachedAlgo `json:"attachAlgoOrds"`
 	CTime          Text           `json:"cTime"`
 	UTime          Text           `json:"uTime"`
+	Tag            string         `json:"tag"`
+	// AlgoID and AlgoClOrdID name the algo order that created this order
+	// when it triggered (order history).
+	AlgoID      string `json:"algoId"`
+	AlgoClOrdID string `json:"algoClOrdId"`
 }
 
 // PendingOrders returns one page of open orders of every instrument type,
@@ -117,6 +122,7 @@ type AlgoOrder struct {
 	MoveTriggerPx   Text   `json:"moveTriggerPx"`
 	ReduceOnly      Text   `json:"reduceOnly"`
 	CTime           Text   `json:"cTime"`
+	Tag             string `json:"tag"`
 }
 
 // AlgoOrderTypes are the ordType groups read as open algo orders. OKX takes
@@ -166,6 +172,7 @@ type Fill struct {
 	Fee    Text   `json:"fee"`
 	FeeCcy string `json:"feeCcy"`
 	Ts     Text   `json:"ts"`
+	Tag    string `json:"tag"`
 }
 
 // Fills returns one page of filled trades, newest first (GET
@@ -186,5 +193,29 @@ func (c *Client) Fills(ctx context.Context, q FillQuery) ([]Fill, error) {
 	}
 	var response []Fill
 	err := c.call(ctx, http.MethodGet, "/api/v5/trade/fills-history", v, nil, &response)
+	return response, err
+}
+
+// OrderHistoryQuery selects completed orders (filled or canceled) of one
+// instrument type placed or completed in the last 3 months. Begin filters on
+// the creation time; After pages backwards by order ID.
+type OrderHistoryQuery struct {
+	InstType string
+	Begin    time.Time
+	After    string
+}
+
+// OrderHistory returns one page of completed orders, newest first (GET
+// /api/v5/trade/orders-history-archive).
+func (c *Client) OrderHistory(ctx context.Context, q OrderHistoryQuery) ([]Order, error) {
+	v := url.Values{"instType": {q.InstType}, "limit": {strconv.Itoa(PageSize)}}
+	if !q.Begin.IsZero() {
+		v.Set("begin", strconv.FormatInt(q.Begin.UnixMilli(), 10))
+	}
+	if q.After != "" {
+		v.Set("after", q.After)
+	}
+	var response []Order
+	err := c.call(ctx, http.MethodGet, "/api/v5/trade/orders-history-archive", v, nil, &response)
 	return response, err
 }

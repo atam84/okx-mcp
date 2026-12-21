@@ -11,6 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/journal"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
 )
@@ -74,6 +76,7 @@ type OrderResult struct {
 	ClientOrderID      string     `json:"client_order_id,omitempty" jsonschema:"set by this server; get_order accepts it"`
 	AlgoID             string     `json:"algo_id,omitempty" jsonschema:"for algorithmic orders; cancel_algo_order takes it"`
 	Closes             string     `json:"closes_order_id,omitempty" jsonschema:"the sale this buy closes, recorded in the local closing ledger"`
+	Tag                string     `json:"tag,omitempty" jsonschema:"the strategy tag recorded in the order journal"`
 	EstimatedValueUSDT *string    `json:"estimated_value_usdt" jsonschema:"size at the limit or trigger price, or the last price for market orders, in USDT"`
 	OrderLimitUSDT     string     `json:"order_limit_usdt" jsonschema:"the server's per-order value limit"`
 	LimitApplies       bool       `json:"limit_applies" jsonschema:"false for orders that can only reduce or close a position"`
@@ -294,6 +297,7 @@ type placeOrderInput struct {
 	StopLossTrigger   string     `json:"stop_loss_trigger_price,omitempty" jsonschema:"attach a stop-loss that activates once this order fills"`
 	StopLossPrice     string     `json:"stop_loss_order_price,omitempty" jsonschema:"limit price when the stop-loss triggers; omit for a market order"`
 	TriggerPriceType  string     `json:"trigger_price_type,omitempty" jsonschema:"price that triggers an attached take-profit or stop-loss: last (default), mark or index"`
+	Tag               string     `json:"tag,omitempty" jsonschema:"optional strategy tag kept in the local order journal, such as T-ARB-4: letters, digits, - _ or ., up to 48. OKX receives its letters and digits, cut to 16"`
 }
 
 var orderTypes = map[string]bool{"market": true, "limit": true, "post_only": true, "fok": true, "ioc": true}
@@ -305,6 +309,7 @@ type preparedOrder struct {
 	inst    okx.Instrument
 	cfg     okx.AccountConfig
 	value   *big.Rat
+	tag     string
 }
 
 // Validation and estimation only. A batch shares the permission check for its one write.
@@ -323,6 +328,10 @@ func (s *service) prepareOrder(ctx context.Context, in placeOrderInput, checked 
 		return zero, fmt.Errorf("order_type must be market, limit, post_only, fok or ioc")
 	}
 	size, sizeText, err := positiveDecimal("size", in.Size)
+	if err != nil {
+		return zero, err
+	}
+	tag, okxTag, err := journal.ParseTag(in.Tag)
 	if err != nil {
 		return zero, err
 	}
@@ -367,7 +376,7 @@ func (s *service) prepareOrder(ctx context.Context, in placeOrderInput, checked 
 		return zero, fmt.Errorf("%s accepts only post_only orders right now", instID)
 	}
 
-	req := okx.OrderRequest{InstID: instID, Side: side, OrdType: ordType, Sz: sizeText, Px: priceText, ClOrdID: newClientOrderID()}
+	req := okx.OrderRequest{InstID: instID, Side: side, OrdType: ordType, Sz: sizeText, Px: priceText, ClOrdID: newClientOrderID(), Tag: okxTag}
 	reducing := false
 	switch inst.InstType {
 	case okx.InstSpot:
@@ -459,7 +468,8 @@ func (s *service) prepareOrder(ctx context.Context, in placeOrderInput, checked 
 		if err := tpsl.checkTicks(inst); err != nil {
 			return zero, err
 		}
-		attach := okx.AttachAlgoRequest{TpTriggerPx: tpsl.tpText, TpOrdPx: tpsl.tpOrdPrice, SlTriggerPx: tpsl.slText, SlOrdPx: tpsl.slOrdPrice}
+		// The client ID passes to the TP/SL order, which links its fills to this order's tag.
+		attach := okx.AttachAlgoRequest{AttachAlgoClOrdID: req.ClOrdID + "a", TpTriggerPx: tpsl.tpText, TpOrdPx: tpsl.tpOrdPrice, SlTriggerPx: tpsl.slText, SlOrdPx: tpsl.slOrdPrice}
 		if tpsl.tp != nil {
 			attach.TpTriggerPxType = tpsl.triggerType
 		}
@@ -476,7 +486,8 @@ func (s *service) prepareOrder(ctx context.Context, in placeOrderInput, checked 
 		result.Notes = append(result.Notes, "the attached take-profit / stop-loss becomes active once the order fills, and is dropped if it is canceled before any fill")
 	}
 	s.tradingNotes(&result, cfg, inst.InstType == okx.InstSpot)
-	return preparedOrder{ref: ref, request: req, result: result, inst: inst, cfg: cfg, value: value}, nil
+	result.Tag = tag
+	return preparedOrder{ref: ref, request: req, result: result, inst: inst, cfg: cfg, value: value, tag: tag}, nil
 }
 
 func (s *service) orderRisk(o preparedOrder, p *entryPlan) (*big.Rat, error) {
@@ -517,13 +528,20 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 		}
 		result.Closes = ticket.rec.Sale
 	}
+	jt, err := s.journalIntent(ctx, "place_order", order.cfg.UID, order.increasesRisk(), order.journalRow("place_order", in.Plan, in.Closes, s.opts.Now().UnixMilli()))
+	if err != nil {
+		return nil, zero, err
+	}
 	sent = true
 	ack, err := s.ex.PlaceOrder(ctx, req)
 	if err != nil {
+		jt.failed(ctx, 0, err)
 		return nil, zero, orderFailure("place the order", instID, req.ClOrdID, err)
 	}
+	jt.accepted(ctx, 0, ack.OrdID, "live")
 	result.OrderID, result.ClientOrderID = ack.OrdID, req.ClOrdID
 	s.attachOrderState(ctx, &result, instID, ack.OrdID, "")
+	jt.annotate(&result)
 	return nil, result, nil
 }
 
@@ -616,15 +634,29 @@ func (s *service) amendOrder(ctx context.Context, _ *mcp.CallToolRequest, in ame
 	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
 		return nil, zero, err
 	}
+	change := fmt.Sprintf("size %s -> %s, price %s -> %s", current.Sz, firstNonEmpty(newSizeText, string(current.Sz)), current.Px, firstNonEmpty(newPriceText, string(current.Px)))
+	var journalErr error
+	if err := s.journalChange(ctx, cfg.UID, "order", journal.FromOrder(current), datastore.OrderChange{}, "amend", change); err != nil {
+		if increasing {
+			return nil, zero, fmt.Errorf("order journal unavailable, nothing was sent: %v. An amendment that adds to a position waits for the journal", err)
+		}
+		journalErr = err
+		s.logJournalFailure("amend_order", err)
+	}
 	sent = true
 	ack, err := s.ex.AmendOrder(ctx, req)
 	if err != nil {
+		_ = s.journalChange(ctx, cfg.UID, "order", journal.FromOrder(current), datastore.OrderChange{}, "amend_failed", err.Error())
 		return nil, zero, orderFailure("amend the order", instID, current.ClOrdID, err)
+	}
+	if journalErr == nil {
+		journalErr = s.journalChange(ctx, cfg.UID, "order", journal.FromOrder(current), datastore.OrderChange{Size: newSizeText, Price: newPriceText}, "amended", change)
 	}
 	result.OrderID, result.ClientOrderID = firstNonEmpty(ack.OrdID, current.OrdID), current.ClOrdID
 	s.attachOrderState(ctx, &result, instID, result.OrderID, "")
 	result.Notes = append(result.Notes, "OKX applies amendments asynchronously; if the order does not show the new size or price yet, check get_order again")
 	s.tradingNotes(&result, cfg, inst.InstType == okx.InstSpot)
+	(&journalTicket{err: journalErr}).annotate(&result)
 	return nil, result, nil
 }
 
@@ -643,7 +675,8 @@ func (s *service) cancelOrder(ctx context.Context, _ *mcp.CallToolRequest, in or
 	if err != nil {
 		return nil, zero, err
 	}
-	if _, err := s.requireTradeKey(ctx); err != nil {
+	cfg, err := s.requireTradeKey(ctx)
+	if err != nil {
 		return nil, zero, err
 	}
 	ack, err := s.ex.CancelOrder(ctx, okx.CancelRequest{InstID: instID, OrdID: ordID, ClOrdID: clOrdID})
@@ -654,6 +687,17 @@ func (s *service) cancelOrder(ctx context.Context, _ *mcp.CallToolRequest, in or
 	result.LimitApplies = false
 	result.OrderID, result.ClientOrderID = firstNonEmpty(ack.OrdID, ordID), firstNonEmpty(ack.ClOrdID, clOrdID)
 	s.attachOrderState(ctx, &result, instID, result.OrderID, result.ClientOrderID)
+	// Journaled after the request: a cancellation never waits for the journal.
+	seen := datastore.JournalOrder{Kind: "order", OrderID: result.OrderID, ClientID: result.ClientOrderID, Instrument: instID, InstType: instTypeOf(instID), Tool: "okx"}
+	state := ""
+	if result.Order != nil {
+		state, seen.Side, seen.OrdType, seen.Size, seen.Price = result.Order.State, result.Order.Side, result.Order.Type, result.Order.Size, result.Order.Price
+	}
+	seen.State = firstNonEmpty(state, "live")
+	if err := s.journalChange(ctx, cfg.UID, "order", seen, datastore.OrderChange{State: state}, "cancel", state); err != nil {
+		s.logJournalFailure("cancel_order", err)
+		(&journalTicket{err: err}).annotate(&result)
+	}
 	return nil, result, nil
 }
 
@@ -719,6 +763,7 @@ type tpslInput struct {
 	StopLossTrigger   string `json:"stop_loss_trigger_price,omitempty"`
 	StopLossPrice     string `json:"stop_loss_order_price,omitempty" jsonschema:"limit price when the stop-loss triggers; omit for a market order"`
 	TriggerPriceType  string `json:"trigger_price_type,omitempty" jsonschema:"price that triggers: last (default), mark or index"`
+	Tag               string `json:"tag,omitempty" jsonschema:"optional strategy tag kept in the local order journal, such as T-ARB-4: letters, digits, - _ or ., up to 48. OKX receives its letters and digits, cut to 16"`
 }
 
 func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpslInput) (_ *mcp.CallToolResult, _ OrderResult, failure error) {
@@ -744,6 +789,10 @@ func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpsl
 	if err != nil {
 		return nil, zero, err
 	}
+	tag, okxTag, err := journal.ParseTag(in.Tag)
+	if err != nil {
+		return nil, zero, err
+	}
 
 	cfg, err := s.requireTradeKey(ctx)
 	if err != nil {
@@ -760,7 +809,7 @@ func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpsl
 	if err != nil {
 		return nil, zero, err
 	}
-	req := okx.AlgoOrderRequest{InstID: instID, OrdType: "conditional", Sz: sizeText, AlgoClOrdID: newClientOrderID(),
+	req := okx.AlgoOrderRequest{InstID: instID, OrdType: "conditional", Sz: sizeText, AlgoClOrdID: newClientOrderID(), Tag: okxTag,
 		TpTriggerPx: tpsl.tpText, TpOrdPx: tpsl.tpOrdPrice, SlTriggerPx: tpsl.slText, SlOrdPx: tpsl.slOrdPrice}
 	if tpsl.tp != nil && tpsl.sl != nil {
 		req.OrdType = "oco"
@@ -842,11 +891,17 @@ func (s *service) placeTPSL(ctx context.Context, _ *mcp.CallToolRequest, in tpsl
 	if inst.InstType == okx.InstSpot && !cashExit(cfg, req.TdMode, req.Side) {
 		return nil, zero, fmt.Errorf("Spot protection requires cash mode without borrowing")
 	}
+	// Protection only reduces: it is never held back by the journal.
+	jt, _ := s.journalIntent(ctx, "place_tp_sl", cfg.UID, false, algoRow("place_tp_sl", tag, inst, req, "", s.opts.Now().UnixMilli()))
 	sent = true
 	ack, err := s.ex.PlaceAlgoOrder(ctx, req)
 	if err != nil {
+		jt.failed(ctx, 0, err)
 		return nil, zero, orderFailure("place the take-profit / stop-loss", instID, "", err)
 	}
+	jt.accepted(ctx, 0, ack.AlgoID, "live")
+	jt.annotate(&result)
+	result.Tag = tag
 	result.AlgoID, result.ClientOrderID = ack.AlgoID, req.AlgoClOrdID
 	view := OrderView{Kind: "algo", Instrument: instID, InstrumentType: inst.InstType, OrderID: ack.AlgoID, ClientOrderID: req.AlgoClOrdID,
 		Side: req.Side, PositionSide: req.PosSide, Type: req.OrdType, State: "live", TradeMode: req.TdMode, Size: req.Sz,
@@ -878,7 +933,8 @@ func (s *service) cancelAlgoOrder(ctx context.Context, _ *mcp.CallToolRequest, i
 	if !orderIDPattern.MatchString(algoID) {
 		return nil, zero, fmt.Errorf("algo_id must be the algo order's ID (letters and digits)")
 	}
-	if _, err := s.requireTradeKey(ctx); err != nil {
+	cfg, err := s.requireTradeKey(ctx)
+	if err != nil {
 		return nil, zero, err
 	}
 	ack, err := s.ex.CancelAlgoOrder(ctx, okx.CancelAlgoRequest{InstID: instID, AlgoID: algoID})
@@ -887,6 +943,11 @@ func (s *service) cancelAlgoOrder(ctx context.Context, _ *mcp.CallToolRequest, i
 	}
 	result := s.newResult("canceled", instID)
 	result.AlgoID = firstNonEmpty(ack.AlgoID, algoID)
+	// Journaled after the request; an algo order unknown to the journal is left to the next sync.
+	if err := s.journalChange(ctx, cfg.UID, "algo", datastore.JournalOrder{OrderID: result.AlgoID}, datastore.OrderChange{State: "canceled"}, "cancel", ""); err != nil {
+		s.logJournalFailure("cancel_algo_order", err)
+		(&journalTicket{err: err}).annotate(&result)
+	}
 	return nil, result, nil
 }
 
@@ -895,6 +956,7 @@ type closePositionInput struct {
 	PositionSide      string `json:"position_side,omitempty" jsonschema:"long or short, when both are open (long/short mode)"`
 	MarginMode        string `json:"margin_mode,omitempty" jsonschema:"cross or isolated, when the instrument has positions in both"`
 	CancelCloseOrders bool   `json:"cancel_pending_close_orders,omitempty" jsonschema:"also cancel pending orders that would close this position"`
+	Tag               string `json:"tag,omitempty" jsonschema:"optional strategy tag kept in the local order journal, such as T-ARB-4: letters, digits, - _ or ., up to 48. OKX receives its letters and digits, cut to 16"`
 }
 
 func (s *service) closePosition(ctx context.Context, _ *mcp.CallToolRequest, in closePositionInput) (*mcp.CallToolResult, OrderResult, error) {
@@ -910,6 +972,10 @@ func (s *service) closePosition(ctx context.Context, _ *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, zero, err
 	}
+	tag, okxTag, err := journal.ParseTag(in.Tag)
+	if err != nil {
+		return nil, zero, err
+	}
 	cfg, err := s.requireTradeKey(ctx)
 	if err != nil {
 		return nil, zero, err
@@ -918,7 +984,7 @@ func (s *service) closePosition(ctx context.Context, _ *mcp.CallToolRequest, in 
 	if err != nil {
 		return nil, zero, err
 	}
-	req := okx.ClosePositionRequest{InstID: instID, MgnMode: p.MgnMode, AutoCxl: in.CancelCloseOrders, ClOrdID: newClientOrderID()}
+	req := okx.ClosePositionRequest{InstID: instID, MgnMode: p.MgnMode, AutoCxl: in.CancelCloseOrders, ClOrdID: newClientOrderID(), Tag: okxTag}
 	if longShort(cfg) {
 		req.PosSide = p.PosSide
 	}
@@ -931,12 +997,25 @@ func (s *service) closePosition(ctx context.Context, _ *mcp.CallToolRequest, in 
 			}
 		}
 	}
+	// A close only reduces: it is never held back by the journal.
+	now := s.opts.Now().UnixMilli()
+	jt, _ := s.journalIntent(ctx, "close_position", cfg.UID, false, datastore.JournalOrder{Kind: "order", ClientID: req.ClOrdID, Instrument: instID,
+		InstType: instTypeOf(instID), Tool: "close_position", Tag: tag, OKXTag: okxTag, PosSide: req.PosSide, OrdType: "market",
+		Size: string(p.Pos), SizeUnit: unitContracts, ReduceOnly: true, State: "pending", CreatedMS: now, UpdatedMS: now})
 	ack, err := s.ex.ClosePosition(ctx, req)
 	if err != nil {
+		jt.failed(ctx, 0, err)
 		return nil, zero, orderFailure("close the position", instID, req.ClOrdID, err)
 	}
 	result.ClientOrderID = firstNonEmpty(ack.ClOrdID, req.ClOrdID)
 	s.attachOrderState(ctx, &result, instID, "", result.ClientOrderID)
+	state := "live"
+	if result.Order != nil && result.Order.State != "" {
+		state = result.Order.State
+	}
+	jt.accepted(ctx, 0, result.OrderID, state)
+	jt.annotate(&result)
+	result.Tag = tag
 	result.Notes = append(result.Notes, "the position is closed with a market order at the prices available")
 	return nil, result, nil
 }

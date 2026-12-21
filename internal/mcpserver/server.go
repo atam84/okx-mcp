@@ -42,6 +42,7 @@ type Exchange interface {
 	PendingOrders(ctx context.Context, after string) ([]okx.Order, error)
 	PendingAlgoOrders(ctx context.Context, ordType, after string) ([]okx.AlgoOrder, error)
 	OrderDetails(ctx context.Context, instID, ordID, clOrdID string) (okx.Order, error)
+	OrderHistory(ctx context.Context, q okx.OrderHistoryQuery) ([]okx.Order, error)
 	Fills(ctx context.Context, q okx.FillQuery) ([]okx.Fill, error)
 	Instruments(ctx context.Context, instType string) ([]okx.Instrument, error)
 	FundingRate(ctx context.Context, id string) (okx.FundingRate, error)
@@ -112,7 +113,9 @@ type service struct {
 
 	leverageMu  sync.Mutex
 	candleMu    sync.Mutex // serialize local history updates and public candle pagination
+	storeMu     sync.Mutex // guards opening the data store
 	store       *datastore.Store
+	journalMu   sync.Mutex // one journal sync at a time
 	legacyDone  map[string]bool
 	marketMu    sync.Mutex
 	instruments map[string]*instrumentSet // by instrument type
@@ -356,6 +359,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerNews(server, opts.NewsDB, runner, annotations)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
+	registerJournalTools(server, s, annotations)
 	if opts.Trading {
 		registerTradingTools(server, s)
 	}

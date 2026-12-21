@@ -24,9 +24,15 @@ const (
 
 var decimal = regexp.MustCompile(`^[0-9]{1,20}(\.[0-9]{1,20})?$`)
 
-// Dir names an account's state without storing its UID.
+// Account is an account's fingerprint: it names the account's local state
+// without storing its UID.
+func Account(demo bool, uid string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%t/%s", demo, uid))))
+}
+
+// Dir names an account's state directory under root.
 func Dir(root string, demo bool, uid string) string {
-	return filepath.Join(root, fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%t/%s", demo, uid)))))
+	return filepath.Join(root, Account(demo, uid))
 }
 
 // Lock serializes peak updates for one account. A leftover lock blocks

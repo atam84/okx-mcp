@@ -365,6 +365,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `snapshot` | Export Trading balances as JSON and CSV to `./private-exports` or `-out DIR` |
 | `buckets show`, `buckets set` | Read or change the local portfolio split. Both accept `-file PATH`. |
 | `archive -file FILE` | Sync fills. `-show` reads the existing file offline. |
+| `journal [show\|sync\|pnl\|label]` | Read the [order journal](#order-journal-and-results-by-strategy) and its results by strategy, or tag past orders in it |
 | `equity -file FILE` | Read the equity series. Use `-record`, `-input` or `-svg` to append, import or plot. |
 | `dashboard -out FILE` | Create a private HTML report from `-input FILE` or `-account` |
 | `help env`, `version` | Show environment options or the build version |
@@ -372,7 +373,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **46 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **48 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -386,6 +387,7 @@ The local server registers **46 non-trading tools**. The RW options add nine ord
 | `get_fee_rates` | Maker and taker fees of the account for a Spot pair or linear perpetual, in basis points |
 | `get_trade_history` | Recent fills and summaries by market or instrument |
 | `get_buckets` | Long-term and trading allocations, unassigned assets and weekly trading results |
+| `get_order_journal`, `get_strategy_pnl` | The [order journal](#order-journal-and-results-by-strategy) with tags, reasons, links and fills, and the results by strategy |
 
 The valuation uses last Spot prices and up to three conversion steps. Stablecoins have no assumed USDT parity. Debts reduce value. Check `partial_valuation`, `unpriced_assets` and warnings about unavailable data. Other Earn products, staking, bots, copy trading and subaccounts are outside the total.
 
@@ -453,6 +455,22 @@ The server checks Trading `totalEq` at entry checks and persists the peak by acc
 For isolated leverage changes, read `get_leverage` first. Confirm environment, instrument, position side, current and target leverage. The request must match the current leverage and stay within both local and instrument limits. An unchanged target sends no write.
 
 Each call submits at most one modifying request. After an uncertain response check `get_order`, `get_open_orders` or `get_leverage` before considering another action. Reconcile batch results by client ID. Never retry a partially accepted batch in full.
+
+### Order journal and results by strategy
+
+Every order tool takes an optional `tag`, such as `T-ARB-4`, `F-SOL-12` or `G-ETH`: letters, digits, `-`, `_` or `.`, up to 48 characters. The strategy is the part before the first `-`. The full tag is kept in the local order journal, which is the reference. OKX receives only its letters and digits, cut to 16 (`T-ARB-4` becomes `TARB4`), as a marker visible in the OKX app. The journal lives in the [local data store](#local-data-store) of the environment, filed under the same account fingerprint as `risk/`. It is never pruned.
+
+Before sending an order, the server writes its intent to the journal: client ID, tag, `plan` and its reason, the `closes` link, size and price. It then records OKX's answer, amendments and cancellations. If the journal cannot be written (disk full, store busy or unreadable), an order that opens or adds to a position is refused with the reason `journal` in `risk/refusals.jsonl`. A stop, a take-profit or stop-loss, a reduction, a cash Spot sale, a close or a cancellation still goes through: the failure is noted in the result and in `risk/journal-errors.jsonl`, and the next sync reads the order from OKX. A TP/SL attached to an order receives a client ID derived from the order's, so its fills inherit the order's tag. An order created by a trigger or other algo order inherits that order's tag.
+
+`get_order_journal` and `get_strategy_pnl` first sync the journal with OKX, using signed read requests only: open orders, open algo orders, completed orders of the last three months (`orders-history-archive`), fills, and the `closes` ledger of `risk/closes/`. With `offline`, they read the journal as stored. `get_order_journal` filters by tag (`T-ARB-*` for a prefix), strategy, instrument, state and period. With `detail`, it adds each order's events and fills. An algo order that is no longer pending becomes `triggered` when an order names it, and `ended` otherwise, because OKX's history does not say whether it was canceled or expired.
+
+`get_strategy_pnl` sums the journal by strategy:
+
+- A buy whose `closes` names a sale forms a sell-first round trip, computed as okx-trading's `tiers.py` does. The coins gained are the quantity received after the coin fee, less the quantity sold. They are valued at the buy-back price, and the quote left over from the sale's net proceeds is added. The trip counts once the buys have received at least the quantity sold, or once none of its closing orders is still open.
+- Other Spot fills use the average cost, fees included. Swaps use OKX's closing P&L less fees.
+- The result gives the realized USDT, the fees, the coins gained, the round trips and what is still open: inventory at cost, sales awaiting a buy-back, and open orders with the value of open buys. Gains are dated by their closing fill.
+
+OKX does not let a tag be added to an existing order. `okx-mcp journal label -file labels.jsonl` tags past orders in the journal only, never on OKX. The file has one JSON object per line: `{"order_id":"…","tag":"T-ARB-4","closes":"<sale order ID>","note":"…"}`. A later label replaces an earlier one, and empty `tag` and `closes` remove it. A label applies as soon as a sync reads the order. `journal sync` only syncs. `journal show` and `journal pnl` mirror the two tools, and `-offline` reads the journal without a key. `data stats` counts the journal's orders, fills and labels.
 
 <a id="core-and-trading-buckets"></a>
 ## Portfolio buckets and local reports

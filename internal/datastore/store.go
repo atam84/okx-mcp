@@ -47,6 +47,42 @@ CREATE TABLE tickers(
  volume24h TEXT NOT NULL, quote_volume24h TEXT NOT NULL,
  PRIMARY KEY(inst, ts_ms)) WITHOUT ROWID;
 CREATE INDEX tickers_by_time ON tickers(ts_ms);`,
+	// Order journal (PL-08). Rows are private to the account fingerprint and
+	// never pruned. Local fields (tag, closes, reason, plan) come from the
+	// order tools and labels; the others are observed on OKX.
+	`CREATE TABLE journal_orders(
+ id INTEGER PRIMARY KEY, account TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('order','algo')),
+ client_id TEXT NOT NULL DEFAULT '', order_id TEXT NOT NULL DEFAULT '',
+ instrument TEXT NOT NULL, inst_type TEXT NOT NULL DEFAULT '', tool TEXT NOT NULL DEFAULT '',
+ tag TEXT NOT NULL DEFAULT '', okx_tag TEXT NOT NULL DEFAULT '',
+ side TEXT NOT NULL DEFAULT '', pos_side TEXT NOT NULL DEFAULT '', ord_type TEXT NOT NULL DEFAULT '',
+ size TEXT NOT NULL DEFAULT '', size_unit TEXT NOT NULL DEFAULT '', price TEXT NOT NULL DEFAULT '',
+ trigger_price TEXT NOT NULL DEFAULT '', reduce_only INTEGER NOT NULL DEFAULT 0,
+ closes TEXT NOT NULL DEFAULT '', parent_algo_id TEXT NOT NULL DEFAULT '',
+ parent_algo_client_id TEXT NOT NULL DEFAULT '', attach_client_id TEXT NOT NULL DEFAULT '',
+ reason TEXT NOT NULL DEFAULT '', plan TEXT NOT NULL DEFAULT '', state TEXT NOT NULL,
+ filled TEXT NOT NULL DEFAULT '', avg_price TEXT NOT NULL DEFAULT '',
+ fee TEXT NOT NULL DEFAULT '', fee_ccy TEXT NOT NULL DEFAULT '',
+ created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL);
+CREATE UNIQUE INDEX journal_orders_by_order ON journal_orders(account, kind, order_id) WHERE order_id <> '';
+CREATE UNIQUE INDEX journal_orders_by_client ON journal_orders(account, kind, client_id) WHERE client_id <> '';
+CREATE INDEX journal_orders_by_time ON journal_orders(account, created_ms);
+CREATE TABLE journal_events(
+ order_row INTEGER NOT NULL REFERENCES journal_orders(id) ON DELETE CASCADE,
+ at_ms INTEGER NOT NULL, event TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+CREATE INDEX journal_events_by_order ON journal_events(order_row, at_ms);
+CREATE TABLE journal_fills(
+ account TEXT NOT NULL, bill_id TEXT NOT NULL, inst_type TEXT NOT NULL, instrument TEXT NOT NULL,
+ trade_id TEXT NOT NULL, order_id TEXT NOT NULL, client_id TEXT NOT NULL, side TEXT NOT NULL,
+ pos_side TEXT NOT NULL, exec_type TEXT NOT NULL, price TEXT NOT NULL, size TEXT NOT NULL,
+ fee TEXT NOT NULL, fee_ccy TEXT NOT NULL, pnl TEXT NOT NULL, okx_tag TEXT NOT NULL, ts_ms INTEGER NOT NULL,
+ PRIMARY KEY(account, bill_id)) WITHOUT ROWID;
+CREATE INDEX journal_fills_by_order ON journal_fills(account, order_id);
+CREATE INDEX journal_fills_by_time ON journal_fills(account, ts_ms);
+CREATE TABLE journal_labels(
+ account TEXT NOT NULL, order_id TEXT NOT NULL, tag TEXT NOT NULL, closes TEXT NOT NULL,
+ note TEXT NOT NULL, at_ms INTEGER NOT NULL,
+ PRIMARY KEY(account, order_id)) WITHOUT ROWID;`,
 }
 
 // Version is the schema this binary writes.

@@ -122,7 +122,7 @@ func TestSchemaUpgradeKeepsBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	upgraded.Close()
-	backup := filepath.Join(dir, "live.db.schema-1.bak")
+	backup := filepath.Join(dir, fmt.Sprintf("live.db.schema-%d.bak", Version()))
 	st, err := os.Stat(backup)
 	if err != nil || st.Mode().Perm() != 0600 {
 		t.Fatal(st, err)
@@ -133,14 +133,14 @@ func TestSchemaUpgradeKeepsBackup(t *testing.T) {
 	}
 	defer old.Close()
 	var version, rows int
-	if err = old.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+	if err = old.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != Version() {
 		t.Fatal(version, err)
 	}
 	if err = old.QueryRow("SELECT count(*) FROM candles").Scan(&rows); err != nil || rows != 1 {
 		t.Fatal(rows, err)
 	}
 	// This binary refuses the newer schema instead of guessing.
-	if _, err := Open(ctx, dir, false, true); err == nil || !strings.Contains(err.Error(), "schema 2 is newer") {
+	if _, err := Open(ctx, dir, false, true); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("schema %d is newer", Version()+1)) {
 		t.Fatalf("newer schema: %v", err)
 	}
 }

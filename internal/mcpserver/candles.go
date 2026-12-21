@@ -162,8 +162,10 @@ func (s *service) loadCandles(ctx context.Context, out CandleHistory) (CandleHis
 }
 
 // dataStore opens the store on first use and keeps it for the server's life.
-// The caller holds candleMu.
+// The candles and the order journal share it.
 func (s *service) dataStore(ctx context.Context) (*datastore.Store, error) {
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
 	if s.store != nil {
 		return s.store, nil
 	}

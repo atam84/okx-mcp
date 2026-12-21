@@ -82,6 +82,20 @@
     "input": "examples/account.json",
     "out": "state/account.html"
   },
+  "journal": {
+    "config-dir": "",
+    "data-dir": "",
+    "detail": false,
+    "file": "",
+    "instrument": "",
+    "limit": 50,
+    "offline": false,
+    "since": "",
+    "state": "",
+    "strategy": "T",
+    "tag": "",
+    "until": ""
+  },
   "equity": {
     "file": "state/equity.json",
     "input": "examples/equity.json",

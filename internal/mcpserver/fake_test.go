@@ -50,6 +50,7 @@ type fakeExchange struct {
 	fills           func(q okx.FillQuery) []okx.Fill
 	fillQueries     []okx.FillQuery
 	details         map[string]okx.Order // by ordId or clOrdId
+	history         []okx.Order          // completed orders
 
 	placed       []okx.OrderRequest
 	amended      []okx.AmendRequest
@@ -193,6 +194,19 @@ func (f *fakeExchange) OrderDetails(_ context.Context, instID, ordID, clOrdID st
 		}
 	}
 	return okx.Order{}, &okx.APIError{Path: "/api/v5/trade/order", Status: 200, Code: "51603", Message: "Order does not exist"}
+}
+
+func (f *fakeExchange) OrderHistory(_ context.Context, q okx.OrderHistoryQuery) ([]okx.Order, error) {
+	f.count("OrderHistory")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []okx.Order
+	for _, o := range f.history {
+		if o.InstType == q.InstType {
+			out = append(out, o)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeExchange) Fills(_ context.Context, q okx.FillQuery) ([]okx.Fill, error) {

@@ -42,6 +42,7 @@ func commands() []command {
 		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
 		{"risk", "Show the drawdown baseline or rebase it after a withdrawal.", "[show [-offline] | rebase [-confirm]] [-demo] [-max-drawdown-bps N]", "risk show -demo", runRisk},
 		{"daemon", "Collect public candles, tickers and news into the data store.", "[run|status] [-instruments PAIR,...] [options]", "daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx", runDaemon},
+		{"journal", "Sync, list and label the order journal and its results by strategy.", "[show|sync|pnl|label] [options]", "journal pnl -strategy T -detail", runJournal},
 		{"data", "Inspect, verify, complete and export the local data store.", "[stats|verify|import|backfill|export|prune|vacuum] [options]", "data backfill -instrument BTC-USDT,ETH-USDT -timeframe 1h,1d_okx -days 90", runData},
 		{"snapshot", "Export Trading balances to private JSON or CSV files.", "[-format json|csv|both] [-out DIR] [-demo]", "snapshot -format csv -demo", runSnapshot},
 		{"buckets", "Show or configure core and trading allocations.", "show|set [options]", "buckets show", runBuckets},
@@ -117,6 +118,13 @@ func printCommandHelp(fs *flag.FlagSet) {
 		fmt.Fprintln(w, "run collects until interrupted: each pass completes the last 600 closed periods of every pair and timeframe,\nstores a ticker snapshot per pair, syncs news every -news-interval and prunes hourly with -retention.\nNo key is loaded and no order can be sent. One daemon per store: a second one refuses to start\nwhile the first renews its lease. status shows the lease and the last run of each collector.")
 	case "data":
 		fmt.Fprintln(w, "stats, verify and export only read. verify exits with an error on gaps, conflicts or damage, and lists skipped legacy files.\nimport copies the JSON candle cache of earlier versions; files stay in place.\nbackfill completes closed public candles from OKX, without a key. Stored candles never change.\nprune applies -retention; vacuum compacts the file. Live and demo stores are separate (-demo).")
+	case "journal":
+		fmt.Fprintln(w, "show and pnl sync with OKX first (signed GET requests only), unless -offline. sync only syncs.\n"+
+			"Orders placed with a tag keep it in the journal; OKX receives its letters and digits, cut to 16.\n"+
+			"label tags orders after the fact, in the journal only, never on OKX: one JSON object per line,\n"+
+			"{\"order_id\":\"…\",\"tag\":\"T-ARB-4\",\"closes\":\"<sale order ID>\",\"note\":\"…\"}. A later label replaces an\n"+
+			"earlier one; empty tag and closes remove it. pnl groups by the tag prefix before the first dash: sell-first\n"+
+			"round trips as tiers.py (coins gained at the buy-back price plus the quote left), average cost otherwise.")
 	case "mobile":
 		fmt.Fprintln(w, "Requires a private or loopback IP, TLS 1.3 and a private token file.\nOnly the /mcp endpoint is exposed. No OKX credentials are loaded.")
 	case "alerts", "automate":

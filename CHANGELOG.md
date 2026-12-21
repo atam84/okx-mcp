@@ -24,6 +24,8 @@
 - Keep public candles in a local SQLite data store, one file per environment (`live.db`, `demo.db`, set by `-data-dir` or `OKX_DATA_DIR`). The candle tools read it first and ask OKX only for missing closed candles, reported in `fetched_candles`. Stored candles never change: a different value from OKX is refused and recorded. The JSON candle cache of earlier versions is imported once per series and left in place (P2, PL-15).
 - Add `okx-mcp data stats|verify|import|backfill|export|prune|vacuum` to inspect the local data store, find holes and conflicts, import the earlier cache, complete closed public candles without a key, export JSONL or CSV and apply retention (P2, PL-15).
 - Add `okx-mcp daemon` and `daemon status`: an optional collector without key or order access that keeps the last 600 closed candles of chosen pairs complete, stores ticker snapshots, syncs public news and applies retention. One daemon runs per store, enforced by a lease; requests are spaced (P2, PL-15).
+- Add an optional `tag` (such as `T-ARB-4`) to the order tools and a local order journal in the data store. Each order's intent (tag, plan reason, `closes` link) is written before it is sent, then OKX's answer, amendments and cancellations. OKX receives the tag's letters and digits, cut to 16. If the journal cannot be written, orders that open or add to a position are refused with the reason `journal`; stops, reductions, closes and cancels go through with a note (P3, PL-08).
+- Add the read tools `get_order_journal` and `get_strategy_pnl`, and `okx-mcp journal show|sync|pnl|label`. A sync reads open orders, completed orders of the last 3 months (one new signed GET endpoint, `/api/v5/trade/orders-history-archive`), fills and the `closes` ledger. Results by strategy follow okx-trading's `tiers.py` for sell-first round trips and the average cost otherwise. `journal label` tags past orders in the journal only, never on OKX (P3, PL-08).
 
 ### Upgrade notes
 
@@ -31,6 +33,7 @@
 - Use `go run ./examples/backtest model`, `go run ./examples/backtest dashboard` and `go run ./examples/scalping` for the standalone simulations.
 - Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` with the 13 adapted plugin packages.
 - Candles now live in `~/.local/share/okx-mcp/data/live.db` (or `demo.db`). The first candle request of each pair and timeframe imports the earlier JSON cache; `~/.cache/okx-mcp/candles` can be removed once every series in use has been read. Before a later schema upgrade okx-mcp keeps a `*.schema-N.bak` copy; restore it to go back to an older binary.
+- The order journal (P3) upgrades the data store to schema 2 and copies the previous file to `live.db.schema-1.bak` (or `demo.db.schema-1.bak`) first. An older binary refuses schema 2. Orders placed before the upgrade carry no tag: tag them with `okx-mcp journal label`.
 
 ### Build and distribution
 

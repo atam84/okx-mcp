@@ -44,15 +44,16 @@ func pauseFor(d time.Duration) func(context.Context) error {
 }
 
 type dataStats struct {
-	Environment string                `json:"environment"`
-	Path        string                `json:"path"`
-	Schema      int                   `json:"schema"`
-	SizeBytes   int64                 `json:"size_bytes"`
-	Series      []datastore.Series    `json:"candle_series"`
-	Tickers     datastore.TickerStats `json:"ticker_snapshots"`
-	Conflicts   int                   `json:"candle_conflicts"`
-	Skipped     map[string][]string   `json:"legacy_files_skipped,omitempty"`
-	Daemon      *daemonState          `json:"daemon,omitempty"`
+	Environment string                  `json:"environment"`
+	Path        string                  `json:"path"`
+	Schema      int                     `json:"schema"`
+	SizeBytes   int64                   `json:"size_bytes"`
+	Series      []datastore.Series      `json:"candle_series"`
+	Tickers     datastore.TickerStats   `json:"ticker_snapshots"`
+	Conflicts   int                     `json:"candle_conflicts"`
+	Skipped     map[string][]string     `json:"legacy_files_skipped,omitempty"`
+	Journal     datastore.JournalCounts `json:"order_journal"`
+	Daemon      *daemonState            `json:"daemon,omitempty"`
 }
 
 type dataVerify struct {
@@ -312,6 +313,9 @@ func statsOf(ctx context.Context, store *datastore.Store) (dataStats, error) {
 		return r, err
 	}
 	if r.Skipped, err = store.SkippedLegacy(ctx); err != nil {
+		return r, err
+	}
+	if r.Journal, err = store.JournalTotals(ctx); err != nil {
 		return r, err
 	}
 	r.Daemon, err = daemonStatus(ctx, store)

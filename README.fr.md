@@ -263,6 +263,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `snapshot [-demo]` | Exporter les soldes Trading en JSON et CSV dans `./private-exports` ou le dossier `-out`. |
 | `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
 | `archive -file FILE` | Synchroniser les exécutions d’un marché. `-show` relit le fichier sans clé. |
+| `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -286,7 +287,7 @@ Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer
 | Plugins locaux | `~/.local/share/okx-mcp/plugins/` ou `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
 | Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
-| Magasin de données local | `~/.local/share/okx-mcp/data/live.db` et `demo.db` (`-data-dir`, `OKX_DATA_DIR`) : bougies et instantanés de tickers, voir [Magasin de données local](#magasin-de-données-local) |
+| Magasin de données local | `~/.local/share/okx-mcp/data/live.db` et `demo.db` (`-data-dir`, `OKX_DATA_DIR`) : bougies, instantanés de tickers et journal d’ordres, voir [Magasin de données local](#magasin-de-données-local) |
 | Caches publics | `~/.cache/okx-mcp/books/`, séparé en `live` et `demo` ; `~/.cache/okx-mcp/candles/` est le cache de bougies des versions précédentes, importé dans le magasin |
 | Identifiants | Trousseau système, service `okx-mcp`, entrée `live` ou `demo`, sauf identifiants fournis par l’environnement |
 
@@ -391,7 +392,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **46 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **48 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -408,6 +409,7 @@ Le serveur local enregistre **46 outils hors trading**, dont certains exigent un
 | [`get_fee_rates`](#frais-du-compte) | Frais maker et taker du compte pour une paire Spot ou un perpétuel linéaire, en points de base. |
 | `check_key_permissions` | Permissions, acceptation de la clé et modes du compte. |
 | [`get_buckets`](#poches-du-portefeuille) | Poches de long terme et de trading, actifs non affectés et résultat hebdomadaire. |
+| [`get_order_journal`, `get_strategy_pnl`](#journal-dordres-et-résultats-par-stratégie) | Journal d’ordres avec étiquettes, raisons, liens et exécutions, et résultats par stratégie. |
 
 Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
@@ -478,6 +480,30 @@ Les tailles sont en devise de base pour le Spot ou en contrats pour les swaps. P
 Le plafond `-max-order-usdt` de 1 000 USDT par défaut s’applique à tous les ordres Spot et aux ordres sur perpétuels pouvant augmenter l’exposition. Les réductions garanties sur dérivés et les clôtures en sont exemptées. Toute nouvelle exposition doit aussi satisfaire le [plan de risque](#plan-obligatoire-avant-une-entrée) et le [contrôle de drawdown](#blocage-des-entrées-selon-le-drawdown).
 
 Chaque appel envoie au plus une requête de modification, sans relance automatique. En cas de réponse incertaine, vérifier l’état de l’ordre avec `get_order` ou `get_open_orders`. Pour un lot, rapprocher chaque identifiant client séparément. Ne jamais renvoyer un lot complet à la suite d’un rejet partiel.
+
+### Journal d’ordres et résultats par stratégie
+
+Chaque outil d’ordre accepte une étiquette facultative `tag`, par exemple `T-ARB-4`, `F-SOL-12` ou `G-ETH` : lettres, chiffres, `-`, `_` ou `.`, 48 caractères au plus. La stratégie est la partie qui précède le premier `-`. L’étiquette complète est conservée dans le journal d’ordres local, qui fait référence. OKX n’en reçoit que les lettres et les chiffres, limités à 16 (`T-ARB-4` devient `TARB4`) : c’est un simple repère visible dans l’app OKX. Le journal est rangé dans le [magasin de données local](#magasin-de-données-local) de l’environnement, sous la même empreinte de compte que `risk/`. Il n’est jamais purgé.
+
+Avant d’envoyer un ordre, le serveur inscrit son intention dans le journal : identifiant client, étiquette, `plan` et sa raison, lien `closes`, taille et prix. Il note ensuite la réponse d’OKX, les modifications et les annulations. Si le journal ne peut pas être écrit (disque plein, magasin occupé ou illisible) :
+- un ordre qui ouvre ou augmente une position est refusé, avec la raison `journal` dans `risk/refusals.jsonl` ;
+- un stop, un TP/SL, une réduction, une vente Spot au comptant, une clôture ou une annulation passe quand même. L’échec est signalé dans le résultat et dans `risk/journal-errors.jsonl`, et la synchronisation suivante relit l’ordre sur OKX.
+
+Un TP/SL attaché à un ordre reçoit un identifiant client dérivé de celui de l’ordre : ses exécutions héritent ainsi de l’étiquette de l’ordre. Un ordre créé par un ordre conditionnel ou algorithmique hérite de l’étiquette de ce dernier.
+
+`get_order_journal` et `get_strategy_pnl` synchronisent d’abord le journal avec OKX, par des requêtes signées en lecture seule : ordres ouverts, ordres algorithmiques ouverts, ordres terminés des trois derniers mois (`orders-history-archive`), exécutions, et registre `closes` de `risk/closes/`. Avec `offline`, ils lisent le journal tel quel. `get_order_journal` filtre par étiquette (`T-ARB-*` pour un préfixe), stratégie, instrument, état et période. Avec `detail`, il ajoute les événements et les exécutions de chaque ordre. Un ordre algorithmique qui n’est plus en attente devient `triggered` si un ordre le cite, sinon `ended` : l’historique d’OKX ne dit pas s’il a été annulé ou s’il a expiré.
+
+`get_strategy_pnl` fait les comptes par stratégie :
+- **Aller-retour qui vend d’abord :** un achat dont `closes` cite une vente forme avec elle un aller-retour, calculé comme dans `tiers.py` d’okx-trading. Les coins gagnés sont la quantité reçue après les frais en coin, moins la quantité vendue. Ils sont valorisés au prix de rachat, et l’on ajoute ce qui reste en devise de cotation du produit net de la vente. L’aller-retour compte dès que les achats ont reçu au moins la quantité vendue, ou dès qu’aucun de ses ordres de rachat n’est encore ouvert.
+- **Autres exécutions Spot :** coût moyen, frais compris. **Swaps :** résultat de clôture fourni par OKX, moins les frais.
+- **Résultat :** réalisé en USDT, frais, coins gagnés, allers-retours, et ce qui reste ouvert (stock au coût, ventes en attente de rachat, ordres ouverts et valeur des achats ouverts). Un gain est daté par son exécution de clôture.
+
+OKX ne permet pas d’ajouter une étiquette à un ordre existant. `okx-mcp journal label -file labels.jsonl` étiquette des ordres passés dans le journal seulement, jamais sur OKX. Le fichier contient un objet JSON par ligne : `{"order_id":"…","tag":"T-ARB-4","closes":"<ID de la vente>","note":"…"}`. Une nouvelle étiquette remplace la précédente ; `tag` et `closes` vides la retirent. Elle s’applique dès qu’une synchronisation lit l’ordre.
+
+Les autres sous-commandes :
+- `journal sync` synchronise seulement ;
+- `journal show` et `journal pnl` reprennent les deux outils, et `-offline` lit le journal sans clé ;
+- `data stats` compte les ordres, exécutions et étiquettes du journal.
 
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille

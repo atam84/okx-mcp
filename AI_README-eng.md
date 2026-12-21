@@ -71,16 +71,17 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 | Drawdown peaks | `<config-dir>/risk/<sha256>/peak-usd`, per environment and account |
 | Order refusals | `<config-dir>/risk/refusals.jsonl` (time, tool, demo, reason category; no order details) |
 | Closing-buy ledger | `<config-dir>/risk/closes/<sha256>.jsonl` |
+| Journal write failures | `<config-dir>/risk/journal-errors.jsonl` (time, tool, demo, error) |
 | Peak rebases | `<config-dir>/risk/rebase.jsonl` |
 | Key-use records | `<config-dir>/keys/<sha256>.json` |
-| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX; the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
+| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX, and the order journal (never pruned); the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
 | Order book captures | `~/.cache/okx-mcp/books/` (`OKX_BOOKS_DIR`) |
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (56 when everything is enabled)
+## 4. MCP tools (58 when everything is enabled)
 
-46 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+48 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -97,6 +98,8 @@ Keep the whole `risk/` directory when moving a configuration: an empty one start
 | `get_fee_rates` | `instrument` or `instrument_type` (`SPOT`, `SWAP`) | `rates[]` with `maker_cost_bps` and `taker_cost_bps` (positive = cost, negative = rebate), `applicable_scope`, `round_trip_taker_bps`; cached 24 h |
 | `get_leverage` | `instrument`, `position_side` | Isolated leverage and instrument limit |
 | `get_buckets` | — | Core/trading split set by the CLI, weekly trading P&L vs target |
+| `get_order_journal` | `tag` (exact, or prefix `T-ARB-*`), `strategy`, `instrument`, `state` (`open`, `closed` or exact), `since`, `until`, `limit` (≤500), `detail`, `offline` | Journal orders, newest first: tag and its source, strategy, tool, `closes`, plan `reason`, state, fills and events with `detail`; `sync` report or `sync_error` |
+| `get_strategy_pnl` | `strategy`, `since`, `until` (on the closing fill), `detail`, `offline` | Per strategy: `realized_usdt` (net of fees), `fees_usdt`, `coins_gained`, `round_trips`, `open` (inventory at cost, `awaiting_buy_back`, open orders), `trips` with `detail`, `notes` |
 
 ### Public markets (no key)
 
@@ -160,7 +163,7 @@ The database is filled by the CLI (`okx-mcp news sync`, `news sync-prices`), not
 | `close_position` | Close a whole swap or futures position at market |
 | `set_leverage` | Needs `-max-leverage`; `confirmed: true`, `environment`, `expected_leverage` from `get_leverage` |
 
-`place_order` fields: `instrument`, `side` (`buy`, `sell`), `order_type`, `size`, `price` (not for market), `size_unit` (`base` or `quote`, Spot market orders only), swaps: `position_side`, `margin_mode`, `reduce_only`; attached protection: `take_profit_trigger_price`, `take_profit_order_price`, `stop_loss_trigger_price`, `stop_loss_order_price`, `trigger_price_type`; risk: `plan` or `closes`. Spot sizes are in base units (quote units for a market order with `size_unit: quote`); swap sizes are contracts. The result contains `order_id`, `client_order_id`, `estimated_value_usdt`, `limit_applies` and the order state.
+`place_order` fields: `instrument`, `side` (`buy`, `sell`), `order_type`, `size`, `price` (not for market), `size_unit` (`base` or `quote`, Spot market orders only), swaps: `position_side`, `margin_mode`, `reduce_only`; attached protection: `take_profit_trigger_price`, `take_profit_order_price`, `stop_loss_trigger_price`, `stop_loss_order_price`, `trigger_price_type`; risk: `plan` or `closes`; accounting: `tag`. Every order tool except `amend_order` and the cancels takes `tag`. Spot sizes are in base units (quote units for a market order with `size_unit: quote`); swap sizes are contracts. The result contains `order_id`, `client_order_id`, `estimated_value_usdt`, `limit_applies` and the order state.
 
 ## 5. Order controls
 
@@ -197,6 +200,14 @@ On `place_order` and `place_trigger_order`, a Spot buy may pass `closes` (the OK
 - `closes` is refused in `place_batch_orders`. Enlarging a closing buy with `amend_order` needs a plan.
 - The per-order limit and the drawdown block still apply. Use `closes` only for the sale the user named.
 
+### Tags and the order journal
+
+- `tag` is optional: letters, digits, `-`, `_`, `.`, at most 48 (`T-ARB-4`). The strategy is the part before the first `-`. Pass the tag the user's strategy uses; do not invent one.
+- The full tag is stored in the local journal. OKX receives only its letters and digits, cut to 16 (`TARB4`); the journal is the reference.
+- The intent is written before sending. If the journal cannot be written, orders that open or add to a position are refused (`order journal unavailable`); stops, TP/SL, reductions, cash Spot sells, closes and cancels go through with a note.
+- Orders placed without a tag (before P3 or elsewhere) can be tagged in the journal only, never on OKX, by the user with `okx-mcp journal label -file FILE` (JSON lines `order_id`, `tag`, `closes`, `note`). Suggest it when `get_order_journal` returns `labels_hint`.
+- `get_strategy_pnl`: a buy whose `closes` names a sale makes a sell-first round trip, realized = (received after coin fee − sold) × buy-back price + quote left from the sale's net proceeds (okx-trading `tiers.py`). Other Spot fills use average cost with fees; swaps use OKX closing P&L less fees. Report `notes` and `open.awaiting_buy_back` instead of guessing.
+
 ### Drawdown guard
 
 The server stores the peak of Trading equity (`totalEq`) per account and environment. At `-max-drawdown-bps` below the peak, new exposure is refused. A missing or stale balance, an unreadable peak or a busy lock also refuse new exposure (fail closed). Deposits and withdrawals move the reference: after a withdrawal the user runs `okx-mcp risk rebase` (then `-confirm`). `okx-mcp risk show` prints peak, floor and current drawdown.
@@ -212,6 +223,8 @@ A local refusal sends nothing and is logged by category in `risk/refusals.jsonl`
 | `combined risk` | Batch losses above the cap | Reduce entries |
 | `drawdown` | Entries suspended | Tell the user; only reductions are possible |
 | `closes:` | Sale or capacity check failed | Read the reason; do not guess another ID |
+| `order journal unavailable` | The local journal cannot record the intent | Tell the user; reductions and cancels still work. `okx-mcp data verify` checks the store |
+| `tag must be` | Invalid tag | Use letters, digits, `-`, `_` or `.` |
 | `tick size`, `lot size`, `minimum` | Not aligned with the instrument | Re-read `get_instrument` |
 | `permission` | Key cannot do this | `check_key_permissions` |
 
@@ -290,6 +303,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `risk show [-offline]`, `risk rebase [-confirm]` | Inspect or reset the drawdown peak |
 | `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, retention. No key, no orders; one daemon per store (lease). |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
+| `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
 | `config example`, `options`, `validate`, `paths` | Configuration |
 | `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management |
 | `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard` | Local news |
