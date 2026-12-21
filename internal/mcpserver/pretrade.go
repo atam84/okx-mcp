@@ -87,7 +87,7 @@ func (s *service) auditRefusal(tool string, sent *bool, failure *error) {
 		return
 	}
 	reason := "order_validation"
-	for _, code := range []string{"plan required", "plan max_size", "plan invalidation_price", "plan budget_usdt", "plan estimated loss", "combined risk", "drawdown", "per-order limit", "tick size", "lot size", "minimum", "permission", "positive decimal", "plan missing", "plan invalid", "size", "price", "instrument", "position", "order_type", "side", "margin"} {
+	for _, code := range []string{"closes", "plan required", "plan max_size", "plan invalidation_price", "plan budget_usdt", "plan estimated loss", "combined risk", "drawdown", "per-order limit", "tick size", "lot size", "minimum", "permission", "positive decimal", "plan missing", "plan invalid", "size", "price", "instrument", "position", "order_type", "side", "margin"} {
 		if strings.Contains((*failure).Error(), code) {
 			reason = code
 			break

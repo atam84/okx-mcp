@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -48,6 +49,9 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 	increasing := false
 	totals := map[string]*big.Rat{}
 	for i, item := range in.Orders {
+		if strings.TrimSpace(item.Closes) != "" {
+			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: closes is not accepted in a batch; place each closing buy with place_order", i)
+		}
 		order, err := s.prepareOrder(ctx, item, &cfg)
 		if err != nil {
 			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: %w", i, err)

@@ -12,6 +12,7 @@ import (
 
 type triggerInput struct {
 	Plan         *entryPlan `json:"plan,omitempty" jsonschema:"required for new or increased exposure. Must reflect the user-approved risk plan"`
+	Closes       string     `json:"closes,omitempty" jsonschema:"Spot buys only, instead of plan: the OKX order ID of an executed Spot sell of the same pair within 90 days that this stop-buy closes. Its full value stays reserved against the sale"`
 	Instrument   string     `json:"instrument"`
 	Side         string     `json:"side" jsonschema:"buy or sell"`
 	Size         string     `json:"size" jsonschema:"base quantity for Spot except quote amount for Spot market buys, contracts for swaps"`
@@ -78,6 +79,7 @@ func (s *service) placeTriggerOrder(ctx context.Context, _ *mcp.CallToolRequest,
 	}
 	r := prepared.request
 	req := okx.AlgoOrderRequest{InstID: id, OrdType: "trigger", AlgoClOrdID: r.ClOrdID, Side: r.Side, TdMode: r.TdMode, PosSide: r.PosSide, Sz: r.Sz, ReduceOnly: r.ReduceOnly, TriggerPx: text, TriggerPxType: source, OrderPx: priceText}
+	var ticket *closeTicket
 	if prepared.increasesRisk() {
 		if priceText == "-1" {
 			prepared.ref = trigger
@@ -87,9 +89,23 @@ func (s *service) placeTriggerOrder(ctx context.Context, _ *mcp.CallToolRequest,
 			}
 			prepared.value = notionalUSDT(m.graph, prepared.inst, size, trigger, sizeUnit(prepared.inst.InstType, r.TgtCcy))
 		}
-		if _, err = s.orderRisk(prepared, in.Plan); err != nil {
+		if strings.TrimSpace(in.Closes) != "" {
+			if ticket, err = s.checkClose(ctx, prepared, in.Closes, "trigger", req.AlgoClOrdID, in.Plan); err != nil {
+				return nil, zero, err
+			}
+			defer ticket.release()
+		} else if _, err = s.orderRisk(prepared, in.Plan); err != nil {
 			return nil, zero, err
 		}
+	} else if strings.TrimSpace(in.Closes) != "" {
+		return nil, zero, fmt.Errorf("closes applies only to Spot buys")
 	}
-	return s.submitStandalone(ctx, &sent, prepared.cfg, prepared.inst, req, size, ref, sizeUnit(prepared.inst.InstType, r.TgtCcy), !prepared.result.LimitApplies)
+	var before func(*OrderResult) error
+	if ticket != nil {
+		before = func(r *OrderResult) error {
+			r.Closes = ticket.rec.Sale
+			return ticket.record()
+		}
+	}
+	return s.submitStandalone(ctx, &sent, prepared.cfg, prepared.inst, req, size, ref, sizeUnit(prepared.inst.InstType, r.TgtCcy), !prepared.result.LimitApplies, before)
 }

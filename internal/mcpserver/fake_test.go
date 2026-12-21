@@ -187,6 +187,11 @@ func (f *fakeExchange) OrderDetails(_ context.Context, instID, ordID, clOrdID st
 			return o, nil
 		}
 	}
+	for _, o := range f.details {
+		if ordID == "" && clOrdID != "" && o.ClOrdID == clOrdID && o.InstID == instID {
+			return o, nil
+		}
+	}
 	return okx.Order{}, &okx.APIError{Path: "/api/v5/trade/order", Status: 200, Code: "51603", Message: "Order does not exist"}
 }
 

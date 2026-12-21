@@ -73,6 +73,7 @@ type OrderResult struct {
 	OrderID            string     `json:"order_id,omitempty"`
 	ClientOrderID      string     `json:"client_order_id,omitempty" jsonschema:"set by this server; get_order accepts it"`
 	AlgoID             string     `json:"algo_id,omitempty" jsonschema:"for algorithmic orders; cancel_algo_order takes it"`
+	Closes             string     `json:"closes_order_id,omitempty" jsonschema:"the sale this buy closes, recorded in the local closing ledger"`
 	EstimatedValueUSDT *string    `json:"estimated_value_usdt" jsonschema:"size at the limit or trigger price, or the last price for market orders, in USDT"`
 	OrderLimitUSDT     string     `json:"order_limit_usdt" jsonschema:"the server's per-order value limit"`
 	LimitApplies       bool       `json:"limit_applies" jsonschema:"false for orders that can only reduce or close a position"`
@@ -278,6 +279,7 @@ func (t tpslSpec) checkTicks(inst okx.Instrument) error {
 
 type placeOrderInput struct {
 	Plan              *entryPlan `json:"plan,omitempty" jsonschema:"required for new or increased exposure. Must reflect the user-approved risk plan"`
+	Closes            string     `json:"closes,omitempty" jsonschema:"Spot buys only, instead of plan: the OKX order ID of an executed Spot sell of the same pair within 90 days that this buy closes. Buys closing one sale may total at most its proceeds net of fees"`
 	Instrument        string     `json:"instrument" jsonschema:"OKX instrument ID: BTC-USDT for Spot, BTC-USDT-SWAP for a USDT-margined perpetual swap"`
 	Side              string     `json:"side" jsonschema:"buy or sell"`
 	OrderType         string     `json:"order_type" jsonschema:"market, limit, post_only (a limit order that only adds liquidity), fok (fill or kill) or ioc (immediate or cancel)"`
@@ -495,13 +497,25 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 	if err != nil {
 		return nil, zero, err
 	}
-	if _, err = s.orderRisk(order, in.Plan); err != nil {
+	var ticket *closeTicket
+	if strings.TrimSpace(in.Closes) != "" {
+		if ticket, err = s.checkClose(ctx, order, in.Closes, "order", order.request.ClOrdID, in.Plan); err != nil {
+			return nil, zero, err
+		}
+		defer ticket.release()
+	} else if _, err = s.orderRisk(order, in.Plan); err != nil {
 		return nil, zero, err
 	}
 	req, result := order.request, order.result
 	instID := req.InstID
 	if err := s.checkDrawdown(ctx, order.cfg.UID, order.increasesRisk()); err != nil {
 		return nil, zero, err
+	}
+	if ticket != nil {
+		if err := ticket.record(); err != nil {
+			return nil, zero, err
+		}
+		result.Closes = ticket.rec.Sale
 	}
 	sent = true
 	ack, err := s.ex.PlaceOrder(ctx, req)
@@ -944,7 +958,7 @@ func registerTradingTools(server *mcp.Server, s *service) {
 	}, s.placeTrailingStop)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "place_trigger_order",
-		Description: "Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Each new exposure requires a user-approved plan. Only after explicit user confirmation. This changes " + where + ".",
+		Description: "Place a standalone Spot or linear perpetual trigger with an explicit threshold and market or limit execution. Each new exposure requires a user-approved plan, or closes for a Spot stop-buy that closes an executed sale. Only after explicit user confirmation. This changes " + where + ".",
 		Annotations: annotations("place trigger order"),
 	}, s.placeTriggerOrder)
 	mcp.AddTool(server, &mcp.Tool{
@@ -960,7 +974,8 @@ func registerTradingTools(server *mcp.Server, s *service) {
 		Description: "Place a buy or sell order on " + where + ": Spot pairs (BTC-USDT) or linear perpetual swaps (BTC-USDT-SWAP), " +
 			"market, limit, post-only, FOK or IOC, optionally with a take-profit and stop-loss that activate when it fills. " +
 			"Sizes are in the base asset for Spot and in contracts for swaps (see get_instrument). Every Spot order and every swap " +
-			"order that opens or adds to a position is limited to " + limit + " USDT of estimated value. New exposure requires a user-approved plan. Only call this when the " +
+			"order that opens or adds to a position is limited to " + limit + " USDT of estimated value. New exposure requires a user-approved plan; " +
+			"a Spot buy that closes an executed Spot sell may name it in closes instead. Only call this when the " +
 			"user explicitly asked for this order and confirmed its details. Returns the order's state right after placing it.",
 		Annotations: annotations("Place OKX order"),
 	}, s.placeOrder)
