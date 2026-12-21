@@ -31,6 +31,7 @@ func runNews(args []string) error {
 	}
 	fs := flag.NewFlagSet("news", flag.ContinueOnError)
 	db := newsDBFlag(fs)
+	out := fs.String("out", "", "new local HTML report path for dashboard")
 	source := fs.String("source", "okx", "approved source ID for sync or alerts")
 	pages := fs.Int("pages", 1, "OKX pages, 1..20")
 	asset := fs.String("asset", "", "comma-separated asset tickers")
@@ -86,7 +87,7 @@ func runNews(args []string) error {
 		if q.Search == "" {
 			return errors.New("search requires -query")
 		}
-	case "prices", "latest", "history":
+	case "prices", "latest", "history", "dashboard":
 	default:
 		return errors.New("unknown news action, see help news")
 	}
@@ -108,6 +109,9 @@ func runNews(args []string) error {
 	result, err := s.QueryNews(ctx, q)
 	if err != nil {
 		return err
+	}
+	if action == "dashboard" {
+		return news.WriteReport(*out, result)
 	}
 	return enc.Encode(result)
 }

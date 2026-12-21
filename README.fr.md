@@ -144,6 +144,8 @@ okx-mcp news alerts -source okx -watch 5m -count 2
 
 MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`) et `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
 
+`okx-mcp news dashboard -out revue.html` crée un fichier HTML privé avec dates, mots détectés et liens externes. La page ne charge aucune ressource distante.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.

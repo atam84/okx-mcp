@@ -24,7 +24,7 @@ var optionTypes = map[string]map[string]string{
 	"common":          fields("config-dir plugins-dir news-db", "demo", "", ""),
 	"serve":           fields("config-dir plugins-dir news-db max-risk-usdt max-order-usdt", "demo hide-amounts enable-trading", "max-leverage max-drawdown-bps", ""),
 	"config":          fields("config-dir plugins-dir news-db", "demo json", "", ""),
-	"news":            fields("news-db source asset query input pair", "", "pages count limit since-ms as-of-ms", "watch"),
+	"news":            fields("news-db source asset query input pair out", "", "pages count limit since-ms as-of-ms", "watch"),
 	"mobile":          fields("listen cert key token-file", "", "", ""),
 	"scan":            fields("pairs size-usdt min-volume-usdt max-spread-bps", "demo", "count", "interval"),
 	"books":           fields("instrument record replay analyze-usdt", "demo", "depth updates", ""),

@@ -4,8 +4,10 @@ import (
 	model "github.com/atam84/okx-mcp/sdk/go/news"
 	"okx-mcp/internal/dashboard"
 	"okx-mcp/internal/localdata"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -35,5 +37,19 @@ func TestPortfolioNews(t *testing.T) {
 		if e != nil || len(r.Items) != pair.want {
 			t.Fatal(r, e)
 		}
+	}
+}
+func TestSafeReport(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.html")
+	r := Results{Items: []Item{{Article: model.Article{Title: "<script>alert(1)</script>", URL: "javascript:alert(2)"}}}}
+	if e := WriteReport(path, r); e != nil {
+		t.Fatal(e)
+	}
+	raw, e := os.ReadFile(path)
+	if e != nil || strings.Contains(string(raw), "<script>") || strings.Contains(string(raw), "javascript:") || !strings.Contains(string(raw), "&lt;script&gt;") {
+		t.Fatal("unsafe HTML", e)
+	}
+	if e = WriteReport(path, r); e == nil {
+		t.Fatal("overwrite")
 	}
 }
