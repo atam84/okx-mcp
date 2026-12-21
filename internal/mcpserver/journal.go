@@ -241,20 +241,22 @@ func journalWindow(since, until string) (int64, int64, error) {
 	return from, to, nil
 }
 
+// pause spaces the requests of a journal sync or comparison.
+func (s *service) pause(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(s.opts.pageDelay):
+		return nil
+	}
+}
+
 // syncJournal reads the account's orders and fills from OKX into the
 // journal. Only one sync runs at a time in this server.
 func (s *service) syncJournal(ctx context.Context, store *datastore.Store, uid string) (journal.SyncReport, error) {
 	s.journalMu.Lock()
 	defer s.journalMu.Unlock()
-	opts := journal.SyncOptions{Account: journal.Account(s.opts.Demo, uid), Now: s.opts.Now,
-		Pause: func(ctx context.Context) error {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(s.opts.pageDelay):
-				return nil
-			}
-		}}
+	opts := journal.SyncOptions{Account: journal.Account(s.opts.Demo, uid), Now: s.opts.Now, Pause: s.pause}
 	if root, err := s.riskDir(); err == nil {
 		closes, err := journal.ReadClosesLedger(journal.ClosesLedger(root, s.opts.Demo, uid))
 		if err != nil {

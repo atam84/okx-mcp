@@ -174,3 +174,43 @@ func TestStrategyPnLSyncsFromOKX(t *testing.T) {
 		t.Fatal("journal tools must not write to OKX")
 	}
 }
+
+func TestReconcileOrders(t *testing.T) {
+	isolateData(t)
+	ex := newFake()
+	ex.orders = []okx.Order{
+		{OrdID: "700", InstID: "BTC-USDT", InstType: okx.InstSpot, Side: "sell", OrdType: "limit", State: "live", Px: "101000", Sz: "0.001", AccFillSz: "0", CTime: "1793400000000"},
+		{OrdID: "701", InstID: "ETH-USDT", InstType: okx.InstSpot, Side: "buy", OrdType: "limit", State: "live", Px: "3000", Sz: "0.01", AccFillSz: "0", CTime: "1793400000000"},
+	}
+	cs := connect(t, ex, Options{})
+	// A list that lacks one open order flags it.
+	r, errText := call[ReconcileResult](t, cs, "reconcile_orders", map[string]any{"expected": []map[string]any{
+		{"order_id": "700", "instrument": "BTC-USDT", "price": "101000", "size": "0.001", "tag": "T-BTC-1"}}})
+	if errText != "" || r.InSync || r.Source != "list" || r.Matched != 1 || len(r.Unexpected) != 1 || r.Unexpected[0].OrderID != "701" || r.JournalFix != nil {
+		t.Fatalf("%+v %s", r, errText)
+	}
+	if _, errText := call[ReconcileResult](t, cs, "reconcile_orders", map[string]any{"expected": []map[string]any{{"instrument": "BTC-USDT"}}}); !strings.Contains(errText, "order_id or client_order_id") {
+		t.Fatalf("invalid list: %s", errText)
+	}
+	// An empty journal expects nothing; fix_journal then reads OKX into it.
+	r, errText = call[ReconcileResult](t, cs, "reconcile_orders", map[string]any{"fix_journal": true})
+	if errText != "" || r.Source != "journal" || len(r.Unexpected) != 2 || len(r.Notes) == 0 || r.JournalFix == nil || r.JournalFix.OrdersAdded != 2 {
+		t.Fatalf("%+v %s", r, errText)
+	}
+	if r, _ = call[ReconcileResult](t, cs, "reconcile_orders", nil); !r.InSync || r.Matched != 2 {
+		t.Fatalf("after the fix: %+v", r)
+	}
+	// An order canceled on OKX goes missing with its final state.
+	ex.orders = ex.orders[:1]
+	ex.details = map[string]okx.Order{"701": {OrdID: "701", InstID: "ETH-USDT", State: "canceled", AccFillSz: "0"}}
+	r, _ = call[ReconcileResult](t, cs, "reconcile_orders", nil)
+	if r.InSync || len(r.Missing) != 1 || r.Missing[0].Expected.OrderID != "701" || r.Missing[0].OKXState != "canceled" {
+		t.Fatalf("canceled: %+v", r)
+	}
+	if rows := journalRows(t); rows[0].State != "live" || rows[1].State != "live" {
+		t.Fatalf("reconcile without fix_journal must not change the journal: %+v", rows)
+	}
+	if ex.writes() != 0 {
+		t.Fatal("reconcile must not write to OKX")
+	}
+}

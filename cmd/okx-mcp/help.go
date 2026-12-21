@@ -43,6 +43,7 @@ func commands() []command {
 		{"risk", "Show the drawdown baseline or rebase it after a withdrawal.", "[show [-offline] | rebase [-confirm]] [-demo] [-max-drawdown-bps N]", "risk show -demo", runRisk},
 		{"daemon", "Collect public candles, tickers and news into the data store.", "[run|status] [-instruments PAIR,...] [options]", "daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx", runDaemon},
 		{"journal", "Sync, list and label the order journal and its results by strategy.", "[show|sync|pnl|label] [options]", "journal pnl -strategy T -detail", runJournal},
+		{"reconcile", "Compare expected open orders with OKX and recent fills with the journal.", "[-file FILE|-] [-fills-since DATE] [-fix-journal] [-demo]", "reconcile -file expected.json", runReconcile},
 		{"data", "Inspect, verify, complete and export the local data store.", "[stats|verify|import|backfill|export|prune|vacuum] [options]", "data backfill -instrument BTC-USDT,ETH-USDT -timeframe 1h,1d_okx -days 90", runData},
 		{"snapshot", "Export Trading balances to private JSON or CSV files.", "[-format json|csv|both] [-out DIR] [-demo]", "snapshot -format csv -demo", runSnapshot},
 		{"buckets", "Show or configure core and trading allocations.", "show|set [options]", "buckets show", runBuckets},
@@ -125,6 +126,13 @@ func printCommandHelp(fs *flag.FlagSet) {
 			"{\"order_id\":\"…\",\"tag\":\"T-ARB-4\",\"closes\":\"<sale order ID>\",\"note\":\"…\"}. A later label replaces an\n"+
 			"earlier one; empty tag and closes remove it. pnl groups by the tag prefix before the first dash: sell-first\n"+
 			"round trips as tiers.py (coins gained at the buy-back price plus the quote left), average cost otherwise.")
+	case "reconcile":
+		fmt.Fprintln(w, "Signed GET requests only. Without -file, the expected orders are the journal's open orders.\n"+
+			"-file lists the orders believed open, as a JSON array or one object per line: order_id or client_order_id,\n"+
+			"instrument, and optionally kind (order or algo), side, price, trigger_price, size, filled, state and tag.\n"+
+			"The report lists missing orders with OKX's final state, unexpected open orders, differences and fills\n"+
+			"the journal lacks. It exits with an error when anything differs. -fix-journal then updates the local\n"+
+			"journal from OKX; the account and the file never change.")
 	case "mobile":
 		fmt.Fprintln(w, "Requires a private or loopback IP, TLS 1.3 and a private token file.\nOnly the /mcp endpoint is exposed. No OKX credentials are loaded.")
 	case "alerts", "automate":

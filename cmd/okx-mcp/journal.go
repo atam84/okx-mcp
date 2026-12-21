@@ -169,21 +169,10 @@ func runJournal(args []string) error {
 			return fmt.Errorf("the journal holds %d accounts for this environment: run without -offline to select the key's account", len(accounts))
 		}
 		account = accounts[0]
+	} else if reader, uid, err = readAccount(ctx, *configDir, *demo); err != nil {
+		return err
 	} else {
-		if reader, err = journalClient(*configDir, *demo); err != nil {
-			return err
-		}
-		cfg, err := reader.AccountConfig(ctx)
-		if err != nil {
-			return fmt.Errorf("permission check: %w", err)
-		}
-		if perms := okx.EvaluatePermissions(cfg, true, *demo); !perms.Accepted {
-			return fmt.Errorf("refusing to read account data: %s", perms.Summary)
-		}
-		if cfg.UID == "" {
-			return errors.New("account UID unavailable")
-		}
-		uid, account = cfg.UID, journal.Account(*demo, cfg.UID)
+		account = journal.Account(*demo, uid)
 	}
 
 	var report *journal.SyncReport
@@ -247,6 +236,26 @@ func runJournal(args []string) error {
 		Total  int                 `json:"total"`
 		Orders []journal.OrderView `json:"orders"`
 	}{report, total, append([]journal.OrderView{}, orders...)})
+}
+
+// readAccount opens the read-only account client after checking that the
+// key cannot trade, withdraw or transfer, and returns the account UID.
+func readAccount(ctx context.Context, configDir string, demo bool) (journalReader, string, error) {
+	reader, err := journalClient(configDir, demo)
+	if err != nil {
+		return nil, "", err
+	}
+	cfg, err := reader.AccountConfig(ctx)
+	if err != nil {
+		return nil, "", fmt.Errorf("permission check: %w", err)
+	}
+	if perms := okx.EvaluatePermissions(cfg, true, demo); !perms.Accepted {
+		return nil, "", fmt.Errorf("refusing to read account data: %s", perms.Summary)
+	}
+	if cfg.UID == "" {
+		return nil, "", errors.New("account UID unavailable")
+	}
+	return reader, cfg.UID, nil
 }
 
 // cliWindow parses -since and -until as UTC days or RFC 3339 times.

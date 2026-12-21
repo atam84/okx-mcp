@@ -264,6 +264,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
 | `archive -file FILE` | Synchroniser les exécutions d’un marché. `-show` relit le fichier sans clé. |
 | `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
+| `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -392,7 +393,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **48 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **49 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -410,6 +411,7 @@ Le serveur local enregistre **48 outils hors trading**, dont certains exigent un
 | `check_key_permissions` | Permissions, acceptation de la clé et modes du compte. |
 | [`get_buckets`](#poches-du-portefeuille) | Poches de long terme et de trading, actifs non affectés et résultat hebdomadaire. |
 | [`get_order_journal`, `get_strategy_pnl`](#journal-dordres-et-résultats-par-stratégie) | Journal d’ordres avec étiquettes, raisons, liens et exécutions, et résultats par stratégie. |
+| [`reconcile_orders`](#rapprochement-des-ordres-ouverts) | Ordres ouverts manquants, inattendus ou différents, et exécutions absentes du journal. |
 
 Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
@@ -504,6 +506,19 @@ Les autres sous-commandes :
 - `journal sync` synchronise seulement ;
 - `journal show` et `journal pnl` reprennent les deux outils, et `-offline` lit le journal sans clé ;
 - `data stats` compte les ordres, exécutions et étiquettes du journal.
+
+### Rapprochement des ordres ouverts
+
+`reconcile_orders` et `okx-mcp reconcile` comparent les ordres censés être ouverts avec les ordres ouverts sur OKX, ordinaires et algorithmiques. Par défaut, les ordres attendus sont les ordres ouverts du journal, tel qu’il est enregistré, sans synchronisation préalable. L’option `-file` de la CLI (tableau JSON ou un objet par ligne) et la liste `expected` de l’outil les remplacent, par exemple par les ordres que connaît le fichier d’état d’une stratégie. Chaque entrée donne `order_id` ou `client_order_id` et `instrument`, et peut ajouter `kind` (`order` ou `algo`), `side`, `price`, `trigger_price`, `size`, `filled`, `state` et `tag`. Seuls les champs fournis sont comparés.
+
+Le rapport donne :
+- **missing** : les ordres attendus qu’OKX ne liste plus comme ouverts, avec leur état final lu chez OKX (`filled`, `canceled`), la quantité exécutée et le prix moyen. Pour un ordre algorithmique, l’état est `triggered` si un ordre le cite, sinon `not_pending` ;
+- **unexpected** : les ordres ouverts absents de la liste attendue, avec l’état et l’étiquette du journal s’il les connaît ;
+- **differences** : sens, prix, déclencheur, taille, quantité exécutée ou état. Le déclencheur d’un stop suiveur suit le marché et n’est pas comparé ;
+- **opened_by_expected** : les ordres créés par un ordre attendu (TP/SL attaché, ordre passé au déclenchement). Ils ne comptent pas comme écarts ;
+- **unjournaled_fills** : les exécutions OKX des 7 derniers jours (`fills_since`) que le journal n’a pas enregistrées, en indiquant s’il connaît leur ordre.
+
+`in_sync` vaut vrai quand rien ne diffère et que chaque liste a été lue en entier. Sinon, la CLI se termine en erreur, ce qui convient à une vérification planifiée. Toutes les requêtes sont des GET signés, déjà utilisés par le journal. La comparaison ne modifie ni le compte ni le journal. Avec `fix_journal` (`-fix-journal`), le journal est ensuite synchronisé depuis OKX, et le résultat indique ce que la synchronisation a lu. Le fichier ou la liste ne sont jamais modifiés.
 
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille

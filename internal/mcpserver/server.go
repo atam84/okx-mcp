@@ -360,6 +360,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	registerJournalTools(server, s, annotations)
+	registerReconcileTool(server, s, annotations)
 	if opts.Trading {
 		registerTradingTools(server, s)
 	}

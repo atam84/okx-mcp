@@ -79,9 +79,9 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (58 when everything is enabled)
+## 4. MCP tools (59 when everything is enabled)
 
-48 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+49 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -99,6 +99,7 @@ Keep the whole `risk/` directory when moving a configuration: an empty one start
 | `get_leverage` | `instrument`, `position_side` | Isolated leverage and instrument limit |
 | `get_buckets` | — | Core/trading split set by the CLI, weekly trading P&L vs target |
 | `get_order_journal` | `tag` (exact, or prefix `T-ARB-*`), `strategy`, `instrument`, `state` (`open`, `closed` or exact), `since`, `until`, `limit` (≤500), `detail`, `offline` | Journal orders, newest first: tag and its source, strategy, tool, `closes`, plan `reason`, state, fills and events with `detail`; `sync` report or `sync_error` |
+| `reconcile_orders` | `expected` (list of `order_id` or `client_order_id`, `instrument`, optional `kind`, `side`, `price`, `trigger_price`, `size`, `filled`, `state`, `tag`; default the journal's open orders), `fills_since`, `fix_journal` | `in_sync`, `missing` (with OKX's final state), `unexpected`, `differences`, `opened_by_expected`, `unjournaled_fills`; `journal_fix` with `fix_journal` |
 | `get_strategy_pnl` | `strategy`, `since`, `until` (on the closing fill), `detail`, `offline` | Per strategy: `realized_usdt` (net of fees), `fees_usdt`, `coins_gained`, `round_trips`, `open` (inventory at cost, `awaiting_buy_back`, open orders), `trips` with `detail`, `notes` |
 
 ### Public markets (no key)
@@ -206,6 +207,7 @@ On `place_order` and `place_trigger_order`, a Spot buy may pass `closes` (the OK
 - The full tag is stored in the local journal. OKX receives only its letters and digits, cut to 16 (`TARB4`); the journal is the reference.
 - The intent is written before sending. If the journal cannot be written, orders that open or add to a position are refused (`order journal unavailable`); stops, TP/SL, reductions, cash Spot sells, closes and cancels go through with a note.
 - Orders placed without a tag (before P3 or elsewhere) can be tagged in the journal only, never on OKX, by the user with `okx-mcp journal label -file FILE` (JSON lines `order_id`, `tag`, `closes`, `note`). Suggest it when `get_order_journal` returns `labels_hint`.
+- `reconcile_orders` at a check-in: report `missing` (filled or canceled since the last look), `unexpected` and `differences` to the user before any action. It never changes the account; `fix_journal` only updates the local journal. Pass `expected` from the caller's own state when that state, not the journal, is the reference.
 - `get_strategy_pnl`: a buy whose `closes` names a sale makes a sell-first round trip, realized = (received after coin fee − sold) × buy-back price + quote left from the sale's net proceeds (okx-trading `tiers.py`). Other Spot fills use average cost with fees; swaps use OKX closing P&L less fees. Report `notes` and `open.awaiting_buy_back` instead of guessing.
 
 ### Drawdown guard
@@ -304,6 +306,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, retention. No key, no orders; one daemon per store (lease). |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
+| `reconcile [-file FILE] [-fix-journal]` | Compare expected open orders (journal or file) with OKX; exits 1 when anything differs. `-fix-journal` updates the local journal only. |
 | `config example`, `options`, `validate`, `paths` | Configuration |
 | `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management |
 | `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard` | Local news |

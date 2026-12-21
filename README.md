@@ -366,6 +366,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `buckets show`, `buckets set` | Read or change the local portfolio split. Both accept `-file PATH`. |
 | `archive -file FILE` | Sync fills. `-show` reads the existing file offline. |
 | `journal [show\|sync\|pnl\|label]` | Read the [order journal](#order-journal-and-results-by-strategy) and its results by strategy, or tag past orders in it |
+| `reconcile [-file FILE] [-fix-journal]` | [Compare](#reconcile-open-orders) expected open orders with OKX. Exits with an error when anything differs. |
 | `equity -file FILE` | Read the equity series. Use `-record`, `-input` or `-svg` to append, import or plot. |
 | `dashboard -out FILE` | Create a private HTML report from `-input FILE` or `-account` |
 | `help env`, `version` | Show environment options or the build version |
@@ -373,7 +374,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **48 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **49 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -388,6 +389,7 @@ The local server registers **48 non-trading tools**. The RW options add nine ord
 | `get_trade_history` | Recent fills and summaries by market or instrument |
 | `get_buckets` | Long-term and trading allocations, unassigned assets and weekly trading results |
 | `get_order_journal`, `get_strategy_pnl` | The [order journal](#order-journal-and-results-by-strategy) with tags, reasons, links and fills, and the results by strategy |
+| `reconcile_orders` | [Missing, unexpected and different open orders](#reconcile-open-orders), and fills the journal lacks |
 
 The valuation uses last Spot prices and up to three conversion steps. Stablecoins have no assumed USDT parity. Debts reduce value. Check `partial_valuation`, `unpriced_assets` and warnings about unavailable data. Other Earn products, staking, bots, copy trading and subaccounts are outside the total.
 
@@ -471,6 +473,20 @@ Before sending an order, the server writes its intent to the journal: client ID,
 - The result gives the realized USDT, the fees, the coins gained, the round trips and what is still open: inventory at cost, sales awaiting a buy-back, and open orders with the value of open buys. Gains are dated by their closing fill.
 
 OKX does not let a tag be added to an existing order. `okx-mcp journal label -file labels.jsonl` tags past orders in the journal only, never on OKX. The file has one JSON object per line: `{"order_id":"…","tag":"T-ARB-4","closes":"<sale order ID>","note":"…"}`. A later label replaces an earlier one, and empty `tag` and `closes` remove it. A label applies as soon as a sync reads the order. `journal sync` only syncs. `journal show` and `journal pnl` mirror the two tools, and `-offline` reads the journal without a key. `data stats` counts the journal's orders, fills and labels.
+
+### Reconcile open orders
+
+`reconcile_orders` and `okx-mcp reconcile` compare the orders expected open with the open orders on OKX, regular and algo. By default the expected orders are the journal's open orders as stored, without a sync first. The CLI's `-file` (a JSON array, or one object per line) and the tool's `expected` list replace them, for instance with the orders a strategy's own state file holds. Each entry gives `order_id` or `client_order_id` and `instrument`. It may add `kind` (`order` or `algo`), `side`, `price`, `trigger_price`, `size`, `filled`, `state` and `tag`: only the fields given are compared.
+
+The report lists:
+
+- **missing**: expected orders that OKX no longer lists as open. The final state comes from OKX (`filled`, `canceled`), with the filled quantity and average price. For an algo order, the state is `triggered` when an order names it, and `not_pending` otherwise.
+- **unexpected**: open orders the expected side lacks, with the journal's state and tag when it knows them.
+- **differences**: side, price, trigger, size, filled quantity or state. A trailing stop's trigger follows the market and is not compared.
+- **opened_by_expected**: orders created by an expected order, such as a TP/SL attached to it or an order placed when its trigger fired. They do not count as differences.
+- **unjournaled_fills**: OKX fills of the last 7 days (`fills_since`) that the journal has not recorded, and whether it knows their order.
+
+`in_sync` is true when nothing differs and every listing was complete. The CLI exits with an error otherwise, which suits a scheduled check. All requests are signed GETs, and no request is new: the comparison changes neither the account nor the journal. With `fix_journal` (`-fix-journal`), the journal is then synced from OKX and the result reports what the sync read. The file or list is never changed.
 
 <a id="core-and-trading-buckets"></a>
 ## Portfolio buckets and local reports

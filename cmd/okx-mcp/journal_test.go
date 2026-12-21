@@ -16,6 +16,7 @@ import (
 // journalAccountFake answers the read requests of a journal sync.
 type journalAccountFake struct {
 	perm    string
+	pending []okx.Order
 	history []okx.Order
 	fills   []okx.Fill
 	calls   int
@@ -28,7 +29,7 @@ func (f *journalAccountFake) AccountConfig(context.Context) (okx.AccountConfig, 
 
 func (f *journalAccountFake) PendingOrders(context.Context, string) ([]okx.Order, error) {
 	f.calls++
-	return nil, nil
+	return f.pending, nil
 }
 
 func (f *journalAccountFake) PendingAlgoOrders(context.Context, string, string) ([]okx.AlgoOrder, error) {
@@ -127,6 +128,50 @@ func TestJournalCommand(t *testing.T) {
 		{"journal", "show", "-limit", "0"}, {"journal", "show", "-since", "2026-12-21", "-until", "2026-12-20"}} {
 		if code, out := cliOutput(t, bad...); code == 0 {
 			t.Errorf("accepted %v: %s", bad, out)
+		}
+	}
+}
+
+func TestReconcileCommand(t *testing.T) {
+	isolateStore(t)
+	t.Setenv(localdata.ConfigEnv, t.TempDir())
+	fake := &journalAccountFake{perm: "read_only", pending: []okx.Order{
+		{OrdID: "800", InstID: "ADA-USDT", InstType: okx.InstSpot, Side: "sell", OrdType: "limit", State: "live", Px: "1.2", Sz: "50", AccFillSz: "0", CTime: "1797800000000"},
+		{OrdID: "801", InstID: "ADA-USDT", InstType: okx.InstSpot, Side: "buy", OrdType: "limit", State: "live", Px: "0.9", Sz: "50", AccFillSz: "0", CTime: "1797800000000"},
+	}}
+	old := journalClient
+	journalClient = func(string, bool) (journalReader, error) { return fake, nil }
+	t.Cleanup(func() { journalClient = old })
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	// The order left out of the expected list is flagged, and the exit code says so.
+	partial := write("partial.json", `[{"order_id":"800","instrument":"ADA-USDT","side":"sell","price":"1.2","size":"50","tag":"T-ADA-1"}]`)
+	code, out := cliOutput(t, "reconcile", "-file", partial)
+	r := decode[journal.ReconcileReport](t, out[:strings.LastIndex(out, "}")+1])
+	if code != 1 || r.InSync || len(r.Unexpected) != 1 || r.Unexpected[0].OrderID != "801" || !strings.Contains(out, "open orders differ") {
+		t.Fatal(code, out)
+	}
+	full := write("full.jsonl", `{"order_id":"800","instrument":"ADA-USDT"}`+"\n\n"+`{"order_id":"801","instrument":"ADA-USDT","price":"0.90"}`+"\n")
+	if code, out := cliOutput(t, "reconcile", "-file", full); code != 0 || !strings.Contains(out, `"in_sync": true`) {
+		t.Fatal(code, out)
+	}
+	// The journal starts empty: -fix-journal fills it, then it matches OKX.
+	if code, out := cliOutput(t, "reconcile", "-fix-journal"); code != 1 || !strings.Contains(out, `"orders_added": 2`) {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "reconcile"); code != 0 || !strings.Contains(out, `"matched": 2`) {
+		t.Fatal(code, out)
+	}
+	bad := write("bad.json", `[{"order_id":"800","instrument":"ADA-USDT","qty":"1"}]`)
+	for _, args := range [][]string{{"reconcile", "extra"}, {"reconcile", "-file", bad}, {"reconcile", "-fills-since", "yesterday"}} {
+		if code, out := cliOutput(t, args...); code == 0 {
+			t.Errorf("accepted %v: %s", args, out)
 		}
 	}
 }

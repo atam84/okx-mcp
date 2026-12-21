@@ -96,6 +96,13 @@
     "tag": "",
     "until": ""
   },
+  "reconcile": {
+    "config-dir": "",
+    "data-dir": "",
+    "file": "",
+    "fills-since": "",
+    "fix-journal": false
+  },
   "equity": {
     "file": "state/equity.json",
     "input": "examples/equity.json",
