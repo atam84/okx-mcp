@@ -4,7 +4,7 @@
 
 Évalue cinq dimensions d’un backtest Spot ou perpétuel et la résistance aux coûts.
 
-Utiliser `crypto-spot` ou `crypto-perp`, des taux en points de pourcentage et des pertes en valeur positive. Préciser `avg_holding_hours` pour les perpétuels et `costs_included` pour les résultats nets. Aucun verdict ne lance le trading.
+Utiliser `crypto-spot` ou `crypto-perp`, des taux en points de pourcentage et des pertes en valeur positive. Préciser `avg_holding_hours` pour les perpétuels et `costs_included` pour les résultats nets. `years_tested` accepte les fractions : 179 jours valent environ `0.49`. Avec `slippage_tested` à false, Execution Realism vaut 0 et la décision ne dépasse pas `VALIDATION_REQUIRED`. Sous 5 ans, la décision est aussi plafonnée à ce niveau. Aucun verdict ne lance le trading.
 
 ## Utilisation
 

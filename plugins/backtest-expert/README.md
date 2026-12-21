@@ -4,7 +4,7 @@
 
 Score a crypto backtest across five dimensions and stress its trading costs.
 
-Use `crypto-spot` or `crypto-perp`, rates in percentage points and positive loss magnitudes. Include `avg_holding_hours` for perpetuals. Set `costs_included` for net results. A verdict never starts trading.
+Use `crypto-spot` or `crypto-perp`, rates in percentage points and positive loss magnitudes. Include `avg_holding_hours` for perpetuals. Set `costs_included` for net results. `years_tested` accepts fractions: 179 days is about `0.49`. With `slippage_tested` false, Execution Realism scores 0 and the decision is at best `VALIDATION_REQUIRED`. Below 5 years the decision is also capped there. A verdict never starts trading.
 
 ## Usage
 

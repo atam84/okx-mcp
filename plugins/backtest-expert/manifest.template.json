@@ -44,15 +44,18 @@
         "maximum": 100
       },
       "years_tested": {
-        "type": "integer",
-        "minimum": 0
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000,
+        "description": "Tested period in years, fractions allowed: 179 days is about 0.49"
       },
       "num_parameters": {
         "type": "integer",
         "minimum": 0
       },
       "slippage_tested": {
-        "type": "boolean"
+        "type": "boolean",
+        "description": "Whether the backtest was rerun with worse fills; false scores Execution Realism 0 and requires validation"
       },
       "max_acceptable_drawdown_pct": {
         "type": "number",

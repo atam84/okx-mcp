@@ -14,7 +14,7 @@ Branche `feature/distribution-config-news` à partir de `7950845`. Sources : [bu
 - [x] **B02** · Rapprochement des actifs au-delà des 14 tickers, base de la paire retenue plutôt que la devise de cotation. Les actifs demandés par la requête complètent la liste, sans option de configuration supplémentaire.
 - [x] **B03** · `since_ms` documenté comme heure de disponibilité. Ajout des filtres de publication `published_since_ms` et `published_before_ms`.
 - [ ] **B04** · Parcours position-sizer puis pre-trade-discipline-gate cohérent : entrées facultatives de régime et de coupe-circuit, état GO atteignable.
-- [ ] **B05** · backtest-expert : `slippage_tested` lu dans l’entrée, durée de test décimale.
+- [x] **B05** · backtest-expert : `slippage_tested` lu dans l’entrée, durée de test décimale.
 - [x] **B06** · Erreurs de plugin structurées : code et chemin du champ, sans recopie des données.
 - [ ] **B07** · Schémas complets pour trade-hypothesis-ideator et trader-memory-core.
 - [ ] **B08** · trade-performance-coach n’écrit plus « aucune violation » à côté d’un verdict `RULE_VIOLATION`.
@@ -527,3 +527,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | B02 | Validé localement | Tests SDK des paires, des noms collés, des sigles ambigus et des symboles demandés. Essai sur une copie des 145 titres publics de la base locale : FIL, PNUT, RVN, ZETA et CFX rattachés, aucun faux positif sur les devises fiat ni les actions tokenisées. Plugins d’actualités retestés. |
 | 2026-12-21 | B06 | Validé localement | `plugin.Invalid` dans le SDK, relais par le cœur après contrôle du motif, emplacement et mot-clé des refus de schéma sans valeur. Tests SDK, `internal/pluginmanager` et références des 13 plugins. drawdown-circuit-breaker 1.0.1 nomme la ligne fautive (`theses[1].status_history[0].at`). |
 | 2026-12-21 | B09 | Validé localement | Cas réel du 12 novembre rejoué dans trois ordres d’entrée : stop UNI et prise de profit XLM à la même seconde, puis une perte. Deux pertes consécutives et `COOLDOWN` dans tous les cas. Lint et référence du plugin réussis. Version 1.0.1. |
+| 2026-12-21 | B05 | Validé localement | Règle du script Python d’origine rétablie : sans test de glissement, Execution Realism à 0, drapeau `no_slippage_test` et `VALIDATION_REQUIRED`. `years_tested` décimal avec les mêmes paliers de robustesse. Tests du plugin et références réussis. Version 1.0.1. Le minimum de 5 ans reste inchangé. |
