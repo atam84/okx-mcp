@@ -20,8 +20,10 @@ type fakeRiskAccount struct {
 	bal okx.AccountBalance
 }
 
-func (f *fakeRiskAccount) AccountConfig(context.Context) (okx.AccountConfig, error) { return f.cfg, nil }
-func (f *fakeRiskAccount) Balance(context.Context) (okx.AccountBalance, error)      { return f.bal, nil }
+func (f *fakeRiskAccount) AccountConfig(context.Context) (okx.AccountConfig, error) {
+	return f.cfg, nil
+}
+func (f *fakeRiskAccount) Balance(context.Context) (okx.AccountBalance, error) { return f.bal, nil }
 
 func TestRiskShowAndRebase(t *testing.T) {
 	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
