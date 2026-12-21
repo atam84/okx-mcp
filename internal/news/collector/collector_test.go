@@ -42,3 +42,13 @@ func TestOKX(t *testing.T) {
 		t.Fatal("page limit")
 	}
 }
+func TestRSSCalendar(t *testing.T) {
+	raw := []byte(`<rss><channel><item><title>A &amp; B</title><link>https://example.org/a</link><pubDate>Thu, 17 Dec 2026 20:30:00 GMT</pubDate></item></channel></rss>`)
+	a, err := rss("fed")(raw, 1900000000000)
+	if err != nil || len(a) != 1 || a[0].Title != "A & B" {
+		t.Fatal(a, err)
+	}
+	if _, err := Calendar(t.Context(), "", []byte(`[{"received_ms":1}]`)); err == nil {
+		t.Fatal("spoofed receipt")
+	}
+}

@@ -19,7 +19,9 @@ type feed struct {
 	decode func([]byte, int64) ([]model.Article, error)
 }
 
-var sources = map[string]feed{"okx": {"https://www.okx.com/api/v5/support/announcements", announcements}}
+var sources = map[string]feed{
+	"solana": {"https://status.solana.com/history.rss", rss("solana")},
+	"fed":    {"https://www.federalreserve.gov/feeds/press_all.xml", rss("fed")}, "okx": {"https://www.okx.com/api/v5/support/announcements", announcements}}
 
 func Sources() []string {
 	out := []string{}
