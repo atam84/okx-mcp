@@ -33,6 +33,8 @@ type Instrument struct {
 	// State is "live" for normal trading; also suspend, preopen, test,
 	// rebase or post_only.
 	State string `json:"state"`
+	// GroupID is the trading fee group, matched with FeeRates.Groups.
+	GroupID string `json:"groupId"`
 }
 
 // Instruments returns every instrument of one type (SPOT, SWAP, FUTURES, ...).

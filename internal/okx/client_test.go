@@ -42,6 +42,7 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 		"GET /api/v5/rubik/stat/contracts/open-interest-history": {},
 
 		"GET /api/v5/account/leverage-info":     {signed: true},
+		"GET /api/v5/account/trade-fee":         {signed: true},
 		"POST /api/v5/account/set-leverage":     {signed: true, write: true},
 		"GET /api/v5/public/time":               {},
 		"GET /api/v5/public/open-interest":      {},

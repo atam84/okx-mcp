@@ -57,6 +57,7 @@
     { "name": "run_skill", "description": "Run one of the 13 local JSON analyses through a separately installed and approved plugin" },
     { "name": "get_instrument", "description": "An instrument's tick size, lot size, contract value and market price" },
     { "name": "get_leverage", "description": "Read isolated linear perpetual leverage and limits for one position side" },
+    { "name": "get_fee_rates", "description": "Read the account's maker and taker fees for a Spot pair or linear perpetual, in basis points" },
     { "name": "set_leverage", "description": "Change isolated swap leverage after confirmation, only with trading and an explicit positive leverage ceiling" },
     { "name": "get_asset_price", "description": "Current USDT price of one asset (public market data)" },
     { "name": "backtest_spot", "description": "Offline Spot strategy replay, costs and optional stress comparison" },

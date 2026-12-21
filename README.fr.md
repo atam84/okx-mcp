@@ -375,7 +375,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **45 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **46 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -389,6 +389,7 @@ Le serveur local enregistre **45 outils hors trading**, dont certains exigent un
 | `get_trade_history` | Exécutions récentes et synthèse par instrument ou marché. |
 | `get_order` | État d’un ordre à partir de son identifiant. |
 | [`get_leverage`](#levier-isolé-des-perpétuels) | Levier isolé et limites du contrat. |
+| [`get_fee_rates`](#frais-du-compte) | Frais maker et taker du compte pour une paire Spot ou un perpétuel linéaire, en points de base. |
 | `check_key_permissions` | Permissions, acceptation de la clé et modes du compte. |
 | [`get_buckets`](#poches-du-portefeuille) | Poches de long terme et de trading, actifs non affectés et résultat hebdomadaire. |
 
@@ -1009,6 +1010,14 @@ Pour `drawdown-circuit-breaker`, fournir un capital positif et une date ou un ho
 | `trade-hypothesis-ideator` | Objectif crypto, contexte, contraintes, éventuellement `hypotheses` | [Observations et classement](docs/AUDITS_PYTHON.md#aud-13--trade-hypothesis-ideator) de 1 à 5 fiches à identifiants distincts si fournies. Les ex æquo conservent l’ordre initial. |
 
 Chaque module expose la fonction décrite dans ce tableau. Aucun appel ne transmet d’ordre. `run_skill` utilise le même contrôle d’approbation et les mêmes limites de taille et de durée que `run_plugin`.
+
+## Frais du compte
+
+`get_fee_rates` lit le niveau de frais du compte pour une paire Spot telle que `BTC-USDT` ou un perpétuel linéaire tel que `BTC-USDT-SWAP`. Les taux sont des coûts en points de base : positifs pour une commission, négatifs pour une ristourne. `applicable_scope` désigne le taux qui s’applique à l’instrument : son groupe de frais quand OKX l’indique, sinon le taux de sa devise de cotation ou de marge. `round_trip_taker_bps` double ce coût taker et sert de point de départ pour `cost_bps` dans un plan ; ajouter l’écart et le glissement attendus. Le résultat est conservé 24 heures.
+
+```json
+{"instrument": "BTC-USDT"}
+```
 
 ## Levier isolé des perpétuels
 

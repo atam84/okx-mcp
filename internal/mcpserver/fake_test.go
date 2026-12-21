@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +23,9 @@ type fakeExchange struct {
 
 	leverage        []okx.Leverage
 	leverageChanges []okx.Leverage
+
+	fees     map[string]okx.FeeRates // by instType/instId/family
+	feeQuery []string
 
 	forecast    okx.FundingRate
 	settlements []okx.FundingRate
@@ -355,6 +359,19 @@ func (f *fakeExchange) FundingRate(_ context.Context, id string) (okx.FundingRat
 func (f *fakeExchange) FundingRateHistory(_ context.Context, id string, limit int) ([]okx.FundingRate, error) {
 	f.count("FundingRateHistory " + id + " " + strconv.Itoa(limit))
 	return f.settlements, nil
+}
+
+func (f *fakeExchange) FeeRates(_ context.Context, instType, instID, family string) (okx.FeeRates, error) {
+	f.count("FeeRates")
+	key := instType + "/" + instID + "/" + family
+	f.mu.Lock()
+	f.feeQuery = append(f.feeQuery, key)
+	f.mu.Unlock()
+	r, ok := f.fees[key]
+	if !ok {
+		return okx.FeeRates{}, errors.New("no fee fixture " + key)
+	}
+	return r, nil
 }
 
 func (f *fakeExchange) Leverage(ctx context.Context, id string) ([]okx.Leverage, error) {

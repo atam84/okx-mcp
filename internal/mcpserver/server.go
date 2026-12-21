@@ -30,6 +30,7 @@ const (
 // Exchange is the subset of the OKX client the tools use.
 type Exchange interface {
 	Leverage(ctx context.Context, id string) ([]okx.Leverage, error)
+	FeeRates(ctx context.Context, instType, instID, family string) (okx.FeeRates, error)
 	SetLeverage(ctx context.Context, id, side string, value int) (okx.Leverage, error)
 	AccountConfig(ctx context.Context) (okx.AccountConfig, error)
 	Balance(ctx context.Context) (okx.AccountBalance, error)
@@ -109,6 +110,9 @@ type service struct {
 	spotList    []okx.Instrument
 	spotTickers []okx.Ticker
 	graph       portfolio.Graph
+
+	feeMu sync.Mutex
+	fees  map[string]feeEntry
 
 	permMu   sync.Mutex
 	permOKAt time.Time
@@ -257,6 +261,12 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Find repeated local lows and highs on closed Spot USDT candles. Return nearby support and resistance zones, test counts and distance from the last close.",
 		Annotations: annotations("OKX Spot support and resistance"),
 	}, s.getSpotLevels)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_fee_rates",
+		Description: "Read the account's maker and taker fees for a Spot pair or linear perpetual swap as costs in basis points (negative means a rebate). " +
+			"applicable_scope and round_trip_taker_bps give the rate for the requested instrument: use the round trip as a starting cost_bps, then add spread and slippage. Read-only, cached for 24 hours.",
+		Annotations: annotations("OKX fee rates"),
+	}, s.getFeeRates)
 	mcp.AddTool(server, &mcp.Tool{Name: "get_leverage", Description: "Read the current isolated leverage of a linear perpetual swap for one position side and its instrument limit.", Annotations: annotations("OKX isolated leverage")}, s.getLeverage)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)

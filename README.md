@@ -366,6 +366,7 @@ The local server registers **45 non-trading tools**. The RW options add nine ord
 | `get_trading_balances`, `get_funding_balances` | Available and frozen balances, Trading equity and average Spot cost, Funding valuation |
 | `get_order`, `get_open_orders` | One order by ID, or ordinary and algorithmic open orders |
 | `get_positions`, `get_leverage` | Derivatives exposure, margin, liquidation and isolated leverage limits |
+| `get_fee_rates` | Maker and taker fees of the account for a Spot pair or linear perpetual, in basis points |
 | `get_trade_history` | Recent fills and summaries by market or instrument |
 | `get_buckets` | Long-term and trading allocations, unassigned assets and weekly trading results |
 
@@ -707,6 +708,8 @@ Use `get_open_interest` for a current snapshot and historical changes. Choose a 
 ```json
 {"instrument":"BTC-USDT-SWAP","limit":3}
 ```
+
+The private `get_fee_rates` tool reads the account's fee level for a Spot pair such as `BTC-USDT` or a linear perpetual such as `BTC-USDT-SWAP`. Rates are costs in basis points: positive for a commission, negative for a rebate. `applicable_scope` names the rate that applies to the instrument: its fee group when OKX lists one for it, otherwise the rate for its quote or margin currency. `round_trip_taker_bps` doubles that taker cost as a starting `cost_bps` for a plan; add the expected spread and slippage. Results are cached for 24 hours.
 
 For the private `get_leverage` tool, choose the relevant position side. The response distinguishes actual leverage, the exchange maximum, local ceiling and demo or live environment.
 
