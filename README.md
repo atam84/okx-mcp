@@ -426,6 +426,8 @@ New entries, conditional entries, each entry in a batch and amendments that may 
 
 The server checks Trading `totalEq` at entry checks and persists the peak by account and environment. Deposits and withdrawals affect that reference. A missing or stale balance, an unreadable peak or a busy lock blocks new exposure. Existing orders remain unchanged. Cancellations, closes and guaranteed reductions have separate checks. Local entry refusals are recorded under `risk/refusals.jsonl`.
 
+`okx-mcp risk show [-demo]` compares the stored peak with current Trading equity after a read-only key check and prints the floor, the drawdown in basis points and whether entries are suspended. Pass the same `-max-drawdown-bps` as `serve`. `-offline` lists stored peaks without contacting OKX. After a withdrawal, `okx-mcp risk rebase [-demo]` prints the proposed change and stops. Rerun it with `-confirm` on the command line to replace the peak with current equity and append the change to `risk/rebase.jsonl`. A configuration file cannot supply `-confirm`, and the MCP server never lowers the peak.
+
 For isolated leverage changes, read `get_leverage` first. Confirm environment, instrument, position side, current and target leverage. The request must match the current leverage and stay within both local and instrument limits. An unchanged target sends no write.
 
 Each call submits at most one modifying request. After an uncertain response check `get_order`, `get_open_orders` or `get_leverage` before considering another action. Reconcile batch results by client ID. Never retry a partially accepted batch in full.

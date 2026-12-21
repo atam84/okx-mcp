@@ -9,6 +9,8 @@
 - Add a public news collector, local SQLite history, calendar import, price comparisons, alerts, HTML reports and 11 MCP tools. The three new analysis plugins start at 1.0.0-beta and require individual approval.
 - Preserve the previous 13 named skills. News analysis cannot authorize trading.
 
+- Add `okx-mcp risk show` and `okx-mcp risk rebase -confirm` to inspect the drawdown peak and reset it to current equity after a withdrawal. The change is journaled in `risk/rebase.jsonl` and is not available through MCP (S01).
+
 ### Upgrade notes
 
 - Remove `-skills-dir` and its argument from older client configurations. Install and approve the selected Go plugins locally. The 13 catalog names and JSON requests are unchanged.

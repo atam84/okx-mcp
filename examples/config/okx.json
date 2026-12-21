@@ -118,6 +118,10 @@
     "max-order-usdt": "100",
     "max-risk-usdt": "5"
   },
+  "risk": {
+    "max-drawdown-bps": 500,
+    "offline": false
+  },
   "setup": {
     "demo": true
   },

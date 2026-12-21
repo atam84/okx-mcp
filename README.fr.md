@@ -604,6 +604,8 @@ Sont contrôlés avant envoi les entrées ordinaires ou conditionnelles, les mod
 
 Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/risk`, séparément par compte et environnement. Une donnée absente, un `uTime` vieux de plus de 60 secondes ou en avance de plus de 5 secondes, un verrou occupé ou un sommet illisible bloque les entrées. Après un arrêt brutal, vérifier qu’aucun contrôle ne tourne avant de retirer un éventuel dossier vide `.lock`. Conserver le dossier du compte et son fichier `peak-usd` lors des migrations.
 
+`okx-mcp risk show [-demo]` compare le sommet enregistré à la valeur Trading actuelle après un contrôle en lecture de la clé, et affiche le plancher, le recul en points de base et l’éventuelle suspension des entrées. Passer le même `-max-drawdown-bps` qu’à `serve`. `-offline` liste les sommets enregistrés sans contacter OKX. Après un retrait, `okx-mcp risk rebase [-demo]` affiche le changement proposé puis s’arrête. Le relancer avec `-confirm` sur la ligne de commande remplace le sommet par la valeur actuelle et ajoute le changement à `risk/rebase.jsonl`. Un fichier de configuration ne peut pas fournir `-confirm`, et le serveur MCP n’abaisse jamais le sommet.
+
 ## Plan obligatoire avant une entrée
 
 **Changement de format** pour les clients qui utilisent les outils optionnels. Les nouvelles entrées de `place_order`, `place_trigger_order`, chaque ligne d’entrée de `place_batch_orders` et les modifications potentiellement risquées de `amend_order` exigent désormais un objet `plan` validé par l’utilisateur. Les réductions décrites [plus haut](#blocage-des-entrées-selon-le-drawdown) restent possibles sans plan. La protection `place_tp_sl` sur Spot exige le mode comptant sans emprunt.

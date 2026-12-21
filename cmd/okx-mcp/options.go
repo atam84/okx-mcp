@@ -44,6 +44,7 @@ var optionTypes = map[string]map[string]string{
 	"setup":           fields("", "demo", "", ""),
 	"status":          fields("", "demo", "", ""),
 	"forget":          fields("", "demo", "", ""),
+	"risk":            fields("config-dir", "demo offline", "max-drawdown-bps", ""),
 }
 
 func fields(str, boolean, integer, duration string) map[string]string {
