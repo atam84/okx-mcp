@@ -1942,6 +1942,8 @@ Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snap
 
 Pour les PR contrôlées et les lancements manuels, la CI teste l’installation et la restauration avec une distribution temporaire. Ces fichiers disparaissent avec l’environnement de test. Fusionner une PR ne publie aucun binaire. Seul un tag de version tel que `v1.0.0-beta.1` sur un commit de l’historique de `main` déclenche la [publication](.github/workflows/release.yml). Le tag détermine la version du cœur. Les plugins gardent leur version propre. Les tags avec un suffixe de préversion créent une préversion GitHub.
 
+Si la version existe déjà, [le script de publication](scripts/ci/publish.sh) ajoute uniquement les fichiers manquants. Il conserve les notes et s’arrête si un fichier diffère ou si son empreinte est invérifiable.
+
 La publication attend les contrôles de qualité, de sécurité et de distribution. Elle vérifie les empreintes, atteste les fichiers et joint les fichiers à une version GitHub avec ses notes générées. Elle ne déclenche aucune installation ni aucun déploiement. Voir [CHANGELOG.md](CHANGELOG.md) pour la migration.
 
 ## Licence
