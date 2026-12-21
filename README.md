@@ -170,7 +170,7 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
-The generated file covers `common` and 22 command and action sections. Empty `config-dir`, `plugins-dir` and `news-db` values keep the OS defaults. Use absolute paths to override them. Only `plugins install.from` supports the literal `${PWD}/` prefix for the current working directory. `setup`, `status` and `forget` explicitly target demo accounts. Adjust these three settings separately if needed.
+The generated file covers `common` and 23 command and action sections. Empty `config-dir`, `plugins-dir` and `news-db` values keep the OS defaults. Use absolute paths to override them. Only `plugins install.from` supports the literal `${PWD}/` prefix for the current working directory. `setup`, `status` and `forget` explicitly target demo accounts. Adjust these three settings separately if needed.
 
 To create an offline dashboard, use the template above from the repository root in a fresh workspace. Choose new output paths if files under `state/` already exist. Mobile mode requires your own TLS files and private token.
 
@@ -319,6 +319,17 @@ args = ["serve", "-enable-trading=false"]
 ```json
 { "mcpServers": { "okx": { "command": "okx-mcp", "args": ["serve", "-enable-trading=false"] } } }
 ```
+
+### Live and demo side by side
+
+To try a strategy for a few weeks without real funds, register a second server on the demo account next to the live one. Store a separate demo key first with `okx-mcp setup -demo`. Each process reads only the key of its environment, and the client prefixes tools with the server name, so `okx` and `okx-demo` stay distinct. Set `-demo` explicitly on both so that `OKX_DEMO` cannot switch the live entry.
+
+```sh
+claude mcp add --scope user --transport stdio okx -- okx-mcp serve -demo=false -enable-trading=false
+claude mcp add --scope user --transport stdio okx-demo -- okx-mcp serve -demo=true -enable-trading=true -max-order-usdt 100
+```
+
+Other clients can start from [`examples/clients/live-and-demo.json`](examples/clients/live-and-demo.json). Candle and order book caches, drawdown peaks and keychain entries are already separate for demo and live. Both servers share the bucket split, the refusal log (each line records `demo`) and plugin approvals. To separate the buckets as well, give the demo server its own `-config-dir`, then approve its plugins there.
 
 For a native client on a private network, see [mobile access](#mobile-access).
 

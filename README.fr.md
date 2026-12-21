@@ -178,7 +178,7 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
-Le fichier généré contient `common` et les 22 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
+Le fichier généré contient `common` et les 23 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
 
 Pour générer un tableau de bord hors ligne depuis la racine du dépôt, utiliser le modèle ci-dessus dans un espace de travail neuf. Les fichiers produits dans `state/` peuvent déjà exister lors d’un second essai. Choisir alors de nouveaux chemins de sortie. Le mode mobile nécessite ses propres fichiers TLS et un jeton privé.
 
@@ -359,6 +359,17 @@ args = ["serve", "-enable-trading=false"]
 ```json
 { "mcpServers": { "okx": { "command": "okx-mcp", "args": ["serve", "-enable-trading=false"] } } }
 ```
+
+### Réel et démo en parallèle
+
+Pour essayer une stratégie pendant quelques semaines sans argent réel, enregistrer un second serveur sur le compte démo à côté du serveur réel. Enregistrer d’abord une clé démo distincte avec `okx-mcp setup -demo`. Chaque processus ne lit que la clé de son environnement, et le client préfixe les outils par le nom du serveur : `okx` et `okx-demo` restent distincts. Indiquer `-demo` explicitement sur les deux pour que `OKX_DEMO` ne bascule pas l’entrée réelle.
+
+```sh
+claude mcp add --scope user --transport stdio okx -- okx-mcp serve -demo=false -enable-trading=false
+claude mcp add --scope user --transport stdio okx-demo -- okx-mcp serve -demo=true -enable-trading=true -max-order-usdt 100
+```
+
+Les autres clients peuvent partir de [`examples/clients/live-and-demo.json`](examples/clients/live-and-demo.json). Les caches de bougies et de carnets, les sommets de drawdown et les entrées du trousseau sont déjà séparés entre démo et réel. Les deux serveurs partagent la répartition en poches, le journal des refus (chaque ligne indique `demo`) et les approbations de plugins. Pour séparer aussi les poches, donner au serveur démo son propre `-config-dir`, puis y approuver ses plugins.
 
 Pour un client distant compatible avec un jeton Bearer et un réseau privé, consulter [l’accès mobile](#accès-mobile-mcp-sur-réseau-privé).
 

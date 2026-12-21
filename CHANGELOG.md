@@ -13,6 +13,7 @@
 - Mark the binary model of `calculate_spot_profitability` as `illustrative` when its probability, gain or loss uses a default (S03).
 - Add 4-hour and UTC daily candles to `get_candles`, the local cache and the Spot indicator and level tools (P1).
 - Add the read-only `get_fee_rates` tool. It signs one new endpoint, `GET /api/v5/account/trade-fee`, and returns the account's maker and taker costs in basis points with a round-trip starting value for plan `cost_bps` (P1, PL-11).
+- Document a demo server next to the live one, with `examples/clients/live-and-demo.json` (P1, QW-1).
 
 ### Upgrade notes
 
