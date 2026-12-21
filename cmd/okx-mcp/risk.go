@@ -82,7 +82,7 @@ func runRisk(args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(entries)
 	}
-	client, _, err := accountClient(*demo)
+	client, _, err := accountClientIn(*dir, *demo)
 	if err != nil {
 		return err
 	}

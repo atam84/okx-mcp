@@ -42,7 +42,7 @@ var optionTypes = map[string]map[string]string{
 	"plugins install": fields("from", "dry-run", "", ""),
 	"plugins run":     fields("input", "", "", ""),
 	"setup":           fields("", "demo", "", ""),
-	"status":          fields("", "demo", "", ""),
+	"status":          fields("config-dir", "demo offline", "", ""),
 	"forget":          fields("", "demo", "", ""),
 	"risk":            fields("config-dir", "demo offline", "max-drawdown-bps", ""),
 }

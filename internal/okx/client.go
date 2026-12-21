@@ -107,6 +107,9 @@ type Options struct {
 	Trading bool
 	// MaxLeverage separately permits isolated linear swap settings when positive.
 	MaxLeverage int
+	// OnSigned, when set, is called after each successful signed request,
+	// with write true for order and leverage requests.
+	OnSigned func(at time.Time, write bool)
 }
 
 type Client struct {
@@ -116,6 +119,7 @@ type Client struct {
 	demo        bool
 	trading     bool
 	maxLeverage int
+	onSigned    func(time.Time, bool)
 	now         func() time.Time
 
 	mu           sync.Mutex
@@ -139,7 +143,7 @@ func NewProductionClient(opts Options) (*Client, error) {
 }
 
 func newClient(baseURL string, httpClient *http.Client, opts Options) *Client {
-	return &Client{http: httpClient, baseURL: baseURL, auth: opts.Auth, demo: opts.Demo, trading: opts.Trading, maxLeverage: opts.MaxLeverage, now: time.Now}
+	return &Client{http: httpClient, baseURL: baseURL, auth: opts.Auth, demo: opts.Demo, trading: opts.Trading, maxLeverage: opts.MaxLeverage, onSigned: opts.OnSigned, now: time.Now}
 }
 
 // HasCredentials reports whether signed (account) endpoints can be called.
@@ -302,6 +306,9 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 			return fmt.Errorf("server time: %w", err)
 		}
 		err = c.do(ctx, method, path, ep, query, payload, out)
+	}
+	if err == nil && ep.signed && c.onSigned != nil {
+		c.onSigned(c.now(), ep.write)
 	}
 	return err
 }

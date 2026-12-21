@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestFeeRatesSignedRead(t *testing.T) {
@@ -39,5 +40,31 @@ func TestFeeRatesSignedRead(t *testing.T) {
 	}
 	if m.count("GET /api/v5/account/trade-fee") != 2 {
 		t.Fatal(m.calls)
+	}
+}
+
+// Only successful signed requests count as key use.
+func TestOnSignedHook(t *testing.T) {
+	var uses []bool
+	m, c := newMock(t, Options{OnSigned: func(_ time.Time, write bool) { uses = append(uses, write) }})
+	if _, err := c.Balance(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	m.handle = func(w http.ResponseWriter, r *http.Request, _ string) bool {
+		switch r.URL.Path {
+		case "/api/v5/public/time":
+			return false
+		case "/api/v5/public/instruments":
+			fmt.Fprint(w, `{"code":"0","data":[]}`)
+		default:
+			fmt.Fprint(w, `{"code":"50113","msg":"invalid sign","data":[]}`)
+		}
+		return true
+	}
+	if _, err := c.Instruments(t.Context(), InstSpot); err != nil || len(uses) != 1 || uses[0] {
+		t.Fatal(uses, err)
+	}
+	if _, err := c.Balance(t.Context()); err == nil || len(uses) != 1 {
+		t.Fatal(uses, err)
 	}
 }

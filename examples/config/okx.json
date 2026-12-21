@@ -130,6 +130,7 @@
     "out": "private-exports"
   },
   "status": {
-    "demo": true
+    "demo": true,
+    "offline": false
   }
 }

@@ -267,6 +267,8 @@ okx-mcp status -demo
 
 The keychain uses Secret Service on Linux, Keychain on macOS or Credential Manager on Windows. `forget -demo` removes the local demo entry. Revoking a key at OKX is a separate action. Keep secrets out of chat, source control and plugin requests.
 
+OKX deletes a key with Trade permission and no IP allowlist after 14 days without use, and does not report when a key was last used. okx-mcp therefore records each successful signed request in `keys/` under the configuration directory, in a file named after a hash of the environment and key. `status` and `check_key_permissions` show the use recorded before the current check and, for such a key, the estimated expiry with `key-expiry-soon` from three days before it. Calls from other programs are not counted, so the estimate errs early. `okx-mcp status -offline` reads only that record, assumes a Trade key without IP allowlist and exits with an error on a warning, which suits a daily scheduled check. Use the same `-config-dir` as `serve`.
+
 <a id="configuration-without-the-keychain"></a>
 ### Environment variables
 

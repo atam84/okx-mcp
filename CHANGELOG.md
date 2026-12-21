@@ -14,6 +14,7 @@
 - Add 4-hour and UTC daily candles to `get_candles`, the local cache and the Spot indicator and level tools (P1).
 - Add the read-only `get_fee_rates` tool. It signs one new endpoint, `GET /api/v5/account/trade-fee`, and returns the account's maker and taker costs in basis points with a round-trip starting value for plan `cost_bps` (P1, PL-11).
 - Document a demo server next to the live one, with `examples/clients/live-and-demo.json` (P1, QW-1).
+- Record successful signed requests locally and report the last use and estimated inactivity expiry of a Trade key without IP allowlist in `status`, `status -offline` and `check_key_permissions`, with a `key-expiry-soon` warning (P1, QW-3).
 
 ### Upgrade notes
 

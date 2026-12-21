@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
 )
@@ -257,5 +258,27 @@ func TestInstructionsRepeatConfiguredCap(t *testing.T) {
 	readOnly := connect(t, newFake(), Options{MaxOrderUSDT: big.NewRat(110, 1)}).InitializeResult().Instructions
 	if strings.Contains(readOnly, "110 USDT") || !strings.Contains(readOnly, "Trading is off") {
 		t.Fatal(readOnly)
+	}
+}
+
+// check_key_permissions reports the use recorded before its own request and
+// warns three days before the 14-day inactivity limit (QW-3).
+func TestKeyActivityWarning(t *testing.T) {
+	ex := newFake().tradeKey()
+	ex.config.IP = ""
+	store := keyuse.Open(t.TempDir(), false, "test-key")
+	store.Touch(testNow.Add(-12*24*time.Hour), false)
+	cs := connect(t, ex, Options{Trading: true, KeyUse: store})
+	perms, msg := call[okx.KeyPermissions](t, cs, "check_key_permissions", nil)
+	a := perms.Activity
+	if msg != "" || a == nil || a.Event != keyuse.SoonEvent || !a.EstimatedExpiry.Equal(testNow.Add(2*24*time.Hour)) {
+		t.Fatal(perms, msg)
+	}
+	ex.config.IP = "203.0.113.9"
+	if perms, _ = call[okx.KeyPermissions](t, connect(t, ex, Options{Trading: true, KeyUse: store}), "check_key_permissions", nil); perms.Activity.Event != "" || perms.Activity.EstimatedExpiry != nil {
+		t.Fatal(perms.Activity)
+	}
+	if perms, _ = call[okx.KeyPermissions](t, connect(t, ex, Options{Trading: true}), "check_key_permissions", nil); perms.Activity != nil {
+		t.Fatal("activity without a record", perms.Activity)
 	}
 }

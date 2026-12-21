@@ -320,6 +320,8 @@ okx-mcp status -demo
 
 La saisie interactive masque les secrets. `setup` vérifie les permissions avant l’enregistrement dans le trousseau du système. Enlever `-demo` pour le compte réel si `OKX_DEMO` est désactivé. `forget -demo` supprime la clé de démonstration du trousseau local. Cela ne révoque pas la clé chez OKX.
 
+OKX supprime une clé avec la permission Trade et sans liste d’IP après 14 jours sans utilisation, sans indiquer la date du dernier usage. okx-mcp enregistre donc chaque requête signée réussie dans `keys/` sous le dossier de configuration, dans un fichier nommé d’après une empreinte de l’environnement et de la clé. `status` et `check_key_permissions` affichent l’usage enregistré avant le contrôle en cours et, pour une telle clé, l’expiration estimée avec `key-expiry-soon` dès trois jours avant. Les appels d’autres programmes ne sont pas comptés : l’estimation pèche par avance. `okx-mcp status -offline` lit seulement cet enregistrement, suppose une clé Trade sans liste d’IP et se termine en erreur en cas d’alerte, ce qui convient à un contrôle quotidien planifié. Utiliser le même `-config-dir` que `serve`.
+
 Le stockage utilise Windows Credential Manager, le trousseau macOS ou Secret Service sous Linux. En l’absence de trousseau, voir les [variables d’environnement](#variables-denvironnement).
 
 <a id="3-connect-an-ai-client"></a>

@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/pluginmanager"
 	"okx-mcp/internal/portfolio"
@@ -65,6 +66,9 @@ type Options struct {
 	Version string
 	// HideAmounts removes quantities, values and totals from account tools.
 	HideAmounts bool
+	// KeyUse, when set, records key use for the inactivity estimate of
+	// check_key_permissions. The OKX client must call its Touch.
+	KeyUse *keyuse.Store
 	// CredentialsErr, when set, is why account tools are unavailable (for
 	// example, setup has not been run). Public market data still works.
 	CredentialsErr error
@@ -606,6 +610,12 @@ func (s *service) checkKeyPermissions(ctx context.Context, _ *mcp.CallToolReques
 	if s.opts.CredentialsErr != nil {
 		return nil, okx.KeyPermissions{}, s.opts.CredentialsErr
 	}
+	// Read the record before this check's own signed request updates it.
+	var rec keyuse.Record
+	found := false
+	if s.opts.KeyUse != nil {
+		rec, found = s.opts.KeyUse.Load()
+	}
 	cfg, err := s.ex.AccountConfig(ctx)
 	if err != nil {
 		return nil, okx.KeyPermissions{}, err
@@ -613,5 +623,8 @@ func (s *service) checkKeyPermissions(ctx context.Context, _ *mcp.CallToolReques
 	s.permMu.Lock()
 	perms := s.recordPermissions(cfg)
 	s.permMu.Unlock()
+	if s.opts.KeyUse != nil {
+		perms.Activity = keyuse.Assess(rec, found, perms, s.opts.Now())
+	}
 	return nil, perms, nil
 }

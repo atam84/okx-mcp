@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/riskstate"
 )
@@ -113,5 +114,27 @@ func TestRiskConfirmNotConfigurable(t *testing.T) {
 	}
 	if code, out := cliOutput(t, "risk", "show", "-offline"); code != 0 || strings.TrimSpace(out) != "[]" {
 		t.Fatal(code, out)
+	}
+}
+
+// status -offline needs no network: a scheduled check exits nonzero when the
+// recorded use is close to the 14-day limit (QW-3).
+func TestStatusOfflineKeyExpiry(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OKX_CONFIG_DIR", dir)
+	t.Setenv(envFile, "")
+	t.Setenv("OKX_API_KEY", "offline-key-sentinel")
+	t.Setenv("OKX_API_SECRET", "secret")
+	t.Setenv("OKX_API_PASSPHRASE", "pass")
+	code, out := cliOutput(t, "status", "-offline")
+	if code != 0 || !strings.Contains(out, "none recorded") || strings.Contains(out, "offline-key-sentinel") {
+		t.Fatal(code, out)
+	}
+	keyuse.Open(dir, false, "offline-key-sentinel").Touch(time.Now().Add(-12*24*time.Hour), false)
+	if code, out = cliOutput(t, "status", "-offline"); code == 0 || !strings.Contains(out, keyuse.SoonEvent) {
+		t.Fatal(code, out)
+	}
+	if code, out = cliOutput(t, "status", "-offline", "-demo"); code != 0 || !strings.Contains(out, "none recorded") {
+		t.Fatal("demo record mixed with live", code, out)
 	}
 }

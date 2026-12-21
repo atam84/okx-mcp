@@ -20,6 +20,8 @@ import (
 
 	"okx-mcp/internal/credentials"
 	"okx-mcp/internal/export"
+	"okx-mcp/internal/keyuse"
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/mcpserver"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
@@ -70,6 +72,11 @@ func demoFlag(fs *flag.FlagSet) *bool {
 // accountClient builds a client that can read the account but never trade,
 // for the terminal commands.
 func accountClient(demo bool) (*okx.Client, credentials.Credentials, error) {
+	return accountClientIn("", demo)
+}
+
+// accountClientIn also records key use under the configuration directory.
+func accountClientIn(dir string, demo bool) (*okx.Client, credentials.Credentials, error) {
 	creds, err := credentials.Load(demo)
 	if err != nil {
 		return nil, creds, err
@@ -78,8 +85,22 @@ func accountClient(demo bool) (*okx.Client, credentials.Credentials, error) {
 	if err != nil {
 		return nil, creds, err
 	}
-	client, err := okx.NewProductionClient(okx.Options{Auth: auth, Demo: demo})
+	opts := okx.Options{Auth: auth, Demo: demo}
+	if store := keyStore(dir, demo, creds); store != nil {
+		opts.OnSigned = store.Touch
+	}
+	client, err := okx.NewProductionClient(opts)
 	return client, creds, err
+}
+
+// keyStore is nil without a usable configuration directory: recording key
+// use is advisory and never blocks a command.
+func keyStore(dir string, demo bool, creds credentials.Credentials) *keyuse.Store {
+	root, err := localdata.ConfigDir(dir)
+	if err != nil || strings.TrimSpace(creds.APIKey) == "" {
+		return nil
+	}
+	return keyuse.Open(root, demo, strings.TrimSpace(creds.APIKey))
 }
 
 // checkReadKey refuses keys with Withdraw (or unknown) permissions before a
@@ -163,14 +184,21 @@ func runServe(args []string) error {
 	} else {
 		logger.Printf("using key %s from the %s (%s)", creds.MaskedKey(), creds.Source, mode)
 	}
-	client, err := okx.NewProductionClient(okx.Options{Auth: auth, Demo: *demo, Trading: *trading, MaxLeverage: *leverage})
+	clientOpts := okx.Options{Auth: auth, Demo: *demo, Trading: *trading, MaxLeverage: *leverage}
+	var keyUse *keyuse.Store
+	if credErr == nil {
+		if keyUse = keyStore(*dir, *demo, creds); keyUse != nil {
+			clientOpts.OnSigned = keyUse.Touch
+		}
+	}
+	client, err := okx.NewProductionClient(clientOpts)
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := mcpserver.New(client, mcpserver.Options{NewsDB: *newsDB, Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
-		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
+		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo, KeyUse: keyUse})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err
 	}
@@ -218,11 +246,13 @@ func acceptedWord(ok bool) string {
 
 func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	dir := configDirFlag(fs)
 	demo := demoFlag(fs)
+	offline := fs.Bool("offline", false, "only report the recorded key use and estimated expiry, without contacting OKX")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	client, creds, err := accountClient(*demo)
+	client, creds, err := accountClientIn(*dir, *demo)
 	if err != nil {
 		return err
 	}
@@ -231,6 +261,16 @@ func runStatus(args []string) error {
 		env = "demo trading"
 	}
 	fmt.Printf("API key:      %s (%s, from the %s)\n", creds.MaskedKey(), env, creds.Source)
+	var rec keyuse.Record
+	found := false
+	store := keyStore(*dir, *demo, creds)
+	if store != nil {
+		rec, found = store.Load()
+	}
+	if *offline {
+		// Without OKX the permissions are unknown: assume the strictest case.
+		return printKeyActivity(keyuse.Assess(rec, found, okx.KeyPermissions{Trade: true}, time.Now()), true)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cfg, err := client.AccountConfig(ctx)
@@ -238,8 +278,37 @@ func runStatus(args []string) error {
 		return fmt.Errorf("permission check: %w", err)
 	}
 	printPermissions(cfg, *demo)
-	if trading := okx.EvaluatePermissions(cfg, true, *demo); !trading.Accepted {
+	trading := okx.EvaluatePermissions(cfg, true, *demo)
+	if store != nil {
+		_ = printKeyActivity(keyuse.Assess(rec, found, trading, time.Now()), false)
+	}
+	if !trading.Accepted {
 		return errors.New("this key is not accepted; the MCP server will refuse it")
+	}
+	return nil
+}
+
+// printKeyActivity returns an error for a warning when offline, so that a
+// scheduled check exits with a nonzero status.
+func printKeyActivity(a *okx.KeyActivity, offline bool) error {
+	last := "none recorded"
+	if a.LastPrivateCall != nil {
+		last = a.LastPrivateCall.Format(time.RFC3339)
+	}
+	fmt.Printf("Last use:     %s (before this check; %s)\n", last, a.Basis)
+	switch {
+	case a.EstimatedExpiry != nil && offline:
+		fmt.Printf("Expiry:       about %s if unused, for a key with Trade and no IP allowlist\n", a.EstimatedExpiry.Format(time.RFC3339))
+	case a.EstimatedExpiry != nil:
+		fmt.Printf("Expiry:       about %s if unused; this check counts as a new use\n", a.EstimatedExpiry.Format(time.RFC3339))
+	case a.Note != "":
+		fmt.Printf("Expiry:       %s\n", a.Note)
+	}
+	if a.Event != "" {
+		fmt.Printf("Warning:      %s, check the key on OKX and use it or bind it to an IP address\n", a.Event)
+		if offline {
+			return errors.New(a.Event)
+		}
 	}
 	return nil
 }
