@@ -33,7 +33,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N02** · Collecteur Go indépendant, contrôle des sources et limites de requêtes.
 - [x] **NEWS-N03** · Annonces publiques OKX et pagination.
 - [x] **NEWS-N04** · Flux officiels RSS et calendrier des événements futurs.
-- [ ] **NEWS-N05** · Normalisation, déduplication et provenance.
+- [x] **NEWS-N05** · Normalisation, déduplication et provenance.
 - [ ] **NEWS-N06** · Identification des actifs et gestion des ambiguïtés.
 - [ ] **NEWS-N07** · Typologie des événements et degré de confirmation.
 - [ ] **NEWS-N08** · Plugin `news-impact-analyzer`, sentiment et impact potentiel.
@@ -468,3 +468,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N02 | Validé localement | Collecteur indépendant avec délais, limite 4 Mio, sources fixes, sans identifiants. Tests de rejet HTTP et lint réussis. |
 | 2026-12-21 | NEWS-N03 | Validé localement | Deux pages publiques reçues, 40 annonces dans une base temporaire. Tests de chronologie et pagination. |
 | 2026-12-21 | NEWS-N04 | Validé localement | Tests RSS et refus d’horodatage falsifié. 20 articles Fed et 25 incidents Solana reçus en environnement isolé. |
+| 2026-12-21 | NEWS-N05 | Validé localement | Tests de regroupement, répétitions sur le même domaine et visibilité historique. |
