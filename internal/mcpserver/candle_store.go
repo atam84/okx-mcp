@@ -28,6 +28,7 @@ const dayMS = int64(86400000)
 
 type candleDays struct {
 	dir   string
+	frame string
 	step  int64
 	bars  map[int64]okx.Candle
 	dirty map[int64]bool
@@ -40,7 +41,7 @@ func (d *candleDays) path(day int64) string {
 // Load whole UTC days to preserve the parts outside the requested window
 // during a merge. Only the slots within [start,end) reach the caller.
 func loadCandleDays(dir string, series *CandleSeries) (*candleDays, error) {
-	d := &candleDays{dir: filepath.Join(dir, series.Timeframe), step: candleSteps[series.Timeframe].Milliseconds(), bars: map[int64]okx.Candle{}, dirty: map[int64]bool{}}
+	d := &candleDays{dir: filepath.Join(dir, series.Timeframe), frame: series.Timeframe, step: candleSteps[series.Timeframe].Milliseconds(), bars: map[int64]okx.Candle{}, dirty: map[int64]bool{}}
 	for day := series.Start.Truncate(24 * time.Hour).UnixMilli(); day < series.End.UnixMilli(); day += dayMS {
 		raw, err := os.ReadFile(d.path(day))
 		if errors.Is(err, fs.ErrNotExist) {
@@ -54,7 +55,7 @@ func loadCandleDays(dir string, series *CandleSeries) (*candleDays, error) {
 			return nil, fmt.Errorf("invalid local candle history for %s", time.UnixMilli(day).UTC().Format(time.DateOnly))
 		}
 		for _, bar := range bars {
-			if !validCandle(bar, d.step) || bar.OpenMS < day || bar.OpenMS >= day+dayMS || d.bars[bar.OpenMS].Confirmed {
+			if !validCandle(bar, d.frame) || bar.OpenMS < day || bar.OpenMS >= day+dayMS || d.bars[bar.OpenMS].Confirmed {
 				return nil, fmt.Errorf("invalid or duplicate local candle at %d", bar.OpenMS)
 			}
 			d.bars[bar.OpenMS] = bar
@@ -71,7 +72,7 @@ func (d *candleDays) add(bar okx.Candle) {
 func (d *candleDays) save() error {
 	for day := range d.dirty {
 		var bars []okx.Candle
-		for ts := day; ts < day+dayMS; ts += d.step {
+		for ts := day + candleOffsets[d.frame].Milliseconds()%d.step; ts < day+dayMS; ts += d.step {
 			if bar, ok := d.bars[ts]; ok {
 				bars = append(bars, bar)
 			}

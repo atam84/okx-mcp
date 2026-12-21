@@ -13,7 +13,7 @@ import (
 
 type analysisInput struct {
 	Instrument string `json:"instrument" jsonschema:"Spot USDT instrument, e.g. ETH-USDT"`
-	Timeframe  string `json:"timeframe,omitempty" jsonschema:"1m, 5m (default), 1h, 4h or 1d (UTC days)"`
+	Timeframe  string `json:"timeframe,omitempty" jsonschema:"1m, 5m (default), 1h, 4h, 1d (UTC days) or 1d_okx (OKX days closing at 16:00 UTC)"`
 	Limit      *int   `json:"limit,omitempty" jsonschema:"consecutive closed candles, 50 to 600, default 120"`
 	AsOf       string `json:"as_of,omitempty" jsonschema:"RFC 3339 cutoff, defaults to now"`
 	Offline    bool   `json:"offline,omitempty" jsonschema:"read only the local candle cache"`
@@ -26,6 +26,7 @@ type AnalysisWindow struct {
 	End        time.Time `json:"end"`
 	Count      int       `json:"count"`
 	Last       string    `json:"last_close"`
+	DailyClose string    `json:"daily_close_utc,omitempty" jsonschema:"daily timeframes only: 00:00 for 1d, 16:00 for 1d_okx"`
 }
 
 func (s *service) analysisCandles(ctx context.Context, in analysisInput) (AnalysisWindow, []ClosedCandle, error) {
@@ -52,7 +53,7 @@ func (s *service) analysisCandles(ctx context.Context, in analysisInput) (Analys
 	if !data.Complete {
 		return zero, nil, fmt.Errorf("missing %d closed candles, first gap at %s", len(series.Missing), series.Missing[0].Format(time.RFC3339))
 	}
-	return AnalysisWindow{Instrument: data.Instrument, Timeframe: series.Timeframe, Start: series.Start, End: series.End, Count: limit, Last: series.Candles[limit-1].Close}, series.Candles, nil
+	return AnalysisWindow{Instrument: data.Instrument, Timeframe: series.Timeframe, Start: series.Start, End: series.End, Count: limit, Last: series.Candles[limit-1].Close, DailyClose: series.DailyClose}, series.Candles, nil
 }
 
 type SpotIndicators struct {

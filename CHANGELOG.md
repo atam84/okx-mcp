@@ -16,6 +16,7 @@
 - Document a demo server next to the live one, with `examples/clients/live-and-demo.json` (P1, QW-1).
 - Record successful signed requests locally and report the last use and estimated inactivity expiry of a Trade key without IP allowlist in `status`, `status -offline` and `check_key_permissions`, with a `key-expiry-soon` warning (P1, QW-3).
 - Add the offline `plan-builder` plugin 1.0.0-beta. It builds the entry `plan` with the server's loss estimate, reduces an entry to fit the risk cap and returns `NO_PLAN` otherwise (P1, PL-06).
+- Add `1d_okx`, the OKX daily candle closing at 16:00 UTC, next to the UTC-day `1d`, with separate caches and `daily_close_utc` in each daily series and analysis window (P1).
 
 ### Upgrade notes
 

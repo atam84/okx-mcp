@@ -1275,7 +1275,7 @@ et conserve localement les données confirmées. Depuis un client MCP connecté 
 | Paramètre | Utilisation |
 |---|---|
 | `instrument` | Seul champ obligatoire. Une paire Spot telle que `BTC-USDT`. |
-| `timeframes` | Une à cinq périodes distinctes parmi `1m`, `5m`, `1h`, `4h` et `1d`. Par défaut, les trois périodes de l’exemple. `1d` couvre un jour UTC, de 00:00 à 00:00 (barre OKX `1Dutc`). La bougie quotidienne affichée par défaut chez OKX s’arrête à 16:00 UTC. |
+| `timeframes` | Une à six périodes distinctes parmi `1m`, `5m`, `1h`, `4h`, `1d` et `1d_okx`. Par défaut, les trois périodes de l’exemple. `1d` couvre un jour UTC, de 00:00 à 00:00 (barre OKX `1Dutc`). `1d_okx` est la bougie quotidienne par défaut d’OKX, close à 16:00 UTC (minuit à Hong Kong). Chaque série quotidienne indique `daily_close_utc`, et chaque période a son propre dossier de cache. |
 | `limit` | Nombre de périodes attendues **par série**, de 1 à 600. Par défaut, 20. |
 | `as_of` | Heure de référence commune au format RFC 3339 avec fuseau. Par défaut, début de l’appel. Les dates futures sont refusées. |
 | `offline` | Avec `true`, lire uniquement les fichiers locaux. Par défaut, compléter les données manquantes depuis OKX. |
@@ -1419,7 +1419,7 @@ la commande signale une erreur. L’état de surveillance reste en mémoire jusq
 ## Indicateurs techniques Spot
 
 L’outil MCP `get_spot_indicators` renvoie les dernières valeurs calculées sur une série
-de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut), `1h`, `4h` ou `1d` (jour UTC),
+de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut), `1h`, `4h`, `1d` (jour UTC) ou `1d_okx` (jour OKX clos à 16:00 UTC),
 avec 50 à 600 bougies consécutives, 120 par défaut.
 
 ```json

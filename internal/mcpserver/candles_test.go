@@ -211,7 +211,7 @@ func TestCandleInputValidation(t *testing.T) {
 // intraday ones. The daily bar uses OKX 1Dutc, not the Hong Kong 1D.
 func TestCandlesFourHourAndDaily(t *testing.T) {
 	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
-	steps := map[string]int64{"4H": 4 * 3600000, "1Dutc": dayMS}
+	steps := map[string]int64{"4H": 4 * 3600000, "1Dutc": dayMS, "1D": dayMS}
 	ex := newFake()
 	ex.candles = func(id, frame string, after int64, limit int) ([]okx.Candle, error) {
 		step := steps[frame]
@@ -226,12 +226,22 @@ func TestCandlesFourHourAndDaily(t *testing.T) {
 		return rows, nil
 	}
 	cs := connect(t, ex, Options{})
-	args := map[string]any{"instrument": "BTC-USDT", "timeframes": []string{"4h", "1d"}, "limit": 60, "as_of": "2026-10-31T11:37:42Z"}
+	args := map[string]any{"instrument": "BTC-USDT", "timeframes": []string{"4h", "1d", "1d_okx"}, "limit": 60, "as_of": "2026-10-31T11:37:42Z"}
 	h, msg := call[CandleHistory](t, cs, "get_candles", args)
-	if msg != "" || !h.Complete || len(h.Series) != 2 {
+	if msg != "" || !h.Complete || len(h.Series) != 3 {
 		t.Fatalf("%+v %s", h, msg)
 	}
-	four, day := h.Series[0], h.Series[1]
+	four, day, okxDay := h.Series[0], h.Series[1], h.Series[2]
+	// Before 16:00 UTC the last closed OKX day ended yesterday at 16:00.
+	if okxDay.End.Format(time.RFC3339) != "2026-10-30T16:00:00Z" || okxDay.DailyClose != "16:00" || day.DailyClose != "00:00" || four.DailyClose != "" ||
+		len(okxDay.Candles) != 60 || okxDay.Candles[0].OpenTime.Hour() != 16 || !okxDay.Candles[59].CloseTime.Equal(okxDay.End) {
+		t.Fatalf("1d_okx window %+v", okxDay.End)
+	}
+	for _, frame := range []string{"1d", "1d_okx"} {
+		if files, _ := filepath.Glob(filepath.Join(os.Getenv("OKX_CANDLES_DIR"), "live", "BTC-USDT", frame, "*.json")); len(files) != 60 {
+			t.Fatalf("%s cache files: %d", frame, len(files))
+		}
+	}
 	if four.End.Format(time.RFC3339) != "2026-10-31T08:00:00Z" || four.Start.Format(time.RFC3339) != "2026-10-21T08:00:00Z" || len(four.Candles) != 60 {
 		t.Fatalf("4h window %v %v %d", four.Start, four.End, len(four.Candles))
 	}
@@ -239,7 +249,7 @@ func TestCandlesFourHourAndDaily(t *testing.T) {
 		!day.Candles[59].CloseTime.Equal(day.End) || day.Candles[0].OpenTime.Hour() != 0 {
 		t.Fatalf("1d window %v %v %d", day.Start, day.End, len(day.Candles))
 	}
-	if !maps.Equal(ex.calls, map[string]int{"HistoryCandles 4H": 1, "HistoryCandles 1Dutc": 1}) {
+	if !maps.Equal(ex.calls, map[string]int{"HistoryCandles 4H": 1, "HistoryCandles 1Dutc": 1, "HistoryCandles 1D": 1}) {
 		t.Fatalf("unexpected calls %v", ex.calls)
 	}
 	replayEx := newFake()
@@ -250,7 +260,22 @@ func TestCandlesFourHourAndDaily(t *testing.T) {
 	}
 	// SMA-style analysis on daily closes reuses the same window.
 	ind, msg := call[SpotIndicators](t, connect(t, replayEx, Options{}), "get_spot_indicators", map[string]any{"instrument": "BTC-USDT", "timeframe": "1d", "limit": 60, "as_of": "2026-10-31T11:37:42Z", "offline": true})
-	if msg != "" || ind.Window.Timeframe != "1d" || ind.Window.Count != 60 {
+	if msg != "" || ind.Window.Timeframe != "1d" || ind.Window.Count != 60 || ind.Window.DailyClose != "00:00" {
 		t.Fatalf("daily indicators %+v %s", ind, msg)
+	}
+}
+
+// The OKX day closes at 16:00 UTC: a cutoff at or after it includes that day.
+func TestOKXDayCutoff(t *testing.T) {
+	limit := 2
+	for asOf, want := range map[string]string{
+		"2026-10-31T15:59:59Z":      "2026-10-30T16:00:00Z",
+		"2026-10-31T16:00:00Z":      "2026-10-31T16:00:00Z",
+		"2026-11-01T01:00:00+09:00": "2026-10-31T16:00:00Z",
+	} {
+		h, err := candleRequest(candlesInput{Instrument: "BTC-USDT", Timeframes: []string{"1d_okx"}, Limit: &limit, AsOf: asOf}, testNow.Add(10000*time.Hour))
+		if err != nil || h.Series[0].End.Format(time.RFC3339) != want || h.Series[0].Start.Format(time.RFC3339) != h.Series[0].End.Add(-48*time.Hour).Format(time.RFC3339) {
+			t.Fatal(asOf, h.Series, err)
+		}
 	}
 }
