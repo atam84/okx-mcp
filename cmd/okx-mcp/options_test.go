@@ -82,3 +82,44 @@ func TestActionSettings(t *testing.T) {
 		}
 	}
 }
+func TestConfigurationCommands(t *testing.T) {
+	t.Setenv(envFile, "missing")
+	t.Setenv("OKX_API_KEY", "secret-value")
+	code, raw := cliOutput(t, "config", "example")
+	if code != 0 || strings.Contains(raw, "secret-value") {
+		t.Fatal(code, raw)
+	}
+	path := optionsFile(t, raw)
+	cfg, err := loadOptions(path)
+	if err != nil || len(cfg) != len(optionTypes) || cfg["serve"]["enable-trading"] != false {
+		t.Fatal(cfg, err)
+	}
+	for _, action := range []string{"paths", "validate"} {
+		code, out := cliOutput(t, "config", action, "-config", path, "-json")
+		var p locations
+		if code != 0 || json.Unmarshal([]byte(out), &p) != nil || p.OptionsFile != path || strings.Contains(out, "secret-value") {
+			t.Fatal(code, out)
+		}
+	}
+	code, raw = cliOutput(t, "config", "options")
+	if code != 0 || !json.Valid([]byte(raw)) {
+		t.Fatal(code, raw)
+	}
+	for _, c := range commands() {
+		names := []string{c.name}
+		if c.name == "buckets" {
+			names = []string{"buckets show", "buckets set"}
+		}
+		for _, name := range names {
+			code, help := cliOutput(t, append([]string{"help"}, strings.Fields(name)...)...)
+			if code != 0 || optionTypes[name] == nil {
+				t.Fatal(name, help)
+			}
+			for key := range optionTypes[name] {
+				if !strings.Contains(help, "  -"+key+" ") && !strings.Contains(help, "  -"+key+"\n") {
+					t.Fatal(name, key, help)
+				}
+			}
+		}
+	}
+}

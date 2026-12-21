@@ -1,0 +1,39 @@
+{
+  "alerts": {},
+  "archive": {},
+  "automate": {},
+  "backtest": {},
+  "books": {},
+  "buckets set": {},
+  "buckets show": {},
+  "common": {
+    "demo": true
+  },
+  "config": {},
+  "dashboard": {},
+  "equity": {},
+  "forget": {},
+  "mobile": {},
+  "paper": {},
+  "plugins": {},
+  "plugins install": {
+    "dry-run": true
+  },
+  "plugins run": {},
+  "scan": {
+    "count": 1,
+    "interval": "1m",
+    "pairs": "ADA-USDT,SOL-USDT"
+  },
+  "serve": {
+    "enable-trading": false,
+    "hide-amounts": true,
+    "max-drawdown-bps": 500,
+    "max-leverage": 0,
+    "max-order-usdt": "100",
+    "max-risk-usdt": "5"
+  },
+  "setup": {},
+  "snapshot": {},
+  "status": {}
+}

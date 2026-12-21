@@ -90,6 +90,15 @@ Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to 
 {"common":{"demo":true},"serve":{"enable-trading":false,"hide-amounts":true},"scan":{"pairs":"ADA-USDT,SOL-USDT","interval":"1m","count":1}}
 ```
 
+Generate a [demo template](examples/config/okx.json) in a new file and validate it offline. `options` lists every supported key and type. `validate` checks structure, names and types. Commands check their own value ranges and mode combinations. Use strings for durations, prices and quantities. The example sets `plugins install.dry-run` to true. Remove that setting or pass `-dry-run=false` for an actual installation.
+
+```sh
+okx-mcp config example > my-okx.json
+okx-mcp config options
+okx-mcp config validate -config my-okx.json
+okx-mcp config paths -config my-okx.json -json
+```
+
 <a id="1-install"></a>
 ## Installation
 

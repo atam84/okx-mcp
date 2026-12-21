@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -49,6 +50,7 @@ func serverPaths(dir string) (settingsPaths, error) {
 
 type locations struct {
 	settingsPaths
+	OptionsFile  string `json:"config_file,omitempty"`
 	Executable   string `json:"executable"`
 	Plugins      string `json:"plugins_dir"`
 	PluginPolicy string `json:"plugins_file"`
@@ -99,7 +101,27 @@ func configPaths(dir string, demo bool, pluginRoot string) (locations, error) {
 }
 
 func runConfig(args []string) error {
-	if len(args) > 0 && args[0] == "paths" {
+	if len(args) > 0 && (args[0] == "example" || args[0] == "options") {
+		if len(args) != 1 {
+			return errors.New("config example and options take no arguments")
+		}
+		encoder := json.NewEncoder(os.Stdout)
+		encoder.SetIndent("", "  ")
+		if args[0] == "options" {
+			return encoder.Encode(optionTypes)
+		}
+		sample := options{}
+		for section := range optionTypes {
+			sample[section] = map[string]any{}
+		}
+		sample["common"]["demo"] = true
+		sample["serve"] = map[string]any{"enable-trading": false, "hide-amounts": true, "max-order-usdt": "100", "max-risk-usdt": "5", "max-drawdown-bps": 500, "max-leverage": 0}
+		sample["scan"] = map[string]any{"pairs": "ADA-USDT,SOL-USDT", "interval": "1m", "count": 1}
+		sample["plugins install"]["dry-run"] = true
+		return encoder.Encode(sample)
+	}
+	validate := len(args) > 0 && args[0] == "validate"
+	if validate || len(args) > 0 && args[0] == "paths" {
 		args = args[1:]
 	}
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
@@ -110,12 +132,34 @@ func runConfig(args []string) error {
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
+	file := fs.Lookup("config").Value.String()
+	if file != "" {
+		abs, err := filepath.Abs(file)
+		if err != nil {
+			return err
+		}
+		file = abs
+	}
+	if validate {
+		if file == "" {
+			return errors.New("config validate requires -config FILE or OKX_CONFIG_FILE")
+		}
+		if *asJSON {
+			return json.NewEncoder(os.Stdout).Encode(map[string]any{"config_file": file, "valid": true})
+		}
+		fmt.Println("Valid configuration keys and types:", file)
+		return nil
+	}
 	p, err := configPaths(*dir, *demo, *pluginRoot)
+	p.OptionsFile = file
 	if err != nil {
 		return err
 	}
 	if *asJSON {
 		return json.NewEncoder(os.Stdout).Encode(p)
+	}
+	if file != "" {
+		fmt.Println("Options file   ", file)
 	}
 	fmt.Printf(`Executable      %s
 Config dir      %s
@@ -131,7 +175,7 @@ Client configuration (conventional paths)
 Codex           %s
 Claude Code     %s
 
-Paths may not exist yet. No files or credentials were read.
+Paths may not exist yet. No credentials were read.
 `, p.Executable, p.Dir, p.Plugins, p.PluginPolicy, p.Buckets, p.Risk, p.Books, p.Candles, p.Keychain, p.Codex, p.Claude)
 	return nil
 }
