@@ -275,8 +275,6 @@ Trade history covers up to three months and fetches up to 1,000 fills. The view 
 | `get_spot_movers`, `scan_spot_liquidity` | 24-hour gainers and losers, volume, spread and size filters |
 | `get_spot_indicators`, `get_spot_levels` | RSI, EMA, MACD, ATR, Bollinger bands, support and resistance |
 
-If the release already exists, [the publisher](scripts/ci/publish.sh) uploads only missing files. It preserves release notes and stops on a conflicting or unverifiable asset.
-
 ### Local plugins, analyses and simulation
 
 | Tools | Results |
@@ -898,6 +896,8 @@ From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with G
 ### Publish a version
 
 For eligible pull requests and manual runs, CI tests installation and rollback using a temporary snapshot. The files disappear with the runner. Merging a pull request does not publish binaries. Only a version tag such as `v1.0.0-beta.1` on a commit reachable from `main` starts the [release workflow](.github/workflows/release.yml). The tag determines the core version. Plugins retain their own versions. Tags with a prerelease suffix create a GitHub prerelease.
+
+If the release already exists, [the publisher](scripts/ci/publish.sh) uploads only missing files. It preserves release notes and stops on a conflicting or unverifiable asset.
 
 The publication job waits for CI, security and packaging. It verifies the checksums, attests the files and attaches them to a GitHub release with generated notes. It has no installation or deployment step. See [CHANGELOG.md](CHANGELOG.md) for migration notes.
 
