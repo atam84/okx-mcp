@@ -18,6 +18,8 @@ The server starts in **read-only mode (RO)** by default. Order management and le
 
 [JSON configuration](#json-configuration) · [News analysis](#news-analysis) · [News commands](#news-commands)
 
+For AI agents: [AI_README-eng.md](AI_README-eng.md) condenses the features, tools, order controls and plugins into one reference.
+
 ## RO and RW modes
 
 Read-only (RO) and read-write (RW) describe what `serve` can do to an OKX account. These are descriptions of the modes. Use the flags below to select one at startup. Restart the client’s server process after changing them.
@@ -368,7 +370,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **45 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **46 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 

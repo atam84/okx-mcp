@@ -18,6 +18,8 @@ Par défaut, le serveur démarre en **lecture seule (RO)**. Les ordres et les mo
 
 [Configuration JSON](#configuration-json) · [Analyse des actualités](#analyse-des-actualités) · [Commandes des actualités](#commandes-des-actualités)
 
+Pour les agents IA : [AI_README-eng.md](AI_README-eng.md), en anglais, résume en un seul document les fonctionnalités, les outils, les contrôles d’ordres et les plugins.
+
 ## Modes RO et RW
 
 La lecture seule (RO, *read-only*) et la lecture-écriture (RW, *read-write*) décrivent les droits du serveur `serve` sur le compte OKX. Le serveur lit ces options au démarrage. Il faut le redémarrer après modification.
