@@ -4,6 +4,51 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
+## Distribution, configuration et actualités
+
+Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`, nouveaux plugins d’actualités `1.0.0-beta`. Les 14 versions déjà publiées restent inchangées. Un commit local par étape, tests isolés et documentation bilingue. Pas de publication, déploiement réel ni activation de trading.
+
+### Socle
+
+- [ ] **V01** · Mettre à jour la version du cœur et vérifier les compatibilités.
+- [ ] **C01** · Configuration JSON facultative, typée, par commande. Priorité aux options explicites, puis à l’environnement, au fichier et aux valeurs intégrées. Exclure les secrets.
+- [ ] **C02** · Exemple complet généré, validation hors ligne, chemins et documentation des options.
+
+### Distribution
+
+- [ ] **R01** · Contrat de distribution pour six couples système et architecture. Seize fichiers publics, deux niveaux de contrôle SHA-256.
+- [ ] **R02** · Regrouper les plugins dans chaque archive portable sans perdre la compilation individuelle.
+- [ ] **R03** · Manifeste des versions, empreintes internes et guides.
+- [ ] **R04** · Installation sélective, simulation et mise à jour sans approbation implicite.
+- [ ] **R05** · Désinstallation et restauration des fichiers gérés.
+- [ ] **R06** · CI, inventaire et contrôles de sécurité des exécutables et des archives.
+- [ ] **R07** · Validation des six distributions et guide de migration.
+
+### Actualités
+
+Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes NEWS-N ci-dessous.
+
+- [ ] **NEWS-N00** · Contrats JSON, chronologie et séparation collecte réseau / plugins hors ligne.
+- [ ] **NEWS-N01** · SQLite local, migrations et historique des révisions.
+- [ ] **NEWS-N02** · Collecteur Go indépendant, contrôle des sources et limites de requêtes.
+- [ ] **NEWS-N03** · Annonces publiques OKX et pagination.
+- [ ] **NEWS-N04** · Flux officiels RSS et calendrier des événements futurs.
+- [ ] **NEWS-N05** · Normalisation, déduplication et provenance.
+- [ ] **NEWS-N06** · Identification des actifs et gestion des ambiguïtés.
+- [ ] **NEWS-N07** · Typologie des événements et degré de confirmation.
+- [ ] **NEWS-N08** · Plugin `news-impact-analyzer`, sentiment et impact potentiel.
+- [ ] **NEWS-N09** · Prix, volumes et comparaison au marché avant et après événement.
+- [ ] **NEWS-N10** · Plugin `news-event-backtester` sans données futures.
+- [ ] **NEWS-N11** · Statistiques et contrôle de la qualité des échantillons.
+- [ ] **NEWS-N12** · Plugin `news-market-strategy`, scénarios et abstention.
+- [ ] **NEWS-N13** · Analyse des positions en lecture seule.
+- [ ] **NEWS-N14** · Réallocation, frais, glissement et seuils de rachat.
+- [ ] **NEWS-N15** · Alertes et surveillance périodique.
+- [ ] **NEWS-N16** · CLI et outils MCP de consultation.
+- [ ] **NEWS-N17** · Tableau de bord HTML.
+- [ ] **NEWS-N18** · Validation hors ligne en paper trading.
+- [ ] **NEWS-N19** · Audit de sécurité, tests et documentation finale.
+
 **Migration G00 à G15 · Validée le 20 décembre 2026** — **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 ## Intégration continue et distribution
