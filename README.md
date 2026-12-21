@@ -86,6 +86,8 @@ The last command simulates two purchases of up to 25 USDT each, printing a JSON 
 
 The [news contract](sdk/go/news/article.go) records event, publication, receipt and availability times in Unix milliseconds. Replays use only information available at decision time. Text from publishers is untrusted data.
 
+SQLite defaults to `~/.local/share/okx-mcp/news/news.db` on Linux. Set `OKX_NEWS_DB` to an absolute path to override it. Corrections append new revisions. Read-only queries do not create the database.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
