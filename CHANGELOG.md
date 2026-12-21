@@ -27,4 +27,5 @@
 ### Fixes
 
 - List news from the most recently published event before applying the limit. A single sync gives imported history one availability time, so `latest` and the news MCP tools returned the oldest events (B01).
+- Describe `-since-ms` and `since_ms` as the local availability time. Add `published_since_ms` and `published_before_ms` to the news CLI and MCP tools for publication windows and paging (B03).
 - Return errors to the caller when `books -replay` encounters malformed input.

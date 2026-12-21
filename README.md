@@ -120,7 +120,7 @@ For rotation, supply `alternative` with `asset`, `price` and `future`. The model
 
 ### News commands
 
-`sync`, `sync-prices` and `alerts` fetch public data. Set `common.news-db` in your JSON file, or pass `-news-db`. Use `-since-ms` and `-as-of-ms` for history. Results list the most recently published events first, and `-limit` keeps those. `calendar` lists the nearest scheduled event first. `portfolio` reads a local dashboard snapshot. `news impact`, `news backtest` and `news compare` accept `-input FILE` via the approved plugin runner.
+`sync`, `sync-prices` and `alerts` fetch public data. Set `common.news-db` in your JSON file, or pass `-news-db`. `-since-ms` and `-as-of-ms` use availability, the local receipt time. A first sync therefore makes the whole imported history recent. Use `-published-since-ms` for a publication window, and `-published-before-ms` (exclusive) with the last `published_ms` to page back. Results list the most recently published events first, and `-limit` keeps those. `calendar` lists the nearest scheduled event first. `portfolio` reads a local dashboard snapshot. `news impact`, `news backtest` and `news compare` accept `-input FILE` via the approved plugin runner.
 
 ```sh
 okx-mcp news sources
@@ -130,13 +130,14 @@ okx-mcp news sync-prices -pair ADA-USDT
 okx-mcp news prices -pair ADA-USDT
 okx-mcp news latest -asset ADA,SOL
 okx-mcp news history -asset SOL -limit 50
+okx-mcp news history -asset SOL -published-since-ms 1764547200000
 okx-mcp news search -query upgrade
 okx-mcp news calendar
 okx-mcp news portfolio -input examples/account.json
 okx-mcp news alerts -source okx -watch 5m -count 2
 ```
 
-MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (supply `assets`) and `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` and `compare_news_scenarios` require the corresponding approved plugin. Use `get_plugin_schema` and pass its input object as `data`. These plugins also support `run_plugin`. The 13-entry legacy skill catalog remains separate.
+MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (supply `assets`) and `get_news_alerts`. They accept the same `published_since_ms` and `published_before_ms` bounds. `since_ms` remains the availability time used by `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` and `compare_news_scenarios` require the corresponding approved plugin. Use `get_plugin_schema` and pass its input object as `data`. These plugins also support `run_plugin`. The 13-entry legacy skill catalog remains separate.
 
 `okx-mcp news dashboard -out review.html` writes a new, private HTML file. It includes publication and receipt times, evidence and external links. The page loads no remote resources.
 

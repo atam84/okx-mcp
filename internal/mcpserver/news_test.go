@@ -35,6 +35,11 @@ func TestNewsLocalOnly(t *testing.T) {
 	if r, msg = call[news.Results](t, cs, "get_news_history", in); msg != "" || len(r.Items) != 0 {
 		t.Fatal(msg, r)
 	}
+	in["as_of_ms"] = 21
+	in["published_since_ms"] = 11
+	if r, msg = call[news.Results](t, cs, "get_asset_news", in); msg != "" || len(r.Items) != 0 {
+		t.Fatal("publication window", msg, r)
+	}
 	if _, msg = call[pluginResult](t, cs, "get_news_impact", map[string]any{"data": map[string]any{}}); msg == "" {
 		t.Fatal("unapproved plugin")
 	}

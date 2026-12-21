@@ -11,13 +11,18 @@ import (
 	"time"
 )
 
+// Query filters locally stored news. Since and AsOf use availability, the local
+// receipt time that keeps replays free of look-ahead. The Published bounds
+// select a publication window instead.
 type Query struct {
-	Assets   []string `json:"assets,omitempty"`
-	Search   string   `json:"search,omitempty"`
-	Since    int64    `json:"since_ms,omitempty"`
-	AsOf     int64    `json:"as_of_ms,omitempty"`
-	Limit    int      `json:"limit,omitempty"`
-	Upcoming bool     `json:"upcoming,omitempty"`
+	Assets          []string `json:"assets,omitempty" jsonschema:"uppercase asset tickers, e.g. SOL"`
+	Search          string   `json:"search,omitempty" jsonschema:"case-insensitive headline search"`
+	Since           int64    `json:"since_ms,omitempty" jsonschema:"keep news available (locally received) at or after this UTC Unix millisecond time; not the publication time"`
+	PublishedSince  int64    `json:"published_since_ms,omitempty" jsonschema:"keep news published at or after this UTC Unix millisecond time"`
+	PublishedBefore int64    `json:"published_before_ms,omitempty" jsonschema:"keep news published strictly before this UTC Unix millisecond time; pass the last published_ms to page back"`
+	AsOf            int64    `json:"as_of_ms,omitempty" jsonschema:"decision time in UTC Unix milliseconds, default now; hides news received later"`
+	Limit           int      `json:"limit,omitempty" jsonschema:"1 to 100 events, default 20, most recently published first"`
+	Upcoming        bool     `json:"upcoming,omitempty" jsonschema:"only scheduled events after as_of_ms, nearest first"`
 }
 type Item struct {
 	Article model.Article        `json:"article"`
@@ -78,6 +83,9 @@ func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 	if q.Limit < 1 || q.Limit > 100 || q.Since < 0 || q.AsOf > now || q.Since > q.AsOf || len(q.Search) > 200 || len(q.Assets) > 200 {
 		return Results{}, errors.New("invalid query, use 1..100 results and a past time range")
 	}
+	if q.PublishedSince < 0 || q.PublishedBefore < 0 || q.PublishedBefore > 0 && q.PublishedSince >= q.PublishedBefore {
+		return Results{}, errors.New("invalid publication window, published_since_ms must precede published_before_ms")
+	}
 	items, err := s.Latest(ctx, q.AsOf, 10000)
 	if err != nil {
 		return Results{}, err
@@ -88,7 +96,7 @@ func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 	newestFirst(events, q.Upcoming)
 	for _, e := range events {
 		a := e.Article
-		if a.AvailableMS < q.Since || q.Upcoming && a.EventMS <= q.AsOf || !strings.Contains(strings.ToLower(a.Title), strings.ToLower(q.Search)) {
+		if a.AvailableMS < q.Since || a.PublishedMS < q.PublishedSince || q.PublishedBefore > 0 && a.PublishedMS >= q.PublishedBefore || q.Upcoming && a.EventMS <= q.AsOf || !strings.Contains(strings.ToLower(a.Title), strings.ToLower(q.Search)) {
 			continue
 		}
 		assets := model.Assets(a)

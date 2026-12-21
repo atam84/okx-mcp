@@ -43,7 +43,9 @@ func runNews(args []string) error {
 	fs.StringVar(&q.Search, "query", "", "case-insensitive headline search")
 	fs.IntVar(&q.Limit, "limit", 20, "maximum events, 1..100")
 	fs.Int64Var(&q.AsOf, "as-of-ms", 0, "decision time in UTC Unix milliseconds, default now")
-	fs.Int64Var(&q.Since, "since-ms", 0, "start time in UTC Unix milliseconds")
+	fs.Int64Var(&q.Since, "since-ms", 0, "availability start in UTC Unix milliseconds: local receipt time, not publication")
+	fs.Int64Var(&q.PublishedSince, "published-since-ms", 0, "publication start in UTC Unix milliseconds, inclusive")
+	fs.Int64Var(&q.PublishedBefore, "published-before-ms", 0, "publication end in UTC Unix milliseconds, exclusive; use the last published_ms to page back")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}

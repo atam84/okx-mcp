@@ -128,7 +128,7 @@ Pour comparer une rotation, renseigner `alternative` avec `asset`, `price` et `f
 
 ### Commandes des actualités
 
-`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. Utiliser `-since-ms` et `-as-of-ms` pour l’historique. Les résultats commencent par les événements publiés le plus récemment, et `-limit` conserve ceux-là. `calendar` commence par l’échéance la plus proche. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
+`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. `-since-ms` et `-as-of-ms` portent sur la disponibilité, c’est-à-dire l’heure de réception locale. Après une première synchronisation, tout l’historique importé paraît donc récent. Utiliser `-published-since-ms` pour une fenêtre de publication, et `-published-before-ms` (borne exclue) avec le dernier `published_ms` pour remonter page par page. Les résultats commencent par les événements publiés le plus récemment, et `-limit` conserve ceux-là. `calendar` commence par l’échéance la plus proche. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
 
 ```sh
 okx-mcp news sources
@@ -138,13 +138,14 @@ okx-mcp news sync-prices -pair ADA-USDT
 okx-mcp news prices -pair ADA-USDT
 okx-mcp news latest -asset ADA,SOL
 okx-mcp news history -asset SOL -limit 50
+okx-mcp news history -asset SOL -published-since-ms 1764547200000
 okx-mcp news search -query upgrade
 okx-mcp news calendar
 okx-mcp news portfolio -input examples/account.json
 okx-mcp news alerts -source okx -watch 5m -count 2
 ```
 
-MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`) et `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
+MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`) et `get_news_alerts`. Ils acceptent les mêmes bornes `published_since_ms` et `published_before_ms`. `since_ms` reste l’heure de disponibilité utilisée par `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
 
 `okx-mcp news dashboard -out revue.html` crée un fichier HTML privé avec dates, mots détectés et liens externes. La page ne charge aucune ressource distante.
 

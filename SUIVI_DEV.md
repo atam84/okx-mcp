@@ -12,7 +12,7 @@ Branche `feature/distribution-config-news` à partir de `7950845`. Sources : [bu
 
 - [x] **B01** · Les requêtes d’actualités classent les événements du plus récent au plus ancien avant d’appliquer la limite. Le calendrier liste l’échéance la plus proche en premier.
 - [ ] **B02** · Rapprochement des actifs au-delà des 14 tickers, base de la paire retenue plutôt que la devise de cotation, liste complétable par la configuration.
-- [ ] **B03** · `since_ms` documenté comme heure de disponibilité. Ajout des filtres de publication `published_since_ms` et `published_before_ms`.
+- [x] **B03** · `since_ms` documenté comme heure de disponibilité. Ajout des filtres de publication `published_since_ms` et `published_before_ms`.
 - [ ] **B04** · Parcours position-sizer puis pre-trade-discipline-gate cohérent : entrées facultatives de régime et de coupe-circuit, état GO atteignable.
 - [ ] **B05** · backtest-expert : `slippage_tested` lu dans l’entrée, durée de test décimale.
 - [ ] **B06** · Erreurs de plugin structurées : code et chemin du champ, sans recopie des données.
@@ -523,3 +523,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | Installation répétée | Validé localement | Simulation sur les 17 plugins présents, lot mixte en répertoire temporaire, conservation des approbations et rejet des exécutables altérés. |
 | 2026-12-21 | Configuration complète | Validé localement | Modèle unique embarqué par `config example`, section commune et 22 sections de commandes et actions, contrôle automatique des options. Validation, installation simulée, tableau de bord et simulations testés en espace temporaire. |
 | 2026-12-21 | B01 | Validé localement | Test de régression sur trois articles importés au même instant : `limit 1` renvoie le plus récent, le calendrier l’échéance la plus proche. Le test échoue sans le correctif. Tests `internal/news` et `internal/mcpserver` réussis. |
+| 2026-12-21 | B03 | Validé localement | Tests de la fenêtre de publication, de la page précédente et des bornes invalides. Outil MCP `get_asset_news` testé avec `published_since_ms`. Option ajoutée au modèle de configuration et contrôlée par les tests de `cmd/okx-mcp`. |
