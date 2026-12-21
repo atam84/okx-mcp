@@ -60,6 +60,12 @@ func TestGoWithFreshReports(t *testing.T) {
 	delete(missing, "actual_risk_dollars")
 	noStop := ready()
 	noStop["stop_predefined"] = false
+	buyBack := ready()
+	buyBack["stop_predefined"], buyBack["closes"] = false, "2412345678901234567"
+	badRef := ready()
+	badRef["stop_predefined"], badRef["closes"] = false, "SOL-sale"
+	stopAndBad := ready()
+	stopAndBad["closes"] = 42
 	for _, c := range []struct {
 		name       string
 		candidates []object
@@ -77,11 +83,20 @@ func TestGoWithFreshReports(t *testing.T) {
 		{"yesterday breaker", []object{ready()}, fresh, object{"recommendation": "TRADING_ALLOWED", "as_of_date": "2026-12-20"}, "REVIEW_REQUIRED"},
 		{"missing risk", []object{missing}, fresh, allowed, "REVIEW_REQUIRED"},
 		{"no stop", []object{noStop}, fresh, allowed, "NO_GO"},
+		{"buy-back closing a sale", []object{buyBack}, fresh, allowed, "GO"},
+		{"buy-back on a stale regime", []object{buyBack}, object{"zone": "RISK_ON", "as_of": "2026-12-20T09:59:00Z"}, allowed, "REVIEW_REQUIRED"},
+		{"buy-back in cooldown", []object{buyBack}, fresh, object{"recommendation": "COOLDOWN", "as_of_date": "2026-12-21"}, "NO_GO"},
+		{"buy-back with a bad reference", []object{badRef}, fresh, allowed, "NO_GO"},
+		{"stop with a bad reference", []object{stopAndBad}, fresh, allowed, "NO_GO"},
 		{"watchlist only", []object{{"symbol": "ETH-USDT", "intent": "WATCHLIST"}}, fresh, allowed, "NO_ACTIONABLE_ORDERS"},
 		{"unknown intent", []object{ready(), {"symbol": "BTC-USDT"}}, fresh, allowed, "REVIEW_REQUIRED"},
 	} {
 		if out := run(c.candidates, c.regime, c.breaker); out["overall_decision"] != c.want {
 			t.Fatal(c.name, out)
 		}
+	}
+	got := run([]object{buyBack}, fresh, allowed)["candidate_results"].([]object)[0]
+	if got["closes"] != "2412345678901234567" || got["checklist_answers"].(object)["closes"] != "2412345678901234567" || len(got["reasons"].([]string)) != 0 {
+		t.Fatal(got)
 	}
 }

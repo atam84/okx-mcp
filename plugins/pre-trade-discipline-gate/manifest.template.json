@@ -23,6 +23,10 @@
             "symbol": {
               "type": "string",
               "minLength": 1
+            },
+            "closes": {
+              "type": "string",
+              "description": "For a buy that closes an executed Spot sale: the sale's OKX order ID, as okx-mcp place_order accepts it in closes. Replaces stop_predefined; regime, breaker and risk checks still apply"
             }
           },
           "required": [

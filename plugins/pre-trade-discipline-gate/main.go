@@ -23,6 +23,9 @@ type input struct {
 
 var separators = regexp.MustCompile(`[^A-Z0-9]+`)
 
+// saleID is an OKX order ID, as okx-mcp accepts it in closes.
+var saleID = regexp.MustCompile(`^[0-9]{1,32}$`)
+
 // Decisions in increasing severity, as in the original script.
 const (
 	goRank = iota
@@ -163,6 +166,21 @@ func evaluate(c object, external []rule) (object, int, error) {
 	for _, check := range checks {
 		answers[check.key] = c[check.key]
 	}
+	// A buy that closes an executed sale names it instead of a stop. The
+	// core checks the sale and bounds the buys by its net proceeds (S02).
+	var closes any
+	badCloses := false
+	if raw, present := c["closes"]; present && raw != nil && raw != "" {
+		text, _ := raw.(string)
+		if text = strings.TrimSpace(text); saleID.MatchString(text) {
+			closes = text
+		} else {
+			badCloses = true
+		}
+	}
+	if _, present := c["closes"]; present {
+		answers["closes"] = c["closes"]
+	}
 	fields := []string{"planned_risk_dollars", "actual_risk_dollars"}
 	risks := [2]*risk{}
 	for i, key := range fields {
@@ -187,9 +205,15 @@ func evaluate(c object, external []rule) (object, int, error) {
 		actionable = true
 		rank = goRank
 		for _, check := range checks {
+			if check.key == "stop_predefined" && closes != nil {
+				continue
+			}
 			if c[check.key] != true {
 				raise(noGoRank, check.reason)
 			}
+		}
+		if badCloses {
+			raise(noGoRank, "closes is not the OKX order ID of a sale")
 		}
 		for i, key := range fields {
 			if risks[i] == nil {
@@ -212,9 +236,13 @@ func evaluate(c object, external []rule) (object, int, error) {
 		}
 		reasons = append(reasons, "order_intent "+label+" is unknown; review before acting")
 	}
-	return object{"symbol": strings.ToUpper(strings.TrimSpace(symbol)), "thesis_id": thesis,
+	out := object{"symbol": strings.ToUpper(strings.TrimSpace(symbol)), "thesis_id": thesis,
 		"order_intent": intent, "actionable": actionable, "decision": decision[rank], "reasons": reasons,
-		"checklist_answers": answers, "link_status": "not_requested"}, rank, nil
+		"checklist_answers": answers, "link_status": "not_requested"}
+	if closes != nil {
+		out["closes"] = closes // present only for a closing buy, keeping reference outputs unchanged
+	}
+	return out, rank, nil
 }
 
 func analyze(in input) (object, error) {
