@@ -34,12 +34,22 @@ Ordre de réalisation du [§11 de la proposition](PROPOSITION-PLUGINS.md#11-ordr
 
 | Phase | Contenu | État |
 |---|---|---|
-| P1 | Bougies 4H et 1D ; plugin `plan-builder` (PL-06) ; `get_fee_rates` (PL-11) ; QW-1 instance démo ; QW-3 expiration de clé | Validé localement |
+| P1 | Bougies 4H, 1D et `1d_okx` ; plugin `plan-builder` (PL-06) ; `get_fee_rates` (PL-11) ; QW-1 instance démo ; QW-3 expiration de clé | Validé localement ; `get_fee_rates` à vérifier sur le compte démo |
 | P2 | PL-15 : magasin SQLite, import des caches, lecture traversante, squelette du démon | À faire |
-| P3 | PL-08 étiquettes et journal d’ordres, PL-09 `reconcile`, PL-10 valeur et argent mis | À faire |
+| P3 | PL-08 étiquettes et journal d’ordres (avec le lien vente-rachat du registre `closes`), PL-09 `reconcile`, PL-10 valeur et argent mis | À faire |
 | P4 | PL-01 données pour plugins, PL-02 `range-scanner`, PL-13 déblocages de tokens | À faire |
-| P5 | PL-03 service `watch`, PL-04 détecteurs intégrés, PL-07 étape 1 (exécutions en lecture seule) | À faire |
-| P6 | PL-05, PL-12, PL-14 ; PL-07 étape 2 (ordres de suite automatiques) | **À décider** : élargit le périmètre de trading |
+| P5 | PL-03 service `watch`, PL-04 détecteurs intégrés (clôture quotidienne `1d` ou `1d_okx` choisie par règle), PL-07 étape 1 (exécutions en lecture seule) | À faire |
+| P6 | PL-05, PL-12, PL-14 ; PL-07 étape 2 (ordres de suite automatiques) | **Reporté** : PL-07 étape 2 refusée pour l’instant, voir les décisions |
+
+#### Décisions okx-trading du 21 décembre 2026
+
+- **S02** accepté avec conditions, réalisé : vente Spot exécutée, même compte et même paire, moins de 90 jours ; valeur cumulée des rachats bornée par le produit net de frais ; plafond par ordre et blocage des achats inchangés ; refus journalisés ; lien conservé pour PL-08.
+- **P6, PL-07 étape 2** (ordres de suite automatiques) : non pour l’instant. Faire d’abord tourner P5 (lecture des exécutions, sans ordre) 2 à 4 semaines pour mesurer les rachats ratés ou tardifs. Si une vraie perte apparaît, périmètre minimal à rediscuter : rachats T seulement, une seule suite par ordre, budget par jour, pause, essai sur le compte démo d’abord.
+- **B04** accepté ; AUD-04 annoté plutôt que réécrit. Le contrôle reconnaît désormais un achat qui referme une vente (`closes`, version 1.2.0).
+- **backtest-expert** : minimum de 5 ans conservé. Tout changement de règle passe par l’accord d’okx-trading, chiffres à l’appui.
+- **`get_fee_rates`** accepté, sous réserve d’un test sur le compte démo une fois le binaire installé. Le test vérifie le signe : un coût positif d’environ +8 points de base pour les ordres en attente et +10 pour les ordres immédiats. Si c’est bon, okx-trading remplace le taux de 0,1 % codé en dur dans `tiers.py`.
+- **Bougies quotidiennes** : `1d` reste le jour UTC par défaut ; ajout de `1d_okx` (clôture 16:00 UTC), jamais mélangé dans le cache, heure de clôture dans chaque réponse. En P5, choix de clôture par règle de surveillance. Les règles d’okx-trading ne passent pas au jour UTC.
+- **QW-3** (suivi local du dernier usage de la clé) accepté.
 
 ## Distribution, configuration et actualités
 
