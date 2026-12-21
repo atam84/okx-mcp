@@ -112,6 +112,8 @@ Optional `history` contains up to 100 ordered, non-overlapping samples with `ava
 
 Portfolio matching uses holding symbols and the base asset of derivatives. Results contain public event metadata only. A query searches up to 10,000 articles and reports truncation.
 
+For rotation, supply `alternative` with `asset`, `price` and `future`. The model buys the alternative immediately after selling. Reentry instead repurchases the original asset at its hypothetical future price. Both paths charge costs on each trade.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.

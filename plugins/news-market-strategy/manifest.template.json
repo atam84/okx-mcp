@@ -25,6 +25,28 @@
       },
       "cost_bps": {
         "type": "number"
+      },
+      "alternative": {
+        "type": "object",
+        "required": [
+          "asset",
+          "price",
+          "future"
+        ],
+        "properties": {
+          "asset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          },
+          "price": {
+            "type": "number"
+          },
+          "future": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
       }
     },
     "required": [
@@ -46,6 +68,12 @@
       },
       "assessment": {
         "type": "string"
+      },
+      "rotation_asset": {
+        "type": "string"
+      },
+      "reentry_break_even": {
+        "type": "number"
       }
     },
     "required": [
@@ -58,6 +86,11 @@
     "quantity": 10,
     "price": 120,
     "future": 100,
-    "cost_bps": 15
+    "cost_bps": 15,
+    "alternative": {
+      "asset": "BTC",
+      "price": 100000,
+      "future": 101000
+    }
   }
 }

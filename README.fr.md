@@ -120,6 +120,8 @@ Le champ facultatif `history` accepte 100 observations ordonnées sans chevauche
 
 Le filtrage utilise les symboles détenus et le sous-jacent des dérivés. Les résultats contiennent uniquement les données publiques. La recherche signale les résultats tronqués et examine au maximum 10 000 articles.
 
+Pour comparer une rotation, renseigner `alternative` avec `asset`, `price` et `future`. La rotation achète l’autre actif dès la vente. Le rachat reprend l’actif initial au prix futur hypothétique. Chaque opération supporte les coûts indiqués.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
