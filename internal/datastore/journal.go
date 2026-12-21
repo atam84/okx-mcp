@@ -11,22 +11,29 @@ import (
 // JournalOrder is one order of the account journal (PL-08). Kind is order
 // for a regular order and algo for a trigger, trailing stop or TP/SL.
 type JournalOrder struct {
-	ID                 int64
-	Kind               string
-	ClientID           string
-	OrderID            string
-	Instrument         string
-	InstType           string
-	Tool               string
-	Tag                string
-	OKXTag             string
-	Side               string
-	PosSide            string
-	OrdType            string
-	Size               string
-	SizeUnit           string
-	Price              string
-	TriggerPrice       string
+	ID           int64
+	Kind         string
+	ClientID     string
+	OrderID      string
+	Instrument   string
+	InstType     string
+	Tool         string
+	Tag          string
+	OKXTag       string
+	Side         string
+	PosSide      string
+	OrdType      string
+	Size         string
+	SizeUnit     string
+	Price        string
+	TriggerPrice string
+	// The take-profit and stop-loss legs of a TP/SL or OCO algo order, or
+	// the TP/SL attached to a regular order. An order price of -1 is a
+	// market order.
+	TPTrigger          string
+	TPPrice            string
+	SLTrigger          string
+	SLPrice            string
 	ReduceOnly         bool
 	Closes             string
 	ParentAlgoID       string
@@ -81,14 +88,15 @@ type Label struct {
 
 const orderColumns = `id, kind, client_id, order_id, instrument, inst_type, tool, tag, okx_tag, side, pos_side,
  ord_type, size, size_unit, price, trigger_price, reduce_only, closes, parent_algo_id, parent_algo_client_id,
- attach_client_id, reason, plan, state, filled, avg_price, fee, fee_ccy, created_ms, updated_ms`
+ attach_client_id, reason, plan, state, filled, avg_price, fee, fee_ccy, created_ms, updated_ms,
+ tp_trigger_price, tp_order_price, sl_trigger_price, sl_order_price`
 
 func scanOrder(row interface{ Scan(...any) error }) (JournalOrder, error) {
 	var o JournalOrder
 	err := row.Scan(&o.ID, &o.Kind, &o.ClientID, &o.OrderID, &o.Instrument, &o.InstType, &o.Tool, &o.Tag, &o.OKXTag,
 		&o.Side, &o.PosSide, &o.OrdType, &o.Size, &o.SizeUnit, &o.Price, &o.TriggerPrice, &o.ReduceOnly, &o.Closes,
 		&o.ParentAlgoID, &o.ParentAlgoClientID, &o.AttachClientID, &o.Reason, &o.Plan, &o.State, &o.Filled,
-		&o.AvgPrice, &o.Fee, &o.FeeCcy, &o.CreatedMS, &o.UpdatedMS)
+		&o.AvgPrice, &o.Fee, &o.FeeCcy, &o.CreatedMS, &o.UpdatedMS, &o.TPTrigger, &o.TPPrice, &o.SLTrigger, &o.SLPrice)
 	return o, err
 }
 
@@ -113,11 +121,12 @@ func insertOrder(ctx context.Context, q querier, account string, o JournalOrder)
 	res, err := q.ExecContext(ctx, `INSERT INTO journal_orders(account, kind, client_id, order_id, instrument, inst_type,
  tool, tag, okx_tag, side, pos_side, ord_type, size, size_unit, price, trigger_price, reduce_only, closes,
  parent_algo_id, parent_algo_client_id, attach_client_id, reason, plan, state, filled, avg_price, fee, fee_ccy,
- created_ms, updated_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+ created_ms, updated_ms, tp_trigger_price, tp_order_price, sl_trigger_price, sl_order_price)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		account, o.Kind, o.ClientID, o.OrderID, o.Instrument, o.InstType, o.Tool, o.Tag, o.OKXTag, o.Side, o.PosSide,
 		o.OrdType, o.Size, o.SizeUnit, o.Price, o.TriggerPrice, o.ReduceOnly, o.Closes, o.ParentAlgoID,
 		o.ParentAlgoClientID, o.AttachClientID, o.Reason, o.Plan, o.State, o.Filled, o.AvgPrice, o.Fee, o.FeeCcy,
-		o.CreatedMS, o.UpdatedMS)
+		o.CreatedMS, o.UpdatedMS, o.TPTrigger, o.TPPrice, o.SLTrigger, o.SLPrice)
 	if err != nil {
 		return 0, err
 	}
@@ -261,6 +270,8 @@ func (s *Store) ObserveOrder(ctx context.Context, account string, o JournalOrder
 	n.Side, n.PosSide, n.OrdType = observed(o.Side, old.Side), observed(o.PosSide, old.PosSide), observed(o.OrdType, old.OrdType)
 	n.Size, n.SizeUnit, n.Price = observed(o.Size, old.Size), observed(o.SizeUnit, old.SizeUnit), observed(o.Price, old.Price)
 	n.TriggerPrice = observed(o.TriggerPrice, old.TriggerPrice)
+	n.TPTrigger, n.TPPrice = observed(o.TPTrigger, old.TPTrigger), observed(o.TPPrice, old.TPPrice)
+	n.SLTrigger, n.SLPrice = observed(o.SLTrigger, old.SLTrigger), observed(o.SLPrice, old.SLPrice)
 	n.ReduceOnly = old.ReduceOnly || o.ReduceOnly
 	n.ParentAlgoID, n.ParentAlgoClientID = observed(o.ParentAlgoID, old.ParentAlgoID), observed(o.ParentAlgoClientID, old.ParentAlgoClientID)
 	n.Filled, n.AvgPrice = observed(o.Filled, old.Filled), observed(o.AvgPrice, old.AvgPrice)
@@ -278,10 +289,12 @@ func (s *Store) ObserveOrder(ctx context.Context, account string, o JournalOrder
 	_, err = tx.ExecContext(ctx, `UPDATE journal_orders SET client_id=?, order_id=?, inst_type=?, tool=?, tag=?, okx_tag=?,
  side=?, pos_side=?, ord_type=?, size=?, size_unit=?, price=?, trigger_price=?, reduce_only=?, closes=?,
  parent_algo_id=?, parent_algo_client_id=?, attach_client_id=?, reason=?, plan=?, state=?, filled=?, avg_price=?,
- fee=?, fee_ccy=?, created_ms=?, updated_ms=? WHERE id=?`,
+ fee=?, fee_ccy=?, created_ms=?, updated_ms=?, tp_trigger_price=?, tp_order_price=?, sl_trigger_price=?,
+ sl_order_price=? WHERE id=?`,
 		n.ClientID, n.OrderID, n.InstType, n.Tool, n.Tag, n.OKXTag, n.Side, n.PosSide, n.OrdType, n.Size, n.SizeUnit,
 		n.Price, n.TriggerPrice, n.ReduceOnly, n.Closes, n.ParentAlgoID, n.ParentAlgoClientID, n.AttachClientID,
-		n.Reason, n.Plan, n.State, n.Filled, n.AvgPrice, n.Fee, n.FeeCcy, n.CreatedMS, n.UpdatedMS, n.ID)
+		n.Reason, n.Plan, n.State, n.Filled, n.AvgPrice, n.Fee, n.FeeCcy, n.CreatedMS, n.UpdatedMS,
+		n.TPTrigger, n.TPPrice, n.SLTrigger, n.SLPrice, n.ID)
 	if err != nil {
 		return false, false, err
 	}

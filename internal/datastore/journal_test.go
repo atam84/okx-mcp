@@ -115,3 +115,45 @@ func TestJournalUpgradeKeepsCandles(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+// B11: an OCO journaled before schema 4 kept only its stop; the next
+// observation fills in both legs.
+func TestJournalUpgradeAddsOrderLegs(t *testing.T) {
+	dir := t.TempDir()
+	saved := migrations
+	migrations = saved[:3]
+	s, err := Open(ctx, dir, false, true)
+	if err != nil {
+		migrations = saved
+		t.Fatal(err)
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO journal_orders(account, kind, order_id, instrument, ord_type, trigger_price, state, created_ms, updated_ms)
+ VALUES('acct','algo','777','FIL-USDT','oco','1.2','live',1,1)`)
+	s.Close()
+	migrations = saved
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = open(t, dir, false)
+	o, found, err := s.FindOrder(ctx, "acct", "algo", "777", "")
+	if err != nil || !found || o.TriggerPrice != "1.2" || o.TPTrigger != "" || o.SLTrigger != "" {
+		t.Fatalf("%+v %v %v", o, found, err)
+	}
+	seen := JournalOrder{Kind: "algo", OrderID: "777", Instrument: "FIL-USDT", OrdType: "oco", TriggerPrice: "1.2",
+		TPTrigger: "1.9", TPPrice: "-1", SLTrigger: "1.2", SLPrice: "-1", State: "live", CreatedMS: 1}
+	if added, changed, err := s.ObserveOrder(ctx, "acct", seen, 5); err != nil || added || changed {
+		t.Fatal(added, changed, err)
+	}
+	if o, _, _ = s.FindOrder(ctx, "acct", "algo", "777", ""); o.TPTrigger != "1.9" || o.TPPrice != "-1" || o.SLTrigger != "1.2" || o.SLPrice != "-1" || o.UpdatedMS != 5 {
+		t.Fatalf("%+v", o)
+	}
+	// Recorded with both legs from the start.
+	at := now.UnixMilli()
+	if _, err := s.RecordOrder(ctx, "acct", JournalOrder{Kind: "algo", ClientID: "tpsl1", Instrument: "ETH-USDT", OrdType: "oco",
+		TriggerPrice: "2800", TPTrigger: "3600", TPPrice: "3590", SLTrigger: "2800", SLPrice: "-1", State: "pending", CreatedMS: at, UpdatedMS: at}, "intent", ""); err != nil {
+		t.Fatal(err)
+	}
+	if o, _, _ = s.FindOrder(ctx, "acct", "algo", "", "tpsl1"); o.TPTrigger != "3600" || o.TPPrice != "3590" || o.SLTrigger != "2800" || o.SLPrice != "-1" {
+		t.Fatalf("%+v", o)
+	}
+}

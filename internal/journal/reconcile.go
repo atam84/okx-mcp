@@ -23,6 +23,8 @@ type Expected struct {
 	Side         string `json:"side,omitempty" jsonschema:"buy or sell"`
 	Price        string `json:"price,omitempty"`
 	TriggerPrice string `json:"trigger_price,omitempty"`
+	TakeProfit   string `json:"take_profit_trigger,omitempty" jsonschema:"take-profit trigger of a TP/SL or OCO algo order"`
+	StopLoss     string `json:"stop_loss_trigger,omitempty" jsonschema:"stop-loss trigger of a TP/SL or OCO algo order"`
 	Size         string `json:"size,omitempty" jsonschema:"total size, in the order's own unit"`
 	Filled       string `json:"filled,omitempty" jsonschema:"quantity already filled"`
 	State        string `json:"state,omitempty" jsonschema:"live or partially_filled; empty means any open state"`
@@ -53,6 +55,7 @@ func ParseExpected(list []Expected) ([]datastore.JournalOrder, error) {
 		row := datastore.JournalOrder{Kind: kind, OrderID: strings.TrimSpace(e.OrderID), ClientID: strings.TrimSpace(e.ClientID),
 			Instrument: strings.ToUpper(strings.TrimSpace(e.Instrument)), Side: strings.ToLower(strings.TrimSpace(e.Side)),
 			Price: strings.TrimSpace(e.Price), TriggerPrice: strings.TrimSpace(e.TriggerPrice), Size: strings.TrimSpace(e.Size),
+			TPTrigger: strings.TrimSpace(e.TakeProfit), SLTrigger: strings.TrimSpace(e.StopLoss),
 			Filled: strings.TrimSpace(e.Filled), State: strings.ToLower(strings.TrimSpace(e.State))}
 		tag, _, err := ParseTag(e.Tag)
 		switch {
@@ -73,7 +76,8 @@ func ParseExpected(list []Expected) ([]datastore.JournalOrder, error) {
 		case row.State != "" && !IsOpen(row.State):
 			return nil, fmt.Errorf("expected order %d: state must be an open state such as live or partially_filled", n)
 		}
-		for name, v := range map[string]string{"price": row.Price, "trigger_price": row.TriggerPrice, "size": row.Size, "filled": row.Filled} {
+		for name, v := range map[string]string{"price": row.Price, "trigger_price": row.TriggerPrice, "take_profit_trigger": row.TPTrigger,
+			"stop_loss_trigger": row.SLTrigger, "size": row.Size, "filled": row.Filled} {
 			if v == "" {
 				continue
 			}
@@ -121,6 +125,8 @@ type OrderRef struct {
 	OrdType      string `json:"order_type,omitempty"`
 	Price        string `json:"price,omitempty"`
 	TriggerPrice string `json:"trigger_price,omitempty"`
+	TakeProfit   string `json:"take_profit_trigger,omitempty"`
+	StopLoss     string `json:"stop_loss_trigger,omitempty"`
 	Size         string `json:"size,omitempty"`
 	Filled       string `json:"filled,omitempty"`
 	State        string `json:"state,omitempty"`
@@ -477,11 +483,15 @@ func diff(e, a datastore.JournalOrder) []FieldDiff {
 		out = append(out, FieldDiff{"side", e.Side, a.Side})
 	}
 	for _, f := range []struct{ name, want, got string }{
-		{"price", e.Price, a.Price}, {"trigger_price", e.TriggerPrice, a.TriggerPrice}, {"size", e.Size, a.Size}, {"filled", e.Filled, a.Filled},
+		{"price", e.Price, a.Price}, {"trigger_price", e.TriggerPrice, a.TriggerPrice}, {"take_profit_trigger", e.TPTrigger, a.TPTrigger},
+		{"stop_loss_trigger", e.SLTrigger, a.SLTrigger}, {"size", e.Size, a.Size}, {"filled", e.Filled, a.Filled},
 	} {
 		want, got := price(f.want), price(f.got)
 		if want == "" || f.name == "trigger_price" && a.OrdType == "move_order_stop" {
 			continue // a trailing stop's trigger follows the market
+		}
+		if (f.name == "take_profit_trigger" || f.name == "stop_loss_trigger") && a.Kind != "algo" {
+			continue // a TP/SL attached to a regular order is not compared
 		}
 		if f.name == "filled" && got == "" {
 			got = "0"
@@ -520,7 +530,7 @@ func (r *reconciler) ref(o datastore.JournalOrder, tag string) OrderRef {
 		tag = firstNonEmpty(o.Tag, o.OKXTag)
 	}
 	return OrderRef{Kind: o.Kind, OrderID: o.OrderID, ClientID: o.ClientID, Instrument: o.Instrument, Side: o.Side, OrdType: o.OrdType,
-		Price: price(o.Price), TriggerPrice: o.TriggerPrice, Size: o.Size, Filled: nonZero(o.Filled), State: o.State, Tag: tag, Created: at(o.CreatedMS)}
+		Price: price(o.Price), TriggerPrice: o.TriggerPrice, TakeProfit: o.TPTrigger, StopLoss: o.SLTrigger, Size: o.Size, Filled: nonZero(o.Filled), State: o.State, Tag: tag, Created: at(o.CreatedMS)}
 }
 
 // settle asks OKX what became of the missing orders.

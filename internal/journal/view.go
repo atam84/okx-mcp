@@ -56,7 +56,11 @@ type OrderView struct {
 	Size           string         `json:"size,omitempty"`
 	SizeUnit       string         `json:"size_unit,omitempty"`
 	Price          string         `json:"price,omitempty"`
-	TriggerPrice   string         `json:"trigger_price,omitempty"`
+	TriggerPrice   string         `json:"trigger_price,omitempty" jsonschema:"the price that triggers an algo order; a TP/SL or OCO repeats its stop-loss trigger here, see take_profit_trigger and stop_loss_trigger"`
+	TakeProfit     string         `json:"take_profit_trigger,omitempty" jsonschema:"take-profit trigger of a TP/SL or OCO algo order, or of the TP/SL attached to a regular order"`
+	TakeProfitPx   string         `json:"take_profit_order_price,omitempty" jsonschema:"-1 means a market order"`
+	StopLoss       string         `json:"stop_loss_trigger,omitempty" jsonschema:"stop-loss trigger of a TP/SL or OCO algo order, or of the TP/SL attached to a regular order"`
+	StopLossPx     string         `json:"stop_loss_order_price,omitempty" jsonschema:"-1 means a market order"`
 	ReduceOnly     bool           `json:"reduce_only,omitempty"`
 	Closes         string         `json:"closes,omitempty" jsonschema:"OKX order ID of the sale this buy closes"`
 	ParentAlgoID   string         `json:"parent_algo_id,omitempty" jsonschema:"the algo order that created this order when it triggered"`
@@ -150,7 +154,8 @@ func Select(ctx context.Context, st *datastore.Store, account string, f Filter, 
 		v := OrderView{Kind: e.Kind, OrderID: e.OrderID, ClientOrderID: e.ClientID, Instrument: e.Instrument, InstrumentType: e.InstType,
 			Tag: e.EffectiveTag, TagSource: e.TagSource, Strategy: e.Strategy, OKXTag: e.OKXTag, Tool: e.Tool, Side: e.Side,
 			PositionSide: e.PosSide, Type: e.OrdType, Size: e.Size, SizeUnit: e.SizeUnit, Price: positive(e.Price),
-			TriggerPrice: e.TriggerPrice, ReduceOnly: e.ReduceOnly, Closes: e.ClosesSale, ParentAlgoID: e.ParentAlgoID,
+			TriggerPrice: e.TriggerPrice, TakeProfit: e.TPTrigger, TakeProfitPx: e.TPPrice, StopLoss: e.SLTrigger, StopLossPx: e.SLPrice,
+			ReduceOnly: e.ReduceOnly, Closes: e.ClosesSale, ParentAlgoID: e.ParentAlgoID,
 			Reason: e.Reason, State: e.State, Filled: e.Filled, AveragePrice: positive(e.AvgPrice), Fee: e.Fee, FeeCcy: e.FeeCcy,
 			Created: at(e.CreatedMS), Updated: at(e.UpdatedMS)}
 		if e.Plan != "" {

@@ -102,6 +102,12 @@ CREATE TABLE cash_flows(
  state TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
  PRIMARY KEY(account, key)) WITHOUT ROWID;
 CREATE INDEX cash_flows_by_time ON cash_flows(account, ts_ms);`,
+	// Both legs of a TP/SL or OCO algo order and the TP/SL attached to a
+	// regular order (B11). Earlier rows keep only trigger_price.
+	`ALTER TABLE journal_orders ADD COLUMN tp_trigger_price TEXT NOT NULL DEFAULT '';
+ALTER TABLE journal_orders ADD COLUMN tp_order_price TEXT NOT NULL DEFAULT '';
+ALTER TABLE journal_orders ADD COLUMN sl_trigger_price TEXT NOT NULL DEFAULT '';
+ALTER TABLE journal_orders ADD COLUMN sl_order_price TEXT NOT NULL DEFAULT '';`,
 }
 
 // Version is the schema this binary writes.

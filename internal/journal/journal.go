@@ -190,8 +190,35 @@ func ms(t okx.Text) int64 {
 	return n
 }
 
-// FromOrder records a regular order as read from OKX.
+// Legs reads the take-profit and stop-loss of an order: a leg without a
+// positive trigger is absent, and an order price of -1 is a market order.
+func Legs(tpTrigger, tpPrice, slTrigger, slPrice string) (string, string, string, string) {
+	leg := func(trigger, price string) (string, string) {
+		trigger = strings.TrimSpace(trigger)
+		if trigger == "" || trigger == "-1" || strings.Trim(trigger, "0.") == "" {
+			return "", ""
+		}
+		return trigger, strings.TrimSpace(price)
+	}
+	a, b := leg(tpTrigger, tpPrice)
+	c, d := leg(slTrigger, slPrice)
+	return a, b, c, d
+}
+
+// FromOrder records a regular order as read from OKX, with its attached
+// TP/SL.
 func FromOrder(o okx.Order) datastore.JournalOrder {
+	row := fromOrder(o)
+	tp, tpPx, sl, slPx := o.TpTriggerPx, o.TpOrdPx, o.SlTriggerPx, o.SlOrdPx
+	if len(o.AttachAlgoOrds) > 0 {
+		a := o.AttachAlgoOrds[0]
+		tp, tpPx, sl, slPx = a.TpTriggerPx, a.TpOrdPx, a.SlTriggerPx, a.SlOrdPx
+	}
+	row.TPTrigger, row.TPPrice, row.SLTrigger, row.SLPrice = Legs(string(tp), string(tpPx), string(sl), string(slPx))
+	return row
+}
+
+func fromOrder(o okx.Order) datastore.JournalOrder {
 	return datastore.JournalOrder{Kind: "order", OrderID: o.OrdID, ClientID: o.ClOrdID, Instrument: o.InstID, InstType: o.InstType,
 		Tool: "okx", OKXTag: o.Tag, Side: o.Side, PosSide: o.PosSide, OrdType: o.OrdType, Size: string(o.Sz),
 		SizeUnit: sizeUnit(o.InstType, o.TgtCcy), Price: string(o.Px), ReduceOnly: strings.EqualFold(string(o.ReduceOnly), "true"),
@@ -199,13 +226,16 @@ func FromOrder(o okx.Order) datastore.JournalOrder {
 		AvgPrice: string(o.AvgPx), Fee: string(o.Fee), FeeCcy: o.FeeCcy, CreatedMS: ms(o.CTime)}
 }
 
-// FromAlgo records an open algo order as read from OKX.
+// FromAlgo records an open algo order as read from OKX. TriggerPrice keeps
+// one trigger, the stop-loss's for a TP/SL or OCO; both legs are kept apart.
 func FromAlgo(a okx.AlgoOrder) datastore.JournalOrder {
 	trigger := firstText(a.TriggerPx, a.SlTriggerPx, a.TpTriggerPx, a.MoveTriggerPx, a.ActivePx)
-	return datastore.JournalOrder{Kind: "algo", OrderID: a.AlgoID, ClientID: a.AlgoClOrdID, Instrument: a.InstID, InstType: a.InstType,
+	row := datastore.JournalOrder{Kind: "algo", OrderID: a.AlgoID, ClientID: a.AlgoClOrdID, Instrument: a.InstID, InstType: a.InstType,
 		Tool: "okx", OKXTag: a.Tag, Side: a.Side, PosSide: a.PosSide, OrdType: a.OrdType, Size: string(a.Sz),
 		SizeUnit: sizeUnit(a.InstType, a.TgtCcy), Price: string(a.OrdPx), TriggerPrice: trigger,
 		ReduceOnly: strings.EqualFold(string(a.ReduceOnly), "true"), State: a.State, CreatedMS: ms(a.CTime)}
+	row.TPTrigger, row.TPPrice, row.SLTrigger, row.SLPrice = Legs(string(a.TpTriggerPx), string(a.TpOrdPx), string(a.SlTriggerPx), string(a.SlOrdPx))
+	return row
 }
 
 // FromFill records an execution as read from OKX.

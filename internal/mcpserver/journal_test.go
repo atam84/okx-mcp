@@ -255,3 +255,30 @@ func TestJournalToolsHideAmounts(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// B11: the journal keeps both legs of an OCO and the TP/SL attached to an
+// order, not only the stop.
+func TestJournalKeepsTakeProfit(t *testing.T) {
+	isolateData(t)
+	ex, do := tradingSession(t, withPositions(newFake().tradeKey()), Options{})
+	if _, errText := do("place_tp_sl", map[string]any{"instrument": "ETH-USDT-SWAP", "take_profit_trigger_price": "2000", "stop_loss_trigger_price": "2600"}); errText != "" {
+		t.Fatal(errText)
+	}
+	if _, errText := do("place_order", map[string]any{"plan": testPlan("94000"), "instrument": "BTC-USDT", "side": "buy", "order_type": "limit",
+		"size": "0.001", "price": "95000", "take_profit_trigger_price": "99000", "stop_loss_trigger_price": "94000"}); errText != "" {
+		t.Fatal(errText)
+	}
+	if len(ex.algoPlaced) != 1 || len(ex.placed) != 1 {
+		t.Fatalf("%+v %+v", ex.algoPlaced, ex.placed)
+	}
+	byKind := map[string]datastore.JournalOrder{}
+	for _, r := range journalRows(t) {
+		byKind[r.Kind] = r
+	}
+	if o := byKind["algo"]; o.OrdType != "oco" || o.TPTrigger != "2000" || o.TPPrice != "-1" || o.SLTrigger != "2600" || o.SLPrice != "-1" || o.TriggerPrice != "2600" {
+		t.Errorf("OCO: %+v", o)
+	}
+	if o := byKind["order"]; o.TPTrigger != "99000" || o.SLTrigger != "94000" || o.AttachClientID == "" {
+		t.Errorf("attached TP/SL: %+v", o)
+	}
+}

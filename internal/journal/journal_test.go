@@ -315,3 +315,44 @@ func (p *pagedFills) Fills(_ context.Context, q okx.FillQuery) ([]okx.Fill, erro
 	end := min(start+2, len(p.list))
 	return p.list[start:end], nil
 }
+
+// B11: an OCO keeps its take-profit next to its stop, and an order keeps
+// its attached TP/SL.
+func TestSyncKeepsBothLegs(t *testing.T) {
+	st := store(t)
+	ms := strconv.FormatInt(now.UnixMilli()-60_000, 10)
+	ex := &fakeOKX{
+		pending: []okx.Order{{OrdID: "31", InstID: "ETH-USDT", InstType: okx.InstSpot, Side: "buy", State: "live", Sz: "0.01", Px: "2900", CTime: okx.Text(ms),
+			AttachAlgoOrds: []okx.AttachedAlgo{{TpTriggerPx: "3600", TpOrdPx: "-1", SlTriggerPx: "2700", SlOrdPx: "2690"}}}},
+		algos: map[string][]okx.AlgoOrder{"conditional,oco": {{AlgoID: "A9", InstID: "FIL-USDT", InstType: okx.InstSpot, OrdType: "oco", Side: "sell", Sz: "10",
+			State: "live", TpTriggerPx: "1.9", TpOrdPx: "-1", SlTriggerPx: "1.2", SlOrdPx: "-1", CTime: okx.Text(ms)}}},
+	}
+	if _, err := Sync(ctx, st, ex, SyncOptions{Account: "acct", Now: func() time.Time { return now }}); err != nil {
+		t.Fatal(err)
+	}
+	views, _, err := Select(ctx, st, "acct", Filter{}, false)
+	if err != nil || len(views) != 2 {
+		t.Fatal(views, err)
+	}
+	byID := map[string]OrderView{}
+	for _, v := range views {
+		byID[v.OrderID] = v
+	}
+	if v := byID["A9"]; v.TakeProfit != "1.9" || v.TakeProfitPx != "-1" || v.StopLoss != "1.2" || v.StopLossPx != "-1" || v.TriggerPrice != "1.2" {
+		t.Errorf("OCO: %+v", v)
+	}
+	if v := byID["31"]; v.TakeProfit != "3600" || v.StopLoss != "2700" || v.StopLossPx != "2690" || v.TriggerPrice != "" {
+		t.Errorf("attached TP/SL: %+v", v)
+	}
+	// A take-profit moved on OKX is a difference; an attached one is not compared.
+	algo := datastore.JournalOrder{Kind: "algo", TPTrigger: "1.9", SLTrigger: "1.2"}
+	if d := diff(algo, datastore.JournalOrder{Kind: "algo", TPTrigger: "2.0", SLTrigger: "1.2"}); len(d) != 1 || d[0] != (FieldDiff{"take_profit_trigger", "1.9", "2.0"}) {
+		t.Errorf("algo diff: %+v", d)
+	}
+	if d := diff(datastore.JournalOrder{Kind: "order", TPTrigger: "3600"}, datastore.JournalOrder{Kind: "order"}); len(d) != 0 {
+		t.Errorf("attached diff: %+v", d)
+	}
+	if _, err := ParseExpected([]Expected{{OrderID: "A9", Kind: "algo", Instrument: "FIL-USDT", TakeProfit: "1,9"}}); err == nil {
+		t.Error("a malformed take_profit_trigger must be refused")
+	}
+}

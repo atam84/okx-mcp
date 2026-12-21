@@ -121,7 +121,9 @@ func (o preparedOrder) journalRow(tool string, plan *entryPlan, closes string, a
 		SizeUnit: sizeUnit(o.inst.InstType, r.TgtCcy), Price: r.Px, ReduceOnly: r.ReduceOnly, Closes: strings.TrimSpace(closes),
 		State: "pending", CreatedMS: at, UpdatedMS: at}
 	if len(r.AttachAlgoOrds) > 0 {
-		row.AttachClientID = r.AttachAlgoOrds[0].AttachAlgoClOrdID
+		a := r.AttachAlgoOrds[0]
+		row.AttachClientID = a.AttachAlgoClOrdID
+		row.TPTrigger, row.TPPrice, row.SLTrigger, row.SLPrice = journal.Legs(a.TpTriggerPx, a.TpOrdPx, a.SlTriggerPx, a.SlOrdPx)
 	}
 	if plan != nil {
 		row.Reason = plan.Reason
@@ -139,10 +141,12 @@ func algoRow(tool, tag string, inst okx.Instrument, req okx.AlgoOrderRequest, cl
 	if price == "-1" {
 		price = ""
 	}
-	return datastore.JournalOrder{Kind: "algo", ClientID: req.AlgoClOrdID, Instrument: req.InstID, InstType: inst.InstType, Tool: tool,
+	row := datastore.JournalOrder{Kind: "algo", ClientID: req.AlgoClOrdID, Instrument: req.InstID, InstType: inst.InstType, Tool: tool,
 		Tag: tag, OKXTag: req.Tag, Side: req.Side, PosSide: req.PosSide, OrdType: req.OrdType, Size: req.Sz,
 		SizeUnit: sizeUnit(inst.InstType, req.TgtCcy), Price: price, TriggerPrice: trigger, ReduceOnly: req.ReduceOnly,
 		Closes: strings.TrimSpace(closes), State: "pending", CreatedMS: at, UpdatedMS: at}
+	row.TPTrigger, row.TPPrice, row.SLTrigger, row.SLPrice = journal.Legs(req.TpTriggerPx, req.TpOrdPx, req.SlTriggerPx, req.SlOrdPx)
+	return row
 }
 
 // journalChange records an amendment or a cancellation of an order the

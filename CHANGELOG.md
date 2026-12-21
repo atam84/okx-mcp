@@ -5,6 +5,7 @@
 ### 1.2.0-beta source changes
 
 - Correct the journal rule in the `order journal unavailable` message, the READMEs and `AI_README-eng.md`. On Spot every buy waits for the journal, a `closes` buy-back and a stop-buy included; `close_position`, not a `closes` buy, goes through with reductions, `place_tp_sl`, cash Spot sells and cancels. State that `value import` needs the stored API key (Read is enough) to identify the account, as every `value` action but `report -offline` (DOC-AI).
+- Fix the order journal showing a single trigger for a TP/SL pair: an OCO kept only its stop, and the take-profit price was lost. The journal now stores both legs (trigger and order price) of a TP/SL or OCO algo order, and the TP/SL attached to a regular order, from the tools and from the OKX sync; `get_order_journal` shows `take_profit_trigger` and `stop_loss_trigger` with their order prices, and `reconcile_orders` accepts and compares both triggers of an algo order. `trigger_price` is unchanged (B11).
 
 ### 1.1.0-beta source changes
 
@@ -47,6 +48,7 @@
 - Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` with the 13 adapted plugin packages.
 - Candles now live in `~/.local/share/okx-mcp/data/live.db` (or `demo.db`). The first candle request of each pair and timeframe imports the earlier JSON cache; `~/.cache/okx-mcp/candles` can be removed once every series in use has been read. Before a later schema upgrade okx-mcp keeps a `*.schema-N.bak` copy; restore it to go back to an older binary.
 - The order journal and the value history (P3) upgrade the data store to schema 3 and copy the previous file to `live.db.schema-N.bak` (or `demo.db.schema-N.bak`, N the previous schema) first. An older binary refuses schema 3. Orders placed before the upgrade carry no tag: tag them with `okx-mcp journal label`. Import the value baseline and the deposits declared so far with `okx-mcp value import`, compare them with `okx-mcp value flows`, then run `okx-mcp value flows -accept`.
+- The journal fix of B11 upgrades the data store to schema 4 (four columns of `journal_orders`) and keeps a `*.schema-3.bak` copy first. Binaries before 1.2.0-beta refuse schema 4: upgrade every okx-mcp that shares the store, MCP servers and daemon. Pending TP/SL and OCO orders get their take-profit at the next journal sync.
 - The first unlock import upgrades the news database to schema 3 (tables `unlocks` and `unlock_sources`). News collection alone keeps schema 2. A binary before 1.1.0-beta refuses a news database at schema 3, so upgrade every client that shares it before importing unlocks.
 
 ### Build and distribution
