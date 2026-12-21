@@ -47,7 +47,7 @@ func flatHistory(id, frame string, after int64, limit int) ([]okx.Candle, error)
 }
 
 func TestSpotIndicatorsMCP(t *testing.T) {
-	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	isolateData(t)
 	ex := newFake()
 	ex.candles = flatHistory
 	cs := connect(t, ex, Options{CredentialsErr: okx.ErrNoCredentials})

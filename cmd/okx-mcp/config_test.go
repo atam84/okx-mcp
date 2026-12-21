@@ -18,6 +18,7 @@ func TestConfigPathsWithoutCredentials(t *testing.T) {
 	t.Setenv("OKX_BUCKETS_FILE", "")
 	t.Setenv("OKX_BOOKS_DIR", filepath.Join(root, "books"))
 	t.Setenv("OKX_CANDLES_DIR", filepath.Join(root, "candles"))
+	t.Setenv("OKX_DATA_DIR", filepath.Join(root, "data"))
 	t.Setenv("CODEX_HOME", filepath.Join(root, "codex"))
 	t.Setenv("OKX_API_KEY", "never-print-this")
 	t.Setenv("OKX_DEMO", "false")
@@ -29,12 +30,13 @@ func TestConfigPathsWithoutCredentials(t *testing.T) {
 		}
 		if loc.Dir != dir || loc.Buckets != filepath.Join(dir, "buckets.json") || loc.Risk != filepath.Join(dir, "risk") ||
 			loc.Books != filepath.Join(root, "books", "live") || loc.Candles != filepath.Join(root, "candles", "live") ||
-			loc.Codex != filepath.Join(root, "codex", "config.toml") || loc.Keychain != "okx-mcp/live" || loc.Executable == "" {
+			loc.Codex != filepath.Join(root, "codex", "config.toml") || loc.Keychain != "okx-mcp/live" || loc.Executable == "" ||
+			loc.DataStore != filepath.Join(root, "data", "live.db") {
 			t.Fatal(loc)
 		}
 	}
 	code, out := cliOutput(t, "config", "paths", "-demo")
-	if code != 0 || strings.Contains(out, "never-print-this") || !strings.Contains(out, "okx-mcp/demo") {
+	if code != 0 || strings.Contains(out, "never-print-this") || !strings.Contains(out, "okx-mcp/demo") || !strings.Contains(out, filepath.Join(root, "data", "demo.db")) {
 		t.Fatal(code, out)
 	}
 	entries, err := os.ReadDir(root)

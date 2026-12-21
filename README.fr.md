@@ -286,7 +286,8 @@ Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer
 | Plugins locaux | `~/.local/share/okx-mcp/plugins/` ou `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
 | Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
-| Caches publics | `~/.cache/okx-mcp/books/` et `~/.cache/okx-mcp/candles/`, séparés en `live` et `demo` |
+| Magasin de données local | `~/.local/share/okx-mcp/data/live.db` et `demo.db` (`-data-dir`, `OKX_DATA_DIR`) : bougies et instantanés de tickers, voir [Magasin de données local](#magasin-de-données-local) |
+| Caches publics | `~/.cache/okx-mcp/books/`, séparé en `live` et `demo` ; `~/.cache/okx-mcp/candles/` est le cache de bougies des versions précédentes, importé dans le magasin |
 | Identifiants | Trousseau système, service `okx-mcp`, entrée `live` ou `demo`, sauf identifiants fournis par l’environnement |
 
 Pour choisir un autre dossier, passer `-config-dir` avec un chemin absolu à `config paths`, `plugins`, `serve`, `buckets show` ou `buckets set`. Cette option prime sur `OKX_CONFIG_DIR`, puis sur le dossier de configuration système. Pour les poches, `-file` sur les commandes `buckets` et ensuite `OKX_BUCKETS_FILE` sont prioritaires sur le chemin dérivé du dossier.
@@ -512,7 +513,8 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `OKX_CONFIG_DIR` | Dossier absolu des poches, du suivi du risque et des approbations de plugins. Voir [Emplacements de configuration](#emplacements-de-configuration). |
 | `OKX_BUCKETS_FILE` | Fichier de répartition du portefeuille |
 | `OKX_BOOKS_DIR` | Dernières captures MCP vérifiées, par défaut `okx-mcp/books` dans le cache utilisateur |
-| `OKX_CANDLES_DIR` | Bougies Spot publiques, par défaut `okx-mcp/candles` dans le cache utilisateur |
+| `OKX_DATA_DIR` | Dossier absolu du magasin de données local (`live.db`, `demo.db`), par défaut `okx-mcp/data` dans le dossier de données utilisateur |
+| `OKX_CANDLES_DIR` | Cache de bougies des versions précédentes, par défaut `okx-mcp/candles` dans le cache utilisateur, importé dans le magasin |
 
 `snapshot` crée des exports horodatés sans écraser les précédents. Sous Unix, le dossier doit avoir les permissions `0700` et les fichiers sont créés en `0600`. Éviter de versionner les configurations contenant des secrets ou les données du compte.
 
@@ -1307,11 +1309,30 @@ sont dédupliqués. Deux valeurs différentes pour une même ouverture provoquen
 2. Reprendre la même paire, les mêmes périodes, la même limite et cet horodatage avec `offline` à `true`.
 3. Vérifier `complete`. Une archive vide renvoie la liste des créneaux manquants sans requête réseau.
 
-Le serveur range les fichiers JSON par environnement, paire, période et jour UTC.
-Sous Linux, un exemple de chemin par défaut est `~/.cache/okx-mcp/candles/live/BTC-USDT/1m/2026-12-18.json`.
-Pour conserver les fichiers hors du cache système, définir `OKX_CANDLES_DIR` dans la configuration du serveur.
-Les modes démo et réel ont des dossiers distincts. Le serveur lit les données à la demande, sans collecte
-en arrière-plan ni purge automatique. Les bougies ne permettent pas de reconstituer la file d’attente du carnet.
+Le serveur lit d’abord le [magasin de données local](#magasin-de-données-local) et ne demande à OKX que
+les créneaux manquants. `fetched_candles` donne leur nombre pour chaque série : 0 signifie qu’aucune requête
+n’a été faite. Les modes démo et réel ont des fichiers distincts. Les bougies ne permettent pas de
+reconstituer la file d’attente du carnet.
+
+## Magasin de données local
+
+okx-mcp conserve les données de marché publiques dans un fichier SQLite par environnement, `live.db`
+ou `demo.db`, dans `-data-dir`, `OKX_DATA_DIR` ou `~/.local/share/okx-mcp/data`. Le dossier est créé
+en 0700 et les fichiers en 0600. Aucune clé n’y est enregistrée.
+
+- **Lecture traversante.** `get_candles`, `get_spot_indicators`, `get_spot_levels` et `analyze_spot_regime`
+  lisent le magasin, ne demandent à OKX que les bougies clôturées manquantes et les y écrivent.
+  Un second appel identique ne fait aucune requête. Plusieurs serveurs peuvent partager le magasin.
+- **Bougies immuables.** Seules les bougies confirmées sont conservées. Si OKX renvoie plus tard une
+  autre valeur, la bougie enregistrée est gardée, l’appel échoue et le conflit est noté pour contrôle.
+- **Ancien cache.** Les fichiers JSON par jour de `~/.cache/okx-mcp/candles` (`OKX_CANDLES_DIR`) sont
+  importés une fois par paire et par période, au premier usage. Ils sont seulement lus ; les fichiers
+  invalides sont ignorés et listés.
+- **Schéma.** Le fichier porte sa version de schéma. Avant une montée de version, okx-mcp copie le
+  fichier en `live.db.schema-N.bak` ; un binaire plus ancien refuse un schéma plus récent. Pour revenir
+  en arrière, arrêter tous les processus okx-mcp et remettre la copie à sa place.
+
+`okx-mcp config paths` affiche le magasin de l’environnement choisi.
 
 ## Régime de marché Spot
 

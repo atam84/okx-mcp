@@ -73,7 +73,7 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 | Closing-buy ledger | `<config-dir>/risk/closes/<sha256>.jsonl` |
 | Peak rebases | `<config-dir>/risk/rebase.jsonl` |
 | Key-use records | `<config-dir>/keys/<sha256>.json` |
-| Candle cache | `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`), live and demo separated |
+| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX; the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
 | Order book captures | `~/.cache/okx-mcp/books/` (`OKX_BOOKS_DIR`) |
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
@@ -104,7 +104,7 @@ Keep the whole `risk/` directory when moving a configuration: an empty one start
 |---|---|---|
 | `get_asset_price` | `asset` | USDT price via at most three Spot markets |
 | `get_instrument` | `instrument` | Tick size, lot size, minimum size, contract value, max leverage, prices, minimum order value. Read it before sizing any order. |
-| `get_candles` | `instrument`, `timeframes`, `limit` (default 20, max 600), `as_of`, `offline` | Closed Spot USDT candles, oldest first; check `complete` and `missing_open_times` |
+| `get_candles` | `instrument`, `timeframes`, `limit` (default 20, max 600), `as_of`, `offline` | Closed Spot USDT candles, oldest first, read from the local data store first; check `complete` and `missing_open_times`; `fetched_candles` is the number taken from OKX |
 | `get_spot_indicators` | `instrument`, `timeframe`, `limit` (50–600, default 120), `as_of`, `offline` | RSI, ATR, EMA, MACD, Bollinger bands |
 | `get_spot_levels` | same as indicators | Support and resistance zones, test counts, distance |
 | `analyze_spot_regime` | `instrument`, `as_of`, optional observed spread/latency/incident | Hourly EMA20/50, 5m closes, VWAP and BTC context; never a signal |

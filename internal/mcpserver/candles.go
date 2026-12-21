@@ -2,12 +2,18 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/bars"
+	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/okx"
 )
 
@@ -34,6 +40,7 @@ type CandleSeries struct {
 	End        time.Time      `json:"end" jsonschema:"last requested closing time, exclusive for openings"`
 	Candles    []ClosedCandle `json:"candles" jsonschema:"confirmed candles, ascending by open_time"`
 	Missing    []time.Time    `json:"missing_open_times" jsonschema:"missing slots, including any unconfirmed bars, never interpolated"`
+	Fetched    int            `json:"fetched_candles" jsonschema:"candles downloaded from OKX by this call; 0 means the whole window came from the local data store"`
 	DailyClose string         `json:"daily_close_utc,omitempty" jsonschema:"daily series only: the UTC time each candle closes, 00:00 for 1d and 16:00 for 1d_okx"`
 }
 
@@ -49,21 +56,8 @@ type ClosedCandle struct {
 	Confirmed  bool      `json:"confirmed"`
 }
 
-var candleSteps = map[string]time.Duration{"1m": time.Minute, "5m": 5 * time.Minute, "1h": time.Hour, "4h": 4 * time.Hour, "1d": 24 * time.Hour, "1d_okx": 24 * time.Hour}
-
-// candleOffsets shifts a grid from the Unix epoch. The OKX default daily
-// candle opens and closes at 16:00 UTC, midnight in Hong Kong.
-var candleOffsets = map[string]time.Duration{"1d_okx": 16 * time.Hour}
-
-// okxBars maps each timeframe to the OKX bar. 1d uses UTC days (1Dutc) and
-// 1d_okx the OKX default 1D. The two never share a cache directory.
-var okxBars = map[string]string{"1m": "1m", "5m": "5m", "1h": "1H", "4h": "4H", "1d": "1Dutc", "1d_okx": "1D"}
-
-// onGrid reports whether ms opens a candle of the timeframe.
-func onGrid(ms int64, frame string) bool {
-	step, offset := candleSteps[frame].Milliseconds(), candleOffsets[frame].Milliseconds()
-	return ms > 0 && step > 0 && (ms-offset)%step == 0
-}
+// The grids live in package bars, shared with the data store and the daemon.
+var candleSteps = bars.Steps
 
 func candleRequest(in candlesInput, now time.Time) (CandleHistory, error) {
 	out := CandleHistory{Instrument: strings.ToUpper(strings.TrimSpace(in.Instrument)), AsOf: now.UTC(), Offline: in.Offline, Limit: 20, Complete: true}
@@ -99,8 +93,7 @@ func candleRequest(in candlesInput, now time.Time) (CandleHistory, error) {
 		seen[frame] = true
 		// Freeze a single clock before any I/O. A 12:37 decision can see
 		// the hourly close at 12:00 and the five-minute close at 12:35.
-		offset := candleOffsets[frame]
-		end := out.AsOf.Add(-offset).Truncate(step).Add(offset)
+		end := bars.LastClose(out.AsOf, frame)
 		start := end.Add(-time.Duration(out.Limit) * step)
 		if start.UnixMilli() <= 0 {
 			return out, fmt.Errorf("as_of is too early for this window")
@@ -124,33 +117,36 @@ func (s *service) getCandles(ctx context.Context, _ *mcp.CallToolRequest, in can
 }
 
 // loadCandles fills a validated request without taking a new clock reading.
+// It reads the local data store first and asks OKX only for missing slots,
+// then stores them for every later caller, including other processes.
 func (s *service) loadCandles(ctx context.Context, out CandleHistory) (CandleHistory, error) {
-	dir, err := candleDirectory(s.opts.Demo, out.Instrument)
+	s.candleMu.Lock()
+	defer s.candleMu.Unlock()
+	store, err := s.dataStore(ctx)
 	if err != nil {
 		return CandleHistory{}, err
 	}
-	s.candleMu.Lock()
-	defer s.candleMu.Unlock()
 	for i := range out.Series {
 		if err := ctx.Err(); err != nil {
 			return CandleHistory{}, err
 		}
 		series := &out.Series[i]
-		data, err := loadCandleDays(dir, series)
+		if err := s.importLegacy(ctx, store, out.Instrument, series.Timeframe); err != nil {
+			return CandleHistory{}, err
+		}
+		first, end := series.Start.UnixMilli(), series.End.UnixMilli()
+		have, err := store.Candles(ctx, out.Instrument, series.Timeframe, first, end)
 		if err != nil {
 			return CandleHistory{}, err
 		}
 		if !out.Offline {
-			if err := s.fillCandles(ctx, out.Instrument, series, data); err != nil {
+			if err := s.fillCandles(ctx, store, out.Instrument, series, have); err != nil {
 				return CandleHistory{}, fmt.Errorf("%s %s: %w", out.Instrument, series.Timeframe, err)
-			}
-			if err := data.save(); err != nil {
-				return CandleHistory{}, err
 			}
 		}
 		step := candleSteps[series.Timeframe]
 		for at := series.Start; at.Before(series.End); at = at.Add(step) {
-			bar, ok := data.bars[at.UnixMilli()]
+			bar, ok := have[at.UnixMilli()]
 			if !ok {
 				series.Missing = append(series.Missing, at)
 				out.Complete = false
@@ -165,65 +161,73 @@ func (s *service) loadCandles(ctx context.Context, out CandleHistory) (CandleHis
 	return out, nil
 }
 
-func validCandle(bar okx.Candle, frame string) bool {
-	if !bar.Confirmed || !onGrid(bar.OpenMS, frame) {
-		return false
+// dataStore opens the store on first use and keeps it for the server's life.
+// The caller holds candleMu.
+func (s *service) dataStore(ctx context.Context) (*datastore.Store, error) {
+	if s.store != nil {
+		return s.store, nil
 	}
-	o, h, l, c := marketDecimal(bar.Open), marketDecimal(bar.High), marketDecimal(bar.Low), marketDecimal(bar.Close)
-	return o != nil && h != nil && l != nil && c != nil && l.Sign() > 0 &&
-		l.Cmp(o) <= 0 && l.Cmp(c) <= 0 && h.Cmp(o) >= 0 && h.Cmp(c) >= 0 &&
-		marketDecimal(bar.Volume) != nil && marketDecimal(bar.QuoteVolume) != nil
+	store, err := datastore.Open(ctx, s.opts.DataDir, s.opts.Demo, true)
+	if err != nil {
+		return nil, fmt.Errorf("local data store unavailable: %w", err)
+	}
+	s.store = store
+	return store, nil
 }
 
-func (s *service) fillCandles(ctx context.Context, instrument string, series *CandleSeries, data *candleDays) error {
-	step := candleSteps[series.Timeframe].Milliseconds()
-	first, after := series.Start.UnixMilli(), series.End.UnixMilli()
-	// Narrow the range to missing slots. A repeated query for the same
-	// closed window makes no request, and a rolling window only needs its tail.
-	for first < after && data.bars[first].Confirmed {
-		first += step
+// importLegacy copies the JSON day files of the cache used before the data
+// store, once per series. The files are only read and stay in place.
+func (s *service) importLegacy(ctx context.Context, store *datastore.Store, instrument, frame string) error {
+	key := instrument + " " + frame
+	if s.legacyDone[key] {
+		return nil
 	}
-	for first < after && data.bars[after-step].Confirmed {
-		after -= step
+	done, err := store.ImportedLegacy(ctx, instrument, frame)
+	if err != nil {
+		return err
 	}
-	frame := okxBars[series.Timeframe]
-	for page := 0; after > first && page < 10; page++ {
-		if page > 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(s.opts.pageDelay):
+	if cache, err := localdata.MarketCache("candles", s.opts.Demo); !done && err == nil {
+		if st, err := os.Stat(filepath.Join(cache, instrument, frame)); err == nil && st.IsDir() {
+			if _, err := store.ImportLegacySeries(ctx, cache, instrument, frame, s.opts.Now()); err != nil {
+				return fmt.Errorf("cannot import the local candle cache: %w", err)
 			}
 		}
-		rows, err := s.ex.HistoryCandles(ctx, instrument, frame, after, min(300, int((after-first)/step)))
-		if err != nil {
-			return err
-		}
-		oldest := after
-		for _, bar := range rows {
-			if !onGrid(bar.OpenMS, series.Timeframe) {
-				return fmt.Errorf("unaligned candle timestamp %d", bar.OpenMS)
-			}
-			oldest = min(oldest, bar.OpenMS)
-			if !bar.Confirmed || bar.OpenMS < first || bar.OpenMS >= series.End.UnixMilli() {
-				continue
-			}
-			if !validCandle(bar, series.Timeframe) {
-				return fmt.Errorf("invalid OHLCV at %d", bar.OpenMS)
-			}
-			if prev, ok := data.bars[bar.OpenMS]; ok {
-				if prev != bar {
-					return fmt.Errorf("conflicting candles at %d", bar.OpenMS)
-				}
-				continue
-			}
-			data.add(bar)
-		}
-		// Empty page or repeated cursor. Missing slots stay explicit.
-		if oldest >= after {
-			break
-		}
-		after = oldest
 	}
+	s.legacyDone[key] = true
+	return nil
+}
+
+func (s *service) fillCandles(ctx context.Context, store *datastore.Store, instrument string, series *CandleSeries, have map[int64]okx.Candle) error {
+	pause := func(ctx context.Context) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(s.opts.pageDelay):
+			return nil
+		}
+	}
+	fresh, err := bars.Fill(ctx, s.ex, instrument, series.Timeframe, series.Start.UnixMilli(), series.End.UnixMilli(), have, 10, pause)
+	var conflict *bars.ConflictError
+	if errors.As(err, &conflict) {
+		// Keep the stored candle and leave a trace for data verify.
+		if _, stored := have[conflict.Received.OpenMS]; stored {
+			_ = store.RecordConflict(ctx, instrument, series.Timeframe, conflict.Stored, conflict.Received, "okx", s.opts.Now())
+		}
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	_, conflicts, err := store.PutCandles(ctx, instrument, series.Timeframe, fresh, "okx", s.opts.Now())
+	if err != nil {
+		return fmt.Errorf("cannot persist local candle history: %w", err)
+	}
+	if len(conflicts) > 0 {
+		return &bars.ConflictError{Stored: conflicts[0].Stored, Received: conflicts[0].Received}
+	}
+	for _, c := range fresh {
+		have[c.OpenMS] = c
+	}
+	series.Fetched = len(fresh)
 	return nil
 }

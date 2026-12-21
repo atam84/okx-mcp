@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/datastore"
 	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/pluginmanager"
@@ -84,6 +85,9 @@ type Options struct {
 	MaxRiskUSDT    *big.Rat
 	MaxDrawdownBps int
 	RiskDir        string
+	// DataDir holds the local data store; empty means $OKX_DATA_DIR or the
+	// default data directory, resolved on first use.
+	DataDir string
 	// Demo means the client talks to OKX demo trading.
 	Demo bool
 	Now  func() time.Time
@@ -108,6 +112,8 @@ type service struct {
 
 	leverageMu  sync.Mutex
 	candleMu    sync.Mutex // serialize local history updates and public candle pagination
+	store       *datastore.Store
+	legacyDone  map[string]bool
 	marketMu    sync.Mutex
 	instruments map[string]*instrumentSet // by instrument type
 	prices      map[string]*priceSet      // last traded prices by instrument type
@@ -187,7 +193,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	if opts.pageDelay == 0 {
 		opts.pageDelay = 220 * time.Millisecond
 	}
-	s := &service{ex: ex, opts: opts, instruments: map[string]*instrumentSet{}, prices: map[string]*priceSet{}}
+	s := &service{ex: ex, opts: opts, instruments: map[string]*instrumentSet{}, prices: map[string]*priceSet{}, legacyDone: map[string]bool{}}
 	title := "OKX (read-only)"
 	if opts.Trading {
 		title = "OKX"

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/atam84/okx-mcp/sdk/go"
+
+	"okx-mcp/internal/datastore"
 )
 
 const envFile = "OKX_CONFIG_FILE"
@@ -21,9 +23,9 @@ const envFile = "OKX_CONFIG_FILE"
 // Keep positional actions out of the file. Only expose options the user could
 // supply to that specific command. Never accept credentials or inline keys.
 var optionTypes = map[string]map[string]string{
-	"common":          fields("config-dir plugins-dir news-db", "demo", "", ""),
-	"serve":           fields("config-dir plugins-dir news-db max-risk-usdt max-order-usdt", "demo hide-amounts enable-trading", "max-leverage max-drawdown-bps", ""),
-	"config":          fields("config-dir plugins-dir news-db", "demo json", "", ""),
+	"common":          fields("config-dir plugins-dir news-db data-dir", "demo", "", ""),
+	"serve":           fields("config-dir plugins-dir news-db data-dir max-risk-usdt max-order-usdt", "demo hide-amounts enable-trading", "max-leverage max-drawdown-bps", ""),
+	"config":          fields("config-dir plugins-dir news-db data-dir", "demo json", "", ""),
 	"news":            fields("news-db source asset query input pair out", "", "pages count limit since-ms published-since-ms published-before-ms as-of-ms", "watch"),
 	"mobile":          fields("listen cert key token-file", "", "", ""),
 	"scan":            fields("pairs size-usdt min-volume-usdt max-spread-bps", "demo", "count", "interval"),
@@ -99,7 +101,7 @@ func loadOptions(path string) (options, error) {
 				s, ok := v.(string)
 				valid = ok && !strings.ContainsRune(s, 0)
 				switch name {
-				case "config-dir", "plugins-dir", "news-db":
+				case "config-dir", "plugins-dir", "news-db", "data-dir":
 					valid = valid && (s == "" || filepath.IsAbs(s))
 				case "from":
 					// Only resolve this explicit prefix. Never interpolate arbitrary environment variables.
@@ -141,7 +143,7 @@ func applyOptions(fs *flag.FlagSet, action, path string) error {
 	}
 	supplied := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { supplied[f.Name] = true })
-	env := map[string]string{"news-db": "OKX_NEWS_DB", "demo": envDemo, "enable-trading": envTrading, "hide-amounts": envHideAmounts, "max-order-usdt": envMaxOrder, "config-dir": "OKX_CONFIG_DIR", "plugins-dir": "OKX_PLUGINS_DIR"}
+	env := map[string]string{"news-db": "OKX_NEWS_DB", "demo": envDemo, "enable-trading": envTrading, "hide-amounts": envHideAmounts, "max-order-usdt": envMaxOrder, "config-dir": "OKX_CONFIG_DIR", "plugins-dir": "OKX_PLUGINS_DIR", "data-dir": datastore.Env}
 	if strings.HasPrefix(fs.Name(), "buckets ") {
 		env["file"] = "OKX_BUCKETS_FILE"
 	}

@@ -253,7 +253,8 @@ These commands resolve paths without opening the keychain, contacting OKX, creat
 | Plugin approvals | `~/.config/okx-mcp/plugins.json` |
 | Plugin packages | `~/.local/share/okx-mcp/plugins/` or `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Portfolio split and risk history | `~/.config/okx-mcp/buckets.json` and `~/.config/okx-mcp/risk/` |
-| Public caches | `~/.cache/okx-mcp/books/` and `~/.cache/okx-mcp/candles/` with live and demo data separated |
+| Local data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): candles and ticker snapshots, see [Local data store](#local-data-store) |
+| Public caches | `~/.cache/okx-mcp/books/` with live and demo data separated; `~/.cache/okx-mcp/candles/` is the candle cache of earlier versions, imported into the data store |
 | Credentials | OS keychain service `okx-mcp`, entry `live` or `demo` |
 
 An absolute `-config-dir` overrides `OKX_CONFIG_DIR` and the OS default. The application does not load a global `config.yaml`. Changing directories moves no data, keys or caches. **Preserve the entire `risk/` directory when moving an account configuration.** An empty directory starts a new equity peak. Use the same directory across clients to share this history.
@@ -284,7 +285,8 @@ Run `okx-mcp help env` to list supported names. Boolean true values are `1`, `tr
 | `OKX_HIDE_AMOUNTS` | Mask account amounts in `serve` and block account dashboard exports |
 | `OKX_CONFIG_DIR`, `OKX_PLUGINS_DIR` | Separate absolute paths for configuration and installed programs |
 | `OKX_BUCKETS_FILE` | Override the allocation file. An explicit `buckets -file` option takes priority. |
-| `OKX_BOOKS_DIR`, `OKX_CANDLES_DIR` | Public order book and candle caches |
+| `OKX_DATA_DIR` | Directory of the local data store, `live.db` and `demo.db` |
+| `OKX_BOOKS_DIR`, `OKX_CANDLES_DIR` | Public order book captures, and the candle cache of earlier versions |
 
 <a id="3-connect-an-ai-client"></a>
 ## Connect an MCP client
@@ -774,7 +776,7 @@ For `analyze_order_book` specify an amount in USDT or a base quantity. Inspect t
 
 ### Closed candles and indicators
 
-Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly, 4-hour or daily windows. Two daily timeframes are never mixed: `1d` covers UTC days from 00:00 (OKX `1Dutc`), and `1d_okx` is the OKX default daily candle, which closes at 16:00 UTC (midnight in Hong Kong). Each daily series states its `daily_close_utc`, and each timeframe has its own cache directory. `get_spot_indicators` and `get_spot_levels` accept the same timeframes. Each interval ends at its most recent closed bar at or before the cutoff. An offline request uses the local cache. Missing coverage or gaps can prevent analysis.
+Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly, 4-hour or daily windows. Two daily timeframes are never mixed: `1d` covers UTC days from 00:00 (OKX `1Dutc`), and `1d_okx` is the OKX default daily candle, which closes at 16:00 UTC (midnight in Hong Kong). Each daily series states its `daily_close_utc`, and the two are stored as separate series. `get_spot_indicators` and `get_spot_levels` accept the same timeframes. Each interval ends at its most recent closed bar at or before the cutoff. Candles are read from the [local data store](#local-data-store) first; OKX is asked only for missing slots, and `fetched_candles` counts them (0 means no request). An offline request uses the store only. Missing coverage or gaps can prevent analysis.
 
 ```json
 {
@@ -797,6 +799,17 @@ Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly
 ```json
 {"instrument":"BTC-USDT","timeframe":"5m","limit":120}
 ```
+
+### Local data store
+
+okx-mcp keeps public market data in one SQLite file per environment, `live.db` or `demo.db`, in `-data-dir`, `OKX_DATA_DIR` or `~/.local/share/okx-mcp/data`. The directory is created with mode 0700 and the files with 0600. No key is stored.
+
+- **Read-through.** `get_candles`, `get_spot_indicators`, `get_spot_levels` and `analyze_spot_regime` read the store, fetch only the missing closed candles from OKX and write them back. A second identical request makes no request. Several servers can share the store.
+- **Immutable candles.** Only confirmed candles are stored. A candle OKX later reports with other values keeps its stored value; the call fails and the conflict is recorded for review.
+- **Earlier cache.** The JSON day files of `~/.cache/okx-mcp/candles` (`OKX_CANDLES_DIR`) are imported once per pair and timeframe, on first use. They are only read; invalid files are skipped and listed.
+- **Schema.** The file carries its schema version. Before an upgrade, okx-mcp copies the file to `live.db.schema-N.bak`; an older binary refuses a newer schema. To roll back, stop every okx-mcp process and put the copy back in place.
+
+`okx-mcp config paths` shows the store of the selected environment.
 
 ### Movers and liquidity
 

@@ -43,6 +43,7 @@
   },
   "common": {
     "config-dir": "",
+    "data-dir": "",
     "demo": true,
     "news-db": "",
     "plugins-dir": ""

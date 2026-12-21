@@ -143,7 +143,8 @@ Local files and caches
   OKX_CONFIG_FILE       Optional JSON options file, overridden by -config FILE
   OKX_CONFIG_DIR        Absolute base directory for buckets, risk state and plugin approvals
   OKX_BUCKETS_FILE      Core and trading allocations
-  OKX_CANDLES_DIR       Confirmed public Spot candles
+  OKX_DATA_DIR          Local data store (live.db, demo.db): candles and ticker snapshots
+  OKX_CANDLES_DIR       Candle cache of earlier versions, imported into the data store
   OKX_BOOKS_DIR         Latest verified public MCP order book captures
 `
 

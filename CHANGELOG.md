@@ -21,12 +21,14 @@
 - pre-trade-discipline-gate 1.2.0: a buy that closes an executed Spot sale may name it in `closes` instead of confirming `stop_predefined`; the other checks still apply (B04, S02).
 - Add `AI_README-eng.md`, a compact English reference of the tools, order controls, plugins and CLI for AI agents, and correct the English count of non-trading tools to 46 (DOC-AI).
 - news-impact-analyzer 1.0.1-beta: rebuilt with the shared asset matching of B02, so `assets` now recognizes more than 100 tickers and pair bases (B02).
+- Keep public candles in a local SQLite data store, one file per environment (`live.db`, `demo.db`, set by `-data-dir` or `OKX_DATA_DIR`). The candle tools read it first and ask OKX only for missing closed candles, reported in `fetched_candles`. Stored candles never change: a different value from OKX is refused and recorded. The JSON candle cache of earlier versions is imported once per series and left in place (P2, PL-15).
 
 ### Upgrade notes
 
 - Remove `-skills-dir` and its argument from older client configurations. Install and approve the selected Go plugins locally. The 13 catalog names and JSON requests are unchanged.
 - Use `go run ./examples/backtest model`, `go run ./examples/backtest dashboard` and `go run ./examples/scalping` for the standalone simulations.
 - Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` with the 13 adapted plugin packages.
+- Candles now live in `~/.local/share/okx-mcp/data/live.db` (or `demo.db`). The first candle request of each pair and timeframe imports the earlier JSON cache; `~/.cache/okx-mcp/candles` can be removed once every series in use has been read. Before a later schema upgrade okx-mcp keeps a `*.schema-N.bak` copy; restore it to go back to an older binary.
 
 ### Build and distribution
 

@@ -12,9 +12,14 @@ import (
 	exampleconfig "okx-mcp/examples/config"
 	"okx-mcp/internal/buckets"
 	"okx-mcp/internal/credentials"
+	"okx-mcp/internal/datastore"
 	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/news"
 )
+
+func dataDirFlag(fs *flag.FlagSet) *string {
+	return fs.String("data-dir", "", "absolute directory of the local data store, live.db and demo.db (default: $OKX_DATA_DIR or the user data directory under okx-mcp/data)")
+}
 
 func configDirFlag(fs *flag.FlagSet) *string {
 	return fs.String("config-dir", "", "absolute directory for buckets, risk state and plugin approvals (default: $OKX_CONFIG_DIR or the OS config directory under okx-mcp)")
@@ -53,6 +58,7 @@ func serverPaths(dir string) (settingsPaths, error) {
 type locations struct {
 	settingsPaths
 	NewsDB       string `json:"news_db"`
+	DataStore    string `json:"data_store"`
 	OptionsFile  string `json:"config_file,omitempty"`
 	Executable   string `json:"executable"`
 	Plugins      string `json:"plugins_dir"`
@@ -124,6 +130,7 @@ func runConfig(args []string) error {
 	dir := configDirFlag(fs)
 	pluginRoot := pluginsDirFlag(fs)
 	newsDB := newsDBFlag(fs)
+	dataDir := dataDirFlag(fs)
 	demo := fs.Bool("demo", envBool(envDemo), "show demo cache paths and keychain entry")
 	asJSON := fs.Bool("json", false, "print the paths as JSON")
 	if err := parseFlags(fs, args); err != nil {
@@ -152,6 +159,11 @@ func runConfig(args []string) error {
 	if err == nil {
 		p.NewsDB, err = news.Path(*newsDB)
 	}
+	if err == nil {
+		var root string
+		root, err = datastore.Dir(*dataDir)
+		p.DataStore = datastore.Path(root, *demo)
+	}
 	if err != nil {
 		return err
 	}
@@ -162,6 +174,7 @@ func runConfig(args []string) error {
 		fmt.Println("Options file   ", file)
 	}
 	fmt.Println("News database  ", p.NewsDB)
+	fmt.Println("Data store     ", p.DataStore)
 	fmt.Printf(`Executable      %s
 Config dir      %s
 Plugins dir     %s
@@ -169,7 +182,7 @@ Plugin policy   %s
 Buckets file    %s
 Risk state      %s
 Order books     %s
-Candles         %s
+Legacy candles  %s
 OS keychain     %s (credentials in the environment take precedence)
 
 Client configuration (conventional paths)
