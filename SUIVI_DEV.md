@@ -31,7 +31,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N00** · Contrats JSON, chronologie et séparation collecte réseau / plugins hors ligne.
 - [x] **NEWS-N01** · SQLite local, migrations et historique des révisions.
 - [x] **NEWS-N02** · Collecteur Go indépendant, contrôle des sources et limites de requêtes.
-- [ ] **NEWS-N03** · Annonces publiques OKX et pagination.
+- [x] **NEWS-N03** · Annonces publiques OKX et pagination.
 - [ ] **NEWS-N04** · Flux officiels RSS et calendrier des événements futurs.
 - [ ] **NEWS-N05** · Normalisation, déduplication et provenance.
 - [ ] **NEWS-N06** · Identification des actifs et gestion des ambiguïtés.
@@ -466,3 +466,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N00 | Validé localement | Contrat du SDK et tests de visibilité à la date de décision. |
 | 2026-12-21 | NEWS-N01 | Validé localement | SQLite sans CGO, transactions, tests de relecture historique et refus d’écriture en lecture seule. |
 | 2026-12-21 | NEWS-N02 | Validé localement | Collecteur indépendant avec délais, limite 4 Mio, sources fixes, sans identifiants. Tests de rejet HTTP et lint réussis. |
+| 2026-12-21 | NEWS-N03 | Validé localement | Deux pages publiques reçues, 40 annonces dans une base temporaire. Tests de chronologie et pagination. |

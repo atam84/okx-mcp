@@ -13,6 +13,7 @@ func main() {
 	db := flag.String("db", "", "absolute SQLite path (default OKX_NEWS_DB or user data directory)")
 	source := flag.String("source", "", "public source ID")
 	list := flag.Bool("sources", false, "list approved sources")
+	pages := flag.Int("pages", 1, "OKX announcement pages (1..20)")
 	flag.Parse()
 	if *list {
 		for _, s := range collector.Sources() {
@@ -20,7 +21,7 @@ func main() {
 		}
 		return
 	}
-	n, err := collector.Sync(context.Background(), *db, *source)
+	n, err := collector.SyncPages(context.Background(), *db, *source, *pages)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -29,3 +29,16 @@ func TestLimits(t *testing.T) {
 		t.Fatal("arbitrary URL")
 	}
 }
+func TestOKX(t *testing.T) {
+	data := []byte(`{"code":"0","data":[{"details":[{"title":" ADA listing","url":"https://www.okx.com/help/ada","pTime":"10","businessPTime":"1"}]}]}`)
+	a, e := announcements(data, 20)
+	if e != nil || len(a) != 1 || a[0].PublishedMS != 10 || a[0].AvailableMS != 20 {
+		t.Fatal(a, e)
+	}
+	if _, e := announcements(data, 5); e == nil {
+		t.Fatal("future publication")
+	}
+	if _, e := SyncPages(t.Context(), "", "okx", 21); e == nil {
+		t.Fatal("page limit")
+	}
+}

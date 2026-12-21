@@ -98,6 +98,8 @@ SQLite utilise par défaut `~/.local/share/okx-mcp/news/news.db` sous Linux. Dé
 
 Lister les flux publics autorisés avec `go run ./cmd/news-collector -sources`. Le collecteur autonome refuse les URL libres, les redirections et les réponses de plus de 4 Mio.
 
+`go run ./cmd/news-collector -source okx -pages 2` lit les [annonces OKX](https://www.okx.com/docs-v5/en/) sans authentification. Choisir 1 à 20 pages. L’import historique devient visible à la collecte, sans antidater les données.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
