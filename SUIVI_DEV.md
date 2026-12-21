@@ -41,7 +41,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N10** · Plugin `news-event-backtester` sans données futures.
 - [x] **NEWS-N11** · Statistiques et contrôle de la qualité des échantillons.
 - [x] **NEWS-N12** · Plugin `news-market-strategy`, scénarios et abstention.
-- [ ] **NEWS-N13** · Analyse des positions en lecture seule.
+- [x] **NEWS-N13** · Analyse des positions en lecture seule.
 - [ ] **NEWS-N14** · Réallocation, frais, glissement et seuils de rachat.
 - [ ] **NEWS-N15** · Alertes et surveillance périodique.
 - [ ] **NEWS-N16** · CLI et outils MCP de consultation.
@@ -476,3 +476,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N10 | Validé localement | Test des frais, de la clôture suivante, de l’absence de minute et du refus d’un horizon futur. Exemple CLI exécuté en isolation. |
 | 2026-12-21 | NEWS-N11 | Validé localement | Tests des statistiques, de la chronologie et de l’indépendance temporelle des observations. |
 | 2026-12-21 | NEWS-N12 | Validé localement | Tests hors ligne des quantités, coûts de sortie et scénario de conservation. Essai CLI isolé. |
+| 2026-12-21 | NEWS-N13 | Validé localement | Tests sur le portefeuille fictif et le calendrier. Le filtrage ne transmet aucun montant. |

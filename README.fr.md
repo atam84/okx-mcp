@@ -118,6 +118,8 @@ Le champ facultatif `history` accepte 100 observations ordonnées sans chevauche
 
 [news-market-strategy](plugins/news-market-strategy/README.fr.md) compare la conservation à une vente de 25 %, 50 % ou 100 % au prix courant. Le prix futur est une hypothèse fournie. La position restante est valorisée à ce prix sans liquidation.
 
+Le filtrage utilise les symboles détenus et le sous-jacent des dérivés. Les résultats contiennent uniquement les données publiques. La recherche signale les résultats tronqués et examine au maximum 10 000 articles.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
