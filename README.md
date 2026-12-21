@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**English** · [Français](README.fr.md) · [Source version 1.0.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
+**English** · [Français](README.fr.md) · [Source version 1.0.1-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
 
 **okx-mcp** is a local [Model Context Protocol](https://modelcontextprotocol.io) server and command-line application written in Go. Use it to inspect OKX markets, review account balances and positions, replay Spot strategies, generate local reports and run independent analysis plugins.
 
@@ -107,7 +107,9 @@ scripts/deploy.sh
 
 Set the executable’s absolute path in each MCP client and restart those clients. Run `scripts/deploy.sh --rollback` to restore the backup. Install [plugins separately](#local-plugins).
 
-Expect `1.0.0-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
+Expect `1.0.1-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
+
+The Claude Code plugin remains at `1.0.0-beta`. It and the Go plugins are versioned independently of the core.
 
 ### Install a release
 
@@ -875,8 +877,8 @@ Each archive contains one directory with an executable, manifest, version, Engli
 The [build script](scripts/build.sh) produces six CGO-disabled binaries for Linux, macOS and Windows on amd64 and arm64. It moves an existing `dist/` under `build/previous-*/`. The [MCPB script](scripts/package-mcpb.sh) uses npx to validate manifests and create four Windows and macOS bundles. These commands build locally without publishing.
 
 ```sh
-scripts/build.sh 1.0.0-beta
-scripts/package-mcpb.sh 1.0.0-beta
+scripts/build.sh 1.0.1-beta
+scripts/package-mcpb.sh 1.0.1-beta
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 

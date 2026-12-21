@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[English](README.md) · **Français** · [Version des sources 1.0.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
+[English](README.md) · **Français** · [Version des sources 1.0.1-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
 
@@ -115,7 +115,9 @@ scripts/deploy.sh
 
 Indiquer le chemin absolu du binaire dans chaque client MCP puis redémarrer les clients concernés. Pour restaurer la sauvegarde, lancer `scripts/deploy.sh --rollback`. Les plugins s’installent [séparément](#plugins-locaux).
 
-Le résultat attendu est `1.0.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
+Le résultat attendu est `1.0.1-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
+
+Le plugin Claude Code reste en `1.0.0-beta`. Sa version et celles des plugins Go évoluent indépendamment du cœur.
 
 ### Installer une version publiée
 
@@ -233,7 +235,7 @@ claude plugin install okx@okx-mcp-marketplace
 
 ### Claude Desktop
 
-Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
+Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.1-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
 
 ### Codex CLI
 
@@ -1873,12 +1875,12 @@ Le [suivi du développement](SUIVI_DEV.md) indique les étapes et les tests pré
 La version par défaut est définie dans [VERSION](cmd/okx-mcp/VERSION). Les deux scripts acceptent également une version explicite. Utiliser la même valeur pour les binaires et les extensions. La compilation nécessite Bash, Go et `sha256sum`. La création des extensions utilise également Node.js et `npx`.
 
 ```sh
-scripts/build.sh 1.0.0-beta
-scripts/package-mcpb.sh 1.0.0-beta
+scripts/build.sh 1.0.1-beta
+scripts/package-mcpb.sh 1.0.1-beta
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-Le premier script construit six binaires avec CGO désactivé. Il déplace la distribution précédente sous `build/previous-*/dist`. Le second valide les manifestes, construit les quatre extensions `dist/okx-mcp-1.0.0-beta-<système>-<architecture>.mcpb` et actualise `dist/SHA256SUMS` pour les dix fichiers. Les deux scripts travaillent localement sans publier la distribution.
+Le premier script construit six binaires avec CGO désactivé. Il déplace la distribution précédente sous `build/previous-*/dist`. Le second valide les manifestes, construit les quatre extensions `dist/okx-mcp-1.0.1-beta-<système>-<architecture>.mcpb` et actualise `dist/SHA256SUMS` pour les dix fichiers. Les deux scripts travaillent localement sans publier la distribution.
 
 ### Vérifier les modifications
 

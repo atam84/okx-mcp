@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"golang.org/x/mod/semver"
 )
 
 // Use a file rather than an undrained pipe so the full flag list fits.
@@ -78,8 +80,12 @@ func TestVersionAndPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cfg struct{ Version string }
-	if err := json.Unmarshal(plugin, &cfg); err != nil || cfg.Version != string(bytes.TrimSpace(source)) {
-		t.Fatal("plugin and release versions differ", err)
+	if version != string(bytes.TrimSpace(source)) || !semver.IsValid("v"+version) {
+		t.Fatal("invalid core version", version)
+	}
+	// The Claude Code integration and the core have independent release cycles.
+	if err := json.Unmarshal(plugin, &cfg); err != nil || !semver.IsValid("v"+cfg.Version) {
+		t.Fatal("invalid Claude Code plugin version", err)
 	}
 }
 
