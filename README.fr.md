@@ -106,6 +106,8 @@ Les titres identiques après normalisation sont regroupés sur 24 h à date d’
 
 La [détection des actifs](sdk/go/news/assets.go) utilise une liste limitée de symboles en majuscules et de noms de projets. Les autres restent non attribués.
 
+Les [règles de classification](sdk/go/news/classify.go) associent aux titres anglais les mots détectés. Négation, incertitude et signaux contradictoires neutralisent la tonalité. Ces indications ne sont pas des probabilités.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.

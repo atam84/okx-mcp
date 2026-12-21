@@ -27,3 +27,10 @@ func TestAssets(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+func TestClassify(t *testing.T) {
+	for title, tone := range map[string]string{"ADA partnership": "positive", "SOL outage": "negative", "No SOL outage": "neutral", "Unconfirmed listing": "neutral", "SOL listing after hack": "neutral", "notable news": "neutral"} {
+		if c := Classify(Article{Title: title}); c.Tone != tone {
+			t.Fatal(c)
+		}
+	}
+}
