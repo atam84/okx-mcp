@@ -4,7 +4,7 @@
 
 Évalue les pertes réalisées et les séries de clôtures perdantes sur un historique fourni, en UTC.
 
-Indiquer `account_size`, la date `as_of` et les `theses` avec identifiants distincts et historique des statuts. Les journées sont en UTC. La recommandation ne suspend pas le serveur.
+Indiquer `account_size`, la date `as_of` et les `theses` avec identifiants distincts et historique des statuts. Les journées sont en UTC. Deux clôtures au même horodatage n’ont pas d’ordre connu : les pertes sont placées après les gains, si bien que la série perdante penche vers la pause. Une entrée refusée indique son champ, par exemple `theses[1].status_history[0].at`. La recommandation ne suspend pas le serveur.
 
 ## Utilisation
 

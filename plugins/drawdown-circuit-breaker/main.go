@@ -52,10 +52,13 @@ type rule struct {
 	Detail    string `json:"detail"`
 }
 
+// streak counts the most recent losing closes. Closes with the same timestamp
+// have no known order, so losses are placed after gains and the count errs
+// toward pausing. Otherwise the input order is kept.
 func streak(closes []event) (int, time.Time) {
 	sort.SliceStable(closes, func(i, j int) bool {
 		if closes[i].at.Equal(closes[j].at) {
-			return closes[i].ticker < closes[j].ticker
+			return closes[i].pnl >= 0 && closes[j].pnl < 0
 		}
 		return closes[i].at.Before(closes[j].at)
 	})

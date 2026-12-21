@@ -30,4 +30,5 @@
 - Describe `-since-ms` and `since_ms` as the local availability time. Add `published_since_ms` and `published_before_ms` to the news CLI and MCP tools for publication windows and paging (B03).
 - Recognize more than 100 news tickers and the requested assets. Assign the base of a pair such as `FIL/USDC`, not its quote currency (B02).
 - Name the rejected field in plugin errors. The SDK adds `plugin.Invalid`, the core shows its path and rule, and schema failures give the location and keyword without values. drawdown-circuit-breaker 1.0.1 uses it (B06).
+- Order drawdown-circuit-breaker closes with the same timestamp with losses last instead of by ticker, so a simultaneous gain cannot hide a losing streak (B09).
 - Return errors to the caller when `books -replay` encounters malformed input.

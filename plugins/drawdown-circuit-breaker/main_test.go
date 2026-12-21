@@ -70,3 +70,24 @@ func TestFieldErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A gain and a loss closed in the same second must not hide a losing streak.
+// Sorting by ticker put the UNI stop before the XLM take-profit (B09).
+func TestTiedClosesCountLossesLast(t *testing.T) {
+	closed := func(id, ticker, amount, at string) object {
+		c := loss(amount, at)
+		c["thesis_id"], c["ticker"] = id, ticker
+		return c
+	}
+	for _, order := range [][]int{{0, 1, 2}, {2, 1, 0}, {1, 0, 2}} {
+		all := []object{closed("a", "UNI-USDT", "-2", "2026-11-12T11:52:30Z"), closed("b", "XLM-USDT", "3", "2026-11-12T11:52:30Z"), closed("c", "SOL-USDT", "-1", "2026-11-12T15:00:00Z")}
+		var theses []object
+		for _, i := range order {
+			theses = append(theses, all[i])
+		}
+		r, err := analyze(input{Capital: 1000, AsOf: "2026-11-12", Theses: theses})
+		if err != nil || r["metrics"].(object)["consecutive_losses"] != 2 || r["recommendation"] != "COOLDOWN" {
+			t.Fatal(order, r, err)
+		}
+	}
+}

@@ -4,7 +4,7 @@
 
 Calculate realized losses, losing streaks and a suggested pause from a supplied trading history.
 
-Supply `account_size`, an explicit `as_of` date and `theses` with distinct identifiers and status histories. Day boundaries use UTC. The result cannot pause the server.
+Supply `account_size`, an explicit `as_of` date and `theses` with distinct identifiers and status histories. Day boundaries use UTC. Closes with the same timestamp have no known order: losses are placed after gains, so the losing streak errs toward a pause. A rejected input names its field, such as `theses[1].status_history[0].at`. The result cannot pause the server.
 
 ## Usage
 
