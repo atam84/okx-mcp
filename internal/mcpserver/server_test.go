@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"errors"
+	"math/big"
 	"slices"
 	"strings"
 	"testing"
@@ -239,5 +240,22 @@ func TestHideAmountsOnBalances(t *testing.T) {
 		if !strings.Contains(out, "allocation_pct") {
 			t.Fatalf("%s: allocation missing: %s", tool, out)
 		}
+	}
+}
+
+// The instructions sent at initialization repeat the configured per-order
+// cap, not the default (S04).
+func TestInstructionsRepeatConfiguredCap(t *testing.T) {
+	for _, tc := range []struct{ limit, want string }{{"110", "110 USDT"}, {"250.5", "250.5 USDT"}} {
+		limit, _ := new(big.Rat).SetString(tc.limit)
+		cs := connect(t, newFake().tradeKey(), Options{Trading: true, MaxOrderUSDT: limit})
+		got := cs.InitializeResult().Instructions
+		if !strings.Contains(got, "limited to "+tc.want+" of estimated value") || strings.Contains(got, "1000 USDT") {
+			t.Fatal(tc.limit, got)
+		}
+	}
+	readOnly := connect(t, newFake(), Options{MaxOrderUSDT: big.NewRat(110, 1)}).InitializeResult().Instructions
+	if strings.Contains(readOnly, "110 USDT") || !strings.Contains(readOnly, "Trading is off") {
+		t.Fatal(readOnly)
 	}
 }
