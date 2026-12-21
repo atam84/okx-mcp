@@ -32,4 +32,5 @@
 - Name the rejected field in plugin errors. The SDK adds `plugin.Invalid`, the core shows its path and rule, and schema failures give the location and keyword without values. drawdown-circuit-breaker 1.0.1 uses it (B06).
 - Order drawdown-circuit-breaker closes with the same timestamp with losses last instead of by ticker, so a simultaneous gain cannot hide a losing streak (B09).
 - Read `slippage_tested` in backtest-expert 1.0.1: false scores Execution Realism 0, flags `no_slippage_test` and requires validation, as the original script did. `years_tested` accepts fractions (B05).
+- Stop trade-performance-coach 1.0.1 from adding "did not show a rule violation" to a `RULE_VIOLATION` or `REVIEW_REQUIRED` review. A review rule replaces it (B08).
 - Return errors to the caller when `books -replay` encounters malformed input.

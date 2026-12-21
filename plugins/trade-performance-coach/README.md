@@ -4,7 +4,7 @@
 
 Compare a recorded trade with its plan and suggest rules for the next session.
 
-Include `trade_id` or `review_id` in `record`. The optional `planned`, `actual` and `risk_plan` objects provide context. Express `risk_r` in risk units.
+Include `trade_id` or `review_id` in `record`. The optional `planned`, `actual` and `risk_plan` objects provide context. Express `risk_r` in risk units. The rule to keep the current process appears only with `overall_verdict` `OK`. Another verdict without a matching rule asks you to journal how each finding will be prevented.
 
 ## Usage
 

@@ -88,8 +88,12 @@ func rules(tags map[string]bool, verdict string, missed bool) []message {
 			rows = append(rows, item.template)
 		}
 	}
-	if len(rows) == 0 {
+	// Only a clean review may keep the rules unchanged. Otherwise the reason
+	// would deny the violation reported by overall_verdict.
+	if len(rows) == 0 && verdict == "OK" {
 		rows = append(rows, keepRule)
+	} else if len(rows) == 0 {
+		rows = append(rows, reviewRule)
 	}
 	return rows
 }

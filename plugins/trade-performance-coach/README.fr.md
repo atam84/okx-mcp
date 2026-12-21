@@ -4,7 +4,7 @@
 
 Analyse le respect du plan, les risques et l’exécution d’une opération déjà enregistrée.
 
-Inclure `trade_id` ou `review_id` dans `record`. Les objets facultatifs `planned`, `actual` et `risk_plan` précisent le contexte. Exprimer `risk_r` en unités de risque.
+Inclure `trade_id` ou `review_id` dans `record`. Les objets facultatifs `planned`, `actual` et `risk_plan` précisent le contexte. Exprimer `risk_r` en unités de risque. La règle de maintien du processus n’apparaît qu’avec `overall_verdict` à `OK`. Un autre verdict sans règle correspondante demande de consigner comment chaque constat sera évité.
 
 ## Utilisation
 
