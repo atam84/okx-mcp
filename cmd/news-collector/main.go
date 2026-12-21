@@ -3,12 +3,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"okx-mcp/internal/news"
 	"okx-mcp/internal/news/collector"
 	"os"
+	"os/signal"
 )
 
 func main() {
@@ -19,6 +21,8 @@ func main() {
 	calendar := flag.Bool("calendar", false, "import a calendar JSON array from stdin")
 	pair := flag.String("prices", "", "collect confirmed Spot minute closes with BTC-USDT")
 	before := flag.Int64("before-ms", 0, "historical candle cursor, default now")
+	watch := flag.Duration("watch", 0, "poll interval of at least 1m and print new events as JSON")
+	count := flag.Int("count", 0, "polls, zero until interrupted")
 	flag.Parse()
 	if *list {
 		for _, s := range collector.Sources() {
@@ -28,7 +32,19 @@ func main() {
 	}
 	var n int
 	var err error
-	if *pair != "" {
+	if *watch != 0 {
+		if *calendar || *pair != "" || *pages != 1 || *source == "" {
+			flag.Usage()
+			os.Exit(2)
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		enc := json.NewEncoder(os.Stdout)
+		err = collector.Watch(ctx, *db, *source, nil, *watch, *count, func(events news.Results) error { return enc.Encode(events) })
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+	} else if *pair != "" {
 		if *source != "" || *calendar {
 			flag.Usage()
 			os.Exit(2)

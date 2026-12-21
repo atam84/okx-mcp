@@ -43,7 +43,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N12** · Plugin `news-market-strategy`, scénarios et abstention.
 - [x] **NEWS-N13** · Analyse des positions en lecture seule.
 - [x] **NEWS-N14** · Réallocation, frais, glissement et seuils de rachat.
-- [ ] **NEWS-N15** · Alertes et surveillance périodique.
+- [x] **NEWS-N15** · Alertes et surveillance périodique.
 - [ ] **NEWS-N16** · CLI et outils MCP de consultation.
 - [ ] **NEWS-N17** · Tableau de bord HTML.
 - [ ] **NEWS-N18** · Validation hors ligne en paper trading.
@@ -478,3 +478,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N12 | Validé localement | Tests hors ligne des quantités, coûts de sortie et scénario de conservation. Essai CLI isolé. |
 | 2026-12-21 | NEWS-N13 | Validé localement | Tests sur le portefeuille fictif et le calendrier. Le filtrage ne transmet aucun montant. |
 | 2026-12-21 | NEWS-N14 | Validé localement | Tests du rachat à quantité constante au seuil et de la rotation après frais. |
+| 2026-12-21 | NEWS-N15 | Validé localement | Test du seuil de 1 minute et essai isolé d’une collecte de 20 annonces en JSON. |

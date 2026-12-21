@@ -122,6 +122,8 @@ Le filtrage utilise les symboles détenus et le sous-jacent des dérivés. Les r
 
 Pour comparer une rotation, renseigner `alternative` avec `asset`, `price` et `future`. La rotation achète l’autre actif dès la vente. Le rachat reprend l’actif initial au prix futur hypothétique. Chaque opération supporte les coûts indiqués.
 
+`go run ./cmd/news-collector -source okx -watch 5m -count 3` émet les nouvelles observations en lignes JSON. Le premier passage inclut les importations historiques. Un compte nul poursuit la surveillance jusqu’à interruption. Une erreur de source arrête le suivi.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.

@@ -52,3 +52,8 @@ func TestRSSCalendar(t *testing.T) {
 		t.Fatal("spoofed receipt")
 	}
 }
+func TestRejectUnsafeInterval(t *testing.T) {
+	if err := Watch(t.Context(), "", "okx", nil, 1, 0, nil); err == nil {
+		t.Fatal("busy polling")
+	}
+}
