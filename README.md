@@ -169,6 +169,17 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
+The generated file covers `common` and 22 command and action sections. Empty `config-dir`, `plugins-dir` and `news-db` values keep the OS defaults. Use absolute paths to override them. Only `plugins install.from` supports the literal `${PWD}/` prefix for the current working directory. `setup`, `status` and `forget` explicitly target demo accounts. Adjust these three settings separately if needed.
+
+To create an offline dashboard, use the template above from the repository root in a fresh workspace. Choose new output paths if files under `state/` already exist. Mobile mode requires your own TLS files and private token.
+
+```sh
+mkdir -p -m 700 state
+okx-mcp equity -config my-okx.json
+okx-mcp alerts -config my-okx.json
+okx-mcp dashboard -config my-okx.json
+```
+
 <a id="1-install"></a>
 ## Installation
 

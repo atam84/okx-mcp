@@ -177,6 +177,17 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
+Le fichier généré contient `common` et les 22 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
+
+Pour générer un tableau de bord hors ligne depuis la racine du dépôt, utiliser le modèle ci-dessus dans un espace de travail neuf. Les fichiers produits dans `state/` peuvent déjà exister lors d’un second essai. Choisir alors de nouveaux chemins de sortie. Le mode mobile nécessite ses propres fichiers TLS et un jeton privé.
+
+```sh
+mkdir -p -m 700 state
+okx-mcp equity -config my-okx.json
+okx-mcp alerts -config my-okx.json
+okx-mcp dashboard -config my-okx.json
+```
+
 <a id="1-install"></a>
 ## Installation
 

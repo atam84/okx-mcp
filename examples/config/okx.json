@@ -1,30 +1,112 @@
 {
-  "alerts": {},
-  "archive": {},
-  "automate": {},
-  "backtest": {},
-  "books": {},
-  "buckets set": {},
-  "buckets show": {},
+  "alerts": {
+    "bell": false,
+    "count": 1,
+    "interval": "1m",
+    "replay": "examples/prices.json",
+    "rules": "examples/alerts.json",
+    "state": "state/alerts.json"
+  },
+  "archive": {
+    "file": "state/spot.json",
+    "market": "SPOT",
+    "show": true,
+    "since": "2026-01-01"
+  },
+  "automate": {
+    "count": 0,
+    "input": "examples/automation/dca.json",
+    "journal": "state/automation.jsonl",
+    "watch": "0s"
+  },
+  "backtest": {
+    "dashboard": "state/backtest.html",
+    "input": "examples/backtest/up.json"
+  },
+  "books": {
+    "analyze-usdt": "",
+    "depth": 10,
+    "instrument": "BTC-USDT",
+    "record": "",
+    "replay": "",
+    "updates": 0
+  },
+  "buckets set": {
+    "core": "BTC,ETH",
+    "file": "state/buckets.json",
+    "restart": false,
+    "trading": "ADA,SOL,USDT",
+    "weekly-target": "100"
+  },
+  "buckets show": {
+    "file": "state/buckets.json"
+  },
   "common": {
+    "config-dir": "",
+    "demo": true,
+    "news-db": "",
+    "plugins-dir": ""
+  },
+  "config": {
+    "json": false
+  },
+  "dashboard": {
+    "account": false,
+    "alerts": "state/alerts.json",
+    "equity": "state/equity.json",
+    "input": "examples/account.json",
+    "out": "state/account.html"
+  },
+  "equity": {
+    "file": "state/equity.json",
+    "input": "examples/equity.json",
+    "record": false,
+    "svg": "state/equity.svg"
+  },
+  "forget": {
     "demo": true
   },
-  "config": {},
-  "dashboard": {},
-  "equity": {},
-  "forget": {},
-  "mobile": {},
-  "news": {},
-  "paper": {},
-  "plugins": {},
-  "plugins install": {
-    "dry-run": true
+  "mobile": {
+    "cert": "state/chain.pem",
+    "key": "state/server.key",
+    "listen": "192.168.1.10:8443",
+    "token-file": "state/mobile.token"
   },
-  "plugins run": {},
+  "news": {
+    "as-of-ms": 0,
+    "asset": "ADA,SOL",
+    "count": 1,
+    "input": "examples/account.json",
+    "limit": 20,
+    "out": "state/news.html",
+    "pages": 1,
+    "pair": "ADA-USDT",
+    "query": "",
+    "since-ms": 0,
+    "source": "okx",
+    "watch": "1m"
+  },
+  "paper": {
+    "input": "examples/paper/entry.json",
+    "journal": "state/paper"
+  },
+  "plugins": {
+    "json": false
+  },
+  "plugins install": {
+    "dry-run": true,
+    "from": "${PWD}/build/all-plugins"
+  },
+  "plugins run": {
+    "input": "-"
+  },
   "scan": {
     "count": 1,
     "interval": "1m",
-    "pairs": "ADA-USDT,SOL-USDT"
+    "max-spread-bps": "2",
+    "min-volume-usdt": "50000000",
+    "pairs": "ADA-USDT,SOL-USDT",
+    "size-usdt": "500"
   },
   "serve": {
     "enable-trading": false,
@@ -34,7 +116,14 @@
     "max-order-usdt": "100",
     "max-risk-usdt": "5"
   },
-  "setup": {},
-  "snapshot": {},
-  "status": {}
+  "setup": {
+    "demo": true
+  },
+  "snapshot": {
+    "format": "both",
+    "out": "private-exports"
+  },
+  "status": {
+    "demo": true
+  }
 }

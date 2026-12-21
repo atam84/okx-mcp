@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	exampleconfig "okx-mcp/examples/config"
 	"okx-mcp/internal/buckets"
 	"okx-mcp/internal/credentials"
 	"okx-mcp/internal/localdata"
@@ -107,20 +108,13 @@ func runConfig(args []string) error {
 		if len(args) != 1 {
 			return errors.New("config example and options take no arguments")
 		}
+		if args[0] == "example" {
+			_, err := fmt.Print(exampleconfig.Example)
+			return err
+		}
 		encoder := json.NewEncoder(os.Stdout)
 		encoder.SetIndent("", "  ")
-		if args[0] == "options" {
-			return encoder.Encode(optionTypes)
-		}
-		sample := options{}
-		for section := range optionTypes {
-			sample[section] = map[string]any{}
-		}
-		sample["common"]["demo"] = true
-		sample["serve"] = map[string]any{"enable-trading": false, "hide-amounts": true, "max-order-usdt": "100", "max-risk-usdt": "5", "max-drawdown-bps": 500, "max-leverage": 0}
-		sample["scan"] = map[string]any{"pairs": "ADA-USDT,SOL-USDT", "interval": "1m", "count": 1}
-		sample["plugins install"]["dry-run"] = true
-		return encoder.Encode(sample)
+		return encoder.Encode(optionTypes)
 	}
 	validate := len(args) > 0 && args[0] == "validate"
 	if validate || len(args) > 0 && args[0] == "paths" {

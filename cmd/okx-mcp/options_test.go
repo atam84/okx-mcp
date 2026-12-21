@@ -63,7 +63,7 @@ func TestConfigScalars(t *testing.T) {
 }
 
 func TestConfigRejectsInvalidValues(t *testing.T) {
-	for _, raw := range []string{`{"unknown":{}}`, `{"serve":{"api-key":"secret-value"}}`, `{"common":{"demo":true,"demo":false}}`, `{"serve":{"enable-trading":"true"}}`, `{"scan":{"count":1.5}}`, `{"scan":{"interval":"5"}}`, `{"plugins":{"plugins-dir":"relative"}}`, `{"serve":null}`, `{"config":{"json":null}}`, `{}{}`} {
+	for _, raw := range []string{`{"unknown":{}}`, `{"serve":{"api-key":"secret-value"}}`, `{"common":{"demo":true,"demo":false}}`, `{"serve":{"enable-trading":"true"}}`, `{"scan":{"count":1.5}}`, `{"scan":{"interval":"5"}}`, `{"plugins":{"plugins-dir":"relative"}}`, `{"plugins install":{"from":"${HOME}/plugins"}}`, `{"plugins install":{"from":""}}`, `{"serve":null}`, `{"config":{"json":null}}`, `{}{}`} {
 		code, out := cliOutput(t, "config", "paths", "-config", optionsFile(t, raw))
 		if code == 0 || strings.Contains(out, "secret-value") {
 			t.Fatal(raw, out)
@@ -92,6 +92,22 @@ func TestConfigurationCommands(t *testing.T) {
 	path := optionsFile(t, raw)
 	cfg, err := loadOptions(path)
 	if err != nil || len(cfg) != len(optionTypes) || cfg["serve"]["enable-trading"] != false {
+		t.Fatal(cfg, err)
+	}
+	for section, fields := range optionTypes {
+		if len(cfg[section]) == 0 {
+			t.Errorf("empty section %s", section)
+		}
+		for key := range fields {
+			_, local := cfg[section][key]
+			_, shared := cfg["common"][key]
+			if !local && !shared {
+				t.Errorf("missing %s.%s", section, key)
+			}
+		}
+	}
+	source, err := filepath.Abs("build/all-plugins")
+	if err != nil || cfg["plugins install"]["from"] != source || cfg["plugins install"]["dry-run"] != true || cfg["common"]["demo"] != true {
 		t.Fatal(cfg, err)
 	}
 	for _, action := range []string{"paths", "validate"} {

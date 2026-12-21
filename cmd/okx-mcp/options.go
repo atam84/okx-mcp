@@ -97,7 +97,18 @@ func loadOptions(path string) (options, error) {
 			case "string":
 				s, ok := v.(string)
 				valid = ok && !strings.ContainsRune(s, 0)
-				if name == "config-dir" || name == "plugins-dir" || name == "from" || name == "news-db" {
+				switch name {
+				case "config-dir", "plugins-dir", "news-db":
+					valid = valid && (s == "" || filepath.IsAbs(s))
+				case "from":
+					// Only resolve this explicit prefix. Never interpolate arbitrary environment variables.
+					if suffix, found := strings.CutPrefix(s, "${PWD}/"); found {
+						s, err = filepath.Abs(suffix)
+						if err != nil {
+							return nil, err
+						}
+						values[name] = s
+					}
 					valid = valid && filepath.IsAbs(s)
 				}
 			case "boolean":
