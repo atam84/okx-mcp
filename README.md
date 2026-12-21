@@ -130,6 +130,8 @@ The Claude Code plugin remains at `1.0.0-beta`. It and the Go plugins are versio
 
 ### Install a release
 
+On Linux or macOS, run `./install.sh --all --dry-run` inside the verified extracted directory. Remove `--dry-run` to create an isolated installation under `~/.local/share/okx-mcp/portable`, or specify a new absolute directory with `--prefix`. Choose `--core-only`, `--plugins-only` or `--plugins count-samples,technical-analyst` for a subset. `--upgrade` creates a new selection from scratch. Use `current/bin/okx-mcp` for the server and set `OKX_PLUGINS_DIR` to the printed physical release directory plus `/plugins`. Review each plugin before approval. This installer leaves the shared CLI untouched.
+
 After verifying the downloaded archive, extract it and check `SHA256SUMS` inside `okx-mcp/` with `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. The internal `manifest.json` lists the core version, host platform and plugin versions, protocols and executable digests. `docs/okx.json` is a demo configuration.
 
 The [release file list](scripts/ci/release-files.sh) for version 1.0.1-beta has 16 entries. Six portable archives cover Linux, macOS and Windows on amd64 and arm64. Four native Linux packages and four MCPB bundles install the core. The remaining two files are `SHA256SUMS` and `sbom.cdx.json`. The 1.0.0-beta.1 release retains separate plugin ZIPs.

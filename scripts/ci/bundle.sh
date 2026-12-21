@@ -29,6 +29,7 @@ for mod in plugins/*/go.mod; do
   jq -e --arg id "$id" --arg pv "$pv" --arg platform "${target/-//}" \
     '.id==$id and .version==$pv and .platform==$platform' "$root/plugins/$id/manifest.json" >/dev/null
 done
+if [[ $format == tar.gz ]]; then cp scripts/portable-install.sh "$root/install.sh"; fi
 cp examples/config/okx.json "$root/docs/"
 printf '%s\n' "$version" > "$root/VERSION"
 (
