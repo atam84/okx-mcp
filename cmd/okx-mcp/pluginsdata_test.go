@@ -47,30 +47,7 @@ func TestPluginsRunWithMarketData(t *testing.T) {
 	old := marketClient
 	marketClient = func(bool) (marketdata.Exchange, error) { return market, nil }
 	t.Cleanup(func() { marketClient = old })
-	pkg := filepath.Join(dir, "count-candles")
-	if err := os.Mkdir(pkg, 0700); err != nil {
-		t.Fatal(err)
-	}
-	build := exec.Command("go", "build", "-o", filepath.Join(pkg, "plugin"), ".")
-	build.Dir = "../../plugins/count-candles"
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatal(err, string(out))
-	}
-	payload, err := os.ReadFile(filepath.Join(pkg, "plugin"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	manifest, err := os.ReadFile("../../plugins/count-candles/manifest.template.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := strings.NewReplacer("__VERSION__", "1.0.0-beta", "__PLATFORM__", runtime.GOOS+"/"+runtime.GOARCH, "__EXECUTABLE__", "plugin", "__SHA256__", fmt.Sprintf("%x", sha256.Sum256(payload)))
-	if err := os.WriteFile(filepath.Join(pkg, "manifest.json"), []byte(r.Replace(string(manifest))), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if code, out := cliOutput(t, "plugins", "enable", "count-candles"); code != 0 {
-		t.Fatal(out)
-	}
+	buildPlugin(t, dir, "count-candles")
 	input := filepath.Join(t.TempDir(), "in.json")
 	if err := os.WriteFile(input, []byte(`{"instruments":["OP-USDT"],"days":3}`), 0600); err != nil {
 		t.Fatal(err)
@@ -97,6 +74,60 @@ func TestPluginsRunWithMarketData(t *testing.T) {
 		t.Fatal(err)
 	}
 	if code, out := cliOutput(t, "plugins", "run", "count-candles", "-input", input); code == 0 || !strings.Contains(out, "market data: give instruments or a top count") {
+		t.Fatal(code, out)
+	}
+}
+
+// buildPlugin builds a repository plugin into the plugins directory dir and
+// approves it.
+func buildPlugin(t *testing.T, dir, id string) {
+	t.Helper()
+	pkg := filepath.Join(dir, id)
+	if err := os.Mkdir(pkg, 0700); err != nil {
+		t.Fatal(err)
+	}
+	build := exec.Command("go", "build", "-o", filepath.Join(pkg, "plugin"), ".")
+	build.Dir = "../../plugins/" + id
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	payload, err := os.ReadFile(filepath.Join(pkg, "plugin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile("../../plugins/" + id + "/manifest.template.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := strings.NewReplacer("__VERSION__", "1.0.0-beta", "__PLATFORM__", runtime.GOOS+"/"+runtime.GOARCH, "__EXECUTABLE__", "plugin", "__SHA256__", fmt.Sprintf("%x", sha256.Sum256(payload)))
+	if err := os.WriteFile(filepath.Join(pkg, "manifest.json"), []byte(r.Replace(string(manifest))), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := cliOutput(t, "plugins", "enable", id); code != 0 {
+		t.Fatal(out)
+	}
+}
+
+// range-scanner's manifest is accepted and its output matches its schema.
+func TestRangeScannerThroughCore(t *testing.T) {
+	isolateStore(t)
+	dir := t.TempDir()
+	t.Setenv("OKX_PLUGINS_DIR", dir)
+	t.Setenv("OKX_CONFIG_DIR", t.TempDir())
+	t.Setenv("OKX_NEWS_DB", filepath.Join(t.TempDir(), "news.db"))
+	old := marketClient
+	marketClient = func(bool) (marketdata.Exchange, error) { return &candleMarket{}, nil }
+	t.Cleanup(func() { marketClient = old })
+	buildPlugin(t, dir, "range-scanner")
+	input := filepath.Join(t.TempDir(), "in.json")
+	if err := os.WriteFile(input, []byte(`{"instruments":["OP-USDT","NOPE-USDT"],"days":30,"mode":"sell_first"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, out := cliOutput(t, "plugins", "run", "range-scanner", "-input", input)
+	if code != 0 || !strings.Contains(out, `"reasons":["trending","invalid_book","low_volume"]`) || !strings.Contains(out, `"reason":"unknown_instrument"`) || !strings.Contains(out, `"news_checked":false`) {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "plugins", "test", "range-scanner"); code != 0 || !strings.Contains(out, `"evaluated":0`) {
 		t.Fatal(code, out)
 	}
 }

@@ -254,7 +254,7 @@ Do not pass candles yourself to such a plugin. A refusal from the core reads `ma
 
 An agent cannot install, approve or revoke a plugin. If a plugin is missing or disabled, say so and give the CLI command. Errors come back as `error.code` and `error.message`; `invalid_field` adds `field` (a path) and `rule`.
 
-### Catalog (19 plugins)
+### Catalog (20 plugins)
 
 | Plugin | Version | Purpose | Required input | Key output |
 |---|---|---|---|---|
@@ -277,6 +277,7 @@ An agent cannot install, approve or revoke a plugin. If a plugin is missing or d
 | `news-market-strategy` | 1.0.0-beta | Compare holding vs selling 25/50/100 % at a hypothetical price | `quantity`, `price`, `future`, `cost_bps`; optional `alternative` | `scenarios`, `assessment` `NO_AUTOMATIC_ACTION` |
 | `count-samples` | 1.0.0 | Protocol example: count array elements | `samples` | `count` |
 | `count-candles` | 1.0.0-beta | Example of core-supplied market data: count instruments and hourly candles received | reserved fields only: `instruments` or `top`, `days`, `as_of`, `offline` | `instruments`, `candles`, `series[].missing`, `series[].fetched` |
+| `range-scanner` | 1.0.0-beta | Rank Spot USDT pairs for range trading on core-supplied data: swings, trend, USDT-first grid (`grid_scan.py`) and coin-first ladder (strategy T) backtests, liquidity at `size_usdt`, risk news, token unlocks | reserved fields plus optional `steps`, `mode`, `size_usdt`, `exclude` and thresholds | `results[]` with `passed`, `reasons`, `score`, `grids`, `ladders`, `liquidity`; `skipped`, `news_checked`, `unlocks_checked` |
 
 The 13 `run_skill` names are the plugins from `crypto-regime-analyzer` to `trade-hypothesis-ideator` in this table, except `plan-builder`. Always confirm inputs with `get_plugin_schema` before calling.
 
@@ -294,6 +295,12 @@ The 13 `run_skill` names are the plugins from `crypto-regime-analyzer` to `trade
 ### Buy back after a sale
 
 Use `closes` with the sale's order ID the user gave (check it with `get_order`), a limit price or `size_unit: "quote"` for market. If the sale does not qualify, the alternative is `plan-builder` with `kind: "exit_buy"`.
+
+### Weekly range scan
+
+1. `run_plugin` `range-scanner` with `top` (or `instruments`), `days` and the user's `steps`, `size_usdt` and `mode` (`sell_first` for strategy T alone).
+2. Report the passed pairs first, with their reasons empty, then the main rejection reasons. Say when `news_checked` or `unlocks_checked` is false: the risks were not checked, not absent.
+3. Liquidity, depth and instrument states are current even with an older `as_of`. Backtests fill at the limit price with instant re-arming: a passed pair is a candidate to discuss, not an order.
 
 ### Pre-trade check chain
 

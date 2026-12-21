@@ -666,7 +666,7 @@ The core checks the ID, protocol and both schemas. A domain error returns `error
 
 ### Market data for plugins
 
-A plugin can ask the core for public market data instead of receiving it from the caller. It declares `data_requests` in its manifest, and approval covers that declaration with the rest of the manifest. The [count-candles](plugins/count-candles/README.md) example declares this.
+A plugin can ask the core for public market data instead of receiving it from the caller. It declares `data_requests` in its manifest, and approval covers that declaration with the rest of the manifest. The [count-candles](plugins/count-candles/README.md) example and the [range scanner](#range-scanner) declare this.
 
 ```json
 "data_requests": {
@@ -706,6 +706,22 @@ What the plugin receives:
 - The [Go SDK](sdk/go/) reads the file with `plugin.MainMarket`, and `plugintest.RunMarket` tests it.
 
 `okx-mcp plugins run` and `plugins test` collect the same way. They take `-data-dir`, `-news-db` and `-demo`. Collection errors such as an unknown pair are shown as `market data: …`. Plugin errors stay masked.
+
+
+### Range scanner
+
+[range-scanner](plugins/range-scanner/README.md) uses this data to rank Spot USDT pairs for range trading. By default it scans the 40 most traded pairs, skipping stablecoins and wrapped assets, over 60 days of 1h and 1d candles. For each pair it reports:
+
+- swings and trend;
+- two backtests: the grid of okx-trading's `grid_scan.py`, which starts from USDT, and strategy T, which starts from coins and sells first;
+- liquidity at the order size, as `scan_spot_liquidity` measures it;
+- risk news and token unlocks.
+
+It then returns `passed` or the reasons for rejection. On the same candles, its grid gives the same numbers as `grid_scan.py`.
+
+```sh
+echo '{"top":40,"days":60}' | okx-mcp plugins run range-scanner -input -
+```
 
 ## Analysis catalog
 
@@ -1195,6 +1211,6 @@ The publication job waits for CI, security and packaging. It verifies the checks
 
 ## License
 
-The core, Go SDK, example programs and 19 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
+The core, Go SDK, example programs and 20 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
 
 The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Every `LICENSE` is identical to the root MIT license, credited to Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) preserves TraderMonty’s original attribution and MIT terms for the adapted material, including the guides. The 13 plugin packages include both files. Keep them together when redistributing a port.

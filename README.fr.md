@@ -984,7 +984,7 @@ Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de 
 
 ### Données de marché pour les plugins
 
-Un plugin peut demander au cœur des données de marché publiques au lieu de les recevoir de l’appelant. Il les déclare dans `data_requests` de son manifeste, et l’approbation couvre cette déclaration avec le reste du manifeste. L’exemple [count-candles](plugins/count-candles/README.fr.md) le fait.
+Un plugin peut demander au cœur des données de marché publiques au lieu de les recevoir de l’appelant. Il les déclare dans `data_requests` de son manifeste, et l’approbation couvre cette déclaration avec le reste du manifeste. L’exemple [count-candles](plugins/count-candles/README.fr.md) et le [scanner de ranges](#scanner-de-ranges) le font.
 
 ```json
 "data_requests": {
@@ -1024,6 +1024,22 @@ Ce que reçoit le plugin :
 - Le [SDK Go](sdk/go/) lit le fichier avec `plugin.MainMarket`, et `plugintest.RunMarket` permet de le tester.
 
 `okx-mcp plugins run` et `plugins test` collectent de la même façon. Ils acceptent `-data-dir`, `-news-db` et `-demo`. Les erreurs de collecte, comme une paire inconnue, s’affichent sous la forme `market data: …`. Les erreurs du plugin restent masquées.
+
+
+### Scanner de ranges
+
+[range-scanner](plugins/range-scanner/README.fr.md) s’appuie sur ces données pour classer les paires Spot USDT pour le trading en range. Par défaut, il examine les 40 paires les plus échangées, sans les stablecoins ni les actifs emballés, sur 60 jours de bougies 1h et 1d. Pour chaque paire, il indique :
+
+- l’amplitude des mouvements et la tendance ;
+- deux backtests : la grille de `grid_scan.py` (okx-trading), qui part d’USDT, et la stratégie T, qui part des coins et vend d’abord ;
+- la liquidité à la taille d’ordre visée, mesurée comme `scan_spot_liquidity` ;
+- les annonces de risque et les déblocages de tokens.
+
+Il rend ensuite `passed` ou les motifs de rejet. Sur les mêmes bougies, sa grille donne les mêmes chiffres que `grid_scan.py`.
+
+```sh
+echo '{"top":40,"days":60}' | okx-mcp plugins run range-scanner -input -
+```
 
 ## Créer un plugin Go
 
@@ -2280,6 +2296,6 @@ La publication attend les contrôles de qualité, de sécurité et de distributi
 
 ## Licence
 
-Le cœur, le SDK Go, les exemples et les 19 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+Le cœur, le SDK Go, les exemples et les 20 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
 Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

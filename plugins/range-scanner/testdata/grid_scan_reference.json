@@ -1,0 +1,227 @@
+{
+ "steps": [
+  0.02,
+  0.03,
+  0.05,
+  0.08
+ ],
+ "results": {
+  "DOWN-USDT": {
+   "instrument": "DOWN-USDT",
+   "days": 61,
+   "last": 1.7547,
+   "change_pct": -56.13250000000001,
+   "avg_daily_range_pct": 13.758701625216682,
+   "daily_vol_30d_pct": 8.539724877673777,
+   "efficiency_ratio": 0.043179572252362394,
+   "avg_daily_volume_usdt": 216389.78704918033,
+   "grids": [
+    {
+     "step": 0.02,
+     "levels": 33,
+     "range": [
+      2.913783254856937,
+      5.49114282036245
+     ],
+     "buys": 280,
+     "sells": 264,
+     "realized_usdt": 15.166799999999975,
+     "final_value": 66.86149682172473,
+     "hold_value": 75.67182110856191,
+     "edge_vs_hold": -8.810324286837186,
+     "time_inside_pct": 41.52777777777778
+    },
+    {
+     "step": 0.03,
+     "levels": 23,
+     "range": [
+      2.889685106395048,
+      5.536935482897784
+     ],
+     "buys": 105,
+     "sells": 94,
+     "realized_usdt": 12.124290909090941,
+     "final_value": 64.03814681038953,
+     "hold_value": 75.6492487744427,
+     "edge_vs_hold": -11.611101964053162,
+     "time_inside_pct": 41.94444444444444
+    },
+    {
+     "step": 0.05,
+     "levels": 15,
+     "range": [
+      2.8427253205204854,
+      5.628401690625002
+     ],
+     "buys": 33,
+     "sells": 26,
+     "realized_usdt": 8.981142857142862,
+     "final_value": 61.33387094836161,
+     "hold_value": 75.6050114049092,
+     "edge_vs_hold": -14.271140456547599,
+     "time_inside_pct": 42.56944444444444
+    },
+    {
+     "step": 0.08,
+     "levels": 9,
+     "range": [
+      2.940119411185813,
+      5.441955840000001
+     ],
+     "buys": 13,
+     "sells": 9,
+     "realized_usdt": 8.812800000000006,
+     "final_value": 60.32380665214113,
+     "hold_value": 74.86530445054107,
+     "edge_vs_hold": -14.541497798399945,
+     "time_inside_pct": 41.52777777777778
+    }
+   ]
+  },
+  "FLAT-USDT": {
+   "instrument": "FLAT-USDT",
+   "days": 61,
+   "last": 2.5085,
+   "change_pct": 0.34000000000000696,
+   "avg_daily_range_pct": 12.713388441169068,
+   "daily_vol_30d_pct": 5.899686766007509,
+   "efficiency_ratio": 0.00013138453949719,
+   "avg_daily_volume_usdt": 220562.62885245902,
+   "grids": [
+    {
+     "step": 0.02,
+     "levels": 33,
+     "range": [
+      1.8211145342855857,
+      3.431964262726531
+     ],
+     "buys": 876,
+     "sells": 876,
+     "realized_usdt": 50.32620000000051,
+     "final_value": 150.43872526594458,
+     "hold_value": 100.11252526594217,
+     "edge_vs_hold": 50.326200000002416,
+     "time_inside_pct": 100.0
+    },
+    {
+     "step": 0.03,
+     "levels": 23,
+     "range": [
+      1.806053191496905,
+      3.4605846768111146
+     ],
+     "buys": 399,
+     "sells": 399,
+     "realized_usdt": 51.463745454545716,
+     "final_value": 151.57637512443569,
+     "hold_value": 100.11262966988917,
+     "edge_vs_hold": 51.46374545454651,
+     "time_inside_pct": 100.0
+    },
+    {
+     "step": 0.05,
+     "levels": 15,
+     "range": [
+      1.7767033253253035,
+      3.517751056640626
+     ],
+     "buys": 105,
+     "sells": 105,
+     "realized_usdt": 36.26999999999997,
+     "final_value": 136.38283428124916,
+     "hold_value": 100.11283428124926,
+     "edge_vs_hold": 36.2699999999999,
+     "time_inside_pct": 100.0
+    },
+    {
+     "step": 0.08,
+     "levels": 9,
+     "range": [
+      1.8375746319911332,
+      3.401222400000001
+     ],
+     "buys": 30,
+     "sells": 30,
+     "realized_usdt": 29.376000000000055,
+     "final_value": 129.49225565208565,
+     "hold_value": 100.11625565208556,
+     "edge_vs_hold": 29.37600000000009,
+     "time_inside_pct": 100.0
+    }
+   ]
+  },
+  "SHORT-USDT": null,
+  "UP-USDT": {
+   "instrument": "UP-USDT",
+   "days": 61,
+   "last": 1.4784,
+   "change_pct": 61.55611408589223,
+   "avg_daily_range_pct": 6.456663589844353,
+   "daily_vol_30d_pct": 1.7437623886709053,
+   "efficiency_ratio": 0.05423079091267828,
+   "avg_daily_volume_usdt": 222463.42196721313,
+   "grids": [
+    {
+     "step": 0.02,
+     "levels": 33,
+     "range": [
+      0.6666007641298958,
+      1.2562361987284196
+     ],
+     "buys": 149,
+     "sells": 165,
+     "realized_usdt": 9.47925000000001,
+     "final_value": 116.20567840195513,
+     "hold_value": 126.60621571771479,
+     "edge_vs_hold": -10.400537315759664,
+     "time_inside_pct": 54.513888888888886
+    },
+    {
+     "step": 0.03,
+     "levels": 23,
+     "range": [
+      0.6610877102155271,
+      1.2667124150999405
+     ],
+     "buys": 56,
+     "sells": 67,
+     "realized_usdt": 8.641781818181833,
+     "final_value": 115.32802273161244,
+     "hold_value": 126.63090167524206,
+     "edge_vs_hold": -11.302878943629622,
+     "time_inside_pct": 56.041666666666664
+    },
+    {
+     "step": 0.05,
+     "levels": 15,
+     "range": [
+      0.6503444852020741,
+      1.287637596772735
+     ],
+     "buys": 13,
+     "sells": 20,
+     "realized_usdt": 6.908571428571437,
+     "final_value": 113.5160527077053,
+     "hold_value": 126.67928133414887,
+     "edge_vs_hold": -13.16322862644357,
+     "time_inside_pct": 60.416666666666664
+    },
+    {
+     "step": 0.08,
+     "levels": 9,
+     "range": [
+      0.6726258182940344,
+      1.2449834472960004
+     ],
+     "buys": 4,
+     "sells": 8,
+     "realized_usdt": 7.833600000000004,
+     "final_value": 113.12411668952905,
+     "hold_value": 127.48825281054403,
+     "edge_vs_hold": -14.36413612101498,
+     "time_inside_pct": 52.77777777777778
+    }
+   ]
+  }
+ }
+}
