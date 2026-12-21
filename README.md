@@ -472,7 +472,7 @@ Before sending an order, the server writes its intent to the journal: client ID,
 - Other Spot fills use the average cost, fees included. Swaps use OKX's closing P&L less fees.
 - The result gives the realized USDT, the fees, the coins gained, the round trips and what is still open: inventory at cost, sales awaiting a buy-back, and open orders with the value of open buys. Gains are dated by their closing fill.
 
-OKX does not let a tag be added to an existing order. `okx-mcp journal label -file labels.jsonl` tags past orders in the journal only, never on OKX. The file has one JSON object per line: `{"order_id":"…","tag":"T-ARB-4","closes":"<sale order ID>","note":"…"}`. A later label replaces an earlier one, and empty `tag` and `closes` remove it. A label applies as soon as a sync reads the order. `journal sync` only syncs. `journal show` and `journal pnl` mirror the two tools, and `-offline` reads the journal without a key. `data stats` counts the journal's orders, fills and labels.
+OKX does not let a tag be added to an existing order. `okx-mcp journal label -file labels.jsonl` tags past orders in the journal only, never on OKX. The file has one JSON object per line: `{"order_id":"…","tag":"T-ARB-4","closes":"<sale order ID>","note":"…"}`. A later label replaces an earlier one, and empty `tag` and `closes` remove it. A label applies as soon as a sync reads the order. `journal sync` only syncs. `journal show` and `journal pnl` mirror the two tools, and `-offline` reads the journal without a key. With `serve -hide-amounts`, the journal tools and `reconcile_orders` remove quantities, values, fees and results, and keep prices, states and tags. `data stats` counts the journal's orders, fills and labels.
 
 ### Reconcile open orders
 

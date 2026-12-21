@@ -190,6 +190,7 @@ type JournalResult struct {
 	Sync      *journal.SyncReport `json:"sync,omitempty"`
 	SyncError string              `json:"sync_error,omitempty" jsonschema:"the sync with OKX failed: the journal is shown as stored"`
 	Total     int                 `json:"total" jsonschema:"orders matching the filter, before the limit"`
+	Hidden    bool                `json:"amounts_hidden,omitempty" jsonschema:"true when quantities and values were removed by the server's privacy setting"`
 	Orders    []journal.OrderView `json:"orders"`
 	Labels    string              `json:"labels_hint,omitempty"`
 }
@@ -210,6 +211,7 @@ type StrategyPnLResult struct {
 	SyncError  string                   `json:"sync_error,omitempty" jsonschema:"the sync with OKX failed: results come from the journal as stored"`
 	Strategies []journal.StrategyResult `json:"strategies"`
 	Method     []string                 `json:"method"`
+	Hidden     bool                     `json:"amounts_hidden,omitempty" jsonschema:"true when quantities and values were removed by the server's privacy setting"`
 }
 
 var pnlMethod = []string{
@@ -318,6 +320,12 @@ func (s *service) getOrderJournal(ctx context.Context, _ *mcp.CallToolRequest, i
 	if out.Orders == nil {
 		out.Orders = []journal.OrderView{}
 	}
+	if s.opts.HideAmounts {
+		out.Hidden = true
+		for i := range out.Orders {
+			out.Orders[i].HideAmounts()
+		}
+	}
 	for _, o := range orders {
 		if o.Strategy == journal.Untagged {
 			out.Labels = "orders placed without a tag can be tagged in the journal only, never on OKX, with: okx-mcp journal label -file labels.jsonl"
@@ -345,8 +353,14 @@ func (s *service) getStrategyPnL(ctx context.Context, _ *mcp.CallToolRequest, in
 	if results == nil {
 		results = []journal.StrategyResult{}
 	}
-	return nil, StrategyPnLResult{Demo: s.opts.Demo, AsOf: s.opts.Now().UTC().Format(time.RFC3339), Sync: report, SyncError: syncErr,
-		Strategies: results, Method: pnlMethod}, nil
+	out := StrategyPnLResult{Demo: s.opts.Demo, AsOf: s.opts.Now().UTC().Format(time.RFC3339), Sync: report, SyncError: syncErr,
+		Strategies: results, Method: pnlMethod, Hidden: s.opts.HideAmounts}
+	if out.Hidden {
+		for i := range out.Strategies {
+			out.Strategies[i].HideAmounts()
+		}
+	}
+	return nil, out, nil
 }
 
 func registerJournalTools(server *mcp.Server, s *service, annotations func(string) *mcp.ToolAnnotations) {

@@ -214,3 +214,44 @@ func TestReconcileOrders(t *testing.T) {
 		t.Fatal("reconcile must not write to OKX")
 	}
 }
+
+func TestJournalToolsHideAmounts(t *testing.T) {
+	isolateData(t)
+	ex := newFake()
+	ex.orders = []okx.Order{{OrdID: "900", InstID: "BTC-USDT", InstType: okx.InstSpot, Side: "buy", OrdType: "limit", State: "partially_filled", Px: "95000", Sz: "0.002", AccFillSz: "0.001", CTime: "1793400000000"}}
+	ex.history = []okx.Order{{OrdID: "901", InstID: "BTC-USDT", InstType: okx.InstSpot, Side: "buy", State: "filled", Sz: "0.01", AccFillSz: "0.01", AvgPx: "90000", CTime: "1793300000000"},
+		{OrdID: "902", InstID: "BTC-USDT", InstType: okx.InstSpot, Side: "sell", State: "filled", Sz: "0.01", AccFillSz: "0.01", AvgPx: "100000", CTime: "1793310000000"}}
+	ex.fills = func(q okx.FillQuery) []okx.Fill {
+		if q.InstType != okx.InstSpot || q.After != "" {
+			return nil
+		}
+		return []okx.Fill{
+			{BillID: "12", OrdID: "902", InstID: "BTC-USDT", InstType: okx.InstSpot, Side: "sell", FillPx: "100000", FillSz: "0.01", Fee: "-1", FeeCcy: "USDT", Ts: "1793310000000"},
+			{BillID: "11", OrdID: "901", InstID: "BTC-USDT", InstType: okx.InstSpot, Side: "buy", FillPx: "90000", FillSz: "0.01", Fee: "-0.9", FeeCcy: "USDT", Ts: "1793300000000"},
+		}
+	}
+	cs := connect(t, ex, Options{HideAmounts: true})
+	j, errText := call[JournalResult](t, cs, "get_order_journal", map[string]any{"detail": true})
+	if errText != "" || !j.Hidden || j.Total != 3 {
+		t.Fatalf("%+v %s", j, errText)
+	}
+	for _, o := range j.Orders {
+		if o.Size != "" || o.Filled != "" || o.Fee != "" || o.Price == "" && o.AveragePrice == "" {
+			t.Errorf("amounts shown: %+v", o)
+		}
+		for _, f := range o.Fills {
+			if f.Size != "" || f.Fee != "" || f.Price == "" {
+				t.Errorf("fill amounts shown: %+v", f)
+			}
+		}
+	}
+	p, _ := call[StrategyPnLResult](t, cs, "get_strategy_pnl", map[string]any{"offline": true})
+	if !p.Hidden || len(p.Strategies) != 1 || p.Strategies[0].RealizedUSDT != "" || p.Strategies[0].FeesUSDT != "" || p.Strategies[0].Fills != 2 {
+		t.Fatalf("%+v", p)
+	}
+	r, _ := call[ReconcileResult](t, cs, "reconcile_orders", map[string]any{"expected": []map[string]any{
+		{"order_id": "900", "instrument": "BTC-USDT", "size": "0.003", "filled": "0.001"}}})
+	if !r.Hidden || len(r.Differences) != 1 || r.Differences[0].Fields[0] != (journal.FieldDiff{Field: "size"}) || r.Differences[0].OKX.Size != "" || r.Differences[0].OKX.Price != "95000" {
+		t.Fatalf("%+v", r)
+	}
+}

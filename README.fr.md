@@ -504,7 +504,7 @@ OKX ne permet pas d’ajouter une étiquette à un ordre existant. `okx-mcp jour
 
 Les autres sous-commandes :
 - `journal sync` synchronise seulement ;
-- `journal show` et `journal pnl` reprennent les deux outils, et `-offline` lit le journal sans clé ;
+- `journal show` et `journal pnl` reprennent les deux outils, et `-offline` lit le journal sans clé. Avec `serve -hide-amounts`, ces outils et `reconcile_orders` retirent quantités, valeurs, frais et résultats, et gardent prix, états et étiquettes ;
 - `data stats` compte les ordres, exécutions et étiquettes du journal.
 
 ### Rapprochement des ordres ouverts

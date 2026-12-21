@@ -23,6 +23,7 @@ type ReconcileResult struct {
 	journal.ReconcileReport
 	JournalFix      *journal.SyncReport `json:"journal_fix,omitempty" jsonschema:"what fix_journal read and changed; the comparison above is from before the fix"`
 	JournalFixError string              `json:"journal_fix_error,omitempty"`
+	Hidden          bool                `json:"amounts_hidden,omitempty" jsonschema:"true when quantities and values were removed by the server's privacy setting"`
 }
 
 func (s *service) reconcileOrders(ctx context.Context, _ *mcp.CallToolRequest, in reconcileInput) (*mcp.CallToolResult, ReconcileResult, error) {
@@ -54,7 +55,10 @@ func (s *service) reconcileOrders(ctx context.Context, _ *mcp.CallToolRequest, i
 	if err != nil {
 		return nil, zero, err
 	}
-	out := ReconcileResult{Demo: s.opts.Demo, AsOf: s.opts.Now().UTC().Format(time.RFC3339), ReconcileReport: report}
+	out := ReconcileResult{Demo: s.opts.Demo, AsOf: s.opts.Now().UTC().Format(time.RFC3339), ReconcileReport: report, Hidden: s.opts.HideAmounts}
+	if out.Hidden {
+		out.HideAmounts()
+	}
 	if in.FixJournal {
 		fix, err := s.syncJournal(ctx, store, cfg.UID)
 		if err != nil {
