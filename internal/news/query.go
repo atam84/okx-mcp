@@ -86,6 +86,10 @@ func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 	if q.PublishedSince < 0 || q.PublishedBefore < 0 || q.PublishedBefore > 0 && q.PublishedSince >= q.PublishedBefore {
 		return Results{}, errors.New("invalid publication window, published_since_ms must precede published_before_ms")
 	}
+	q.Assets = slices.Clone(q.Assets)
+	for i, asset := range q.Assets {
+		q.Assets[i] = strings.ToUpper(strings.TrimSpace(asset))
+	}
 	items, err := s.Latest(ctx, q.AsOf, 10000)
 	if err != nil {
 		return Results{}, err
@@ -99,7 +103,7 @@ func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 		if a.AvailableMS < q.Since || a.PublishedMS < q.PublishedSince || q.PublishedBefore > 0 && a.PublishedMS >= q.PublishedBefore || q.Upcoming && a.EventMS <= q.AsOf || !strings.Contains(strings.ToLower(a.Title), strings.ToLower(q.Search)) {
 			continue
 		}
-		assets := model.Assets(a)
+		assets := model.Assets(a, q.Assets...)
 		if len(q.Assets) > 0 && !slices.ContainsFunc(assets, match) {
 			continue
 		}

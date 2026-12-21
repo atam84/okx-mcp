@@ -106,7 +106,7 @@ Utiliser `-source solana` pour les [incidents Solana](https://status.solana.com/
 
 Les titres identiques après normalisation sont regroupés sur 24 h à date d’événement égale. Plusieurs domaines ne prouvent pas une confirmation indépendante.
 
-La [détection des actifs](sdk/go/news/assets.go) utilise une liste limitée de symboles en majuscules et de noms de projets. Les autres restent non attribués.
+La [détection des actifs](sdk/go/news/assets.go) reconnaît plus de 100 symboles en majuscules et des noms de projets sans ambiguïté, en mots entiers : `TOP` ne correspond jamais à `OP`. Dans une paire comme `FIL/USDC` ou `BTC-USDT-SWAP`, seule la base est retenue, même inconnue. La devise de cotation ne compte que si le titre la cite ailleurs. Les symboles demandés avec `-asset`, `portfolio` ou `assets` en MCP sont aussi reconnus, y compris collés comme `PNUTUSDT`. Les mots qui sont aussi des sigles courants, comme `IP`, `ZK` ou `NOT`, ne sont reconnus que dans ces deux cas. Les autres actifs restent non attribués.
 
 Les [règles de classification](sdk/go/news/classify.go) associent aux titres anglais les mots détectés. Négation, incertitude et signaux contradictoires neutralisent la tonalité. Ces indications ne sont pas des probabilités.
 

@@ -98,7 +98,7 @@ Use `-source solana` for [Solana status](https://status.solana.com/history.rss) 
 
 Exact normalized headlines within 24 hours are grouped by scheduled event time. Distinct hostnames do not establish independent confirmation.
 
-[Asset matching](sdk/go/news/assets.go) recognizes a limited list of uppercase tickers and project names. Unmatched assets remain unassigned.
+[Asset matching](sdk/go/news/assets.go) recognizes more than 100 uppercase tickers and unambiguous project names as whole words, so `TOP` never matches `OP`. In a pair such as `FIL/USDC` or `BTC-USDT-SWAP`, only the base is assigned, even when it is unknown. The quote counts only if the headline names it elsewhere. Tickers you request with `-asset`, `portfolio` or MCP `assets` are also recognized, including glued names such as `PNUTUSDT`. Words that are also common acronyms, such as `IP`, `ZK` or `NOT`, match only in these two cases. Other assets remain unassigned.
 
 English [classification rules](sdk/go/news/classify.go) report matched words. Negation, uncertainty and conflicting tones suppress directional labels. These are heuristics, not probabilities.
 

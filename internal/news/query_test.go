@@ -129,3 +129,30 @@ func TestPublicationWindow(t *testing.T) {
 		}
 	}
 }
+
+// A portfolio of altcoins must find its delisting notices (B02).
+func TestRequestedAssets(t *testing.T) {
+	s, e := Open(filepath.Join(t.TempDir(), "n.db"), true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	const available = 1_765_000_000_000
+	var batch []model.Article
+	for i, title := range []string{"OKX will delist FIL/USDC spot trading pair", "OKX to delist perpetual futures for FOOUSDT", "Optimism (OP) network upgrade"} {
+		batch = append(batch, model.Article{Source: "okx", URL: "https://example.org/r" + string(rune('a'+i)), Title: title, PublishedMS: available - int64(i), ReceivedMS: available, AvailableMS: available})
+	}
+	if _, e = s.Save(t.Context(), batch); e != nil {
+		t.Fatal(e)
+	}
+	r, e := s.QueryNews(t.Context(), Query{Assets: []string{"fil", " foo", "OP", "USDC"}, AsOf: available})
+	if e != nil || len(r.Items) != 3 {
+		t.Fatal(r, e)
+	}
+	if got := r.Items[0].Assets; !slices.Equal(got, []string{"FIL"}) {
+		t.Fatal("quote currency is not the subject", got)
+	}
+	if got := r.Items[1].Assets; !slices.Equal(got, []string{"FOO"}) {
+		t.Fatal(got)
+	}
+}
