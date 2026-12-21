@@ -13,7 +13,7 @@ import (
 
 type candlesInput struct {
 	Instrument string   `json:"instrument" jsonschema:"Spot USDT pair, e.g. BTC-USDT"`
-	Timeframes []string `json:"timeframes,omitempty" jsonschema:"subset of 1m, 5m, 1h; defaults to all three"`
+	Timeframes []string `json:"timeframes,omitempty" jsonschema:"subset of 1m, 5m, 1h, 4h and 1d (UTC days); defaults to 1m, 5m and 1h"`
 	Limit      *int     `json:"limit,omitempty" jsonschema:"number of closed periods per timeframe, default 20, maximum 600"`
 	AsOf       string   `json:"as_of,omitempty" jsonschema:"RFC 3339 cutoff for all series, defaults to now, cannot be in the future"`
 	Offline    bool     `json:"offline,omitempty" jsonschema:"only read local history, no exchange calls"`
@@ -48,7 +48,11 @@ type ClosedCandle struct {
 	Confirmed  bool      `json:"confirmed"`
 }
 
-var candleSteps = map[string]time.Duration{"1m": time.Minute, "5m": 5 * time.Minute, "1h": time.Hour}
+var candleSteps = map[string]time.Duration{"1m": time.Minute, "5m": 5 * time.Minute, "1h": time.Hour, "4h": 4 * time.Hour, "1d": 24 * time.Hour}
+
+// okxBars maps each timeframe to the OKX bar. Daily bars open at 00:00 UTC;
+// the OKX default 1D opens at 16:00 UTC (midnight in Hong Kong).
+var okxBars = map[string]string{"1m": "1m", "5m": "5m", "1h": "1H", "4h": "4H", "1d": "1Dutc"}
 
 func candleRequest(in candlesInput, now time.Time) (CandleHistory, error) {
 	out := CandleHistory{Instrument: strings.ToUpper(strings.TrimSpace(in.Instrument)), AsOf: now.UTC(), Offline: in.Offline, Limit: 20, Complete: true}
@@ -71,15 +75,15 @@ func candleRequest(in candlesInput, now time.Time) (CandleHistory, error) {
 	if in.Timeframes == nil {
 		in.Timeframes = []string{"1m", "5m", "1h"}
 	}
-	if len(in.Timeframes) == 0 || len(in.Timeframes) > 3 {
-		return out, fmt.Errorf("choose one to three timeframes")
+	if len(in.Timeframes) == 0 || len(in.Timeframes) > len(candleSteps) {
+		return out, fmt.Errorf("choose one to five timeframes")
 	}
 	seen := map[string]bool{}
 	for _, raw := range in.Timeframes {
 		frame := strings.ToLower(strings.TrimSpace(raw))
 		step, ok := candleSteps[frame]
 		if !ok || seen[frame] {
-			return out, fmt.Errorf("use distinct timeframes from 1m, 5m, 1h")
+			return out, fmt.Errorf("use distinct timeframes from 1m, 5m, 1h, 4h, 1d")
 		}
 		seen[frame] = true
 		// Freeze a single clock before any I/O. A 12:37 decision can see
@@ -166,10 +170,7 @@ func (s *service) fillCandles(ctx context.Context, instrument string, series *Ca
 	for first < after && data.bars[after-step].Confirmed {
 		after -= step
 	}
-	frame := series.Timeframe
-	if frame == "1h" {
-		frame = "1H"
-	}
+	frame := okxBars[series.Timeframe]
 	for page := 0; after > first && page < 10; page++ {
 		if page > 0 {
 			select {

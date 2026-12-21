@@ -406,7 +406,7 @@ Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions e
 | [`get_open_interest`](#intérêt-ouvert-des-contrats) | Intérêt ouvert et évolution historique. |
 | [`get_order_book`](#carnet-spot-et-websocket) | Jusqu’à 400 niveaux par côté et rejeu hors ligne. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Profondeur, prix moyen, glissement et écart. |
-| [`get_candles`](#bougies-ohlcv-spot) | Bougies Spot clôturées, périodes de 1 min, 5 min et 1 h. |
+| [`get_candles`](#bougies-ohlcv-spot) | Bougies Spot clôturées, périodes de 1 min, 5 min, 1 h, 4 h et 1 jour UTC. |
 | [`analyze_spot_regime`](#régime-de-marché-spot) | Régime du marché et contexte BTC. |
 | [`get_spot_movers`](#hausses-et-baisses-spot) | Classement des hausses et baisses sur 24 h. |
 | [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR et bandes de Bollinger. |
@@ -1251,7 +1251,7 @@ et conserve localement les données confirmées. Depuis un client MCP connecté 
 | Paramètre | Utilisation |
 |---|---|
 | `instrument` | Seul champ obligatoire. Une paire Spot telle que `BTC-USDT`. |
-| `timeframes` | Une à trois périodes distinctes. Par défaut, les trois périodes de l’exemple. |
+| `timeframes` | Une à cinq périodes distinctes parmi `1m`, `5m`, `1h`, `4h` et `1d`. Par défaut, les trois périodes de l’exemple. `1d` couvre un jour UTC, de 00:00 à 00:00 (barre OKX `1Dutc`). La bougie quotidienne affichée par défaut chez OKX s’arrête à 16:00 UTC. |
 | `limit` | Nombre de périodes attendues **par série**, de 1 à 600. Par défaut, 20. |
 | `as_of` | Heure de référence commune au format RFC 3339 avec fuseau. Par défaut, début de l’appel. Les dates futures sont refusées. |
 | `offline` | Avec `true`, lire uniquement les fichiers locaux. Par défaut, compléter les données manquantes depuis OKX. |
@@ -1395,7 +1395,7 @@ la commande signale une erreur. L’état de surveillance reste en mémoire jusq
 ## Indicateurs techniques Spot
 
 L’outil MCP `get_spot_indicators` renvoie les dernières valeurs calculées sur une série
-de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut) ou `1h`,
+de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut), `1h`, `4h` ou `1d` (jour UTC),
 avec 50 à 600 bougies consécutives, 120 par défaut.
 
 ```json

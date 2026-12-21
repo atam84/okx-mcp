@@ -263,7 +263,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerTradeHistoryTool(server, s, annotations)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_candles",
-		Description: "Get confirmed Spot USDT OHLCV candles at 1m, 5m and 1h, oldest first, using one as_of cutoff. " +
+		Description: "Get confirmed Spot USDT OHLCV candles at 1m, 5m, 1h, 4h or 1d, oldest first, using one as_of cutoff. Daily candles cover UTC days. " +
 			"Only completed periods are included. Check complete and missing_open_times before analysis. " +
 			"Public history is cached locally. Use offline for local replay without network access.",
 		Annotations: annotations("OKX Spot candles"),

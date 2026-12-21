@@ -34,7 +34,7 @@ Ordre de réalisation du [§11 de la proposition](PROPOSITION-PLUGINS.md#11-ordr
 
 | Phase | Contenu | État |
 |---|---|---|
-| P1 | Bougies 4H et 1D ; plugin `plan-builder` (PL-06) ; `get_fee_rates` (PL-11) ; QW-1 instance démo ; QW-3 expiration de clé | À faire |
+| P1 | Bougies 4H et 1D ; plugin `plan-builder` (PL-06) ; `get_fee_rates` (PL-11) ; QW-1 instance démo ; QW-3 expiration de clé | En cours : bougies 4H et 1D faites, QW-2 fait (S01) |
 | P2 | PL-15 : magasin SQLite, import des caches, lecture traversante, squelette du démon | À faire |
 | P3 | PL-08 étiquettes et journal d’ordres, PL-09 `reconcile`, PL-10 valeur et argent mis | À faire |
 | P4 | PL-01 données pour plugins, PL-02 `range-scanner`, PL-13 déblocages de tokens | À faire |
@@ -535,3 +535,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | S01 | Validé localement | Commande `risk show` (sommet, plancher, recul, suspension ; `-offline` sans OKX) et `risk rebase` avec aperçu puis `-confirm` en ligne de commande seulement, journal `risk/rebase.jsonl` en 0600 sans UID. Stockage du sommet extrait dans `internal/riskstate`, partagé avec la garde du serveur. Tests : verrou occupé, solde ancien, clé avec retrait, `confirm` refusé dans le fichier de configuration. Aucun accès OKX réel. |
 | 2026-12-21 | S03 | Validé localement | `binary_model.illustrative` vaut `true` dès que la probabilité, le gain ou la perte reprend une valeur par défaut ; description de l’outil et README mis à jour. Sortie existante conservée, champ ajouté seulement. |
 | 2026-12-21 | S04 | Validé localement | Test de non-régression sur les instructions envoyées à l’initialisation MCP : plafond configuré (110 et 250,5 USDT) repris, défaut de 1 000 USDT absent, aucun plafond en lecture seule. |
+| 2026-12-21 | P1 bougies | Validé localement | `get_candles`, le cache local, `get_spot_indicators` et `get_spot_levels` acceptent `4h` (barre OKX `4H`) et `1d` (barre `1Dutc`, jour UTC de 00:00 à 00:00, pas la bougie OKX par défaut close à 16:00 UTC). Jusqu’à cinq périodes par appel, défaut inchangé. Test : fenêtres alignées, un appel par période, rejeu hors ligne identique, indicateurs sur 60 jours. |

@@ -752,7 +752,7 @@ For `analyze_order_book` specify an amount in USDT or a base quantity. Inspect t
 
 ### Closed candles and indicators
 
-Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute or hourly windows. Each interval ends at its most recent closed bar at or before the cutoff. An offline request uses the local cache. Missing coverage or gaps can prevent analysis.
+Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly, 4-hour or daily windows. Daily candles cover UTC days from 00:00 (OKX `1Dutc`), while the OKX default daily candle closes at 16:00 UTC. `get_spot_indicators` and `get_spot_levels` accept the same timeframes. Each interval ends at its most recent closed bar at or before the cutoff. An offline request uses the local cache. Missing coverage or gaps can prevent analysis.
 
 ```json
 {

@@ -52,7 +52,7 @@ func TestSpotIndicatorsMCP(t *testing.T) {
 	ex.candles = flatHistory
 	cs := connect(t, ex, Options{CredentialsErr: okx.ErrNoCredentials})
 	for _, args := range []map[string]any{
-		{"instrument": "BTC-USDT", "limit": 49}, {"instrument": "BTC-USDT", "timeframe": "1d"},
+		{"instrument": "BTC-USDT", "limit": 49}, {"instrument": "BTC-USDT", "timeframe": "1w"},
 		{"instrument": "BTC-USDT", "as_of": testNow.Add(time.Minute).Format(time.RFC3339)}, {"instrument": "BTC-USDT-SWAP"},
 	} {
 		if _, msg := call[SpotIndicators](t, cs, "get_spot_indicators", args); msg == "" || len(ex.calls) > 0 {

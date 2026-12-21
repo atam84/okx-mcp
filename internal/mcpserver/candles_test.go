@@ -192,7 +192,8 @@ func TestCandleInputValidation(t *testing.T) {
 	cs := connect(t, ex, Options{})
 	for _, bad := range []map[string]any{
 		{"instrument": "BTC-USDT-SWAP"}, {"instrument": "../ETH-USDT"}, {"instrument": "USDT-USDT"},
-		{"timeframes": []string{}}, {"timeframes": []string{"5m", "1d"}}, {"timeframes": []string{"1h", "1H"}},
+		{"timeframes": []string{}}, {"timeframes": []string{"5m", "1w"}}, {"timeframes": []string{"1h", "1H"}},
+		{"timeframes": []string{"1m", "5m", "1h", "4h", "1d", "1m"}},
 		{"limit": -1}, {"limit": 0}, {"limit": 601}, {"as_of": "2026-10-31"}, {"as_of": "2026-10-31T12:00:01Z"},
 	} {
 		args := map[string]any{"instrument": "ETH-USDT"}
@@ -203,5 +204,53 @@ func TestCandleInputValidation(t *testing.T) {
 	}
 	if len(ex.calls) != 0 {
 		t.Errorf("reached exchange: %v", ex.calls)
+	}
+}
+
+// Four-hour and UTC daily bars are aligned, cached and replayed like the
+// intraday ones. The daily bar uses OKX 1Dutc, not the Hong Kong 1D.
+func TestCandlesFourHourAndDaily(t *testing.T) {
+	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	steps := map[string]int64{"4H": 4 * 3600000, "1Dutc": dayMS}
+	ex := newFake()
+	ex.candles = func(id, frame string, after int64, limit int) ([]okx.Candle, error) {
+		step := steps[frame]
+		if id != "BTC-USDT" || step == 0 || limit > 300 {
+			return nil, errors.New("unexpected query " + frame)
+		}
+		var rows []okx.Candle
+		for i := int64(0); i <= int64(limit); i++ {
+			rows = append(rows, candleAt(after-i*step))
+		}
+		rows[0].Confirmed = false
+		return rows, nil
+	}
+	cs := connect(t, ex, Options{})
+	args := map[string]any{"instrument": "BTC-USDT", "timeframes": []string{"4h", "1d"}, "limit": 60, "as_of": "2026-10-31T11:37:42Z"}
+	h, msg := call[CandleHistory](t, cs, "get_candles", args)
+	if msg != "" || !h.Complete || len(h.Series) != 2 {
+		t.Fatalf("%+v %s", h, msg)
+	}
+	four, day := h.Series[0], h.Series[1]
+	if four.End.Format(time.RFC3339) != "2026-10-31T08:00:00Z" || four.Start.Format(time.RFC3339) != "2026-10-21T08:00:00Z" || len(four.Candles) != 60 {
+		t.Fatalf("4h window %v %v %d", four.Start, four.End, len(four.Candles))
+	}
+	if day.End.Format(time.RFC3339) != "2026-10-31T00:00:00Z" || day.Start.Format(time.RFC3339) != "2026-09-01T00:00:00Z" || len(day.Candles) != 60 ||
+		!day.Candles[59].CloseTime.Equal(day.End) || day.Candles[0].OpenTime.Hour() != 0 {
+		t.Fatalf("1d window %v %v %d", day.Start, day.End, len(day.Candles))
+	}
+	if !maps.Equal(ex.calls, map[string]int{"HistoryCandles 4H": 1, "HistoryCandles 1Dutc": 1}) {
+		t.Fatalf("unexpected calls %v", ex.calls)
+	}
+	replayEx := newFake()
+	args["offline"] = true
+	got, msg := call[CandleHistory](t, connect(t, replayEx, Options{}), "get_candles", args)
+	if msg != "" || !reflect.DeepEqual(got.Series, h.Series) || len(replayEx.calls) != 0 {
+		t.Fatalf("cache mismatch %+v %s", got, msg)
+	}
+	// SMA-style analysis on daily closes reuses the same window.
+	ind, msg := call[SpotIndicators](t, connect(t, replayEx, Options{}), "get_spot_indicators", map[string]any{"instrument": "BTC-USDT", "timeframe": "1d", "limit": 60, "as_of": "2026-10-31T11:37:42Z", "offline": true})
+	if msg != "" || ind.Window.Timeframe != "1d" || ind.Window.Count != 60 {
+		t.Fatalf("daily indicators %+v %s", ind, msg)
 	}
 }

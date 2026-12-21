@@ -13,7 +13,7 @@ import (
 
 type analysisInput struct {
 	Instrument string `json:"instrument" jsonschema:"Spot USDT instrument, e.g. ETH-USDT"`
-	Timeframe  string `json:"timeframe,omitempty" jsonschema:"1m, 5m (default) or 1h"`
+	Timeframe  string `json:"timeframe,omitempty" jsonschema:"1m, 5m (default), 1h, 4h or 1d (UTC days)"`
 	Limit      *int   `json:"limit,omitempty" jsonschema:"consecutive closed candles, 50 to 600, default 120"`
 	AsOf       string `json:"as_of,omitempty" jsonschema:"RFC 3339 cutoff, defaults to now"`
 	Offline    bool   `json:"offline,omitempty" jsonschema:"read only the local candle cache"`
