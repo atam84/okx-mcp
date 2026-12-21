@@ -120,7 +120,7 @@ For rotation, supply `alternative` with `asset`, `price` and `future`. The model
 
 ### News commands
 
-`sync`, `sync-prices` and `alerts` fetch public data. Set `common.news-db` in your JSON file, or pass `-news-db`. Use `-since-ms` and `-as-of-ms` for history. `portfolio` reads a local dashboard snapshot. `news impact`, `news backtest` and `news compare` accept `-input FILE` via the approved plugin runner.
+`sync`, `sync-prices` and `alerts` fetch public data. Set `common.news-db` in your JSON file, or pass `-news-db`. Use `-since-ms` and `-as-of-ms` for history. Results list the most recently published events first, and `-limit` keeps those. `calendar` lists the nearest scheduled event first. `portfolio` reads a local dashboard snapshot. `news impact`, `news backtest` and `news compare` accept `-input FILE` via the approved plugin runner.
 
 ```sh
 okx-mcp news sources

@@ -1,6 +1,7 @@
 package news
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	model "github.com/atam84/okx-mcp/sdk/go/news"
@@ -49,6 +50,23 @@ func AccountAssets(a dashboard.Account) []string {
 	slices.Sort(out)
 	return out
 }
+
+// newestFirst orders events so that a limit keeps the most recently published
+// ones. Imports share one availability time, so it cannot order them. Calendar
+// queries list the nearest scheduled event first.
+func newestFirst(events []model.Event, upcoming bool) {
+	slices.SortStableFunc(events, func(x, y model.Event) int {
+		a, b := x.Article, y.Article
+		if upcoming && a.EventMS != b.EventMS {
+			return cmp.Compare(a.EventMS, b.EventMS)
+		}
+		if c := cmp.Compare(b.PublishedMS, a.PublishedMS); c != 0 {
+			return c
+		}
+		return cmp.Compare(b.AvailableMS, a.AvailableMS)
+	})
+}
+
 func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 	now := time.Now().UnixMilli()
 	if q.AsOf == 0 {
@@ -66,7 +84,9 @@ func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 	}
 	result := Results{AsOf: q.AsOf, Items: []Item{}, Truncated: len(items) == 10000}
 	match := func(asset string) bool { return slices.Contains(q.Assets, asset) }
-	for _, e := range model.Group(items, q.AsOf) {
+	events := model.Group(items, q.AsOf)
+	newestFirst(events, q.Upcoming)
+	for _, e := range events {
 		a := e.Article
 		if a.AvailableMS < q.Since || q.Upcoming && a.EventMS <= q.AsOf || !strings.Contains(strings.ToLower(a.Title), strings.ToLower(q.Search)) {
 			continue

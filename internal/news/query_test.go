@@ -53,3 +53,34 @@ func TestSafeReport(t *testing.T) {
 		t.Fatal("overwrite")
 	}
 }
+
+// One sync makes every imported article available at the same time. The limit
+// must still keep the most recently published events (B01).
+func TestNewestFirst(t *testing.T) {
+	s, e := Open(filepath.Join(t.TempDir(), "n.db"), true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	const available = 1_765_000_000_000
+	var batch []model.Article
+	for i, title := range []string{"SOL outage 2022", "SOL upgrade 2024", "SOL delisting review 2025"} {
+		published := []int64{1_650_000_000_000, 1_710_000_000_000, 1_760_000_000_000}[i]
+		batch = append(batch, model.Article{Source: "okx", URL: "https://example.org/sol" + string(rune('a'+i)), Title: title, PublishedMS: published, ReceivedMS: available, AvailableMS: available, EventMS: 1_790_000_000_000 - int64(i)*10_000_000_000})
+	}
+	if _, e = s.Save(t.Context(), batch); e != nil {
+		t.Fatal(e)
+	}
+	r, e := s.QueryNews(t.Context(), Query{Assets: []string{"SOL"}, AsOf: available, Limit: 1})
+	if e != nil || len(r.Items) != 1 || r.Items[0].Article.Title != "SOL delisting review 2025" || !r.Truncated {
+		t.Fatal(r, e)
+	}
+	r, e = s.QueryNews(t.Context(), Query{AsOf: available})
+	if e != nil || len(r.Items) != 3 || r.Items[2].Article.Title != "SOL outage 2022" {
+		t.Fatal(r, e)
+	}
+	r, e = s.QueryNews(t.Context(), Query{AsOf: available, Upcoming: true, Limit: 1})
+	if e != nil || len(r.Items) != 1 || r.Items[0].Article.Title != "SOL delisting review 2025" {
+		t.Fatal("nearest scheduled event first", r, e)
+	}
+}

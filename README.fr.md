@@ -128,7 +128,7 @@ Pour comparer une rotation, renseigner `alternative` avec `asset`, `price` et `f
 
 ### Commandes des actualités
 
-`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. Utiliser `-since-ms` et `-as-of-ms` pour l’historique. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
+`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. Utiliser `-since-ms` et `-as-of-ms` pour l’historique. Les résultats commencent par les événements publiés le plus récemment, et `-limit` conserve ceux-là. `calendar` commence par l’échéance la plus proche. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
 
 ```sh
 okx-mcp news sources
