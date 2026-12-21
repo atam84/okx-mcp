@@ -25,7 +25,7 @@ Branche `feature/distribution-config-news` à partir de `7950845`. Sources : [bu
 
 - [x] **S01 · QW-2** · `okx-mcp risk show` et `risk rebase -confirm`, en CLI seulement, avec journal.
 - [ ] **S02** · Référence `closes` pour les achats de clôture. **À décider** : touche aux contrôles de trading.
-- [ ] **S03** · Modèle binaire de `calculate_spot_profitability` marqué comme illustratif.
+- [x] **S03** · Modèle binaire de `calculate_spot_profitability` marqué comme illustratif.
 - [ ] **S04** · Test de non-régression du plafond repris dans les instructions du serveur.
 
 ### Extensions
@@ -533,3 +533,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | B07 | Validé localement | Fiches d’hypothèses : les 18 champs du schéma d’origine décrits et typés, règles textuelles ou objets acceptés comme avant, `priority_score` facultatif. trader-memory-core : format de `thesis_id` et transitions décrits dans le schéma, erreurs nommées (`thesis.status_history[0].status`). Tests, lint et références des deux plugins réussis. Versions 1.0.1. |
 | 2026-12-21 | B04 | Validé localement | Logique du script d’origine rétablie avec des objets au lieu de fichiers : `GO` exige un régime `RISK_ON` ou `NEUTRAL` daté de moins de 24 h et un coupe-circuit `TRADING_ALLOWED` du même jour UTC. Douze cas dégradés testés (régime ancien, futur ou sans heure, `RISK_OFF`, rapports absents, `COOLDOWN`, coupe-circuit de la veille, risque manquant, stop absent, liste seule, intention inconnue). Références réussies. Version 1.1.0. Révise la conclusion d’AUD-04 ; un rachat sans stop reste `NO_GO` en attendant S02. |
 | 2026-12-21 | S01 | Validé localement | Commande `risk show` (sommet, plancher, recul, suspension ; `-offline` sans OKX) et `risk rebase` avec aperçu puis `-confirm` en ligne de commande seulement, journal `risk/rebase.jsonl` en 0600 sans UID. Stockage du sommet extrait dans `internal/riskstate`, partagé avec la garde du serveur. Tests : verrou occupé, solde ancien, clé avec retrait, `confirm` refusé dans le fichier de configuration. Aucun accès OKX réel. |
+| 2026-12-21 | S03 | Validé localement | `binary_model.illustrative` vaut `true` dès que la probabilité, le gain ou la perte reprend une valeur par défaut ; description de l’outil et README mis à jour. Sortie existante conservée, champ ajouté seulement. |

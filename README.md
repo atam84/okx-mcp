@@ -807,7 +807,7 @@ The simulation tools operate independently of the trading tools. They require no
 
 ### Profitability and balances
 
-`calculate_spot_profitability` compares buying then selling against selling units already held and buying them back. Inspect fees on both legs, break-even prices and the separate probability assumptions. The second cycle measures the change in asset units.
+`calculate_spot_profitability` compares buying then selling against selling units already held and buying them back. Inspect fees on both legs, break-even prices and the separate probability assumptions. The binary model sets `illustrative` when its probability, gain or loss uses a default: treat it as an example, not an estimate for that market. The second cycle measures the change in asset units.
 
 ```json
 {"buy_price":"99","sell_price":"100"}

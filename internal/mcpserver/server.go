@@ -294,7 +294,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Name: "calculate_spot_profitability",
 		Description: "Offline Spot calculator for two independent full-fill scenarios: buy then sell for USDT, or sell held units then repurchase. " +
 			"Use effective fill prices including slippage. Reports leg fees, net changes and break-even prices. " +
-			"The separate binary expectation uses hypothetical probabilities and costs. State any illustrative defaults used. " +
+			"The separate binary expectation uses hypothetical probabilities and costs. It is marked illustrative when the probability, gain or loss uses a default: present it only as an example. " +
 			"No market data, account access or order submission.",
 		Annotations: annotations("Spot cycle profitability"),
 	}, calculateSpotProfitability)

@@ -1531,6 +1531,8 @@ Il pondère le gain et la perte selon la probabilité fournie, puis soustrait la
 commissions et des autres coûts. Avec les valeurs par défaut, l’espérance est de **−4 pb**, soit
 **−0,20 USDT** sur 500 USDT. L’équilibre exige 64 % de succès (`break_even_probability_pct`).
 Au-delà de 100 %, `break_even_possible` vaut `false`. L’outil ne prédit aucune probabilité de succès.
+`illustrative` vaut `true` dès que la probabilité, le gain ou la perte reprend une valeur par défaut :
+le résultat n’est alors qu’un exemple, pas une estimation pour ce marché.
 
 ## Portefeuille fictif Spot
 

@@ -45,6 +45,7 @@ type inventoryCycle struct {
 }
 
 type binaryExpectation struct {
+	Illustrative            bool   `json:"illustrative" jsonschema:"true when win_probability_pct, gain_bps or loss_bps uses a default: an example, not an estimate for this market"`
 	WinProbabilityPct       string `json:"win_probability_pct"`
 	GainBps                 string `json:"gain_bps"`
 	LossBps                 string `json:"loss_bps"`
@@ -135,6 +136,10 @@ func SpotProfitability(in ProfitabilityInput) (ProfitabilityResult, error) {
 	repurchaseFee := mul(replacement, buyRate)
 	repurchased := new(big.Rat).Sub(replacement, repurchaseFee)
 
+	model := spotExpectation(size, probability, gain, loss, new(big.Rat).Add(buyFee, sellFee), other)
+	for _, name := range defaults {
+		model.Illustrative = model.Illustrative || name == "win_probability_pct" || name == "gain_bps" || name == "loss_bps"
+	}
 	return ProfitabilityResult{
 		BuyPrice:     preciseDecimal(buy),
 		SellPrice:    preciseDecimal(sell),
@@ -159,7 +164,7 @@ func SpotProfitability(in ProfitabilityInput) (ProfitabilityResult, error) {
 			NetBase:           preciseDecimal(new(big.Rat).Sub(repurchased, sold)),
 			BreakEvenBuyPrice: preciseDecimal(mul(sell, factor)),
 		},
-		BinaryModel: spotExpectation(size, probability, gain, loss, new(big.Rat).Add(buyFee, sellFee), other),
+		BinaryModel: model,
 	}, nil
 }
 

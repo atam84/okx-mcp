@@ -10,6 +10,7 @@
 - Preserve the previous 13 named skills. News analysis cannot authorize trading.
 
 - Add `okx-mcp risk show` and `okx-mcp risk rebase -confirm` to inspect the drawdown peak and reset it to current equity after a withdrawal. The change is journaled in `risk/rebase.jsonl` and is not available through MCP (S01).
+- Mark the binary model of `calculate_spot_profitability` as `illustrative` when its probability, gain or loss uses a default (S03).
 
 ### Upgrade notes
 
