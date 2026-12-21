@@ -137,9 +137,10 @@ okx-mcp news search -query upgrade
 okx-mcp news calendar
 okx-mcp news portfolio -input examples/account.json
 okx-mcp news alerts -source okx -watch 5m -count 2
+okx-mcp news unlocks -asset STRK -days 14
 ```
 
-MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (supply `assets`) and `get_news_alerts`. They accept the same `published_since_ms` and `published_before_ms` bounds. `since_ms` remains the availability time used by `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` and `compare_news_scenarios` require the corresponding approved plugin. Use `get_plugin_schema` and pass its input object as `data`. These plugins also support `run_plugin`. The 13-entry legacy skill catalog remains separate.
+MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (supply `assets`), `get_news_alerts` and `get_token_unlocks` ([unlock calendar](#token-unlock-calendar)). They accept the same `published_since_ms` and `published_before_ms` bounds. `since_ms` remains the availability time used by `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` and `compare_news_scenarios` require the corresponding approved plugin. Use `get_plugin_schema` and pass its input object as `data`. These plugins also support `run_plugin`. The 13-entry legacy skill catalog remains separate.
 
 `okx-mcp news dashboard -out review.html` writes a new, private HTML file. It includes publication and receipt times, evidence and external links. The page loads no remote resources.
 
@@ -154,6 +155,30 @@ okx-mcp news impact -input examples/news/sol-impact.json
 okx-mcp news backtest -input examples/news/event-window.json
 okx-mcp news compare -input examples/news/sol-scenarios.json
 ```
+
+### Token unlock calendar
+
+okx-mcp fetches no unlock feed: no free public source with clear terms of use was found. Import a calendar per source instead, as JSON or CSV, then read it with `okx-mcp news unlocks` or the `get_token_unlocks` tool:
+
+```sh
+okx-mcp news import-unlocks -file unlocks.csv -source tokenomist-2026-12
+okx-mcp news unlocks -asset STRK,HYPE -days 14
+```
+
+- **CSV**: a header with `asset`, `time` (RFC 3339 or `YYYY-MM-DD`, UTC), and `quantity` (tokens) or `pct_circulating` (percent of the circulating supply: `1.5` means 1.5 %). `category` and `source` are optional.
+- **JSON**: `{"source":"…","covers_from":"…","covers_until":"…","unlocks":[{"asset":"STRK","time":"2027-01-15","quantity":127000000,"pct_circulating":3.1,"category":"team"}]}`.
+
+How imports and reads work:
+
+- A file holds one source. It covers the period from its first to its last event, or the `covers_from` and `covers_until` given.
+- A new import of the same source replaces that source's events in the period it covers.
+- A query looks from one day before the start to `days` after it. `checked` is true when an imported source covers the whole window. Otherwise an empty list proves nothing.
+
+Conflicts and storage:
+
+- An unlock is marked `conflict` when another source tracks the same asset, covers that date, and either reports it more than 5 % apart (within two days) or does not report it. Both versions are kept, and neither is chosen silently.
+- The first import upgrades the news database to schema 3 with two tables, `unlocks` and `unlock_sources`. Before that, news collection keeps schema 2. A binary before 1.1.0-beta refuses schema 3.
+- Plugins that declare `unlocks` in their [data requests](#market-data-for-plugins) receive the unlocks of their instruments and `unlocks_checked`.
 
 ## JSON configuration
 
@@ -375,7 +400,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **50 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **51 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 

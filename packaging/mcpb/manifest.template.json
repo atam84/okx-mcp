@@ -34,6 +34,7 @@
     { "name": "get_portfolio_news", "description": "News for supplied portfolio symbols without account access" },
     { "name": "get_news_alerts", "description": "Local news received since a supplied time" },
     { "name": "get_news_prices", "description": "Confirmed local minute closes with BTC benchmark" },
+    { "name": "get_token_unlocks", "description": "Scheduled token unlocks from the imported local calendar, with conflicting sources marked" },
     { "name": "get_news_impact", "description": "Analyze one headline with news-impact-analyzer" },
     { "name": "backtest_news_event", "description": "Replay an event with news-event-backtester" },
     { "name": "get_event_statistics", "description": "Summarize prior event windows using news-event-backtester" },

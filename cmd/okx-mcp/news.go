@@ -39,6 +39,8 @@ func runNews(args []string) error {
 	pair := fs.String("pair", "", "Spot pair for prices or sync-prices")
 	watch := fs.Duration("watch", time.Minute, "minimum interval 1m for alerts")
 	count := fs.Int("count", 1, "poll count for alerts, 0 until interrupted")
+	file := fs.String("file", "", "import-unlocks: JSON or CSV unlock calendar of one source")
+	days := fs.Int("days", 30, "unlocks: days after the start, 1..180")
 	var q news.Query
 	fs.StringVar(&q.Search, "query", "", "case-insensitive headline search")
 	fs.IntVar(&q.Limit, "limit", 20, "maximum events, 1..100")
@@ -57,7 +59,20 @@ func runNews(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	enc := json.NewEncoder(os.Stdout)
+	sourceSet := false
+	fs.Visit(func(f *flag.Flag) { sourceSet = sourceSet || f.Name == "source" })
+	if (action == "import-unlocks") != (*file != "") {
+		return errors.New("-file goes with news import-unlocks, which needs it")
+	}
 	switch action {
+	case "import-unlocks":
+		name := ""
+		if sourceSet {
+			name = *source
+		}
+		return importUnlocks(ctx, enc, *db, *file, name)
+	case "unlocks":
+		return listUnlocks(ctx, enc, *db, q.Assets, q.AsOf, *days)
 	case "sources":
 		return enc.Encode(collector.Sources())
 	case "sync", "sync-prices":
@@ -116,4 +131,48 @@ func runNews(args []string) error {
 		return news.WriteReport(*out, result)
 	}
 	return enc.Encode(result)
+}
+
+// importUnlocks reads one source's calendar. The first import upgrades the
+// news database to schema 3.
+func importUnlocks(ctx context.Context, enc *json.Encoder, db, path, source string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	parsed, err := news.ParseUnlocks(f, source)
+	if err != nil {
+		return err
+	}
+	s, err := news.Open(db, true)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	r, err := s.ImportUnlocks(ctx, parsed, time.Now())
+	if err != nil {
+		return err
+	}
+	return enc.Encode(r)
+}
+
+func listUnlocks(ctx context.Context, enc *json.Encoder, db string, assets []string, asOfMS int64, days int) error {
+	if days < 1 || days > 180 {
+		return errors.New("-days must be 1 to 180")
+	}
+	at := time.Now().UTC()
+	if asOfMS > 0 {
+		at = time.UnixMilli(asOfMS).UTC()
+	}
+	s, err := news.Open(db, false)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	cal, err := s.Unlocks(ctx, assets, at.AddDate(0, 0, -1), at.AddDate(0, 0, days))
+	if err != nil {
+		return err
+	}
+	return enc.Encode(cal)
 }

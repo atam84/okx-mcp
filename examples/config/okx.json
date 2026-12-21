@@ -132,6 +132,8 @@
     "as-of-ms": 0,
     "asset": "ADA,SOL",
     "count": 1,
+    "days": 30,
+    "file": "",
     "input": "examples/account.json",
     "limit": 20,
     "out": "state/news.html",

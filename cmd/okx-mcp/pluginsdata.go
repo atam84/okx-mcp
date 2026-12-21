@@ -45,10 +45,12 @@ func pluginSupplier(dataDir, newsDB string, demo bool) (marketdata.Supplier, fun
 			store.Close()
 		}
 	}
+	openNews := func() (*news.Store, error) { return news.Open(newsDB, false) }
 	return marketdata.Supplier{
 		Exchange: ex,
 		Store:    open,
-		News:     func() (*news.Store, error) { return news.Open(newsDB, false) },
+		News:     openNews,
+		Unlocks:  marketdata.NewsUnlocks(openNews),
 		Now:      dataNow,
 		PageGap:  pageGap,
 	}, done, nil

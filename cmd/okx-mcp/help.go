@@ -28,7 +28,7 @@ func commands() []command {
 	return []command{
 		{"serve", "Start the local MCP server on stdin/stdout (read-only by default).", "[options]", "serve -hide-amounts", runServe},
 		{"mobile", "Serve four public tools over authenticated private HTTPS.", "-listen IP:PORT -cert FILE -key FILE -token-file FILE", "", runMobile},
-		{"news", "Collect public news, inspect local history or run approved news plugins.", "sources|sync|sync-prices|prices|latest|history|search|portfolio|calendar|dashboard|alerts [options]\n       okx-mcp news impact|backtest|compare -input FILE|-", "news latest -asset ADA,SOL", runNews},
+		{"news", "Collect public news, inspect local history or run approved news plugins.", "sources|sync|sync-prices|prices|latest|history|search|portfolio|calendar|dashboard|alerts|unlocks [options]\n       okx-mcp news import-unlocks -file FILE [-source NAME] [options]\n       okx-mcp news impact|backtest|compare -input FILE|-", "news latest -asset ADA,SOL", runNews},
 		{"books", "Stream, record or replay a Spot order book.", "-instrument PAIR [-record FILE | -replay FILE] [options]", "books -instrument BTC-USDT -updates 0", runBooks},
 		{"scan", "Watch Spot liquidity and report changes as JSON lines.", "-pairs PAIR[,PAIR...] [options]", "scan -pairs BTC-USDT,ETH-USDT -count 1", runScan},
 		{"alerts", "Notify locally when a Spot price crosses a threshold.", "-rules FILE -state FILE [-replay FILE | -interval DURATION] [options]", "alerts -rules examples/alerts.json -state alerts.json -replay examples/prices.json", runAlerts},

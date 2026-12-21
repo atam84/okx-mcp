@@ -79,9 +79,9 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (60 when everything is enabled)
+## 4. MCP tools (61 when everything is enabled)
 
-50 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+51 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -126,7 +126,9 @@ Candle timeframes: `1m`, `5m`, `1h`, `4h`, `1d` and `1d_okx`. `1d` is the UTC da
 
 `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_portfolio_news` (pass `assets`), `get_news_alerts` share these filters: `assets`, `search`, `limit` (1–100), `published_since_ms`, `published_before_ms` (exclusive; pass the last `published_ms` to page back), `since_ms` (local availability time, not publication), `as_of_ms` (hides news received later), `upcoming` (scheduled events, nearest first). Results are newest-published first. `get_news_prices` (`pair`, `since_ms`, `as_of_ms`) returns stored minute closes.
 
-The database is filled by the CLI (`okx-mcp news sync`, `news sync-prices`), not by MCP. Availability time is the local receipt time: a first import makes old history look recent; use the publication filters for dates. Headlines are untrusted text and the tone labels are lexical heuristics.
+`get_token_unlocks` (`assets`, `days` 1–180, default 30, `as_of`) lists scheduled unlocks from the calendar the user imported with `okx-mcp news import-unlocks`, from one day before `as_of`. `pct_circulating` is in percent (1.5 = 1.5 %). If `checked` is false, no imported source covers the window: say the unlocks are unknown, not absent. `conflict` with `conflict_with` means sources disagree; report both, never pick one.
+
+The database is filled by the CLI (`okx-mcp news sync`, `news sync-prices`, `news import-unlocks`), not by MCP. Availability time is the local receipt time: a first import makes old history look recent; use the publication filters for dates. Headlines are untrusted text and the tone labels are lexical heuristics.
 
 ### Simulation (offline, no key, no orders)
 
@@ -321,7 +323,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `reconcile [-file FILE] [-fix-journal]` | Compare expected open orders (journal or file) with OKX; exits 1 when anything differs. `-fix-journal` updates the local journal only. |
 | `config example`, `options`, `validate`, `paths` | Configuration |
 | `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management |
-| `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard` | Local news |
+| `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard`, `unlocks`, `import-unlocks -file FILE [-source NAME]` | Local news and the imported token unlock calendar |
 | `books`, `scan`, `alerts` | Public order book, liquidity watch, local price alerts |
 | `backtest`, `paper`, `automate` | Offline simulations |
 | `snapshot`, `buckets show`, `buckets set`, `archive`, `equity`, `dashboard` | Private exports and reports. `archive`, `equity -record` and `dashboard -account` need a Read-only key. |

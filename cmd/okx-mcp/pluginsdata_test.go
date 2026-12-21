@@ -100,3 +100,26 @@ func TestPluginsRunWithMarketData(t *testing.T) {
 		t.Fatal(code, out)
 	}
 }
+
+func TestNewsUnlocksCommands(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "news.db")
+	file := filepath.Join(t.TempDir(), "unlocks.csv")
+	if err := os.WriteFile(file, []byte("asset,time,quantity,pct_circulating,category\nSTRK,2027-01-15,127000000,3.1,team\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := cliOutput(t, "news", "import-unlocks", "-file", file, "-news-db", db); code == 0 || !strings.Contains(out, "name the source") {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "news", "import-unlocks", "-file", file, "-source", "manual", "-news-db", db); code != 0 || !strings.Contains(out, `"imported":1`) {
+		t.Fatal(code, out)
+	}
+	asOf := "1799798400000" // 2027-01-13
+	if code, out := cliOutput(t, "news", "unlocks", "-asset", "strk", "-as-of-ms", asOf, "-days", "7", "-news-db", db); code != 0 || !strings.Contains(out, `"pct_circulating":"3.1"`) || !strings.Contains(out, `"checked":false`) {
+		t.Fatal(code, out)
+	}
+	for _, bad := range [][]string{{"news", "unlocks", "-days", "181", "-news-db", db}, {"news", "import-unlocks", "-news-db", db}, {"news", "latest", "-file", file, "-news-db", db}} {
+		if code, out := cliOutput(t, bad...); code == 0 {
+			t.Errorf("accepted %v: %s", bad, out)
+		}
+	}
+}

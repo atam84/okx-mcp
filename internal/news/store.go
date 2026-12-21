@@ -81,10 +81,13 @@ func initialize(db *sql.DB, write bool) error {
 	if err := db.QueryRow("PRAGMA application_id").Scan(&app); err != nil {
 		return err
 	}
-	if err := db.QueryRow("SELECT count(*), count(CASE WHEN name IN ('revisions','prices') THEN 1 END) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables, &own); err != nil {
+	if err := db.QueryRow("SELECT count(*), count(CASE WHEN name IN ('revisions','prices','unlocks','unlock_sources') THEN 1 END) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables, &own); err != nil {
 		return err
 	}
-	if app != 0 && app != 0x4f4b584e || tables != own || own != version || version < 0 || version > 2 {
+	// Schema 3 adds the two unlock tables, created by the first unlock
+	// import only, so that news collection alone keeps schema 2.
+	ownTables := map[int]int{0: 0, 1: 1, 2: 2, 3: 4}
+	if want, ok := ownTables[version]; app != 0 && app != 0x4f4b584e || tables != own || !ok || own != want {
 		return errors.New("not a supported OKX news database")
 	}
 	if version >= 1 {
@@ -93,7 +96,7 @@ func initialize(db *sql.DB, write bool) error {
 			return errors.New("unrecognized news history")
 		}
 	}
-	if version == 2 {
+	if version >= 2 {
 		return nil
 	}
 	if !write {

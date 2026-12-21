@@ -145,9 +145,10 @@ okx-mcp news search -query upgrade
 okx-mcp news calendar
 okx-mcp news portfolio -input examples/account.json
 okx-mcp news alerts -source okx -watch 5m -count 2
+okx-mcp news unlocks -asset STRK -days 14
 ```
 
-MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`) et `get_news_alerts`. Ils acceptent les mêmes bornes `published_since_ms` et `published_before_ms`. `since_ms` reste l’heure de disponibilité utilisée par `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
+MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`), `get_news_alerts` et `get_token_unlocks` ([calendrier des déblocages](#calendrier-des-déblocages-de-tokens)). Ils acceptent les mêmes bornes `published_since_ms` et `published_before_ms`. `since_ms` reste l’heure de disponibilité utilisée par `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
 
 `okx-mcp news dashboard -out revue.html` crée un fichier HTML privé avec dates, mots détectés et liens externes. La page ne charge aucune ressource distante.
 
@@ -162,6 +163,30 @@ okx-mcp news impact -input examples/news/sol-impact.json
 okx-mcp news backtest -input examples/news/event-window.json
 okx-mcp news compare -input examples/news/sol-scenarios.json
 ```
+
+### Calendrier des déblocages de tokens
+
+okx-mcp ne télécharge aucun flux de déblocages, faute de source publique gratuite aux conditions d’utilisation claires. On importe plutôt un calendrier par source, en JSON ou en CSV, puis on le lit avec `okx-mcp news unlocks` ou l’outil `get_token_unlocks` :
+
+```sh
+okx-mcp news import-unlocks -file unlocks.csv -source tokenomist-2026-12
+okx-mcp news unlocks -asset STRK,HYPE -days 14
+```
+
+- **CSV** : un en-tête avec `asset`, `time` (RFC 3339 ou `AAAA-MM-JJ`, en UTC), et `quantity` (nombre de tokens) ou `pct_circulating` (pourcentage de l’offre en circulation : `1.5` signifie 1,5 %). `category` et `source` sont facultatifs.
+- **JSON** : `{"source":"…","covers_from":"…","covers_until":"…","unlocks":[{"asset":"STRK","time":"2027-01-15","quantity":127000000,"pct_circulating":3.1,"category":"team"}]}`.
+
+Fonctionnement des imports et des lectures :
+
+- Un fichier contient une seule source. Il couvre la période de son premier à son dernier événement, ou celle de `covers_from` et `covers_until`.
+- Un nouvel import de la même source remplace les événements de cette source sur la période couverte.
+- Une requête regarde d’un jour avant le début à `days` après. `checked` vaut vrai quand une source importée couvre toute la fenêtre. Sinon, une liste vide ne prouve rien.
+
+Conflits et stockage :
+
+- Un déblocage est marqué `conflict` quand une autre source suit le même actif, couvre cette date, et soit l’annonce avec plus de 5 % d’écart (à deux jours près), soit ne l’annonce pas. Les deux versions sont gardées et aucune n’est retenue en silence.
+- Le premier import fait passer la base d’actualités au schéma 3, avec deux tables `unlocks` et `unlock_sources`. Avant cela, la collecte d’actualités garde le schéma 2. Un binaire antérieur à 1.1.0-beta refuse le schéma 3.
+- Les plugins qui déclarent `unlocks` dans leurs [données demandées](#données-de-marché-pour-les-plugins) reçoivent les déblocages de leurs instruments et `unlocks_checked`.
 
 ## Configuration JSON
 
@@ -394,7 +419,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **50 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **51 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 

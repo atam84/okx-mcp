@@ -40,8 +40,9 @@ type Supplier struct {
 	Store func(context.Context) (*datastore.Store, error)
 	// News opens the local news database read-only; nil skips news.
 	News func() (*news.Store, error)
-	// Unlocks reads the local unlock calendar; nil skips unlocks.
-	Unlocks func(ctx context.Context, assets []string, from, to time.Time) (map[string][]plugin.Unlock, error)
+	// Unlocks reads the local unlock calendar, and whether an imported
+	// source covers the whole window; nil skips unlocks.
+	Unlocks func(ctx context.Context, assets []string, from, to time.Time) (map[string][]plugin.Unlock, bool, error)
 	Now     func() time.Time
 	// PageGap spaces OKX requests to stay inside the public rate limits.
 	PageGap time.Duration
@@ -406,12 +407,15 @@ func (s Supplier) unlocks(ctx context.Context, days int, r Request, m *plugin.Ma
 		return
 	}
 	// A day back keeps an unlock of the last hours visible.
-	found, err := s.Unlocks(ctx, bases(m), r.AsOf.AddDate(0, 0, -1), r.AsOf.AddDate(0, 0, days))
+	found, covered, err := s.Unlocks(ctx, bases(m), r.AsOf.AddDate(0, 0, -1), r.AsOf.AddDate(0, 0, days))
 	if err != nil {
 		m.Notes = append(m.Notes, "local unlock calendar unavailable, unlocks not checked")
 		return
 	}
-	m.UnlocksChecked = true
+	if !covered {
+		m.Notes = append(m.Notes, "no imported unlock calendar covers the window, unlocks not checked: import one with okx-mcp news import-unlocks")
+	}
+	m.UnlocksChecked = covered
 	for i := range m.Instruments {
 		m.Instruments[i].Unlocks = found[m.Instruments[i].Base]
 	}
@@ -425,4 +429,35 @@ func bases(m *plugin.Market) []string {
 		}
 	}
 	return out
+}
+
+// NewsUnlocks reads the unlock calendar of the news database, read-only.
+func NewsUnlocks(open func() (*news.Store, error)) func(context.Context, []string, time.Time, time.Time) (map[string][]plugin.Unlock, bool, error) {
+	return func(ctx context.Context, assets []string, from, to time.Time) (map[string][]plugin.Unlock, bool, error) {
+		db, err := open()
+		if err != nil {
+			return nil, false, err
+		}
+		defer db.Close()
+		cal, err := db.Unlocks(ctx, assets, from, to)
+		if err != nil {
+			return nil, false, err
+		}
+		out := map[string][]plugin.Unlock{}
+		value := func(s string) *float64 {
+			if s == "" {
+				return nil
+			}
+			f, err := strconv.ParseFloat(s, 64)
+			if err != nil {
+				return nil
+			}
+			return &f
+		}
+		for _, u := range cal.Unlocks {
+			out[u.Asset] = append(out[u.Asset], plugin.Unlock{Time: u.Time, Quantity: value(u.Quantity), PctCirculating: value(u.PctCirculating),
+				Category: u.Category, Source: u.Source, Conflict: u.Conflict})
+		}
+		return out, cal.Checked, nil
+	}
 }

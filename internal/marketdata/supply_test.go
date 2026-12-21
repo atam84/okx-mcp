@@ -327,3 +327,40 @@ func TestCountCandlesFromWarmStore(t *testing.T) {
 	}
 
 }
+
+func TestSupplyUnlocks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "news.db")
+	db, err := news.Open(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := news.ParseUnlocks(strings.NewReader(`{"source":"manual","covers_from":"2026-12-01","covers_until":"2027-01-31","unlocks":[
+ {"asset":"STRK","time":"2027-01-02","quantity":127000000,"pct_circulating":3.1},{"asset":"OP","time":"2027-01-20","quantity":31340000}]}`), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ImportUnlocks(t.Context(), f, testNow); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s, _ := supplier(t, &fakeOKX{})
+	s.Unlocks = NewsUnlocks(func() (*news.Store, error) { return news.Open(path, false) })
+	d := pluginmanager.DataRequests{Universe: pluginmanager.Universe{DefaultTop: 1, Max: 5}, Unlocks: &pluginmanager.Window{Days: 14}}
+	m, err := supply(t, s, d, `{"instruments":["STRK-USDT","OP-USDT"],"offline":true}`)
+	if err != nil || !m.UnlocksChecked {
+		t.Fatal(err, m.Notes)
+	}
+	strk, op := m.Instruments[0].Unlocks, m.Instruments[1].Unlocks
+	if len(strk) != 1 || *strk[0].PctCirculating != 3.1 || *strk[0].Quantity != 127000000 || strk[0].Source != "manual" || len(op) != 0 {
+		t.Fatalf("%+v %+v", strk, op)
+	}
+	// Past the end of the imported period, nothing is claimed.
+	m, err = supply(t, s, d, `{"instruments":["OP-USDT"],"offline":true,"as_of":"2026-12-21T17:00:00Z"}`)
+	if err != nil || !m.UnlocksChecked {
+		t.Fatal(err)
+	}
+	d.Unlocks.Days = 60
+	if m, err = supply(t, s, d, `{"instruments":["OP-USDT"],"offline":true}`); err != nil || m.UnlocksChecked || !strings.Contains(strings.Join(m.Notes, " "), "unlocks not checked") || len(m.Instruments[0].Unlocks) != 1 {
+		t.Fatal(err, m.Notes)
+	}
+}
