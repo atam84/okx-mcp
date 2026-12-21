@@ -104,6 +104,8 @@ English [classification rules](sdk/go/news/classify.go) report matched words. Ne
 
 `go run ./cmd/news-collector -prices ADA-USDT` stores up to 100 confirmed one-minute closes per pair with volumes and BTC-USDT as benchmark. Use `-before-ms` for older windows. Only simultaneous closes are paired.
 
+[news-event-backtester](plugins/news-event-backtester/README.md) enters at the first minute close strictly after availability. It rejects missing minutes and future exits. `cost_bps` covers fees, half spread and estimated slippage per side. `volume_change` is a fraction.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.

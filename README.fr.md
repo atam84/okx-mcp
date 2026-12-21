@@ -112,6 +112,8 @@ Les [règles de classification](sdk/go/news/classify.go) associent aux titres an
 
 `go run ./cmd/news-collector -prices ADA-USDT` collecte jusqu’à 100 clôtures confirmées d’une minute par paire, avec volumes et référence BTC-USDT. Utiliser `-before-ms` pour remonter le temps. Seules les clôtures simultanées sont rapprochées.
 
+[news-event-backtester](plugins/news-event-backtester/README.fr.md) entre à la première clôture minute strictement postérieure à la disponibilité. Il refuse les minutes manquantes et les sorties futures. `cost_bps` regroupe frais, demi-spread et glissement estimé par côté. `volume_change` est une fraction.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.
