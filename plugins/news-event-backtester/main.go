@@ -7,7 +7,12 @@ import (
 	"math"
 )
 
+type sample struct {
+	Available int64        `json:"available_ms"`
+	Points    []news.Point `json:"points"`
+}
 type input struct {
+	History   []sample     `json:"history,omitempty"`
 	Available int64        `json:"available_ms"`
 	AsOf      int64        `json:"as_of_ms"`
 	Minutes   int          `json:"minutes"`
@@ -15,13 +20,14 @@ type input struct {
 	Points    []news.Point `json:"points"`
 }
 type output struct {
-	Entry     int64    `json:"entry_ms"`
-	Exit      int64    `json:"exit_ms"`
-	Net       float64  `json:"net_bps"`
-	Benchmark float64  `json:"benchmark_bps"`
-	Excess    float64  `json:"excess_bps"`
-	Worst     float64  `json:"worst_bps"`
-	Volume    *float64 `json:"volume_change,omitempty"`
+	Stats     *statistics `json:"history_stats,omitempty"`
+	Entry     int64       `json:"entry_ms"`
+	Exit      int64       `json:"exit_ms"`
+	Net       float64     `json:"net_bps"`
+	Benchmark float64     `json:"benchmark_bps"`
+	Excess    float64     `json:"excess_bps"`
+	Worst     float64     `json:"worst_bps"`
+	Volume    *float64    `json:"volume_change,omitempty"`
 }
 
 func analyze(i input) (output, error) {
@@ -65,6 +71,13 @@ func analyze(i input) (output, error) {
 	if start.Volume > 0 {
 		v := end.Volume/start.Volume - 1
 		o.Volume = &v
+	}
+	if len(i.History) > 0 {
+		stats, err := summarize(i)
+		if err != nil {
+			return output{}, err
+		}
+		o.Stats = &stats
 	}
 	return o, nil
 }

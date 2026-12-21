@@ -39,7 +39,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N08** · Plugin `news-impact-analyzer`, sentiment et impact potentiel.
 - [x] **NEWS-N09** · Prix, volumes et comparaison au marché avant et après événement.
 - [x] **NEWS-N10** · Plugin `news-event-backtester` sans données futures.
-- [ ] **NEWS-N11** · Statistiques et contrôle de la qualité des échantillons.
+- [x] **NEWS-N11** · Statistiques et contrôle de la qualité des échantillons.
 - [ ] **NEWS-N12** · Plugin `news-market-strategy`, scénarios et abstention.
 - [ ] **NEWS-N13** · Analyse des positions en lecture seule.
 - [ ] **NEWS-N14** · Réallocation, frais, glissement et seuils de rachat.
@@ -474,3 +474,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N08 | Validé localement | Plugin MIT 1.0.0-beta, SKILL en anglais, exemples, tests et exécution avec approbation temporaire. |
 | 2026-12-21 | NEWS-N09 | Validé localement | Migration du schéma, synchronisation de 198 bougies ADA et BTC dans la base temporaire. Tests des bougies confirmées et des doublons. |
 | 2026-12-21 | NEWS-N10 | Validé localement | Test des frais, de la clôture suivante, de l’absence de minute et du refus d’un horizon futur. Exemple CLI exécuté en isolation. |
+| 2026-12-21 | NEWS-N11 | Validé localement | Tests des statistiques, de la chronologie et de l’indépendance temporelle des observations. |

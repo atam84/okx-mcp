@@ -54,6 +54,52 @@
         },
         "minItems": 2,
         "maxItems": 2000
+      },
+      "history": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+          "type": "object",
+          "properties": {
+            "available_ms": {
+              "type": "integer"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ms": {
+                    "type": "integer"
+                  },
+                  "price": {
+                    "type": "number"
+                  },
+                  "volume": {
+                    "type": "number"
+                  },
+                  "benchmark": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "ms",
+                  "price",
+                  "volume",
+                  "benchmark"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 2,
+              "maxItems": 2000
+            }
+          },
+          "required": [
+            "available_ms",
+            "points"
+          ],
+          "additionalProperties": false
+        }
       }
     },
     "required": [
@@ -88,6 +134,9 @@
       },
       "volume_change": {
         "type": "number"
+      },
+      "history_stats": {
+        "type": "object"
       }
     },
     "required": [
