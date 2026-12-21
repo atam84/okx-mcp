@@ -210,7 +210,7 @@ On `place_order` and `place_trigger_order`, a Spot buy may pass `closes` (the OK
 
 - `tag` is optional: letters, digits, `-`, `_`, `.`, at most 48 (`T-ARB-4`). The strategy is the part before the first `-`. Pass the tag the user's strategy uses; do not invent one.
 - The full tag is stored in the local journal. OKX receives only its letters and digits, cut to 16 (`TARB4`); the journal is the reference.
-- The intent is written before sending. If the journal cannot be written, orders that open or add to a position are refused (`order journal unavailable`); stops, TP/SL, reductions, cash Spot sells, closes and cancels go through with a note.
+- The intent is written before sending. If the journal cannot be written, orders that open or add to a position are refused (`order journal unavailable`). On Spot that is every buy, a `closes` buy-back and a stop-buy included. Reductions (reduce-only stops included), `place_tp_sl`, cash Spot sells (stop-sells included), `close_position` and cancels go through with a note.
 - Orders placed without a tag (before P3 or elsewhere) can be tagged in the journal only, never on OKX, by the user with `okx-mcp journal label -file FILE` (JSON lines `order_id`, `tag`, `closes`, `note`). Suggest it when `get_order_journal` returns `labels_hint`.
 - `reconcile_orders` at a check-in: report `missing` (filled or canceled since the last look), `unexpected` and `differences` to the user before any action. It never changes the account; `fix_journal` only updates the local journal. Pass `expected` from the caller's own state when that state, not the journal, is the reference.
 - `get_equity_report` mirrors okx-trading `track.py`: money in = baseline at its prices + deposits − withdrawals at their value on arrival; hold = baseline and deposits kept as they came at current prices; trading = value − hold. Detected deposits count only after the user runs `okx-mcp value flows -accept`; until then report `flows.detected_only` and tell the user rather than adding them yourself. P2P and card purchases must be declared with `okx-mcp value import`.
@@ -231,7 +231,7 @@ A local refusal sends nothing and is logged by category in `risk/refusals.jsonl`
 | `combined risk` | Batch losses above the cap | Reduce entries |
 | `drawdown` | Entries suspended | Tell the user; only reductions are possible |
 | `closes:` | Sale or capacity check failed | Read the reason; do not guess another ID |
-| `order journal unavailable` | The local journal cannot record the intent | Tell the user; reductions and cancels still work. `okx-mcp data verify` checks the store |
+| `order journal unavailable` | The local journal cannot record the intent | Tell the user. Every Spot buy waits, `closes` buy-backs and stop-buys included; reductions, cash Spot sells, `close_position` and cancels still work. `okx-mcp data verify` checks the store |
 | `tag must be` | Invalid tag | Use letters, digits, `-`, `_` or `.` |
 | `tick size`, `lot size`, `minimum` | Not aligned with the instrument | Re-read `get_instrument` |
 | `permission` | Key cannot do this | `check_key_permissions` |
@@ -338,7 +338,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, retention. No key, no orders; one daemon per store (lease). |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
-| `value [report\|record\|flows\|import]` | Value history: report (by day or month), record a snapshot and detect flows, compare flows (`-accept` on the command line only), import a baseline, deposits and snapshots in okx-trading's `state.json` shape. |
+| `value [report\|record\|flows\|import]` | Value history: report (by day or month), record a snapshot and detect flows, compare flows (`-accept` on the command line only), import a baseline, deposits and snapshots in okx-trading's `state.json` shape. Every action needs the stored API key (Read is enough), `import` included, to identify the account; only `report -offline` runs without it. |
 | `reconcile [-file FILE] [-fix-journal]` | Compare expected open orders (journal or file) with OKX; exits 1 when anything differs. `-fix-journal` updates the local journal only. |
 | `config example`, `options`, `validate`, `paths` | Configuration |
 | `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management. `run` and `test` collect a data plugin's market data with `-data-dir`, `-news-db` and `-demo`. |

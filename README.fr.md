@@ -289,7 +289,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
 | `archive -file FILE` | Synchroniser les exécutions d’un marché. `-show` relit le fichier sans clé. |
 | `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
-| `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois |
+| `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois. Chaque action lit le compte avec la clé API enregistrée (Read suffit), `import` compris ; seul `report -offline` s’en passe |
 | `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
@@ -516,7 +516,8 @@ Chaque outil d’ordre accepte une étiquette facultative `tag`, par exemple `T-
 
 Avant d’envoyer un ordre, le serveur inscrit son intention dans le journal : identifiant client, étiquette, `plan` et sa raison, lien `closes`, taille et prix. Il note ensuite la réponse d’OKX, les modifications et les annulations. Si le journal ne peut pas être écrit (disque plein, magasin occupé ou illisible) :
 - un ordre qui ouvre ou augmente une position est refusé, avec la raison `journal` dans `risk/refusals.jsonl` ;
-- un stop, un TP/SL, une réduction, une vente Spot au comptant, une clôture ou une annulation passe quand même. L’échec est signalé dans le résultat et dans `risk/journal-errors.jsonl`, et la synchronisation suivante relit l’ordre sur OKX.
+- en Spot, tout achat ouvre ou augmente une position et attend donc le journal, y compris un rachat qui cite une vente dans `closes` et un stop d’achat ;
+- une réduction (stop en réduction seule compris), un TP/SL de `place_tp_sl`, une vente Spot au comptant (stop de vente compris), `close_position` ou une annulation passe quand même. L’échec est signalé dans le résultat et dans `risk/journal-errors.jsonl`, et la synchronisation suivante relit l’ordre sur OKX.
 
 Un TP/SL attaché à un ordre reçoit un identifiant client dérivé de celui de l’ordre : ses exécutions héritent ainsi de l’étiquette de l’ordre. Un ordre créé par un ordre conditionnel ou algorithmique hérite de l’étiquette de ce dernier.
 
@@ -562,7 +563,7 @@ Les flux détectés ne comptent pas d’eux-mêmes :
 - les achats P2P, par carte ou en monnaie fiduciaire n’apparaissent jamais dans ces historiques : il faut les déclarer ;
 - une fois la comparaison juste, `okx-mcp value flows -accept` fait compter les flux détectés à partir de maintenant, ou de `-from DATE`. Cette option ne s’accepte qu’en ligne de commande.
 
-`okx-mcp value import -file FILE` lit une base de départ, des `deposits`, des `withdrawals` et des `snapshots` au format de `state.json` d’okx-trading, en ignorant les autres clés. Un dépôt donne `time`, `amount` (sa valeur en USDT à l’arrivée) et, pour un coin, `asset` et `qty`. Une base importée remplace la précédente ; sans elle, le premier instantané sert de base. `value report` reprend l’outil, `value record` collecte seulement, et `data stats` compte l’historique. Avec `serve -hide-amounts`, le rapport ne garde que les pourcentages.
+`okx-mcp value import -file FILE` lit une base de départ, des `deposits`, des `withdrawals` et des `snapshots` au format de `state.json` d’okx-trading, en ignorant les autres clés. Il a besoin de la clé API enregistrée, Read suffit, même s’il ne lit qu’un fichier : il demande seulement à OKX la configuration du compte, pour ranger les lignes sous le compte de la clé. Seul `value report -offline` fonctionne sans clé. Un dépôt donne `time`, `amount` (sa valeur en USDT à l’arrivée) et, pour un coin, `asset` et `qty`. Une base importée remplace la précédente ; sans elle, le premier instantané sert de base. `value report` reprend l’outil, `value record` collecte seulement, et `data stats` compte l’historique. Avec `serve -hide-amounts`, le rapport ne garde que les pourcentages.
 
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille

@@ -131,6 +131,8 @@ func printCommandHelp(fs *flag.FlagSet) {
 		fmt.Fprintln(w, "report and record take a snapshot (Trading, Funding, Simple Earn Flexible) unless one is under 5 minutes old,\n"+
 			"and read the deposit and withdrawal histories since the baseline: signed GET requests, keeping only currency,\n"+
 			"amount, time and state. report -offline reads the stored history only.\n"+
+			"Every action but report -offline reads the account configuration with the stored key (Read is enough) to\n"+
+			"file the rows under the key's account, import included even though it reads a file.\n"+
 			"Money in = baseline at its prices + deposits - withdrawals at their value on arrival. Hold = baseline and deposits\n"+
 			"kept as they came, at current prices (track.py). Market = hold - money in; trading = value - hold.\n"+
 			"import reads a baseline, deposits, withdrawals and snapshots in the shape of okx-trading's state.json; other keys\n"+

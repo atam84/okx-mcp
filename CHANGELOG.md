@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 1.2.0-beta source changes
+
+- Correct the journal rule in the `order journal unavailable` message, the READMEs and `AI_README-eng.md`. On Spot every buy waits for the journal, a `closes` buy-back and a stop-buy included; `close_position`, not a `closes` buy, goes through with reductions, `place_tp_sl`, cash Spot sells and cancels. State that `value import` needs the stored API key (Read is enough) to identify the account, as every `value` action but `report -offline` (DOC-AI).
+
 ### 1.1.0-beta source changes
 
 - The core moves to 1.1.0-beta for the local data store, the order journal and the value history. The 18 Go plugins and the Claude Code plugin keep their versions (V02).

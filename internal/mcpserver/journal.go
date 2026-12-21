@@ -54,7 +54,7 @@ func (s *service) journalIntent(ctx context.Context, tool, uid string, increasin
 			}
 		}
 		if increasing {
-			return nil, fmt.Errorf("order journal unavailable, nothing was sent: %v. Orders that open or add to a position wait for the journal; stops, reductions, closes and cancels still go through", err)
+			return nil, fmt.Errorf("order journal unavailable, nothing was sent: %v. Orders that open or add to a position wait for the journal; on Spot that is every buy, a closes buy-back and a stop-buy included. Reductions, place_tp_sl, cash Spot sells, close_position and cancels still go through", err)
 		}
 		t.ids, t.err = nil, err
 		s.logJournalFailure(tool, err)
