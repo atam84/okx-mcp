@@ -28,7 +28,7 @@ Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`,
 
 Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes NEWS-N ci-dessous.
 
-- [ ] **NEWS-N00** · Contrats JSON, chronologie et séparation collecte réseau / plugins hors ligne.
+- [x] **NEWS-N00** · Contrats JSON, chronologie et séparation collecte réseau / plugins hors ligne.
 - [ ] **NEWS-N01** · SQLite local, migrations et historique des révisions.
 - [ ] **NEWS-N02** · Collecteur Go indépendant, contrôle des sources et limites de requêtes.
 - [ ] **NEWS-N03** · Annonces publiques OKX et pagination.
@@ -463,3 +463,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | R05 | Validé localement | Restauration et désinstallation simulées puis exécutées sous Linux dans un préfixe temporaire. Dossiers de récupération et fichier tiers conservés. |
 | 2026-12-21 | R06 | Validé localement | Comparaison du contenu final avec les binaires soumis à Trivy et vérification de la liste de diffusion. Test d’altération Linux et ShellCheck réussis. |
 | 2026-12-21 | R07 | Validé localement | 16 fichiers pour les 14 plugins actuels. Six archives vérifiées contre 90 exécutables contrôlés par Trivy. Essais d’installation et de restauration sous Linux. Exécution native macOS et Windows non réalisée. |
+| 2026-12-21 | NEWS-N00 | Validé localement | Contrat du SDK et tests de visibilité à la date de décision. |
