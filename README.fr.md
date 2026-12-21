@@ -138,6 +138,8 @@ Le plugin Claude Code reste en `1.0.0-beta`. Sa version et celles des plugins Go
 
 ### Installer une version publiée
 
+Après vérification de l’archive téléchargée, extraire son contenu puis vérifier `SHA256SUMS` dans `okx-mcp/` avec `sha256sum -c SHA256SUMS` ou `shasum -a 256 -c SHA256SUMS`. Le fichier `manifest.json` décrit le cœur, la plateforme, les versions, protocoles et empreintes des plugins. `docs/okx.json` est une configuration de démonstration.
+
 La [liste de distribution](scripts/ci/release-files.sh) de la version 1.0.1-beta prévoit 16 fichiers. Six archives portables couvrent Linux, macOS et Windows sur amd64 et arm64. Quatre paquets Linux et quatre extensions MCPB installent le cœur. Les deux fichiers restants sont `SHA256SUMS` et `sbom.cdx.json`. La version 1.0.0-beta.1 conserve ses ZIP de plugins séparés.
 
 Lorsqu’une version est disponible, choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.

@@ -29,6 +29,17 @@ for mod in plugins/*/go.mod; do
   jq -e --arg id "$id" --arg pv "$pv" --arg platform "${target/-//}" \
     '.id==$id and .version==$pv and .platform==$platform' "$root/plugins/$id/manifest.json" >/dev/null
 done
+cp examples/config/okx.json "$root/docs/"
+printf '%s\n' "$version" > "$root/VERSION"
+(
+  cd "$root"
+  jq -s --arg core "$version" --arg platform "${target/-//}" --arg exe "bin/$exe" \
+    '{format:1, core:$core, executable:$exe, platform:$platform,
+      plugins: (map({id,version,executable,sha256,protocol}) | sort_by(.id))}' \
+    plugins/*/manifest.json > manifest.json
+  find . -type f ! -path ./SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
+  sha256sum --strict --quiet --check SHA256SUMS
+)
 cd "$stage"
 if [[ $format == zip ]]; then
   zip -qr "$archive" okx-mcp
