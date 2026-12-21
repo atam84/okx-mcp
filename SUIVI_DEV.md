@@ -19,7 +19,7 @@ Branche `feature/distribution-config-news` à partir de `7950845`. Sources : [bu
 - [ ] **B07** · Schémas complets pour trade-hypothesis-ideator et trader-memory-core.
 - [x] **B08** · trade-performance-coach n’écrit plus « aucune violation » à côté d’un verdict `RULE_VIOLATION`.
 - [x] **B09** · drawdown-circuit-breaker : égalités d’horodatage traitées de façon prudente.
-- [ ] **B10** · signal-postmortem : relation entre `false_positive` et `false_positive_severe` explicite.
+- [x] **B10** · signal-postmortem : relation entre `false_positive` et `false_positive_severe` explicite.
 
 ### Suggestions
 
@@ -529,3 +529,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | B09 | Validé localement | Cas réel du 12 novembre rejoué dans trois ordres d’entrée : stop UNI et prise de profit XLM à la même seconde, puis une perte. Deux pertes consécutives et `COOLDOWN` dans tous les cas. Lint et référence du plugin réussis. Version 1.0.1. |
 | 2026-12-21 | B05 | Validé localement | Règle du script Python d’origine rétablie : sans test de glissement, Execution Realism à 0, drapeau `no_slippage_test` et `VALIDATION_REQUIRED`. `years_tested` décimal avec les mêmes paliers de robustesse. Tests du plugin et références réussis. Version 1.0.1. Le minimum de 5 ans reste inchangé. |
 | 2026-12-21 | B08 | Validé localement | Cas `market_regime_gate` critique reproduit : le test échoue avant correctif. La règle de maintien est réservée au verdict `OK`, une règle de revue la remplace sinon. Tests et références du plugin réussis. Version 1.0.1. |
+| 2026-12-21 | B10 | Validé localement | Double comptage voulu (`fallthrough`, taux et précision en dépendent) : comptes inchangés, relation décrite dans le schéma de sortie et les deux README. Test du sous-ensemble et références réussis. Version 1.0.1. |

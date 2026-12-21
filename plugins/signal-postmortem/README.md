@@ -6,6 +6,8 @@ Measure signal accuracy and five-day returns by source, taking the predicted dir
 
 Each item in `postmortems` needs a source, outcome category, predicted direction and `realized_returns.5d` as a fraction. A value of 0.02 means 2%.
 
+`false_positive` counts every false positive, severe ones included. `false_positive_severe` is the subset classified `FALSE_POSITIVE_SEVERE`, so three severe stops give 3 and 3. `false_positive_rate` and `accuracy` use the full `false_positive` count.
+
 ## Usage
 
 This standalone Go plugin uses protocol 1.0 and supports okx-mcp from `1.0.0-beta` inclusive to `2.0.0` exclusive. See [VERSION](VERSION) and [SKILL.md](SKILL.md). It processes one JSON request offline in either RO or RW mode. It needs no credentials or account access and sends no orders.
