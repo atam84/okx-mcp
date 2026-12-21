@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 1.0.1-beta source changes
+
+- Add opt-in JSON options, a template, key and type validation, and CLI overrides. The Claude Code plugin retains version 1.0.0-beta.
+- Group the core and 17 independent plugins into six platform archives. The public asset list has 16 files. Existing releases keep their original structure.
+- Add a public news collector, local SQLite history, calendar import, price comparisons, alerts, HTML reports and 11 MCP tools. The three new analysis plugins start at 1.0.0-beta and require individual approval.
+- Preserve the previous 13 named skills. News analysis cannot authorize trading.
+
 ### Upgrade notes
 
 - Remove `-skills-dir` and its argument from older client configurations. Install and approve the selected Go plugins locally. The 13 catalog names and JSON requests are unchanged.

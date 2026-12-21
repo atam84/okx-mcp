@@ -134,7 +134,7 @@ func applyOptions(fs *flag.FlagSet, action, path string) error {
 		env["file"] = "OKX_BUCKETS_FILE"
 	}
 	for key, name := range env {
-		if v := strings.TrimSpace(os.Getenv(name)); v != "" && !strings.HasPrefix(v, "${") {
+		if v := strings.TrimSpace(os.Getenv(name)); v != "" && !(key == "max-order-usdt" && strings.HasPrefix(v, "${")) {
 			supplied[key] = true
 		}
 	}

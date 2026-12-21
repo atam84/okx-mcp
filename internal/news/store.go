@@ -75,10 +75,28 @@ func initialize(db *sql.DB, write bool) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
+	// A misconfigured path must never turn an unrelated SQLite file into
+	// a news database, including applications that also use user_version.
+	var tables, own, app int
+	if err := db.QueryRow("PRAGMA application_id").Scan(&app); err != nil {
+		return err
+	}
+	if err := db.QueryRow("SELECT count(*), count(CASE WHEN name IN ('revisions','prices') THEN 1 END) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables, &own); err != nil {
+		return err
+	}
+	if app != 0 && app != 0x4f4b584e || tables != own || own != version || version < 0 || version > 2 {
+		return errors.New("not a supported OKX news database")
+	}
+	if version >= 1 {
+		// Earlier news databases used no application ID.
+		if _, err := db.Exec("SELECT id,source,url,title,event_ms,published_ms,received_ms,available_ms FROM revisions LIMIT 0"); err != nil {
+			return errors.New("unrecognized news history")
+		}
+	}
 	if version == 2 {
 		return nil
 	}
-	if !write || version < 0 || version > 1 {
+	if !write {
 		return errors.New("unsupported news schema")
 	}
 	tx, err := db.Begin()
@@ -97,7 +115,7 @@ func initialize(db *sql.DB, write bool) error {
 			return err
 		}
 	}
-	_, err = tx.Exec(`CREATE TABLE prices(pair TEXT NOT NULL, close_ms INTEGER NOT NULL, price REAL NOT NULL, volume REAL NOT NULL, PRIMARY KEY(pair,close_ms)); PRAGMA user_version=2;`)
+	_, err = tx.Exec(`CREATE TABLE prices(pair TEXT NOT NULL, close_ms INTEGER NOT NULL, price REAL NOT NULL, volume REAL NOT NULL, PRIMARY KEY(pair,close_ms)); PRAGMA application_id=0x4f4b584e; PRAGMA user_version=2;`)
 	if err != nil {
 		return err
 	}

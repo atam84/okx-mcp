@@ -29,3 +29,8 @@ __pycache__/
 /reports/
 .cache/
 .crypto_regime_cache/
+
+# Private local settings and news databases
+/my-okx.json
+/news.db
+/news.db-*

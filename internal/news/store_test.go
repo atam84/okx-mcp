@@ -1,6 +1,7 @@
 package news
 
 import (
+	"database/sql"
 	model "github.com/atam84/okx-mcp/sdk/go/news"
 	"os"
 	"path/filepath"
@@ -51,5 +52,23 @@ func TestRevisions(t *testing.T) {
 	}
 	if got, e := s.Latest(ctx, 10, 1); e != nil || got[0].Title != "corrected" {
 		t.Fatal(got, e)
+	}
+}
+func TestRejectOtherDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "not-news.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec("CREATE TABLE user_data (data TEXT)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Open(path, true); err == nil {
+		t.Fatal("claimed unrelated file")
+	}
+	var n int
+	if err = db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table'").Scan(&n); err != nil || n != 1 {
+		t.Fatal(n, err)
 	}
 }

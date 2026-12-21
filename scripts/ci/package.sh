@@ -71,7 +71,7 @@ for dir in plugins/*; do
     if [[ $filename == *-windows-* ]]; then exe+=.exe; fi
     unzip -p "$zip" "$id/$exe" > "$inventory/${filename%.zip}-$exe"
     unzip -p "$zip" "$id/LICENSE" | cmp - LICENSE
-    if [[ $id != count-samples && $id != news-* ]]; then
+    if [[ $id != count-samples && $id != news-impact-analyzer && $id != news-event-backtester && $id != news-market-strategy ]]; then
       unzip -p "$zip" "$id/THIRD_PARTY_NOTICES.md" | cmp - THIRD_PARTY_NOTICES.md
     fi
   done

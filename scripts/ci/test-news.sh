@@ -15,6 +15,7 @@ for id in news-impact-analyzer news-event-backtester news-market-strategy; do
   "$cli" plugins test "$id" | jq -e 'type=="object"'
 done
 
+"$cli" news backtest -input examples/news/event-window.json | jq -e '.entry_ms==120000 and .net_bps>279 and .net_bps<280'
 impact=examples/news/sol-impact.json
 "$cli" news impact -input "$impact" |
   jq -e '.classification.category=="NETWORK_OUTAGE" and .assessment=="REVIEW"'

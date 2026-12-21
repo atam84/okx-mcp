@@ -16,6 +16,8 @@ Par défaut, le serveur démarre en **lecture seule (RO)**. Les ordres et les mo
 
 [Modes RO et RW](#modes-ro-et-rw) · [Architecture](#architecture-de-lapplication) · [Plugins](#plugins-locaux) · [Créer un plugin](#créer-un-plugin-go) · [Créer un skill](#créer-un-skill) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
 
+[Configuration JSON](#configuration-json) · [Analyse des actualités](#analyse-des-actualités) · [Commandes des actualités](#commandes-des-actualités)
+
 ## Modes RO et RW
 
 La lecture seule (RO, *read-only*) et la lecture-écriture (RW, *read-write*) décrivent les droits du serveur `serve` sur le compte OKX. Le serveur lit ces options au démarrage. Il faut le redémarrer après modification.
@@ -147,6 +149,16 @@ MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_ne
 `okx-mcp news dashboard -out revue.html` crée un fichier HTML privé avec dates, mots détectés et liens externes. La page ne charge aucune ressource distante.
 
 `scripts/ci/test-news.sh` rejoue un [incident SOL fictif](examples/news/sol-impact.json) et compare les [hypothèses](examples/news/sol-scenarios.json). Un plan fictif distinct vérifie exécution partielle, expiration, frais et rejeu. Aucune actualité ne déclenche d’ordre.
+
+**Exemple de rejeu hors ligne.** Après installation et approbation des plugins concernés, utiliser les fichiers fictifs depuis la racine du dépôt. Pour rejouer un événement observé, renseigner `available_ms` avec la date de disponibilité de l’article, fournir à `points` les clôtures de `news prices` et fixer `as_of_ms` à la fin de la période étudiée. La fenêtre doit être complète. Un import effectué aujourd’hui ne permet pas de simuler une décision prise hier.
+
+Les trois plugins d’actualités `1.0.0-beta` disposent chacun d’un `SKILL.md` en anglais. Ils utilisent les titres, sans lire les articles complets. Un événement n’implique aucune causalité. Les résultats ne mesurent ni la fiabilité d’une source ni la probabilité de gain.
+
+```sh
+okx-mcp news impact -input examples/news/sol-impact.json
+okx-mcp news backtest -input examples/news/event-window.json
+okx-mcp news compare -input examples/news/sol-scenarios.json
+```
 
 ## Configuration JSON
 
@@ -2033,6 +2045,6 @@ La publication attend les contrôles de qualité, de sécurité et de distributi
 
 ## Licence
 
-Le cœur, le SDK Go, les exemples et les 14 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+Le cœur, le SDK Go, les exemples et les 17 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
 Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

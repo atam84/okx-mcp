@@ -92,5 +92,10 @@ func SyncPages(ctx context.Context, path, id string, pages int) (int, error) {
 		return 0, err
 	}
 	defer s.Close()
+	// All pages become usable together, after the last response arrives.
+	ready := time.Now().UnixMilli()
+	for i := range items {
+		items[i].AvailableMS = ready
+	}
 	return s.Save(ctx, items)
 }

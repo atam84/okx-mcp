@@ -47,7 +47,7 @@ Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes 
 - [x] **NEWS-N16** · CLI et outils MCP de consultation.
 - [x] **NEWS-N17** · Tableau de bord HTML.
 - [x] **NEWS-N18** · Validation hors ligne en paper trading.
-- [ ] **NEWS-N19** · Audit de sécurité, tests et documentation finale.
+- [x] **NEWS-N19** · Audit de sécurité, tests et documentation finale.
 
 **Migration G00 à G15 · Validée le 20 décembre 2026** — **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
@@ -482,3 +482,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | NEWS-N16 | Validé localement | 11 outils MCP, contrôle des approbations et base absente. Lecture de 99 paires de clôtures ADA et BTC. Tests CLI, MCP et lint réussis. |
 | 2026-12-21 | NEWS-N17 | Validé localement | 20 événements dans le rapport temporaire. Tests de neutralisation HTML et de refus d’écrasement. |
 | 2026-12-21 | NEWS-N18 | Validé localement | Trois plugins approuvés seulement en environnement temporaire. Refus avant disponibilité, exécution partielle, rachat, frais, réserve et rejeu vérifiés. |
+| 2026-12-21 | NEWS-N19 | Validé localement | 19 modules vérifiés avec détection de concurrence. Contrôles ciblés après durcissement SQLite, lint, vet, ShellCheck, actionlint et rejeu fictif réussis. Dernière distribution temporaire avec 16 fichiers, 6 plateformes et 108 exécutables analysés par Trivy. Restauration native testée sous Linux. Aucune publication. |
