@@ -21,6 +21,9 @@ type Request struct {
 	Protocol string          `json:"protocol"`
 	ID       string          `json:"id"`
 	Data     json.RawMessage `json:"data"`
+	// Market names the market data file, MarketFile, when the manifest
+	// declares data_requests. It is absent otherwise.
+	Market string `json:"market,omitempty"`
 }
 
 type Response struct {
@@ -86,13 +89,17 @@ func decode(raw []byte, v any) error {
 // Handle reads one request up to EOF. Only an application error produces a
 // protocol error reply. Invalid envelopes and transport failures return errors.
 func Handle[I, O any](r io.Reader, w io.Writer, id string, analyze func(I) (O, error)) error {
+	return handle(r, w, id, false, func(_ Request, data I) (O, error) { return analyze(data) })
+}
+
+func handle[I, O any](r io.Reader, w io.Writer, id string, market bool, analyze func(Request, I) (O, error)) error {
 	raw, err := io.ReadAll(io.LimitReader(r, MaxInput+1))
 	if err != nil {
 		return err
 	}
 	var req Request
 	if len(raw) > MaxInput || !validID.MatchString(id) || !ValidObject(raw, true) || decode(raw, &req) != nil ||
-		req.Protocol != Protocol || req.ID != id || !ValidObject(req.Data, false) {
+		req.Protocol != Protocol || req.ID != id || !ValidObject(req.Data, false) || (req.Market != "") != market {
 		return errors.New("invalid plugin request")
 	}
 	var data I
@@ -100,7 +107,7 @@ func Handle[I, O any](r io.Reader, w io.Writer, id string, analyze func(I) (O, e
 		return errors.New("invalid input data")
 	}
 	out := Response{Protocol: Protocol, ID: id}
-	result, err := analyze(data)
+	result, err := analyze(req, data)
 	if err != nil {
 		out.Error = reply(err)
 	} else {

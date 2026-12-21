@@ -236,6 +236,14 @@ A local refusal sends nothing and is logged by category in `risk/refusals.jsonl`
 
 Plugins are separate executables that read one JSON request and write one JSON response. They never contact OKX, never send orders, receive no credentials and run with a 10-second limit (256 KiB request, 1 MiB response).
 
+A plugin whose manifest declares `data_requests` gets public market data from the core instead of the caller. Before the plugin starts, the core collects it: candles from the local store, completed from OKX; tickers; local news; and unlocks. It passes them as a read-only `market.json` file, so the plugin may take up to 60 s. Choose the data with the reserved input fields:
+- `instruments` (Spot USDT pairs), or `top` (the most traded live USDT pairs now);
+- `days`;
+- `as_of` (RFC 3339; candles end at the last close at or before it, but tickers stay current);
+- `offline` (store only, explicit instruments).
+
+Do not pass candles yourself to such a plugin. A refusal from the core reads `market data: …`.
+
 ### Lifecycle
 
 1. Install with the CLI: `okx-mcp plugins install -from DIR`, or `scripts/install-all-plugins.sh`. Packages start disabled.
@@ -244,7 +252,7 @@ Plugins are separate executables that read one JSON request and write one JSON r
 
 An agent cannot install, approve or revoke a plugin. If a plugin is missing or disabled, say so and give the CLI command. Errors come back as `error.code` and `error.message`; `invalid_field` adds `field` (a path) and `rule`.
 
-### Catalog (18 plugins)
+### Catalog (19 plugins)
 
 | Plugin | Version | Purpose | Required input | Key output |
 |---|---|---|---|---|
@@ -266,6 +274,7 @@ An agent cannot install, approve or revoke a plugin. If a plugin is missing or d
 | `news-event-backtester` | 1.0.0-beta | Replay one event at the next minute close with costs | `available_ms`, `as_of_ms`, `minutes`, `cost_bps`, `points`; optional `history` | `net_bps`, `benchmark_bps`, `excess_bps`, `worst_bps`, `history_stats` |
 | `news-market-strategy` | 1.0.0-beta | Compare holding vs selling 25/50/100 % at a hypothetical price | `quantity`, `price`, `future`, `cost_bps`; optional `alternative` | `scenarios`, `assessment` `NO_AUTOMATIC_ACTION` |
 | `count-samples` | 1.0.0 | Protocol example: count array elements | `samples` | `count` |
+| `count-candles` | 1.0.0-beta | Example of core-supplied market data: count instruments and hourly candles received | reserved fields only: `instruments` or `top`, `days`, `as_of`, `offline` | `instruments`, `candles`, `series[].missing`, `series[].fetched` |
 
 The 13 `run_skill` names are the plugins from `crypto-regime-analyzer` to `trade-hypothesis-ideator` in this table, except `plan-builder`. Always confirm inputs with `get_plugin_schema` before calling.
 

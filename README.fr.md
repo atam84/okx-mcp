@@ -445,7 +445,7 @@ Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions e
 | `get_plugin_info` | Manifeste pour un `id` du catalogue. |
 | `get_plugin_help` | Description, exemple et éventuel `SKILL.md` local en UTF-8, limité à 64 Kio. |
 | `get_plugin_schema` | Schémas JSON de l’entrée et du résultat. |
-| `run_plugin` | Programme déjà approuvé, appelé avec `id` et `data`. Renvoie `id` et `result`. |
+| `run_plugin` | Programme déjà approuvé, appelé avec `id` et `data`. Renvoie `id` et `result`. Un plugin qui déclare des [données de marché](#données-de-marché-pour-les-plugins) les reçoit d’abord du serveur. |
 
 Utiliser le même répertoire pour la CLI et le serveur local, par exemple `okx-mcp serve -plugins-dir "$HOME/.local/share/okx-mcp/plugins"`. Le serveur suit également `OKX_PLUGINS_DIR` et les [approbations locales](#approbation-et-exécution-locales) du dossier de configuration. Après une installation ou une approbation, appeler `refresh_plugins` puis consulter le schéma et l’exemple avant d’envoyer des données. Les textes fournis par les plugins sont des données externes sans autorité sur le serveur.
 
@@ -821,7 +821,7 @@ La commande `config paths -json` indique le fichier d’approbations `plugins_fi
 
 Avant chaque lancement, le cœur relit le paquet et vérifie le chemin, le manifeste complet et l’empreinte de l’exécutable. Une modification, y compris une simple réécriture du manifeste, rend l’approbation inapplicable au nouveau contenu. Exécuter de nouveau `validate` puis `enable` après vérification. `disable` supprime l’approbation même pour la version précédente.
 
-Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans un dossier privé autorisant l’exécution. Aucun argument de commande ni identifiant OKX n’est transmis par le cœur. Le programme reçoit un environnement minimal, avec une cible mémoire Go de 512 Mio. Sous Linux, `/usr/bin/prlimit` est requis et limite chaque processus à 2 Gio d’espace d’adressage et 10 secondes de processeur. macOS et Windows conservent les limites de temps et d’échanges du protocole, sans plafond système de mémoire imposé par le cœur. L’annulation vise le groupe de processus sous Unix et le processus direct sous Windows.
+Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans un dossier privé autorisant l’exécution. Aucun argument de commande ni identifiant OKX n’est transmis par le cœur. Le programme reçoit un environnement minimal, avec une cible mémoire Go de 512 Mio. Sous Linux, `/usr/bin/prlimit` est requis et limite chaque processus à 2 Gio d’espace d’adressage et 10 secondes de processeur, ou le délai du plugin s’il est plus long. macOS et Windows conservent les limites de temps et d’échanges du protocole, sans plafond système de mémoire imposé par le cœur. L’annulation vise le groupe de processus sous Unix et le processus direct sous Windows.
 
 ### Architecture retenue
 
@@ -857,7 +857,7 @@ Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple 
 }
 ```
 
-Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities` et `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms). L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
+Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities`, `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms, ou 60 000 ms avec des données de marché) et [`data_requests`](#données-de-marché-pour-les-plugins). L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
 
 ### Règles de découverte
 
@@ -955,7 +955,50 @@ Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’e
 {"protocol":"1.0","id":"count-samples","result":{"count":3}}
 ```
 
-Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Avec le code `invalid_field`, les chaînes facultatives `field` (un chemin comme `theses[12].status_history[0].at`) et `rule` (un mot en snake_case) sont affichées après contrôle de leur forme. Un refus du schéma d’entrée indique l’emplacement et le mot-clé, par exemple `theses[].at (type)`, sans la valeur refusée. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus. Les clés JSON dupliquées sont refusées.
+Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Avec le code `invalid_field`, les chaînes facultatives `field` (un chemin comme `theses[12].status_history[0].at`) et `rule` (un mot en snake_case) sont affichées après contrôle de leur forme. Un refus du schéma d’entrée indique l’emplacement et le mot-clé, par exemple `theses[].at (type)`, sans la valeur refusée. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus, ou 60 secondes pour un plugin alimenté en [données de marché](#données-de-marché-pour-les-plugins). Les clés JSON dupliquées sont refusées.
+
+### Données de marché pour les plugins
+
+Un plugin peut demander au cœur des données de marché publiques au lieu de les recevoir de l’appelant. Il les déclare dans `data_requests` de son manifeste, et l’approbation couvre cette déclaration avec le reste du manifeste. L’exemple [count-candles](plugins/count-candles/README.fr.md) le fait.
+
+```json
+"data_requests": {
+  "universe": {"default_top": 50, "max": 100, "skip_assets": ["USDC", "DAI"]},
+  "candles": {"timeframes": ["1h", "1d"], "default_days": 60, "max_days": 90},
+  "tickers": true,
+  "news": {"days": 14},
+  "unlocks": {"days": 30}
+}
+```
+
+- `universe` borne les instruments, `max` valant au plus 100.
+- `candles` prend des périodes parmi `5m`, `1h`, `4h`, `1d` et `1d_okx`, sur 365 jours au plus. Au maximum, l’ensemble des séries reste sous 600 000 bougies.
+- `tickers` ajoute pour chaque paire le dernier prix, les meilleurs prix acheteur et vendeur avec leurs quantités, et le volume sur 24 h.
+- `news` ajoute les titres enregistrés qui citent chaque actif de base, lus en lecture seule dans la [base d’actualités](#analyse-des-actualités), sur les jours précédant `as_of` (90 au plus).
+- `unlocks` ajoute les déblocages de tokens prévus dans les jours suivants, 180 au plus.
+
+L’appelant choisit avec des champs d’entrée réservés, que le schéma d’entrée du plugin déclare :
+
+- `instruments` : des paires Spot USDT ;
+- `top` : les paires USDT actives les plus échangées sur 24 h, hors `skip_assets`. Sans `instruments`, la valeur par défaut est `default_top` ;
+- `days` : la fenêtre de bougies ;
+- `as_of` : l’instant de décision. Les fenêtres de bougies s’arrêtent à la dernière clôture à cet instant ou avant, comme `get_candles`. Tickers, états des instruments et classement restent actuels ;
+- `offline` : lire seulement le magasin de données local. Il faut alors des instruments explicites.
+
+Comment le cœur collecte :
+
+- Avant de lancer le plugin, le cœur lit les bougies dans le [magasin de données local](#magasin-de-données-local), demande à OKX seulement les bougies confirmées manquantes, et les enregistre.
+- Il écrit le tout dans `market.json`, en lecture seule et limité à 64 Mio, dans le dossier temporaire privé du plugin. La requête désigne ce fichier par `"market":"market.json"`.
+- La collecte a lieu hors du verrou des plugins et hors du délai du plugin. Un tel plugin peut fixer `timeout_ms` jusqu’à 60 secondes, et la limite de processeur sous Linux suit ce délai.
+
+Ce que reçoit le plugin :
+
+- Les paires inconnues sont listées dans `unavailable`. Les bougies manquantes sont comptées, jamais interpolées.
+- `news_checked` et `unlocks_checked` distinguent une liste vide d’une source non lue.
+- Aucune clé, aucun solde ni aucun ordre n’est jamais transmis. `permissions` reste vide, et le plugin n’a besoin d’aucun réseau.
+- Le [SDK Go](sdk/go/) lit le fichier avec `plugin.MainMarket`, et `plugintest.RunMarket` permet de le tester.
+
+`okx-mcp plugins run` et `plugins test` collectent de la même façon. Ils acceptent `-data-dir`, `-news-db` et `-demo`. Les erreurs de collecte, comme une paire inconnue, s’affichent sous la forme `market data: …`. Les erreurs du plugin restent masquées.
 
 ## Créer un plugin Go
 
@@ -2212,6 +2255,6 @@ La publication attend les contrôles de qualité, de sécurité et de distributi
 
 ## Licence
 
-Le cœur, le SDK Go, les exemples et les 18 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+Le cœur, le SDK Go, les exemples et les 19 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
 Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

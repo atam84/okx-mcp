@@ -67,6 +67,9 @@ func runPlugins(args []string) error {
 	from := fs.String("from", "", "install only: absolute parent directory of built plugin packages")
 	dry := fs.Bool("dry-run", false, "install only: check packages and show the destination without writing")
 	input := fs.String("input", "", "run only: read a JSON data object from FILE or - for stdin")
+	dataDir := dataDirFlag(fs)
+	newsDB := newsDBFlag(fs)
+	demo := demoFlag(fs)
 	sub, id := "", ""
 	if len(args) > 0 && !helpFlag(args[0]) {
 		sub, args = args[0], args[1:]
@@ -147,6 +150,12 @@ func runPlugins(args []string) error {
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		supplier, done, err := pluginSupplier(*dataDir, *newsDB, *demo)
+		if err != nil {
+			return err
+		}
+		defer done()
+		manager.Data = supplier
 		var result json.RawMessage
 		if sub == "test" {
 			result, err = manager.Test(ctx, id)

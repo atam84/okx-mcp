@@ -115,3 +115,35 @@ func (s *Store) QueryNews(ctx context.Context, q Query) (Results, error) {
 	}
 	return result, nil
 }
+
+// AssetNews returns, for each requested asset, the newest events published
+// in [since, asOf] that mention it, at most perAsset each. It only reads.
+func (s *Store) AssetNews(ctx context.Context, assets []string, since, asOf int64, perAsset int) (map[string][]Item, error) {
+	if since < 0 || asOf <= since || perAsset < 1 || perAsset > 100 || len(assets) > 1000 {
+		return nil, errors.New("invalid asset news query")
+	}
+	items, err := s.Latest(ctx, asOf, 10000)
+	if err != nil {
+		return nil, err
+	}
+	wanted := map[string]bool{}
+	for _, a := range assets {
+		wanted[a] = true
+	}
+	events := model.Group(items, asOf)
+	newestFirst(events, false)
+	out := map[string][]Item{}
+	for _, e := range events {
+		a := e.Article
+		if a.PublishedMS < since || a.PublishedMS > asOf {
+			continue
+		}
+		mentioned := model.Assets(a, assets...)
+		for _, asset := range mentioned {
+			if wanted[asset] && len(out[asset]) < perAsset {
+				out[asset] = append(out[asset], Item{a, mentioned, model.Classify(a), len(e.Reports), e.Origins})
+			}
+		}
+	}
+	return out, nil
+}

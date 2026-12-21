@@ -40,7 +40,7 @@ var optionTypes = map[string]map[string]string{
 	"snapshot":        fields("format out", "demo", "", ""),
 	"buckets show":    fields("file config-dir", "", "", ""),
 	"buckets set":     fields("file core trading weekly-target config-dir", "demo restart", "", ""),
-	"plugins":         fields("config-dir plugins-dir", "json", "", ""),
+	"plugins":         fields("config-dir plugins-dir data-dir news-db", "json demo", "", ""),
 	"plugins install": fields("from", "dry-run", "", ""),
 	"plugins run":     fields("input", "", "", ""),
 	"setup":           fields("", "demo", "", ""),

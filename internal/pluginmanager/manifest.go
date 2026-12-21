@@ -37,6 +37,91 @@ type Manifest struct {
 	Category     string         `json:"category,omitempty"`
 	Capabilities []string       `json:"capabilities,omitempty"`
 	TimeoutMS    int            `json:"timeout_ms,omitempty"`
+	// DataRequests asks the core for public market data, written to the
+	// plugin's private working directory before it starts.
+	DataRequests *DataRequests `json:"data_requests,omitempty"`
+}
+
+// DataRequests declares the public data a plugin needs. The caller chooses
+// the instruments, window and decision time with the reserved input fields
+// instruments, top, days, as_of and offline, within these bounds.
+type DataRequests struct {
+	Universe Universe       `json:"universe"`
+	Candles  *CandleRequest `json:"candles,omitempty"`
+	Tickers  bool           `json:"tickers,omitempty"`
+	News     *Window        `json:"news,omitempty"`
+	Unlocks  *Window        `json:"unlocks,omitempty"`
+}
+
+// Universe bounds the instruments. Without explicit instruments the core
+// takes the DefaultTop live Spot USDT pairs by 24-hour volume, skipping the
+// listed base assets.
+type Universe struct {
+	DefaultTop int      `json:"default_top"`
+	Max        int      `json:"max"`
+	SkipAssets []string `json:"skip_assets,omitempty"`
+}
+
+type CandleRequest struct {
+	Timeframes  []string `json:"timeframes"`
+	DefaultDays int      `json:"default_days"`
+	MaxDays     int      `json:"max_days"`
+}
+
+// Window covers news published in the Days before as_of, or unlocks in the
+// Days after it.
+type Window struct {
+	Days int `json:"days"`
+}
+
+// MaxTimeout applies to plugins that receive market data; others keep 10 s.
+const (
+	MaxTimeout     = 60000
+	maxPlainTime   = 10000
+	maxSupplyBars  = 600000
+	maxSkipAssets  = 200
+	maxUniverse    = 100
+	maxCandleDays  = 365
+	maxNewsDays    = 90
+	maxUnlocksDays = 180
+)
+
+var (
+	barsPerDay = map[string]int{"5m": 288, "1h": 24, "4h": 6, "1d": 1, "1d_okx": 1}
+	assetName  = regexp.MustCompile(`^[A-Z0-9]{1,30}$`)
+)
+
+func (d *DataRequests) valid() bool {
+	u := d.Universe
+	if u.Max < 1 || u.Max > maxUniverse || u.DefaultTop < 1 || u.DefaultTop > u.Max || len(u.SkipAssets) > maxSkipAssets {
+		return false
+	}
+	for _, a := range u.SkipAssets {
+		if !assetName.MatchString(a) {
+			return false
+		}
+	}
+	if c := d.Candles; c != nil {
+		if len(c.Timeframes) == 0 || c.MaxDays < 1 || c.MaxDays > maxCandleDays || c.DefaultDays < 1 || c.DefaultDays > c.MaxDays {
+			return false
+		}
+		total, seen := 0, map[string]bool{}
+		for _, tf := range c.Timeframes {
+			n, ok := barsPerDay[tf]
+			if !ok || seen[tf] {
+				return false
+			}
+			seen[tf] = true
+			total += n * c.MaxDays * u.Max
+		}
+		if total > maxSupplyBars {
+			return false
+		}
+	}
+	if d.Candles == nil && !d.Tickers && d.News == nil && d.Unlocks == nil {
+		return false
+	}
+	return (d.News == nil || d.News.Days >= 1 && d.News.Days <= maxNewsDays) && (d.Unlocks == nil || d.Unlocks.Days >= 1 && d.Unlocks.Days <= maxUnlocksDays)
 }
 
 var (
@@ -77,8 +162,10 @@ func parseManifest(raw []byte) (Manifest, error) {
 		return Manifest{}, errors.New("invalid protocol or platform")
 	case !fileName.MatchString(m.Executable) || !filepath.IsLocal(m.Executable) || strings.HasSuffix(m.Executable, ".") || !digest.MatchString(m.SHA256):
 		return Manifest{}, errors.New("invalid executable or sha256")
-	case m.Permissions == nil || len(m.Permissions) != 0 || m.TimeoutMS < 0 || m.TimeoutMS > 10000:
+	case m.Permissions == nil || len(m.Permissions) != 0 || m.TimeoutMS < 0 || m.TimeoutMS > maxPlainTime && (m.DataRequests == nil || m.TimeoutMS > MaxTimeout):
 		return Manifest{}, errors.New("invalid permissions or timeout")
+	case m.DataRequests != nil && !m.DataRequests.valid():
+		return Manifest{}, errors.New("invalid data_requests")
 	case m.InputSchema["type"] != "object" || m.OutputSchema["type"] != "object" || m.Example == nil:
 		return Manifest{}, errors.New("expected object schemas and example")
 	}

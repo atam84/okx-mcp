@@ -356,6 +356,9 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		report, err := simulation.RunBacktest(in)
 		return nil, report, err
 	})
+	if opts.Plugins.Data == nil {
+		opts.Plugins.Data = s.marketSupplier()
+	}
 	runner := registerPlugins(server, opts.Plugins, annotations)
 	registerSkills(server, runner, annotations)
 	registerNews(server, opts.NewsDB, runner, annotations)

@@ -414,7 +414,7 @@ Trade history covers up to three months and fetches up to 1,000 fills. The view 
 |---|---|
 | `list_plugins`, `refresh_plugins` | Inspect or reload the catalog without approving or running code |
 | `get_plugin_info`, `get_plugin_help`, `get_plugin_schema` | Manifest, usage guide, example and input/output schemas |
-| `run_plugin` | Run a locally approved executable with `id` and `data` |
+| `run_plugin` | Run a locally approved executable with `id` and `data`. A plugin that declares [market data](#market-data-for-plugins) gets it from the server first |
 | `list_skills`, `run_skill` | Inspect or run one of the [13 named analyses](#analysis-catalog) using `name` and `data` |
 | `calculate_spot_profitability` | Estimate a round trip after costs |
 | `simulate_spot_portfolio`, `simulate_spot_orders` | Model asset balances, orders, partial fills and risk controls in memory |
@@ -593,7 +593,7 @@ Only the CLI can grant or revoke trust. Verify the source and executable before 
 
 The server caches the catalog at startup. After installation or approval, call `refresh_plugins`, check `list_plugins` and inspect `get_plugin_schema`. Before every launch, the manager rechecks the package and approval, then runs a verified temporary copy. Revocation blocks execution even with an old catalog. Treat documentation and results as untrusted data.
 
-The child receives JSON and a minimal environment without OKX credentials. Linux uses `/usr/bin/prlimit` to bound virtual address space and CPU time. The protocol limits also apply on Windows and macOS. The process retains your user privileges. Only approve trusted local code.
+The child receives JSON and a minimal environment without OKX credentials. Linux uses `/usr/bin/prlimit` to bound virtual address space and CPU time, which follows the plugin's deadline. The protocol limits also apply on Windows and macOS. The process retains your user privileges. Only approve trusted local code.
 
 ### Plugin manifest
 
@@ -619,7 +619,7 @@ Each package supplies a UTF-8 `manifest.json` of up to 64 KiB. This Linux x86-64
 }
 ```
 
-IDs start with a lowercase ASCII letter and use up to 63 lowercase letters, digits or hyphens. `language` is declared by the author. Compatibility checks use the inclusive lower and exclusive upper SemVer bounds, exact protocol and `GOOS/GOARCH`. The executable must be a regular file in the same directory, at most 128 MiB and executable on Unix. Symlinks, duplicate IDs or a changed binary can prevent use. All fields shown above are required. `permissions` must be empty. Optional fields include `author`, `category`, `capabilities` and `timeout_ms`.
+IDs start with a lowercase ASCII letter and use up to 63 lowercase letters, digits or hyphens. `language` is declared by the author. Compatibility checks use the inclusive lower and exclusive upper SemVer bounds, exact protocol and `GOOS/GOARCH`. The executable must be a regular file in the same directory, at most 128 MiB and executable on Unix. Symlinks, duplicate IDs or a changed binary can prevent use. All fields shown above are required. `permissions` must be empty. Optional fields include `author`, `category`, `capabilities`, `timeout_ms` and [`data_requests`](#market-data-for-plugins).
 
 Schemas must be self-contained, without external lookups or references. Compatible packages start disabled. Review `COMPATIBILITY` and `STATUS` separately. A plugin can describe itself as compatible while awaiting local approval.
 
@@ -637,7 +637,50 @@ Write exactly one JSON object to stdout.
 {"protocol":"1.0","id":"count-samples","result":{"count":3}}
 ```
 
-The core checks the ID, protocol and both schemas. A domain error returns `error` with string fields `code` and `message` instead of `result`. The core masks plugin diagnostics. With `code` `invalid_field`, optional `field` (a path such as `theses[12].status_history[0].at`) and `rule` (a snake_case token) are shown after a pattern check. Schema failures name the location and keyword, such as `theses[].at (type)`, without the rejected value. Duplicate keys, extra documents, invalid results, nonzero exits, timeouts and cancellations fail the call. Limits are 256 KiB per entire request, 1 MiB per response and 10 seconds per execution. A positive `timeout_ms` can lower the deadline.
+The core checks the ID, protocol and both schemas. A domain error returns `error` with string fields `code` and `message` instead of `result`. The core masks plugin diagnostics. With `code` `invalid_field`, optional `field` (a path such as `theses[12].status_history[0].at`) and `rule` (a snake_case token) are shown after a pattern check. Schema failures name the location and keyword, such as `theses[].at (type)`, without the rejected value. Duplicate keys, extra documents, invalid results, nonzero exits, timeouts and cancellations fail the call. Limits are 256 KiB per entire request, 1 MiB per response and 10 seconds per execution, or 60 seconds for a plugin fed with [market data](#market-data-for-plugins). A positive `timeout_ms` can lower the deadline.
+
+### Market data for plugins
+
+A plugin can ask the core for public market data instead of receiving it from the caller. It declares `data_requests` in its manifest, and approval covers that declaration with the rest of the manifest. The [count-candles](plugins/count-candles/README.md) example declares this.
+
+```json
+"data_requests": {
+  "universe": {"default_top": 50, "max": 100, "skip_assets": ["USDC", "DAI"]},
+  "candles": {"timeframes": ["1h", "1d"], "default_days": 60, "max_days": 90},
+  "tickers": true,
+  "news": {"days": 14},
+  "unlocks": {"days": 30}
+}
+```
+
+- `universe` bounds the instruments. `max` is at most 100.
+- `candles` takes timeframes from `5m`, `1h`, `4h`, `1d` and `1d_okx`, up to 365 days. All series together stay under 600,000 candles at the maximum.
+- `tickers` adds each pair's last price, best bid and ask with their sizes, and 24-hour volume.
+- `news` adds the stored headlines that mention each base asset, read-only from the [news database](#news-analysis). The window is the days before `as_of`, at most 90.
+- `unlocks` adds the scheduled token unlocks of the following days, at most 180.
+
+The caller chooses with reserved input fields, which the plugin's input schema declares:
+
+- `instruments`: Spot USDT pairs;
+- `top`: the most traded live USDT pairs by 24-hour volume, skipping `skip_assets`. It defaults to `default_top` without `instruments`;
+- `days`: the candle window;
+- `as_of`: the decision time. Candle windows end at the last close at or before it, as in `get_candles`. Tickers, instrument states and the ranking stay current;
+- `offline`: read the local data store only. Explicit instruments are then required.
+
+How the core collects:
+
+- Before the plugin starts, the core reads candles from the [local data store](#local-data-store), asks OKX only for the missing confirmed ones, and stores them.
+- It writes everything to `market.json`, which is read-only and at most 64 MiB, in the plugin's private temporary directory. The request names the file in `"market":"market.json"`.
+- The collection runs outside the plugin lock and its deadline. Such a plugin may set `timeout_ms` up to 60 seconds, and the Linux CPU limit follows the deadline.
+
+What the plugin receives:
+
+- Unknown pairs are listed in `unavailable`. Missing candles are counted, never interpolated.
+- `news_checked` and `unlocks_checked` tell an empty list from a source that was not read.
+- No key, balance or order is ever supplied. `permissions` stays empty, and the plugin needs no network.
+- The [Go SDK](sdk/go/) reads the file with `plugin.MainMarket`, and `plugintest.RunMarket` tests it.
+
+`okx-mcp plugins run` and `plugins test` collect the same way. They take `-data-dir`, `-news-db` and `-demo`. Collection errors such as an unknown pair are shown as `market data: …`. Plugin errors stay masked.
 
 ## Analysis catalog
 
@@ -1127,6 +1170,6 @@ The publication job waits for CI, security and packaging. It verifies the checks
 
 ## License
 
-The core, Go SDK, example programs and 18 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
+The core, Go SDK, example programs and 19 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
 
 The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Every `LICENSE` is identical to the root MIT license, credited to Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) preserves TraderMonty’s original attribution and MIT terms for the adapted material, including the guides. The 13 plugin packages include both files. Keep them together when redistributing a port.

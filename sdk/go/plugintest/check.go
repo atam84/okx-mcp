@@ -4,6 +4,8 @@ package plugintest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"os"
 	"reflect"
 	"testing"
 
@@ -46,4 +48,49 @@ func Check[I, O any](t *testing.T, id string, fn func(I) (O, error), input I, wa
 			t.Fatal("accepted invalid request")
 		}
 	}
+}
+
+// RunMarket runs a market plugin through the protocol, with market written as
+// MarketFile in a temporary working directory. It returns the result, or an
+// error carrying the plugin's error reply.
+func RunMarket[I, O any](t *testing.T, id string, fn func(I, plugin.Market) (O, error), input I, market plugin.Market) (O, error) {
+	t.Helper()
+	var result O
+	t.Chdir(t.TempDir())
+	raw, err := json.Marshal(market)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plugin.MarketFile, raw, 0400); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := json.Marshal(plugin.Request{ID: id, Protocol: plugin.Protocol, Data: data, Market: plugin.MarketFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := plugin.HandleMarket(bytes.NewReader(request), &output, id, fn); err != nil {
+		t.Fatal(err)
+	}
+	var response plugin.Response
+	if json.Unmarshal(output.Bytes(), &response) != nil || response.ID != id || (response.Error == nil) == (response.Result == nil) {
+		t.Fatal("invalid reply")
+	}
+	if response.Error != nil {
+		return result, errors.New(string(response.Error))
+	}
+	if err := json.Unmarshal(response.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	// A plain request, without market data, is refused.
+	plain, _ := json.Marshal(plugin.Request{ID: id, Protocol: plugin.Protocol, Data: data})
+	output.Reset()
+	if err := plugin.HandleMarket(bytes.NewReader(plain), &output, id, fn); err == nil || output.Len() != 0 {
+		t.Fatal("market plugin accepted a request without market data")
+	}
+	return result, nil
 }
