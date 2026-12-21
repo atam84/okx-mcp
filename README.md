@@ -918,7 +918,7 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 
 The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
 
-From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, six portable archives containing the core and all plugin directories, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) checks every unpacked executable. It refuses existing build directories and cannot publish.
+From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, six portable archives containing the core and all plugin directories, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) compares every archived core and plugin to the binaries scanned by Trivy and checks the final asset list. It refuses existing build directories and cannot publish.
 
 ### Publish a version
 

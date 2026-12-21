@@ -74,13 +74,13 @@ for dir in plugins/*; do
     if [[ $id != count-samples ]]; then
       unzip -p "$zip" "$id/THIRD_PARTY_NOTICES.md" | cmp - THIRD_PARTY_NOTICES.md
     fi
-
   done
   [[ $(find "$work/$id" -name "$id-*.zip" | wc -l) == 6 ]]
 done
 
 for target in linux-{amd64,arm64} darwin-{amd64,arm64} windows-{amd64,arm64}; do
   scripts/ci/bundle.sh "$version" "$target" "$work" "$out"
+  scripts/ci/verify-bundle.sh "$version" "$target" "$inventory"
 done
 
 # Inspect unpacked Go executables so nested archives cannot hide dependencies.
@@ -98,3 +98,5 @@ diff -u "$work/expected" "$work/scanned"
 jq -r '.Results[].Vulnerabilities[]? | [.Severity,.VulnerabilityID,.PkgName,.InstalledVersion] | @tsv' "$work/scan.json" | sort -u
 jq -e 'all(.Results[].Vulnerabilities[]?; .Severity != "CRITICAL")' "$work/scan.json"
 (cd "$out" && sha256sum -- * > SHA256SUMS && sha256sum --check SHA256SUMS)
+scripts/ci/release-files.sh "$version" | LC_ALL=C sort > "$work/release-files"
+find "$out" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | diff -u "$work/release-files" -

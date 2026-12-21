@@ -1963,7 +1963,7 @@ La [CI](.github/workflows/ci.yml) ignore les envois et les PR qui modifient uniq
 
 Le [workflow de sécurité](.github/workflows/security.yml) recherche les secrets et vulnérabilités Go et exécute CodeQL sur les PR, sur main et chaque jour. La [politique de sécurité](SECURITY.md) décrit les contrôles et le signalement confidentiel.
 
-Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snapshot` avec Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip et dpkg-deb. Les fichiers dans `build/packages/` comprennent le cœur, quatre extensions MCPB, six archives portables regroupant le cœur et tous les plugins, un inventaire CycloneDX et les empreintes. Le [script de distribution](scripts/ci/package.sh) vérifie chaque exécutable extrait. Il refuse de remplacer les répertoires de sortie et ne publie rien.
+Depuis une copie propre sous Linux amd64, utiliser `scripts/ci/package.sh --snapshot` avec Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip et dpkg-deb. Les fichiers dans `build/packages/` comprennent le cœur, quatre extensions MCPB, six archives portables regroupant le cœur et tous les plugins, un inventaire CycloneDX et les empreintes. Le [script de distribution](scripts/ci/package.sh) compare chaque exécutable du cœur et des plugins aux fichiers analysés par Trivy et contrôle la liste finale des fichiers publiables. Il refuse de remplacer les répertoires de sortie et ne publie rien.
 
 ### Publier une version
 
