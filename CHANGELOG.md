@@ -29,4 +29,5 @@
 - List news from the most recently published event before applying the limit. A single sync gives imported history one availability time, so `latest` and the news MCP tools returned the oldest events (B01).
 - Describe `-since-ms` and `since_ms` as the local availability time. Add `published_since_ms` and `published_before_ms` to the news CLI and MCP tools for publication windows and paging (B03).
 - Recognize more than 100 news tickers and the requested assets. Assign the base of a pair such as `FIL/USDC`, not its quote currency (B02).
+- Name the rejected field in plugin errors. The SDK adds `plugin.Invalid`, the core shows its path and rule, and schema failures give the location and keyword without values. drawdown-circuit-breaker 1.0.1 uses it (B06).
 - Return errors to the caller when `books -replay` encounters malformed input.

@@ -558,7 +558,7 @@ Write exactly one JSON object to stdout.
 {"protocol":"1.0","id":"count-samples","result":{"count":3}}
 ```
 
-The core checks the ID, protocol and both schemas. A domain error returns `error` with string fields `code` and `message` instead of `result`. The core masks plugin diagnostics. Duplicate keys, extra documents, invalid results, nonzero exits, timeouts and cancellations fail the call. Limits are 256 KiB per entire request, 1 MiB per response and 10 seconds per execution. A positive `timeout_ms` can lower the deadline.
+The core checks the ID, protocol and both schemas. A domain error returns `error` with string fields `code` and `message` instead of `result`. The core masks plugin diagnostics. With `code` `invalid_field`, optional `field` (a path such as `theses[12].status_history[0].at`) and `rule` (a snake_case token) are shown after a pattern check. Schema failures name the location and keyword, such as `theses[].at (type)`, without the rejected value. Duplicate keys, extra documents, invalid results, nonzero exits, timeouts and cancellations fail the call. Limits are 256 KiB per entire request, 1 MiB per response and 10 seconds per execution. A positive `timeout_ms` can lower the deadline.
 
 ## Analysis catalog
 

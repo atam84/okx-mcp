@@ -871,7 +871,7 @@ Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’e
 {"protocol":"1.0","id":"count-samples","result":{"count":3}}
 ```
 
-Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus. Les clés JSON dupliquées sont refusées.
+Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Avec le code `invalid_field`, les chaînes facultatives `field` (un chemin comme `theses[12].status_history[0].at`) et `rule` (un mot en snake_case) sont affichées après contrôle de leur forme. Un refus du schéma d’entrée indique l’emplacement et le mot-clé, par exemple `theses[].at (type)`, sans la valeur refusée. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus. Les clés JSON dupliquées sont refusées.
 
 ## Créer un plugin Go
 

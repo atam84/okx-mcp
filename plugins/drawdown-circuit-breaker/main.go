@@ -29,12 +29,15 @@ func settings(raw any) (map[string]float64, error) {
 	}
 	fields, ok := raw.(object)
 	if !ok {
-		return nil, errors.New("invalid config")
+		return nil, plugin.Invalid("object_required", "config")
 	}
 	for key, value := range fields {
+		if c[key] == 0 {
+			return nil, plugin.Invalid("unknown_setting", "config")
+		}
 		n, ok := number(value)
-		if !ok || n <= 0 || c[key] == 0 || key == "losing_streak_n" && math.Trunc(n) != n {
-			return nil, errors.New("invalid limit")
+		if !ok || n <= 0 || key == "losing_streak_n" && math.Trunc(n) != n {
+			return nil, plugin.Invalid("positive_number", "config.%s", key)
 		}
 		c[key] = n
 	}
@@ -68,8 +71,13 @@ func streak(closes []event) (int, time.Time) {
 
 func analyze(in input) (object, error) {
 	asOf, ok := timestamp(in.AsOf, true)
-	if !ok || in.Capital <= 0 || in.Theses == nil {
-		return nil, errors.New("missing or invalid inputs")
+	switch {
+	case !ok:
+		return nil, plugin.Invalid("date_required", "as_of")
+	case in.Capital <= 0:
+		return nil, plugin.Invalid("positive_number", "account_size")
+	case in.Theses == nil:
+		return nil, plugin.Invalid("required", "theses")
 	}
 	cfg, err := settings(in.Config)
 	if err != nil {
@@ -77,8 +85,8 @@ func analyze(in input) (object, error) {
 	}
 	seen := map[string]bool{}
 	var l ledger
-	for _, t := range in.Theses {
-		if err := validate(t, seen); err != nil {
+	for i, t := range in.Theses {
+		if err := validate(i, t, seen); err != nil {
 			return nil, err
 		}
 		l.collect(t, asOf)

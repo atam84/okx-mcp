@@ -2,13 +2,14 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"math/big"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/atam84/okx-mcp/sdk/go"
 )
 
 type object = map[string]any
@@ -80,15 +81,28 @@ func leg(e object) bool {
 	return false
 }
 
-func validate(t object, seen map[string]bool) error {
+// validate names the first rejected field, so the caller can repair one row
+// instead of guessing why the whole batch failed.
+func validate(i int, t object, seen map[string]bool) error {
 	id, _ := t["thesis_id"].(string)
 	id = strings.TrimSpace(id)
 	ticker, _ := t["ticker"].(string)
 	status, _ := t["status"].(string)
 	history, ok := t["status_history"].([]any)
 	_, reserved := t["_source_path"]
-	if id == "" || seen[id] || reserved || strings.TrimSpace(ticker) == "" || !valid(status) || !ok {
-		return errors.New("invalid thesis")
+	switch {
+	case id == "":
+		return plugin.Invalid("required", "theses[%d].thesis_id", i)
+	case seen[id]:
+		return plugin.Invalid("duplicate", "theses[%d].thesis_id", i)
+	case reserved:
+		return plugin.Invalid("reserved_field", "theses[%d]._source_path", i)
+	case strings.TrimSpace(ticker) == "":
+		return plugin.Invalid("required", "theses[%d].ticker", i)
+	case !valid(status):
+		return plugin.Invalid("unknown_status", "theses[%d].status", i)
+	case !ok:
+		return plugin.Invalid("array_required", "theses[%d].status_history", i)
 	}
 	seen[id] = true
 	if status == "IDEA" || status == "ENTRY_READY" {
@@ -96,26 +110,36 @@ func validate(t object, seen map[string]bool) error {
 	}
 	last := ""
 	hasLeg := false
-	for _, raw := range history {
+	for j, raw := range history {
 		row, _ := raw.(object)
 		last, _ = row["status"].(string)
-		if _, ok := timestamp(row["at"], false); !ok || !valid(last) {
-			return errors.New("invalid history")
+		if _, ok := timestamp(row["at"], false); !ok {
+			return plugin.Invalid("timestamp_required", "theses[%d].status_history[%d].at", i, j)
+		}
+		if !valid(last) {
+			return plugin.Invalid("unknown_status", "theses[%d].status_history[%d].status", i, j)
 		}
 		if _, ok := number(row["realized_pnl"]); ok && leg(row) {
 			hasLeg = true
 		}
 	}
 	if last != status {
-		return errors.New("inconsistent history")
+		return plugin.Invalid("last_status_mismatch", "theses[%d].status_history", i)
 	}
 	if !terminal(status) {
 		entry, _ := t["entry"].(object)
 		_, price := number(entry["actual_price"])
 		_, date := timestamp(entry["actual_date"], false)
 		position, _ := t["position"].(object)
-		if !date || !price || status == "PARTIALLY_CLOSED" && (!hasLeg || len(position) == 0) {
-			return errors.New("invalid open position")
+		switch {
+		case !date:
+			return plugin.Invalid("timestamp_required", "theses[%d].entry.actual_date", i)
+		case !price:
+			return plugin.Invalid("number_required", "theses[%d].entry.actual_price", i)
+		case status == "PARTIALLY_CLOSED" && !hasLeg:
+			return plugin.Invalid("partial_close_leg_required", "theses[%d].status_history", i)
+		case status == "PARTIALLY_CLOSED" && len(position) == 0:
+			return plugin.Invalid("required", "theses[%d].position", i)
 		}
 	}
 	return nil

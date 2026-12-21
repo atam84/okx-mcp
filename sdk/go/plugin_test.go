@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -41,6 +42,28 @@ func TestContract(t *testing.T) {
 		out.Reset()
 		if err := plugin.Handle(strings.NewReader(valid), &out, "echo", func(sample) (any, error) { return value, nil }); err == nil || out.Len() != 0 {
 			t.Fatal("invalid result accepted")
+		}
+	}
+}
+
+// A field error names the path and rule, never the message or input values.
+func TestFieldError(t *testing.T) {
+	const valid = `{"protocol":"1.0","id":"echo","data":{}}`
+	for err, want := range map[error]string{
+		plugin.Invalid("timestamp_required", "theses[%d].status_history[%d].at", 12, 0): `{"code":"invalid_field","message":"analysis rejected an input field","field":"theses[12].status_history[0].at","rule":"timestamp_required"}`,
+		fmt.Errorf("wrapped: %w", plugin.Invalid("hex_suffix", "theses[0].thesis_id")):  `{"code":"invalid_field","message":"analysis rejected an input field","field":"theses[0].thesis_id","rule":"hex_suffix"}`,
+		plugin.Invalid("bad rule", "x"):                                      `{"code":"analysis_failed","message":"analysis rejected the supplied data"}`,
+		plugin.Invalid("value_leak", "theses[0].note=private"):               `{"code":"analysis_failed","message":"analysis rejected the supplied data"}`,
+		plugin.FieldError{Field: strings.Repeat("a", 201), Rule: "too_long"}: `{"code":"analysis_failed","message":"analysis rejected the supplied data"}`,
+		errors.New("private message"):                                        `{"code":"analysis_failed","message":"analysis rejected the supplied data"}`,
+	} {
+		var out bytes.Buffer
+		if e := plugin.Handle(strings.NewReader(valid), &out, "echo", func(sample) (sample, error) { return sample{}, err }); e != nil {
+			t.Fatal(e)
+		}
+		var reply plugin.Response
+		if json.Unmarshal(out.Bytes(), &reply) != nil || string(reply.Error) != want {
+			t.Fatal(out.String())
 		}
 	}
 }

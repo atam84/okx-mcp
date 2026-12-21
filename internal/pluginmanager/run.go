@@ -7,10 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/atam84/okx-mcp/sdk/go"
@@ -77,8 +80,11 @@ func (m Manager) invoke(ctx context.Context, id string, data []byte, example boo
 		}
 	}
 	var obj map[string]any
-	if !plugin.ValidObject(data, false) || json.Unmarshal(data, &obj) != nil || schemas.input.Validate(obj) != nil {
+	if !plugin.ValidObject(data, false) || json.Unmarshal(data, &obj) != nil {
 		return nil, errors.New("invalid plugin input, check the input schema")
+	}
+	if err := schemas.input.Validate(obj); err != nil {
+		return nil, schemaError(err)
 	}
 	request, err := json.Marshal(plugin.Request{Protocol: Protocol, ID: id, Data: data})
 	if err != nil || len(request)+1 > MaxInput {
@@ -177,11 +183,17 @@ func (c contract) response(id string, raw []byte) (json.RawMessage, error) {
 		var issue struct {
 			Code    string `json:"code"`
 			Message string `json:"message"`
+			Field   string `json:"field"`
+			Rule    string `json:"rule"`
 		}
 		if json.Unmarshal(reply.Error, &issue) != nil || issue.Code == "" || issue.Message == "" {
 			return nil, errors.New("invalid plugin error")
 		}
-		// Never forward untrusted diagnostics or echoed input.
+		// Never forward untrusted diagnostics or echoed input. A field path and
+		// rule token are checked against the SDK patterns, which exclude values.
+		if field := (plugin.FieldError{Field: issue.Field, Rule: issue.Rule}); issue.Code == "invalid_field" && field.Valid() {
+			return nil, fmt.Errorf("plugin rejected input field %s: %s", field.Field, field.Rule)
+		}
 		return nil, errors.New("plugin reported an application error")
 	}
 	var result map[string]any
@@ -189,4 +201,77 @@ func (c contract) response(id string, raw []byte) (json.RawMessage, error) {
 		return nil, errors.New("plugin result does not satisfy output schema")
 	}
 	return reply.Result, nil
+}
+
+var (
+	schemaStep  = regexp.MustCompile(`validating (/[A-Za-z0-9_$/-]*): `)
+	schemaWord  = regexp.MustCompile(`^[A-Za-z]+`)
+	schemaNames = regexp.MustCompile(`"([A-Za-z0-9_-]{1,64})"`)
+)
+
+// schemaError names the deepest failing schema location and keyword, such as
+// "theses[].status_history[].at (type)". The validator's own message quotes
+// input values, so only schema names and property keys survive.
+func schemaError(err error) error {
+	const generic = "invalid plugin input, check the input schema"
+	msg := err.Error()
+	path, rest := "", msg
+	if steps := schemaStep.FindAllStringSubmatchIndex(msg, -1); len(steps) > 0 {
+		last := steps[len(steps)-1]
+		path, rest = fieldPath(msg[last[2]:last[3]]), msg[last[1]:]
+	} else if _, after, ok := strings.Cut(msg, "validating root: "); ok {
+		rest = after
+	}
+	keyword := schemaWord.FindString(rest)
+	switch keyword {
+	case "type", "enum", "const", "pattern", "format", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+		"minLength", "maxLength", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties", "anyOf", "oneOf", "allOf", "not":
+	case "required", "unexpected":
+		if keyword == "unexpected" {
+			keyword = "additional_properties"
+		}
+		var names []string
+		for _, m := range schemaNames.FindAllStringSubmatch(rest, 5) {
+			names = append(names, join(path, m[1]))
+		}
+		if len(names) == 0 {
+			return errors.New(generic)
+		}
+		return fmt.Errorf("invalid plugin input at %s (%s), check the input schema", strings.Join(names, ", "), keyword)
+	default:
+		return errors.New(generic)
+	}
+	if path == "" {
+		return fmt.Errorf("invalid plugin input (%s), check the input schema", keyword)
+	}
+	return fmt.Errorf("invalid plugin input at %s (%s), check the input schema", path, keyword)
+}
+
+func join(path, name string) string {
+	if path == "" {
+		return name
+	}
+	return path + "." + name
+}
+
+// fieldPath turns /properties/theses/items/properties/at into theses[].at.
+func fieldPath(pointer string) string {
+	parts := strings.Split(strings.Trim(pointer, "/"), "/")
+	path := ""
+	for i := 0; i < len(parts); i++ {
+		switch parts[i] {
+		case "properties", "patternProperties", "$defs", "definitions":
+			if i+1 < len(parts) && parts[i] == "properties" {
+				path = join(path, parts[i+1])
+			}
+			i++
+		case "items", "additionalItems":
+			path += "[]"
+		case "additionalProperties":
+			path = join(path, "*")
+		case "prefixItems", "allOf", "anyOf", "oneOf":
+			i++
+		}
+	}
+	return path
 }
