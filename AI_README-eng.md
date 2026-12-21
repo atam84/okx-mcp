@@ -245,7 +245,7 @@ An agent cannot install, approve or revoke a plugin. If a plugin is missing or d
 | `strategy-pivot-designer` | 1.0.0 | Plateaus, cost fragility and risk across successive backtest-expert results | `history` (`strategy_id`, `iterations[].eval`) | `recommendation` `continue`, `pivot`, `abandon`, `review_required` |
 | `residual-edge-analyzer` | 1.0.0 | Factor regression with Newey–West errors | `strategy_returns`, `factor_columns`, `factor_names` | Coefficients, residuals, R², diagnostics |
 | `trade-hypothesis-ideator` | 1.0.1 | Extract evidence and rank supplied hypothesis cards | `market` (`crypto`), `objective`, `strategy_context`, `market_context`, `constraints`; optional `hypotheses` | `evidence`, `ranked` |
-| `news-impact-analyzer` | 1.0.0-beta | Classify a dated headline and the prior price reaction | `article`, `as_of_ms`; optional `before`, `current` | `classification`, `reaction_bps`, `assessment` (e.g. `REVIEW`) |
+| `news-impact-analyzer` | 1.0.1-beta | Classify a dated headline and the prior price reaction | `article`, `as_of_ms`; optional `before`, `current` | `classification`, `reaction_bps`, `assessment` (e.g. `REVIEW`) |
 | `news-event-backtester` | 1.0.0-beta | Replay one event at the next minute close with costs | `available_ms`, `as_of_ms`, `minutes`, `cost_bps`, `points`; optional `history` | `net_bps`, `benchmark_bps`, `excess_bps`, `worst_bps`, `history_stats` |
 | `news-market-strategy` | 1.0.0-beta | Compare holding vs selling 25/50/100 % at a hypothetical price | `quantity`, `price`, `future`, `cost_bps`; optional `alternative` | `scenarios`, `assessment` `NO_AUTOMATIC_ACTION` |
 | `count-samples` | 1.0.0 | Protocol example: count array elements | `samples` | `count` |

@@ -155,7 +155,7 @@ MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_ne
 
 **Exemple de rejeu hors ligne.** Après installation et approbation des plugins concernés, utiliser les fichiers fictifs depuis la racine du dépôt. Pour rejouer un événement observé, renseigner `available_ms` avec la date de disponibilité de l’article, fournir à `points` les clôtures de `news prices` et fixer `as_of_ms` à la fin de la période étudiée. La fenêtre doit être complète. Un import effectué aujourd’hui ne permet pas de simuler une décision prise hier.
 
-Les trois plugins d’actualités `1.0.0-beta` disposent chacun d’un `SKILL.md` en anglais. Ils utilisent les titres, sans lire les articles complets. Un événement n’implique aucune causalité. Les résultats ne mesurent ni la fiabilité d’une source ni la probabilité de gain.
+Les trois plugins d’actualités (news-impact-analyzer en `1.0.1-beta`, les deux autres en `1.0.0-beta`) disposent chacun d’un `SKILL.md` en anglais. Ils utilisent les titres, sans lire les articles complets. Un événement n’implique aucune causalité. Les résultats ne mesurent ni la fiabilité d’une source ni la probabilité de gain.
 
 ```sh
 okx-mcp news impact -input examples/news/sol-impact.json

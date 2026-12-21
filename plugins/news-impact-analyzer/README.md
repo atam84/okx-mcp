@@ -4,7 +4,7 @@
 
 Classify a dated headline and report prior price reaction in basis points. Tone is a lexical heuristic, not a forecast.
 
-Offline example for version 1.0.0-beta. No orders.
+Offline example for version 1.0.1-beta. No orders.
 
 ```json
 {

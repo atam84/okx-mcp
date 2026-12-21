@@ -20,6 +20,7 @@
 - Accept `closes` instead of `plan` on a Spot buy that closes an executed Spot sell: the server checks the sale on OKX (same pair, executed within 90 days, fee in the quote currency) and bounds the buys closing it by its net proceeds, recorded in a local ledger. The per-order limit and the drawdown block still apply (S02).
 - pre-trade-discipline-gate 1.2.0: a buy that closes an executed Spot sale may name it in `closes` instead of confirming `stop_predefined`; the other checks still apply (B04, S02).
 - Add `AI_README-eng.md`, a compact English reference of the tools, order controls, plugins and CLI for AI agents, and correct the English count of non-trading tools to 46 (DOC-AI).
+- news-impact-analyzer 1.0.1-beta: rebuilt with the shared asset matching of B02, so `assets` now recognizes more than 100 tickers and pair bases (B02).
 
 ### Upgrade notes
 

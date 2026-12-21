@@ -147,7 +147,7 @@ MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`,
 
 **Offline replay example.** After installing and approving the relevant plugins, run the synthetic fixtures from the repository root. For an observed event, use the article’s availability time as `available_ms`, supply the closes from `news prices` as `points` and set `as_of_ms` to the evaluation cutoff. The entire window must be present. Data first imported today cannot support a simulated decision yesterday.
 
-Each of the three `1.0.0-beta` news plugins includes an English `SKILL.md`. They use headlines without fetching full articles. Observed association does not establish causality. Outputs do not measure publisher reliability or the probability of a profit.
+Each of the three news plugins (news-impact-analyzer `1.0.1-beta`, the other two `1.0.0-beta`) includes an English `SKILL.md`. They use headlines without fetching full articles. Observed association does not establish causality. Outputs do not measure publisher reliability or the probability of a profit.
 
 ```sh
 okx-mcp news impact -input examples/news/sol-impact.json
