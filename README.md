@@ -88,6 +88,8 @@ The [news contract](sdk/go/news/article.go) records event, publication, receipt 
 
 SQLite defaults to `~/.local/share/okx-mcp/news/news.db` on Linux. Set `OKX_NEWS_DB` to an absolute path to override it. Corrections append new revisions. Read-only queries do not create the database.
 
+List allowed public feeds with `go run ./cmd/news-collector -sources`. The standalone collector refuses custom URLs, redirects and responses over 4 MiB.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
