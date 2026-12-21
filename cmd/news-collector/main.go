@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"okx-mcp/internal/news"
 	"okx-mcp/internal/news/collector"
 	"os"
 )
@@ -16,6 +17,8 @@ func main() {
 	list := flag.Bool("sources", false, "list approved sources")
 	pages := flag.Int("pages", 1, "OKX announcement pages (1..20)")
 	calendar := flag.Bool("calendar", false, "import a calendar JSON array from stdin")
+	pair := flag.String("prices", "", "collect confirmed Spot minute closes with BTC-USDT")
+	before := flag.Int64("before-ms", 0, "historical candle cursor, default now")
 	flag.Parse()
 	if *list {
 		for _, s := range collector.Sources() {
@@ -25,7 +28,13 @@ func main() {
 	}
 	var n int
 	var err error
-	if *calendar {
+	if *pair != "" {
+		if *source != "" || *calendar {
+			flag.Usage()
+			os.Exit(2)
+		}
+		n, err = news.SyncPrices(context.Background(), *db, *pair, *before)
+	} else if *calendar {
 		if *source != "" || *pages != 1 {
 			flag.Usage()
 			os.Exit(2)
@@ -42,5 +51,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fmt.Printf("%d new revisions\n", n)
+	fmt.Printf("%d new records\n", n)
 }

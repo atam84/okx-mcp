@@ -75,10 +75,10 @@ func initialize(db *sql.DB, write bool) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version == 1 {
+	if version == 2 {
 		return nil
 	}
-	if !write || version != 0 {
+	if !write || version < 0 || version > 1 {
 		return errors.New("unsupported news schema")
 	}
 	tx, err := db.Begin()
@@ -86,12 +86,18 @@ func initialize(db *sql.DB, write bool) error {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`CREATE TABLE revisions (
+	if version == 0 {
+		_, err = tx.Exec(`CREATE TABLE revisions (
  id INTEGER PRIMARY KEY, source TEXT NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
  event_ms INTEGER NOT NULL, published_ms INTEGER NOT NULL, received_ms INTEGER NOT NULL, available_ms INTEGER NOT NULL);
  CREATE INDEX by_revision ON revisions(source,url,available_ms DESC,id DESC);
  CREATE INDEX by_time ON revisions(available_ms DESC);
  PRAGMA user_version=1;`)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(`CREATE TABLE prices(pair TEXT NOT NULL, close_ms INTEGER NOT NULL, price REAL NOT NULL, volume REAL NOT NULL, PRIMARY KEY(pair,close_ms)); PRAGMA user_version=2;`)
 	if err != nil {
 		return err
 	}
