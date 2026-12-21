@@ -275,6 +275,8 @@ Trade history covers up to three months and fetches up to 1,000 fills. The view 
 | `get_spot_movers`, `scan_spot_liquidity` | 24-hour gainers and losers, volume, spread and size filters |
 | `get_spot_indicators`, `get_spot_levels` | RSI, EMA, MACD, ATR, Bollinger bands, support and resistance |
 
+If the release already exists, [the publisher](scripts/ci/publish.sh) uploads only missing files. It preserves release notes and stops on a conflicting or unverifiable asset.
+
 ### Local plugins, analyses and simulation
 
 | Tools | Results |
