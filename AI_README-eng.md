@@ -49,6 +49,7 @@ A key with Withdraw permission or an unknown permission is always refused. Permi
 | `-config-dir` | `OKX_CONFIG_DIR` | OS config dir `/okx-mcp` | Buckets, risk state, key-use records, plugin approvals |
 | `-plugins-dir` | `OKX_PLUGINS_DIR` | `~/.local/share/okx-mcp/plugins` | Installed plugins |
 | `-news-db` | `OKX_NEWS_DB` | `~/.local/share/okx-mcp/news/news.db` | News SQLite file |
+| `-data-dir` | `OKX_DATA_DIR` | `~/.local/share/okx-mcp/data` | Data store: candles, order journal, value history; also feeds plugin market data |
 
 Precedence: explicit flag > environment variable > command section of the JSON file > `common` section > built-in default. Paths must be absolute. Booleans in env accept `1`, `true`, `yes`.
 
@@ -75,6 +76,7 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 | Peak rebases | `<config-dir>/risk/rebase.jsonl` |
 | Key-use records | `<config-dir>/keys/<sha256>.json` |
 | Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX, the order journal and the value history (never pruned); the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
+| News database | `~/.local/share/okx-mcp/news/news.db` (`-news-db`, `OKX_NEWS_DB`): articles, minute prices and the imported token unlock calendar. The first unlock import moves it to schema 3; binaries before 1.1.0-beta then refuse it (`not a supported OKX news database`). |
 | Order book captures | `~/.cache/okx-mcp/books/` (`OKX_BOOKS_DIR`) |
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
@@ -244,7 +246,7 @@ A plugin whose manifest declares `data_requests` gets public market data from th
 - `as_of` (RFC 3339; candles end at the last close at or before it, but tickers stay current);
 - `offline` (store only, explicit instruments).
 
-Do not pass candles yourself to such a plugin. A refusal from the core reads `market data: …`.
+Do not pass candles yourself to such a plugin. A refusal from the core reads `market data: …`. The approval covers the declared `data_requests`. `news_checked` and `unlocks_checked` false mean that source was not read (no database, or no imported calendar covering the window): an empty list then proves nothing.
 
 ### Lifecycle
 
@@ -298,9 +300,19 @@ Use `closes` with the sale's order ID the user gave (check it with `get_order`),
 
 ### Weekly range scan
 
-1. `run_plugin` `range-scanner` with `top` (or `instruments`), `days` and the user's `steps`, `size_usdt` and `mode` (`sell_first` for strategy T alone).
-2. Report the passed pairs first, with their reasons empty, then the main rejection reasons. Say when `news_checked` or `unlocks_checked` is false: the risks were not checked, not absent.
+1. `run_plugin` `range-scanner` with `top` (default 40, stablecoins and wrapped assets skipped) or `instruments`, `days` (30–90, default 60) and the user's `steps` (default `[0.02, 0.03, 0.05]`), `size_usdt` (default 50) and `mode` (`both` by default, `sell_first` for strategy T alone, `usdt_start` for the grid alone).
+2. Report the passed pairs first, then the main rejection reasons. Say when `news_checked` or `unlocks_checked` is false: the risks were not checked, not absent.
 3. Liquidity, depth and instrument states are current even with an older `as_of`. Backtests fill at the limit price with instant re-arming: a passed pair is a candidate to discuss, not an order.
+
+Rejection reasons and default thresholds:
+- `excluded_category`: memecoins, tokenized stocks, stablecoins, wrapped assets and commodities are all excluded by default; `exclude: []` keeps them. Memecoins come from a short built-in list.
+- `not_live`; `downtrend`: change over the period below −20 % (`max_decline_pct`); `trending`: efficiency ratio above 0.05 (`max_efficiency_ratio`); `few_round_trips`: under 1 grid round trip a day at the first step (`min_round_trips_per_day`).
+- `no_ticker`, `invalid_book`; `low_volume`: under 3,000,000 USDT in 24 h (`min_volume_usdt`); `wide_spread`: above 20 bps (`max_spread_bps`); `insufficient_depth`: best-price depth under 1× `size_usdt` (`min_level_ratio`).
+- `risk_news`: security, delisting or outage news within 14 days (`risk_news_days`).
+- `token_unlock`: at least 1 % of the circulating supply within 14 days (`max_unlock_pct`, `unlock_days`); `token_unlock_conflict`: sources disagree; `token_unlock_unknown_size`: no percentage given.
+- `skipped`: `insufficient_history` (under 30 days), `invalid_candles`, or what the core could not supply (`unknown_instrument`).
+
+`score` is the realized USDT of the grid with the best final value, as `grid_scan.py` ranks; in `sell_first` mode, that of the best ladder.
 
 ### Pre-trade check chain
 
@@ -312,7 +324,7 @@ Use `closes` with the sale's order ID the user gave (check it with `get_order`),
 
 ### News chain
 
-CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history` with `as_of_ms` → `get_news_impact` → `backtest_news_event` with `points` from `get_news_prices` → `compare_news_scenarios`. Correlation is not causation; never trade from news output.
+CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history` with `as_of_ms` → `get_news_impact` → `backtest_news_event` with `points` from `get_news_prices` → `compare_news_scenarios`. Correlation is not causation; never trade from news output. For scheduled supply, `get_token_unlocks` on the assets concerned, after the user has imported a calendar.
 
 ## 8. CLI summary
 
@@ -329,7 +341,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `value [report\|record\|flows\|import]` | Value history: report (by day or month), record a snapshot and detect flows, compare flows (`-accept` on the command line only), import a baseline, deposits and snapshots in okx-trading's `state.json` shape. |
 | `reconcile [-file FILE] [-fix-journal]` | Compare expected open orders (journal or file) with OKX; exits 1 when anything differs. `-fix-journal` updates the local journal only. |
 | `config example`, `options`, `validate`, `paths` | Configuration |
-| `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management |
+| `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management. `run` and `test` collect a data plugin's market data with `-data-dir`, `-news-db` and `-demo`. |
 | `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard`, `unlocks`, `import-unlocks -file FILE [-source NAME]` | Local news and the imported token unlock calendar |
 | `books`, `scan`, `alerts` | Public order book, liquidity watch, local price alerts |
 | `backtest`, `paper`, `automate` | Offline simulations |
@@ -345,4 +357,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | Plugin not found or disabled | `refresh_plugins`, `list_plugins`; approval is CLI-only. |
 | Candles `complete: false` | Gaps listed in `missing_open_times`; do not interpolate. |
 | News empty | The database is filled only by `okx-mcp news sync`; check `-news-db`. |
+| `get_token_unlocks` empty or `checked: false` | No imported calendar covers the window: the user runs `okx-mcp news import-unlocks -file FILE -source NAME`. Never read it as "no unlock". |
+| `not a supported OKX news database` | A binary older than 1.1.0-beta opened a news database already moved to schema 3 by an unlock import: upgrade that client. |
+| Plugin error `market data: …` | The core could not collect the declared data (bad `instruments`, `top`, `days` or `as_of`); fix the input, never pass the data yourself. |
 | Write outcome unknown | `get_order` / `get_open_orders` before anything else. |
