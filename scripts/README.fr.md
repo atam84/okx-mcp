@@ -176,7 +176,7 @@ go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins
 go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins"
 ```
 
-L’installation vérifie les manifestes, les empreintes des exécutables, les schémas et la compatibilité. Un paquet invalide ou un identifiant déjà installé bloque tout le lot. Aucun fichier existant n’est remplacé. Les plugins restent `Disabled` et aucune approbation n’est modifiée. Si une ancienne approbation s’applique encore à un paquet retiré, examiner son identifiant puis révoquer cette approbation avec `plugins disable ID` avant de réessayer.
+L’installation vérifie les manifestes, les empreintes des exécutables, les schémas et la compatibilité. Avec `--json`, chaque `action` vaut `install` (nouveau paquet désactivé), `unchanged` (même manifeste et même exécutable) ou `different` (paquet local conservé même à version égale). Un paquet invalide ou un conflit de chemins bloque le lot. Les approbations sont conservées. Si une ancienne approbation s’applique encore à un paquet retiré, examiner son identifiant puis révoquer cette approbation avec `plugins disable ID` avant de réessayer.
 
 ## Rendre un plugin disponible dans un client MCP
 

@@ -112,10 +112,21 @@ func runPlugins(args []string) error {
 		if *dry {
 			action = "Would install"
 		}
+		var kept, different int
 		for _, pkg := range installed {
+			switch pkg.Action {
+			case "unchanged":
+				kept++
+				fmt.Printf("Unchanged %s %s (matching manifest and executable)\n", pkg.ID, pkg.Version)
+				continue
+			case "different":
+				different++
+				fmt.Printf("Skipped %s (installed %s differs from source %s)\n", pkg.ID, pkg.Version, pkg.SourceVersion)
+				continue
+			}
 			fmt.Printf("%s %s %s -> %s\n", action, pkg.ID, pkg.Version, filepath.Join(manager.Dir, pkg.ID))
 		}
-		fmt.Printf("%d package(s). No plugins executed or approved.\n", len(installed))
+		fmt.Printf("%s %d, %d unchanged, %d different (skipped). No plugins executed or approved.\n", action, len(installed)-kept-different, kept, different)
 		return nil
 	case "enable", "disable":
 		if err := manager.SetEnabled(id, sub == "enable"); err != nil {

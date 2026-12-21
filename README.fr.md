@@ -708,7 +708,7 @@ Pour un identifiant présent dans la liste, `okx-mcp plugins info count-samples`
 |---|---|
 | `plugins doctor` | Vérifie les paquets, les schémas et les exemples. Renvoie un code non nul si un paquet est invalide ou incompatible. |
 | `plugins validate ID` | Contrôle un paquet sans exécution ni approbation. Les schémas JSON doivent être autonomes, sans `$ref`, `$dynamicRef` ou `$recursiveRef`. |
-| `plugins install [ID] -from DIR [-dry-run]` | Installe un plugin ou tout le lot depuis un répertoire parent absolu, sans écrasement ni approbation. `-dry-run` simule la copie. |
+| `plugins install [ID] -from DIR [-dry-run]` | Installe un plugin ou tout le lot depuis un répertoire parent absolu, sans écrasement ni approbation. `-dry-run` simule la copie. Seuls les plugins manquants sont installés. Les différences sont signalées. |
 | `plugins enable ID` | Enregistre localement l’approbation de la version vérifiée sans la lancer. |
 | `plugins test ID` | Exécute l’exemple du manifeste et vérifie la forme de la réponse. La correction métier nécessite des tests indépendants. |
 | `plugins run ID -input FILE` | Lit un objet JSON depuis un fichier. Remplacer `FILE` par `-` pour l’entrée standard. |

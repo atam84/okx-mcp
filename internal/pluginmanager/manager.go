@@ -70,6 +70,10 @@ func (m Manager) Catalog() (Catalog, error) {
 	if err != nil {
 		return Catalog{}, err
 	}
+	m.applyApprovals(&c, a)
+	return c, nil
+}
+func (m Manager) applyApprovals(c *Catalog, a approvals) {
 	for i := range c.Plugins {
 		e := &c.Plugins[i]
 		if e.Status != "Disabled" || e.Compatibility != "Compatible" {
@@ -83,7 +87,7 @@ func (m Manager) Catalog() (Catalog, error) {
 			}
 		}
 	}
-	return c, nil
+
 }
 
 func (c Catalog) Find(id string) (Entry, error) {

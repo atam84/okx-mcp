@@ -492,7 +492,7 @@ Only the CLI can grant or revoke trust. Verify the source and executable before 
 | `list`, `scan` | Rescan without executing. Add `-json` for machine-readable output. |
 | `info ID`, `help ID` | Show the description, version constraints, example and schemas |
 | `doctor`, `validate ID` | Inspect the entire directory or one package without running it |
-| `install [ID] -from DIR [-dry-run]` | Install one plugin or the batch from an absolute parent directory without overwriting or approving packages. Use `-dry-run` to preview. |
+| `install [ID] -from DIR [-dry-run]` | Install one plugin or the batch from an absolute parent directory without overwriting or approving packages. Use `-dry-run` to preview. Repeated runs install only missing packages and report differences. |
 | `enable ID` | Record approval for the verified installation without executing it |
 | `test ID` | Run the approved example and check the response schema |
 | `run ID -input FILE` | Read an input object from a file or `-` for stdin |

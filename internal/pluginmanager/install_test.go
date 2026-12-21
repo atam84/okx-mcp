@@ -139,3 +139,37 @@ func TestInstallPreventReapproval(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestInstallRepeatAndMixed(t *testing.T) {
+	m, source := installManager(t), t.TempDir()
+	fixture(t, source, "alpha", "alpha", nil)
+	if _, err := m.Install(source, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetEnabled("alpha", true); err != nil {
+		t.Fatal(err)
+	}
+	fixture(t, source, "zulu", "zulu", nil)
+	for _, dry := range []bool{true, false} {
+		items, err := m.Install(source, "", dry)
+		if err != nil || len(items) != 2 || items[0].Action != "unchanged" || items[0].Status != "Enabled" || items[1].Action != "install" {
+			t.Fatal(items, err)
+		}
+	}
+	other := t.TempDir()
+	fixture(t, other, "alpha", "alpha", func(m *Manifest) { m.Version = "2.0.0" })
+	items, err := m.Install(other, "", false)
+	if err != nil || len(items) != 1 || items[0].Action != "different" {
+		t.Fatal(items, err)
+	}
+	items, err = m.Install(source, "", false)
+	if err != nil || len(items) != 2 || items[0].Status != "Enabled" || items[0].Action != "unchanged" || items[1].Action != "unchanged" {
+		t.Fatal(items, err)
+	}
+	if err := os.WriteFile(filepath.Join(m.Dir, "alpha", "plugin"), []byte("tampered"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Install(source, "", true); err == nil {
+		t.Fatal("invalid installation ignored")
+	}
+}
