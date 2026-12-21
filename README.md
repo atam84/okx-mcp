@@ -580,7 +580,7 @@ The core checks the ID, protocol and both schemas. A domain error returns `error
 
 `list_skills` always returns the 13 names with input descriptions, outputs and JSON examples. `configured` is true if the current catalog includes at least one enabled skill. Check `list_plugins` for individual availability. The core alone lists the names with `configured` false.
 
-The following independent Go plugins are version 1.0.0. Their [Python audits](docs/AUDITS_PYTHON.md) and [160 reference cases](internal/mcpserver/testdata/skills/) cover expected results and rejections.
+The following independent Go plugins are version 1.0.0, except backtest-expert, drawdown-circuit-breaker, signal-postmortem, trade-hypothesis-ideator, trade-performance-coach and trader-memory-core at 1.0.1 and pre-trade-discipline-gate at 1.1.0. Their [Python audits](docs/AUDITS_PYTHON.md) and [160 reference cases](internal/mcpserver/testdata/skills/) cover expected results and rejections.
 
 | Plugin | What it does |
 |---|---|
