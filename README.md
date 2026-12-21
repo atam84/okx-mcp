@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**English** · [Français](README.fr.md) · [Source version 1.0.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
+**English** · [Français](README.fr.md) · [Source version 1.0.1-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
 
 **okx-mcp** is a local [Model Context Protocol](https://modelcontextprotocol.io) server and command-line application written in Go. Use it to inspect OKX markets, review account balances and positions, replay Spot strategies, generate local reports and run independent analysis plugins.
 
@@ -15,6 +15,8 @@ The server starts in **read-only mode (RO)** by default. Order management and le
 [Quick start](#quick-start) · [Install](#installation) · [Configure](#configuration-and-credentials) · [Connect](#connect-an-mcp-client) · [Commands](#commands) · [Tools](#mcp-tools) · [Security](#security-and-privacy)
 
 [RO and RW](#ro-and-rw-modes) · [Architecture](#application-architecture) · [Plugins](#local-plugins) · [Create a plugin](#create-a-go-plugin) · [Create a skill](#create-a-skill) · [Build and test](#build-and-test) · [Development log](SUIVI_DEV.md)
+
+[JSON configuration](#json-configuration) · [News analysis](#news-analysis) · [News commands](#news-commands)
 
 ## RO and RW modes
 
@@ -82,6 +84,102 @@ go build -trimpath -o okx-mcp ./cmd/okx-mcp
 
 The last command simulates two purchases of up to 25 USDT each, printing a JSON line per decision and a summary. It needs no network, API key or keychain. The [example files](examples/) are relative to the checkout and ship separately from the binary.
 
+## News analysis
+
+The [news contract](sdk/go/news/article.go) records event, publication, receipt and availability times in Unix milliseconds. Replays use only information available at decision time. Text from publishers is untrusted data.
+
+SQLite defaults to `~/.local/share/okx-mcp/news/news.db` on Linux. Set `OKX_NEWS_DB` to an absolute path to override it. Corrections append new revisions. Read-only queries do not create the database.
+
+List allowed public feeds with `go run ./cmd/news-collector -sources`. The standalone collector refuses custom URLs, redirects and responses over 4 MiB.
+
+`go run ./cmd/news-collector -source okx -pages 2` fetches [OKX announcements](https://www.okx.com/docs-v5/en/) without authentication. Use 1–20 pages. Historical imports become visible at ingestion, never retroactively at publication.
+
+Use `-source solana` for [Solana status](https://status.solana.com/history.rss) or `-source fed` for [Federal Reserve news](https://www.federalreserve.gov/feeds/press_all.xml). `go run ./cmd/news-collector -calendar < events.json` takes a JSON array with `title`, HTTPS `url`, `published` and `event` (RFC 3339). Calendar links are never fetched.
+
+Exact normalized headlines within 24 hours are grouped by scheduled event time. Distinct hostnames do not establish independent confirmation.
+
+[Asset matching](sdk/go/news/assets.go) recognizes a limited list of uppercase tickers and project names. Unmatched assets remain unassigned.
+
+English [classification rules](sdk/go/news/classify.go) report matched words. Negation, uncertainty and conflicting tones suppress directional labels. These are heuristics, not probabilities.
+
+[news-impact-analyzer](plugins/news-impact-analyzer/README.md) relates an available article to an optional pair of observed prices. `REVIEW` flags an item for inspection. It never issues an order.
+
+`go run ./cmd/news-collector -prices ADA-USDT` stores up to 100 confirmed one-minute closes per pair with volumes and BTC-USDT as benchmark. Use `-before-ms` for older windows. Only simultaneous closes are paired.
+
+[news-event-backtester](plugins/news-event-backtester/README.md) enters at the first minute close strictly after availability. It rejects missing minutes and future exits. `cost_bps` covers fees, half spread and estimated slippage per side. `volume_change` is a fraction.
+
+Optional `history` contains up to 100 ordered, non-overlapping samples with `available_ms` and `points`. The plugin applies identical costs and horizons, reports median and mean net returns, positive counts and mean excess, and flags fewer than 30 samples. This flag is descriptive only.
+
+[news-market-strategy](plugins/news-market-strategy/README.md) compares holding against selling 25%, 50% or 100% at the current price. You supply a hypothetical future price. The remainder is marked at that price without liquidating it.
+
+Portfolio matching uses holding symbols and the base asset of derivatives. Results contain public event metadata only. A query searches up to 10,000 articles and reports truncation.
+
+For rotation, supply `alternative` with `asset`, `price` and `future`. The model buys the alternative immediately after selling. Reentry instead repurchases the original asset at its hypothetical future price. Both paths charge costs on each trade.
+
+`go run ./cmd/news-collector -source okx -watch 5m -count 3` emits new observations as JSON lines. The first poll includes newly imported history. A count of zero runs until interrupted. Source errors stop the watch.
+
+### News commands
+
+`sync`, `sync-prices` and `alerts` fetch public data. Set `common.news-db` in your JSON file, or pass `-news-db`. Use `-since-ms` and `-as-of-ms` for history. `portfolio` reads a local dashboard snapshot. `news impact`, `news backtest` and `news compare` accept `-input FILE` via the approved plugin runner.
+
+```sh
+okx-mcp news sources
+okx-mcp news sync -source okx -pages 2
+okx-mcp news sync -source solana
+okx-mcp news sync-prices -pair ADA-USDT
+okx-mcp news prices -pair ADA-USDT
+okx-mcp news latest -asset ADA,SOL
+okx-mcp news history -asset SOL -limit 50
+okx-mcp news search -query upgrade
+okx-mcp news calendar
+okx-mcp news portfolio -input examples/account.json
+okx-mcp news alerts -source okx -watch 5m -count 2
+```
+
+MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (supply `assets`) and `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` and `compare_news_scenarios` require the corresponding approved plugin. Use `get_plugin_schema` and pass its input object as `data`. These plugins also support `run_plugin`. The 13-entry legacy skill catalog remains separate.
+
+`okx-mcp news dashboard -out review.html` writes a new, private HTML file. It includes publication and receipt times, evidence and external links. The page loads no remote resources.
+
+`scripts/ci/test-news.sh` runs an offline [fictional SOL incident](examples/news/sol-impact.json) and compares [hypothetical outcomes](examples/news/sol-scenarios.json). A separately defined paper plan exercises partial fills, expiry, fees and replay. News cannot submit orders.
+
+**Offline replay example.** After installing and approving the relevant plugins, run the synthetic fixtures from the repository root. For an observed event, use the article’s availability time as `available_ms`, supply the closes from `news prices` as `points` and set `as_of_ms` to the evaluation cutoff. The entire window must be present. Data first imported today cannot support a simulated decision yesterday.
+
+Each of the three `1.0.0-beta` news plugins includes an English `SKILL.md`. They use headlines without fetching full articles. Observed association does not establish causality. Outputs do not measure publisher reliability or the probability of a profit.
+
+```sh
+okx-mcp news impact -input examples/news/sol-impact.json
+okx-mcp news backtest -input examples/news/event-window.json
+okx-mcp news compare -input examples/news/sol-scenarios.json
+```
+
+## JSON configuration
+
+Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
+
+```json
+{"common":{"demo":true},"serve":{"enable-trading":false,"hide-amounts":true},"scan":{"pairs":"ADA-USDT,SOL-USDT","interval":"1m","count":1}}
+```
+
+Generate a [demo template](examples/config/okx.json) in a new file and validate it offline. `options` lists every supported key and type. `validate` checks structure, names and types. Commands check their own value ranges and mode combinations. Use strings for durations, prices and quantities. The example sets `plugins install.dry-run` to true. Remove that setting or pass `-dry-run=false` for an actual installation.
+
+```sh
+okx-mcp config example > my-okx.json
+okx-mcp config options
+okx-mcp config validate -config my-okx.json
+okx-mcp config paths -config my-okx.json -json
+```
+
+The generated file covers `common` and 22 command and action sections. Empty `config-dir`, `plugins-dir` and `news-db` values keep the OS defaults. Use absolute paths to override them. Only `plugins install.from` supports the literal `${PWD}/` prefix for the current working directory. `setup`, `status` and `forget` explicitly target demo accounts. Adjust these three settings separately if needed.
+
+To create an offline dashboard, use the template above from the repository root in a fresh workspace. Choose new output paths if files under `state/` already exist. Mobile mode requires your own TLS files and private token.
+
+```sh
+mkdir -p -m 700 state
+okx-mcp equity -config my-okx.json
+okx-mcp alerts -config my-okx.json
+okx-mcp dashboard -config my-okx.json
+```
+
 <a id="1-install"></a>
 ## Installation
 
@@ -107,9 +205,19 @@ scripts/deploy.sh
 
 Set the executable’s absolute path in each MCP client and restart those clients. Run `scripts/deploy.sh --rollback` to restore the backup. Install [plugins separately](#local-plugins).
 
-Expect `1.0.0-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
+Expect `1.0.1-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
+
+The Claude Code plugin remains at `1.0.0-beta`. It and the Go plugins are versioned independently of the core.
 
 ### Install a release
+
+In the extracted bundle, `./install.sh --rollback` swaps the managed `current` and `previous` links. `./uninstall.sh` removes those links and retains the version directories and your settings. Both accept `--dry-run` and the same `--prefix`. Update your client’s plugin path after switching versions.
+
+On Linux or macOS, run `./install.sh --all --dry-run` inside the verified extracted directory. Remove `--dry-run` to create an isolated installation under `~/.local/share/okx-mcp/portable`, or specify a new absolute directory with `--prefix`. Choose `--core-only`, `--plugins-only` or `--plugins count-samples,technical-analyst` for a subset. `--upgrade` creates a new selection from scratch. Use `current/bin/okx-mcp` for the server and set `OKX_PLUGINS_DIR` to the printed physical release directory plus `/plugins`. Review each plugin before approval. This installer leaves the shared CLI untouched.
+
+After verifying the downloaded archive, extract it and check `SHA256SUMS` inside `okx-mcp/` with `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. The internal `manifest.json` lists the core version, host platform and plugin versions, protocols and executable digests. `docs/okx.json` is a demo configuration.
+
+The [release file list](scripts/ci/release-files.sh) for version 1.0.1-beta has 16 entries. Six portable archives cover Linux, macOS and Windows on amd64 and arm64. Four native Linux packages and four MCPB bundles install the core. The remaining two files are `SHA256SUMS` and `sbom.cdx.json`. The 1.0.0-beta.1 release retains separate plugin ZIPs.
 
 When a release is available, use the matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
 
@@ -121,7 +229,7 @@ scripts/install.sh "okx-mcp-${VERSION}-linux-amd64.tar.gz" "$HOME/.local/bin"
 "$HOME/.local/bin/okx-mcp" --version
 ```
 
-The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
+Portable archives contain the server in `okx-mcp/bin/` and the platform’s plugin packages in `okx-mcp/plugins/`. The installer checks the SHA-256 digest and target, replaces only the executable, and saves one previous version. Use `scripts/install.sh --rollback "$HOME/.local/bin"` to restore it. Restart the MCP client manually. Existing credentials, mode flags and plugin approvals are unchanged. On Windows, compare the ZIP hash with the verified list using `Get-FileHash` and keep the current executable before replacing it.
 
 <a id="2-create-an-api-key"></a>
 ## Configuration and credentials
@@ -246,7 +354,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **34 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **45 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -363,7 +471,7 @@ Use a trusted certificate for the specified IP and a private token file with mod
 
 ## Local plugins
 
-Run `scripts/build-all-plugins.sh` from the repository root to build all 14 plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
+Run `scripts/build-all-plugins.sh` from the repository root to build all plugins under `build/all-plugins/`. The [scripts guide](scripts/README.md#build-all-plugins) covers paths, verification and ZIP packaging.
 
 To [install the built plugins](scripts/README.md#install-the-built-plugins), preview the destination with `scripts/install-all-plugins.sh --dry-run`, then run `scripts/install-all-plugins.sh`. Plugins stay disabled. The script uses the checkout’s CLI and leaves the installed binary untouched.
 
@@ -395,7 +503,7 @@ Only the CLI can grant or revoke trust. Verify the source and executable before 
 | `list`, `scan` | Rescan without executing. Add `-json` for machine-readable output. |
 | `info ID`, `help ID` | Show the description, version constraints, example and schemas |
 | `doctor`, `validate ID` | Inspect the entire directory or one package without running it |
-| `install [ID] -from DIR [-dry-run]` | Install one plugin or the batch from an absolute parent directory without overwriting or approving packages. Use `-dry-run` to preview. |
+| `install [ID] -from DIR [-dry-run]` | Install one plugin or the batch from an absolute parent directory without overwriting or approving packages. Use `-dry-run` to preview. Repeated runs install only missing packages and report differences. |
 | `enable ID` | Record approval for the verified installation without executing it |
 | `test ID` | Run the approved example and check the response schema |
 | `run ID -input FILE` | Read an input object from a file or `-` for stdin |
@@ -846,7 +954,7 @@ With Bash, sed and sha256sum installed, run the [stdio integration test](interna
 go test -count=1 -v ./internal/mcpserver -run '^(TestSkillDistributionStdio|TestMCPBToolCatalog|TestAuditedThesisSchema)$'
 ```
 
-It starts the core alone in an empty directory, then builds all 14 plugins, checks discovery and overwrite protection, and approves the 13 catalog plugins in a temporary configuration. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
+It starts the core alone in an empty directory, then builds all plugins, checks discovery and overwrite protection, and approves the 13 catalog plugins in a temporary configuration. It compares all catalog examples through both `run_skill` and `run_plugin` with no Python runtime or checkout needed by the server. It also checks the bundled licenses, help, manifest and schema. For the 13 ports it checks the project license and the separate third-party notice against the files at the repository root.
 
 ### Replay reference cases
 
@@ -875,8 +983,8 @@ Each archive contains one directory with an executable, manifest, version, Engli
 The [build script](scripts/build.sh) produces six CGO-disabled binaries for Linux, macOS and Windows on amd64 and arm64. It moves an existing `dist/` under `build/previous-*/`. The [MCPB script](scripts/package-mcpb.sh) uses npx to validate manifests and create four Windows and macOS bundles. These commands build locally without publishing.
 
 ```sh
-scripts/build.sh 1.0.0-beta
-scripts/package-mcpb.sh 1.0.0-beta
+scripts/build.sh 1.0.1-beta
+scripts/package-mcpb.sh 1.0.1-beta
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
@@ -891,7 +999,7 @@ See the [development log](SUIVI_DEV.md) for completed work, validations and open
 
 The [security workflow](.github/workflows/security.yml) checks secrets, Go vulnerabilities and CodeQL findings on pull requests, on main and daily. See the [security policy](SECURITY.md) for reporting and release checks.
 
-From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, individual plugin ZIPs, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) checks every unpacked executable. It refuses existing build directories and cannot publish.
+From a fresh Linux amd64 checkout, use `scripts/ci/package.sh --snapshot` with Go, Node 24, GoReleaser, Syft, Trivy, jq, zip, unzip and dpkg-deb. Outputs under `build/packages/` include the core, four MCPB bundles, six portable archives containing the core and all plugin directories, a CycloneDX inventory and checksums. The [packaging script](scripts/ci/package.sh) compares every archived core and plugin to the binaries scanned by Trivy and checks the final asset list. It refuses existing build directories and cannot publish.
 
 ### Publish a version
 
@@ -903,6 +1011,6 @@ The publication job waits for CI, security and packaging. It verifies the checks
 
 ## License
 
-The core, Go SDK, example programs and 14 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
+The core, Go SDK, example programs and 17 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
 
 The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Every `LICENSE` is identical to the root MIT license, credited to Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) preserves TraderMonty’s original attribution and MIT terms for the adapted material, including the guides. The 13 plugin packages include both files. Keep them together when redistributing a port.

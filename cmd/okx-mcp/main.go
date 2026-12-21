@@ -37,6 +37,11 @@ func main() {
 }
 
 func parseFlags(fs *flag.FlagSet, args []string) error {
+	return parseActionFlags(fs, args, "")
+}
+
+func parseActionFlags(fs *flag.FlagSet, args []string, action string) error {
+	config := fs.String("config", os.Getenv(envFile), "JSON options file (default: $OKX_CONFIG_FILE)")
 	if len(args) == 1 && helpFlag(args[0]) {
 		fs.SetOutput(os.Stdout)
 	}
@@ -47,7 +52,7 @@ func parseFlags(fs *flag.FlagSet, args []string) error {
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
 	}
-	return nil
+	return applyOptions(fs, action, *config)
 }
 
 func envBool(name string) bool {
@@ -98,6 +103,7 @@ func runServe(args []string) error {
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
 	pluginRoot := pluginsDirFlag(fs)
+	newsDB := newsDBFlag(fs)
 	risk := fs.String("max-risk-usdt", mcpserver.DefaultRiskUSDT, "maximum planned loss per entry or batch, USDT")
 	drawdown := fs.Int("max-drawdown-bps", mcpserver.DefaultDrawdownBps, "suspend new exposure at this equity drawdown in basis points")
 	leverage := fs.Int("max-leverage", 0, "allow isolated linear swap leverage changes up to N, requires -enable-trading")
@@ -163,7 +169,7 @@ func runServe(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	server := mcpserver.New(client, mcpserver.Options{Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
+	server := mcpserver.New(client, mcpserver.Options{NewsDB: *newsDB, Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
 		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err

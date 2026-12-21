@@ -4,7 +4,20 @@
 
 Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se trouvent `go.mod`, `plugins/` et `scripts/`. Depuis `scripts/`, commencer par `cd ..`. Utiliser la version de Go indiquée dans [go.mod](../go.mod). Le déploiement nécessite `tar` et `sha256sum` ou `shasum`. Les scripts de compilation des plugins utilisent `sed` et `sha256sum`. La création de ZIP nécessite aussi `unzip`. Go peut télécharger des dépendances lors de la première compilation.
 
-[Déployer okx-mcp depuis les sources](#déployer-okx-mcp-depuis-les-sources) · [Compiler les 14 plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
+[Déployer okx-mcp depuis les sources](#déployer-okx-mcp-depuis-les-sources) · [Compiler tous les plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
+
+## Versions portables
+
+Dès la version 1.0.1-beta, extraire une seule archive authentifiée `tar.gz` ou ZIP pour le système et le processeur. Le cœur se trouve dans `okx-mcp/bin/` et tous les plugins sous `okx-mcp/plugins/`. Pour la version 1.0.0-beta.1, il faut encore un ZIP par plugin. Consulter le [guide d’installation](../README.fr.md#installation) pour les empreintes, la sélection et la restauration.
+
+Ces simulations s’exécutent depuis le dossier extrait sous Linux ou macOS. L’installation fonctionne sans Go. Choisir un nouveau répertoire pour la première installation.
+
+```bash
+./install.sh --all --prefix "$HOME/okx-portable" --dry-run
+./install.sh --plugins count-samples,technical-analyst --prefix "$HOME/okx-portable" --dry-run
+```
+
+Sous Windows, extraire dans un nouveau dossier, utiliser `bin\okx-mcp.exe` et définir `OKX_PLUGINS_DIR` avec le chemin absolu de `plugins`. Conserver le dossier précédent pour la restauration.
 
 ## Déployer okx-mcp depuis les sources
 
@@ -110,7 +123,7 @@ Pour essayer tout le cycle avec une configuration temporaire, exécuter ce bloc 
 
 ## Compiler tous les plugins
 
-[`build-all-plugins.sh`](build-all-plugins.sh) détecte chaque module `plugins/*/go.mod` et appelle `build-plugin.sh` pour chacun. Depuis la racine, lancer le script sans argument pour créer les 14 paquets de la plateforme actuelle dans `build/all-plugins/`.
+[`build-all-plugins.sh`](build-all-plugins.sh) détecte chaque module `plugins/*/go.mod` et appelle `build-plugin.sh` pour chacun. Depuis la racine, lancer le script sans argument pour créer tous les paquets de la plateforme actuelle dans `build/all-plugins/`.
 
 ```bash
 scripts/build-all-plugins.sh
@@ -131,7 +144,7 @@ Chaque paquet se trouve dans son propre répertoire, par exemple `build/all-plug
 )
 ```
 
-Pour compiler les 14 plugins pour Windows ARM64, choisir une sortie distincte. Vérifier les paquets sur la machine cible.
+Pour compiler tous les plugins pour Windows ARM64, choisir une sortie distincte. Vérifier les paquets sur la machine cible.
 
 ```bash
 GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"
@@ -163,7 +176,7 @@ go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins
 go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins"
 ```
 
-L’installation vérifie les manifestes, les empreintes des exécutables, les schémas et la compatibilité. Un paquet invalide ou un identifiant déjà installé bloque tout le lot. Aucun fichier existant n’est remplacé. Les plugins restent `Disabled` et aucune approbation n’est modifiée. Si une ancienne approbation s’applique encore à un paquet retiré, examiner son identifiant puis révoquer cette approbation avec `plugins disable ID` avant de réessayer.
+L’installation vérifie les manifestes, les empreintes des exécutables, les schémas et la compatibilité. Avec `--json`, chaque `action` vaut `install` (nouveau paquet désactivé), `unchanged` (même manifeste et même exécutable) ou `different` (paquet local conservé même à version égale). Un paquet invalide ou un conflit de chemins bloque le lot. Les approbations sont conservées. Si une ancienne approbation s’applique encore à un paquet retiré, examiner son identifiant puis révoquer cette approbation avec `plugins disable ID` avant de réessayer.
 
 ## Rendre un plugin disponible dans un client MCP
 

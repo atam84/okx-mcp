@@ -4,7 +4,20 @@
 
 Run these commands in **Bash from the repository root**, where `go.mod`, `plugins/` and `scripts/` are visible. If you are in `scripts/`, first run `cd ..`. Use the Go toolchain in [go.mod](../go.mod). Deployment needs `tar` and either `sha256sum` or `shasum`. Plugin builds use `sed` and `sha256sum`. ZIP packaging also needs `unzip`. Go may download dependencies on the first build.
 
-[Deploy okx-mcp from source](#deploy-okx-mcp-from-source) · [Build all 14 plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
+[Deploy okx-mcp from source](#deploy-okx-mcp-from-source) · [Build all plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
+
+## Portable releases
+
+From 1.0.1-beta, extract one authenticated `tar.gz` or ZIP for your operating system and CPU. The core is under `okx-mcp/bin/`. All plugin folders are siblings under `okx-mcp/plugins/`. Older 1.0.0-beta.1 downloads have one ZIP per plugin. See the [installation guide](../README.md#installation) for checksum verification, selection and rollback.
+
+The following preview runs inside the extracted directory on Linux or macOS. The installer requires no Go toolchain. Use a new directory for the first install.
+
+```bash
+./install.sh --all --prefix "$HOME/okx-portable" --dry-run
+./install.sh --plugins count-samples,technical-analyst --prefix "$HOME/okx-portable" --dry-run
+```
+
+On Windows, extract into a new folder, use `bin\okx-mcp.exe` and point `OKX_PLUGINS_DIR` at the absolute `plugins` path. Keep the previous extracted folder for rollback.
 
 ## Deploy okx-mcp from source
 
@@ -110,7 +123,7 @@ Both `test` and `run` return `{"count":3}`. The nested array counts as one item.
 
 ## Build all plugins
 
-[`build-all-plugins.sh`](build-all-plugins.sh) discovers each `plugins/*/go.mod` and calls `build-plugin.sh` for each module. Run it from the repository root with no arguments to build all 14 packages for the current platform under `build/all-plugins/`.
+[`build-all-plugins.sh`](build-all-plugins.sh) discovers each `plugins/*/go.mod` and calls `build-plugin.sh` for each module. Run it from the repository root with no arguments to build all packages for the current platform under `build/all-plugins/`.
 
 ```bash
 scripts/build-all-plugins.sh
@@ -131,7 +144,7 @@ Each package has its own directory, for example `build/all-plugins/count-samples
 )
 ```
 
-To build all 14 plugins for Windows ARM64, use a separate destination. Verify the packages on the target system.
+To build all plugins for Windows ARM64, use a separate destination. Verify the packages on the target system.
 
 ```bash
 GOOS=windows GOARCH=arm64 scripts/build-all-plugins.sh "$PWD/build/windows-arm64"
@@ -163,7 +176,7 @@ go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins
 go run ./cmd/okx-mcp plugins install count-samples -from "$PWD/build/all-plugins"
 ```
 
-Installation checks manifests, executable digests, schemas and compatibility. An invalid package or an ID already installed blocks the whole batch. Existing files are preserved. Plugins stay `Disabled` and approvals remain unchanged. If a removed package still has a matching approval, review its ID and revoke that approval with `plugins disable ID` before retrying.
+Installation checks manifests, executable digests, schemas and compatibility. With `--json`, each `action` is `install` (new disabled package), `unchanged` (matching manifest and executable) or `different` (local package kept even if versions match). Invalid packages or conflicting paths block the batch. Existing approvals are preserved. If a removed package still has a matching approval, review its ID and revoke that approval with `plugins disable ID` before retrying.
 
 ## Make a plugin available to an MCP client
 

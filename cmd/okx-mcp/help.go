@@ -28,6 +28,7 @@ func commands() []command {
 	return []command{
 		{"serve", "Start the local MCP server on stdin/stdout (read-only by default).", "[options]", "serve -hide-amounts", runServe},
 		{"mobile", "Serve four public tools over authenticated private HTTPS.", "-listen IP:PORT -cert FILE -key FILE -token-file FILE", "", runMobile},
+		{"news", "Collect public news, inspect local history or run approved news plugins.", "sources|sync|sync-prices|prices|latest|history|search|portfolio|calendar|dashboard|alerts [options]\n       okx-mcp news impact|backtest|compare -input FILE|-", "news latest -asset ADA,SOL", runNews},
 		{"books", "Stream, record or replay a Spot order book.", "-instrument PAIR [-record FILE | -replay FILE] [options]", "books -instrument BTC-USDT -updates 0", runBooks},
 		{"scan", "Watch Spot liquidity and report changes as JSON lines.", "-pairs PAIR[,PAIR...] [options]", "scan -pairs BTC-USDT,ETH-USDT -count 1", runScan},
 		{"alerts", "Notify locally when a Spot price crosses a threshold.", "-rules FILE -state FILE [-replay FILE | -interval DURATION] [options]", "alerts -rules examples/alerts.json -state alerts.json -replay examples/prices.json", runAlerts},
@@ -35,7 +36,7 @@ func commands() []command {
 		{"paper", "Replay a paper journal or append simulated events.", "-journal DIR [-input FILE|-]", "paper -journal state/paper -input examples/paper/entry.json", runPaper},
 		{"automate", "Simulate DCA, a grid or entry and exit rules.", "-input FILE [-watch DURATION -count N] [-journal FILE]", "automate -input examples/automation/dca.json", runAutomate},
 		{"plugins", "Inspect, install, approve and run trusted local plugins.", "list|scan|doctor [options]\n       okx-mcp plugins install [ID] -from DIR [-dry-run] [options]\n       okx-mcp plugins info|help|validate|enable|disable|test ID [options]\n       okx-mcp plugins run ID -input FILE|- [options]", "plugins list", runPlugins},
-		{"config", "Locate configuration, caches and the system keychain entry.", "[paths] [-config-dir DIR] [-plugins-dir DIR] [-demo] [-json]", "config paths", runConfig},
+		{"config", "Inspect configuration paths, generate a template or validate JSON options.", "[paths|validate] [-config FILE] [-config-dir DIR] [-plugins-dir DIR] [-demo] [-json]\n       okx-mcp config example|options", "config paths", runConfig},
 		{"setup", "Check and store an API key in the OS keychain.", "[-demo]", "setup -demo", runSetup},
 		{"status", "Check the configured key and its permissions.", "[-demo]", "status -demo", runStatus},
 		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
@@ -64,7 +65,7 @@ func printUsage(w io.Writer) {
 		switch c.name {
 		case "serve":
 			fmt.Fprintln(w, "\nMCP servers")
-		case "books":
+		case "news":
 			fmt.Fprintln(w, "\nPublic markets · no key")
 		case "backtest":
 			fmt.Fprintln(w, "\nSimulation · no key or real orders")
@@ -102,7 +103,7 @@ func printCommandHelp(fs *flag.FlagSet) {
 	case "plugins":
 		fmt.Fprintln(w, "list and scan read the current directory contents. LANGUAGE is declared by the plugin.\ninfo and help show the manifest, schemas and example for one ID.\ninstall copies one ID or all packages from an absolute directory without overwriting or approving them.\nvalidate and doctor check schemas without execution. enable trusts the local program.\ntest runs the example. run reads JSON. Both require approval. disable revokes it.")
 	case "config":
-		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.")
+		fmt.Fprintln(w, "Alias: okx-mcp --config-paths. No account access or file creation.\nexample writes a demo template. options lists keys and types. validate checks keys and types offline.")
 	case "serve":
 		fmt.Fprintln(w, "Public data and simulations work without an API key.\nlist_skills shows 13 examples. run_skill uses approved plugins only.\nAfter approving a plugin locally, call refresh_plugins or restart serve.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
 	case "mobile":
@@ -134,7 +135,9 @@ Defaults for supported flags (explicit flags take precedence)
   Boolean values accepted as true: 1, true, yes.
 
 Local files and caches
+  OKX_NEWS_DB           Absolute path of the local news database
   OKX_PLUGINS_DIR       Absolute directory of installed local plugins
+  OKX_CONFIG_FILE       Optional JSON options file, overridden by -config FILE
   OKX_CONFIG_DIR        Absolute base directory for buckets, risk state and plugin approvals
   OKX_BUCKETS_FILE      Core and trading allocations
   OKX_CANDLES_DIR       Confirmed public Spot candles

@@ -1,0 +1,20 @@
+{
+  "available_ms": 90000,
+  "as_of_ms": 180000,
+  "minutes": 1,
+  "cost_bps": 10,
+  "points": [
+    {
+      "ms": 120000,
+      "price": 100,
+      "volume": 50,
+      "benchmark": 200
+    },
+    {
+      "ms": 180000,
+      "price": 103,
+      "volume": 75,
+      "benchmark": 202
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "id": "news-impact-analyzer",
+  "name": "News impact analyzer",
+  "description": "Classify a dated headline and report prior price reaction in basis points. Tone is a lexical heuristic, not a forecast.",
+  "version": "__VERSION__",
+  "language": "Go",
+  "protocol": "1.0",
+  "core_min": "1.0.1-beta",
+  "core_max_exclusive": "2.0.0",
+  "platform": "__PLATFORM__",
+  "executable": "__EXECUTABLE__",
+  "sha256": "__SHA256__",
+  "permissions": [],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "article": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "published_ms": {
+            "type": "integer"
+          },
+          "received_ms": {
+            "type": "integer"
+          },
+          "available_ms": {
+            "type": "integer"
+          },
+          "event_ms": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "source",
+          "url",
+          "published_ms",
+          "received_ms",
+          "available_ms"
+        ],
+        "additionalProperties": false
+      },
+      "as_of_ms": {
+        "type": "integer"
+      },
+      "before": {
+        "type": "number"
+      },
+      "current": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "article",
+      "as_of_ms"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "assets": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "classification": {
+        "type": "object"
+      },
+      "reaction_bps": {
+        "type": "number"
+      },
+      "assessment": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "assets",
+      "classification",
+      "assessment"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "article": {
+      "title": "Cardano announces partnership",
+      "source": "example",
+      "url": "https://example.org/ada",
+      "published_ms": 1000,
+      "received_ms": 1500,
+      "available_ms": 1600
+    },
+    "as_of_ms": 2000,
+    "before": 1,
+    "current": 1.02
+  }
+}

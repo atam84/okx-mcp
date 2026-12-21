@@ -42,7 +42,11 @@ fi
 mkdir -p "$dir"
 tmp=$(mktemp -d "$dir/.okx-install.XXXXXXXX")
 trap 'rm -r -- "$tmp"' EXIT
-tar -xOzf "$archive" okx-mcp > "$tmp/new"
+tar -tzf "$archive" > "$tmp/entries"
+member=okx-mcp
+if grep -Fxq 'okx-mcp/bin/okx-mcp' "$tmp/entries"; then member=okx-mcp/bin/okx-mcp; fi
+[[ $(grep -Fxc "$member" "$tmp/entries") == 1 ]] || { echo "Invalid core archive" >&2; exit 1; }
+tar -xOzf "$archive" "$member" > "$tmp/new"
 test -s "$tmp/new"
 chmod 755 "$tmp/new"
 if [[ -f $bin ]]; then

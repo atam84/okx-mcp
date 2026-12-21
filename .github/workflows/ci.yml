@@ -39,6 +39,7 @@ jobs:
       - run: actionlint
       - run: scripts/ci/check.sh
       - run: scripts/ci/test-publish.sh
+      - run: scripts/ci/test-news.sh
       - name: Test local deployment and rollback in a temporary home
         run: scripts/ci/test-deploy.sh
       - name: Cross-compile Linux, macOS and Windows

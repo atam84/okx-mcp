@@ -4,6 +4,51 @@
 
 [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
 
+## Distribution, configuration et actualités
+
+Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`, nouveaux plugins d’actualités `1.0.0-beta`. Les 14 versions déjà publiées restent inchangées. Un commit local par étape, tests isolés et documentation bilingue. Pas de publication, déploiement réel ni activation de trading.
+
+### Socle
+
+- [x] **V01** · Mettre à jour la version du cœur et vérifier les compatibilités.
+- [x] **C01** · Configuration JSON facultative, typée, par commande. Priorité aux options explicites, puis à l’environnement, au fichier et aux valeurs intégrées. Exclure les secrets.
+- [x] **C02** · Exemple complet généré, validation hors ligne, chemins et documentation des options.
+
+### Distribution
+
+- [x] **R01** · Contrat de distribution pour six couples système et architecture. Seize fichiers publics, deux niveaux de contrôle SHA-256.
+- [x] **R02** · Regrouper les plugins dans chaque archive portable sans perdre la compilation individuelle.
+- [x] **R03** · Manifeste des versions, empreintes internes et guides.
+- [x] **R04** · Installation sélective, simulation et mise à jour sans approbation implicite.
+- [x] **R05** · Désinstallation et restauration des fichiers gérés.
+- [x] **R06** · CI, inventaire et contrôles de sécurité des exécutables et des archives.
+- [x] **R07** · Validation des six distributions et guide de migration.
+
+### Actualités
+
+Les anciens codes N01 à N09 du chantier précédent sont distincts des étapes NEWS-N ci-dessous.
+
+- [x] **NEWS-N00** · Contrats JSON, chronologie et séparation collecte réseau / plugins hors ligne.
+- [x] **NEWS-N01** · SQLite local, migrations et historique des révisions.
+- [x] **NEWS-N02** · Collecteur Go indépendant, contrôle des sources et limites de requêtes.
+- [x] **NEWS-N03** · Annonces publiques OKX et pagination.
+- [x] **NEWS-N04** · Flux officiels RSS et calendrier des événements futurs.
+- [x] **NEWS-N05** · Normalisation, déduplication et provenance.
+- [x] **NEWS-N06** · Identification des actifs et gestion des ambiguïtés.
+- [x] **NEWS-N07** · Typologie des événements et degré de confirmation.
+- [x] **NEWS-N08** · Plugin `news-impact-analyzer`, sentiment et impact potentiel.
+- [x] **NEWS-N09** · Prix, volumes et comparaison au marché avant et après événement.
+- [x] **NEWS-N10** · Plugin `news-event-backtester` sans données futures.
+- [x] **NEWS-N11** · Statistiques et contrôle de la qualité des échantillons.
+- [x] **NEWS-N12** · Plugin `news-market-strategy`, scénarios et abstention.
+- [x] **NEWS-N13** · Analyse des positions en lecture seule.
+- [x] **NEWS-N14** · Réallocation, frais, glissement et seuils de rachat.
+- [x] **NEWS-N15** · Alertes et surveillance périodique.
+- [x] **NEWS-N16** · CLI et outils MCP de consultation.
+- [x] **NEWS-N17** · Tableau de bord HTML.
+- [x] **NEWS-N18** · Validation hors ligne en paper trading.
+- [x] **NEWS-N19** · Audit de sécurité, tests et documentation finale.
+
 **Migration G00 à G15 · Validée le 20 décembre 2026** — **13/13 modules portés** sur `feature/skills-go`, créée depuis `main` après la [fusion de la PR nº 1](https://github.com/atam84/okx-mcp/pull/1) (`e7fbe7a`).
 
 ## Intégration continue et distribution
@@ -408,3 +453,35 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-20 | MNT-04 · Déploiement local | Validé localement | [deploy.sh](scripts/deploy.sh) compile le cœur pour la machine, vérifie la version et l’aide des plugins puis réutilise l’installateur portable. [Guide bilingue](scripts/README.fr.md#déployer-okx-mcp-depuis-les-sources). [Test intégré à la CI](scripts/ci/test-deploy.sh) avec simulation, installation, seconde exécution identique, échec de compilation, refus des liens et restauration dans un répertoire temporaire Linux amd64. Tests Go du cœur, ShellCheck et actionlint réussis. Empreinte du binaire partagé inchangée. Commit `MNT-04 Deploy the local core from source with preview and rollback`. |
 | 2026-12-20 | DOC-06 · Installation et diffusion | Vérifié localement | Installation depuis les sources en premier, distinction entre version du dépôt, fichiers temporaires de CI, GitHub Releases et GitHub Packages. La CI ignore les changements limités aux README de la racine et de scripts, au journal et au suivi. Workflow de sécurité indépendant. Aucun tag ni publication. Commit `DOC-06 Clarify source installs and skip CI for documentation-only changes`. |
 | 2026-12-21 | CI05 · Reprise de publication | Validé localement | Création ou ajout des fichiers manquants, sans écrasement. Tests hors ligne et actionlint réussis. |
+| 2026-12-21 | V01 | Validé localement | Version du cœur 1.0.1-beta et plugin Claude Code 1.0.0-beta. Tests CLI, plugins et serveur MCP réussis. |
+| 2026-12-21 | C01 | Validé localement | Tests des priorités, des commandes, des options typées et du refus des secrets. Tests CLI et lint réussis. |
+| 2026-12-21 | C02 | Validé localement | Exemple de démonstration, liste des types, validation et chemin effectif. Tests CLI et lint réussis. |
+| 2026-12-21 | R01 | Validé localement | Liste contrôlée pour six plateformes, 16 noms uniques. ShellCheck réussi. |
+| 2026-12-21 | R02 | Validé localement | Archive Linux avec plugin de démonstration, contrôle des empreintes, installation et retour arrière isolés. Les ZIP individuels restent disponibles via le script dédié. |
+| 2026-12-21 | R03 | Validé localement | Manifeste global, modèle JSON et second niveau SHA-256. Vérification de l’archive extraite et détection d’une modification de documentation. |
+| 2026-12-21 | R04 | Validé localement | Simulation sans écriture, sélection, refus d’identifiant inconnu et deux mises à jour dans un chemin temporaire avec espaces. |
+| 2026-12-21 | R05 | Validé localement | Restauration et désinstallation simulées puis exécutées sous Linux dans un préfixe temporaire. Dossiers de récupération et fichier tiers conservés. |
+| 2026-12-21 | R06 | Validé localement | Comparaison du contenu final avec les binaires soumis à Trivy et vérification de la liste de diffusion. Test d’altération Linux et ShellCheck réussis. |
+| 2026-12-21 | R07 | Validé localement | 16 fichiers pour les 14 plugins actuels. Six archives vérifiées contre 90 exécutables contrôlés par Trivy. Essais d’installation et de restauration sous Linux. Exécution native macOS et Windows non réalisée. |
+| 2026-12-21 | NEWS-N00 | Validé localement | Contrat du SDK et tests de visibilité à la date de décision. |
+| 2026-12-21 | NEWS-N01 | Validé localement | SQLite sans CGO, transactions, tests de relecture historique et refus d’écriture en lecture seule. |
+| 2026-12-21 | NEWS-N02 | Validé localement | Collecteur indépendant avec délais, limite 4 Mio, sources fixes, sans identifiants. Tests de rejet HTTP et lint réussis. |
+| 2026-12-21 | NEWS-N03 | Validé localement | Deux pages publiques reçues, 40 annonces dans une base temporaire. Tests de chronologie et pagination. |
+| 2026-12-21 | NEWS-N04 | Validé localement | Tests RSS et refus d’horodatage falsifié. 20 articles Fed et 25 incidents Solana reçus en environnement isolé. |
+| 2026-12-21 | NEWS-N05 | Validé localement | Tests de regroupement, répétitions sur le même domaine et visibilité historique. |
+| 2026-12-21 | NEWS-N06 | Validé localement | Tests ADA, SOL, symboles multiples et faux positifs par sous-chaîne. |
+| 2026-12-21 | NEWS-N07 | Validé localement | Tests des négations, signaux contradictoires et rumeurs. Aucune confirmation implicite. |
+| 2026-12-21 | NEWS-N08 | Validé localement | Plugin MIT 1.0.0-beta, SKILL en anglais, exemples, tests et exécution avec approbation temporaire. |
+| 2026-12-21 | NEWS-N09 | Validé localement | Migration du schéma, synchronisation de 198 bougies ADA et BTC dans la base temporaire. Tests des bougies confirmées et des doublons. |
+| 2026-12-21 | NEWS-N10 | Validé localement | Test des frais, de la clôture suivante, de l’absence de minute et du refus d’un horizon futur. Exemple CLI exécuté en isolation. |
+| 2026-12-21 | NEWS-N11 | Validé localement | Tests des statistiques, de la chronologie et de l’indépendance temporelle des observations. |
+| 2026-12-21 | NEWS-N12 | Validé localement | Tests hors ligne des quantités, coûts de sortie et scénario de conservation. Essai CLI isolé. |
+| 2026-12-21 | NEWS-N13 | Validé localement | Tests sur le portefeuille fictif et le calendrier. Le filtrage ne transmet aucun montant. |
+| 2026-12-21 | NEWS-N14 | Validé localement | Tests du rachat à quantité constante au seuil et de la rotation après frais. |
+| 2026-12-21 | NEWS-N15 | Validé localement | Test du seuil de 1 minute et essai isolé d’une collecte de 20 annonces en JSON. |
+| 2026-12-21 | NEWS-N16 | Validé localement | 11 outils MCP, contrôle des approbations et base absente. Lecture de 99 paires de clôtures ADA et BTC. Tests CLI, MCP et lint réussis. |
+| 2026-12-21 | NEWS-N17 | Validé localement | 20 événements dans le rapport temporaire. Tests de neutralisation HTML et de refus d’écrasement. |
+| 2026-12-21 | NEWS-N18 | Validé localement | Trois plugins approuvés seulement en environnement temporaire. Refus avant disponibilité, exécution partielle, rachat, frais, réserve et rejeu vérifiés. |
+| 2026-12-21 | NEWS-N19 | Validé localement | 19 modules vérifiés avec détection de concurrence. Contrôles ciblés après durcissement SQLite, lint, vet, ShellCheck, actionlint et rejeu fictif réussis. Dernière distribution temporaire avec 16 fichiers, 6 plateformes et 108 exécutables analysés par Trivy. Restauration native testée sous Linux. Aucune publication. |
+| 2026-12-21 | Installation répétée | Validé localement | Simulation sur les 17 plugins présents, lot mixte en répertoire temporaire, conservation des approbations et rejet des exécutables altérés. |
+| 2026-12-21 | Configuration complète | Validé localement | Modèle unique embarqué par `config example`, section commune et 22 sections de commandes et actions, contrôle automatique des options. Validation, installation simulée, tableau de bord et simulations testés en espace temporaire. |

@@ -59,6 +59,7 @@ type Exchange interface {
 }
 
 type Options struct {
+	NewsDB  string
 	Plugins pluginmanager.Manager
 	Version string
 	// HideAmounts removes quantities, values and totals from account tools.
@@ -329,6 +330,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	})
 	runner := registerPlugins(server, opts.Plugins, annotations)
 	registerSkills(server, runner, annotations)
+	registerNews(server, opts.NewsDB, runner, annotations)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
 	if opts.Trading {

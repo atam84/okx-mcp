@@ -1,0 +1,7 @@
+{
+  "quantity": 20,
+  "price": 100,
+  "future": 99,
+  "cost_bps": 10,
+  "alternative": {"asset": "BTC", "price": 80000, "future": 79500}
+}

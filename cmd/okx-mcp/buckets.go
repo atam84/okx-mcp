@@ -97,6 +97,7 @@ func listOrNone(list []string) string {
 
 func runBucketsSet(args []string) error {
 	fs := flag.NewFlagSet("buckets set", flag.ContinueOnError)
+	demo := demoFlag(fs)
 	core := fs.String("core", "", "long-term assets, comma-separated")
 	trading := fs.String("trading", "", "trading assets, comma-separated; include stablecoins for the trading cash")
 	target := fs.String("weekly-target", "", "realized P&L to aim for each week, in USDT (empty string to remove)")
@@ -159,7 +160,7 @@ func runBucketsSet(args []string) error {
 		}
 	}
 	if len(needOpening) > 0 {
-		if err := recordOpenings(&cfg, needOpening); err != nil {
+		if err := recordOpenings(&cfg, needOpening, *demo); err != nil {
 			return err
 		}
 	}
@@ -187,8 +188,8 @@ func without(list, remove []string, from string) []string {
 // recordOpenings reads the account once and records each asset's quantity,
 // across the Trading, Funding and Simple Earn Flexible accounts, at its
 // current USDT price.
-func recordOpenings(cfg *buckets.Config, assets []string) error {
-	client, _, err := accountClient(envBool(envDemo))
+func recordOpenings(cfg *buckets.Config, assets []string, demo bool) error {
+	client, _, err := accountClient(demo)
 	if err != nil {
 		return err
 	}
