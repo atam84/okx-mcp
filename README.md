@@ -438,6 +438,8 @@ Confirm the environment, instrument, side, size, price and estimated value with 
 
 New entries, conditional entries, each entry in a batch and amendments that may increase risk require an approved `plan`. Supply `reason`, `max_size`, `invalidation_price`, `cost_bps` and `budget_usdt`. The estimated loss combines the distance to invalidation and round-trip costs. The plan does not create a stop or guarantee a maximum realized loss. The server checks the total estimated risk of a batch. Never split orders to bypass a limit.
 
+The [plan-builder](plugins/plan-builder/README.md) plugin computes such a plan offline with the same estimate, from the price, size, lot, tick and stop or, for a buy-back without a stop, an invalidation estimated below the price. It reduces an entry that exceeds the cap instead of splitting it and returns `NO_PLAN` when no plan fits. Start `cost_bps` from `get_fee_rates`.
+
 The server checks Trading `totalEq` at entry checks and persists the peak by account and environment. Deposits and withdrawals affect that reference. A missing or stale balance, an unreadable peak or a busy lock blocks new exposure. Existing orders remain unchanged. Cancellations, closes and guaranteed reductions have separate checks. Local entry refusals are recorded under `risk/refusals.jsonl`.
 
 `okx-mcp risk show [-demo]` compares the stored peak with current Trading equity after a read-only key check and prints the floor, the drawdown in basis points and whether entries are suspended. Pass the same `-max-drawdown-bps` as `serve`. `-offline` lists stored peaks without contacting OKX. After a withdrawal, `okx-mcp risk rebase [-demo]` prints the proposed change and stops. Rerun it with `-confirm` on the command line to replace the peak with current equity and append the change to `risk/rebase.jsonl`. A configuration file cannot supply `-confirm`, and the MCP server never lowers the peak.
@@ -1030,6 +1032,6 @@ The publication job waits for CI, security and packaging. It verifies the checks
 
 ## License
 
-The core, Go SDK, example programs and 17 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
+The core, Go SDK, example programs and 18 bundled plugin projects use the [MIT license](LICENSE). Each platform build includes `LICENSE` beside the binary. Desktop bundles and plugin ZIPs include a copy as well.
 
 The nine analysis and four research plugins adapt work from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Every `LICENSE` is identical to the root MIT license, credited to Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) preserves TraderMonty’s original attribution and MIT terms for the adapted material, including the guides. The 13 plugin packages include both files. Keep them together when redistributing a port.

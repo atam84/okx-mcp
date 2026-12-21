@@ -634,6 +634,8 @@ Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/ri
 
 La perte estimée vaut le notionnel USDT multiplié par la somme de la distance relative à l’invalidation et des coûts en fraction. La référence est la limite, le dernier prix pour le marché ou le seuil pour une exécution au marché différée. Un stop attaché doit correspondre à l’invalidation et son prix limite est retenu s’il est plus défavorable. Chaque ligne doit respecter son budget, et la somme des pertes estimées d’un lot doit rester sous le plafond du serveur. Le plan ne crée pas de stop. Les exécutions réelles peuvent s’écarter de l’estimation. Le plafond porte sur une demande et ne cumule pas les demandes successives.
 
+Le plugin [plan-builder](plugins/plan-builder/README.fr.md) calcule ce plan hors ligne avec la même estimation, à partir du prix, de la taille, du lot, du pas et du stop ou, pour un rachat sans stop, d’une invalidation estimée sous le prix. Il réduit une entrée trop risquée au plafond au lieu de la fractionner et renvoie `NO_PLAN` quand aucun plan ne tient. Partir de `get_fee_rates` pour `cost_bps`.
+
 Les refus des contrôles locaux d’entrée sont consignés par catégorie dans `okx-mcp/risk/refusals.jsonl` sous le dossier de configuration utilisateur, avec l’heure, l’outil et l’environnement. Le plan reste local. Les erreurs de protocole avant le gestionnaire MCP et les réponses de la plateforme sont hors de ce journal.
 
 ## Archive locale des exécutions
@@ -2083,6 +2085,6 @@ La publication attend les contrôles de qualité, de sécurité et de distributi
 
 ## Licence
 
-Le cœur, le SDK Go, les exemples et les 17 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+Le cœur, le SDK Go, les exemples et les 18 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
 Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

@@ -1,0 +1,222 @@
+{
+  "id": "plan-builder",
+  "name": "Risk plan builder",
+  "description": "Build the plan object that okx-mcp requires for a new entry, with the server's own loss estimate. Cuts an entry to fit the risk cap. Never sends an order.",
+  "version": "__VERSION__",
+  "language": "Go",
+  "protocol": "1.0",
+  "core_min": "1.0.1-beta",
+  "core_max_exclusive": "2.0.0",
+  "platform": "__PLATFORM__",
+  "executable": "__EXECUTABLE__",
+  "sha256": "__SHA256__",
+  "permissions": [],
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "price",
+      "size",
+      "lot_size",
+      "tick_size",
+      "reason"
+    ],
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "entry",
+          "exit_buy"
+        ],
+        "description": "entry: a new position with a predefined stop; exit_buy: a buy-back without a stop, estimated at exit_buy_distance_pct below the price"
+      },
+      "side": {
+        "type": "string",
+        "enum": [
+          "buy",
+          "sell"
+        ],
+        "description": "order side, default buy; exit_buy is always a buy"
+      },
+      "instrument": {
+        "type": "string",
+        "maxLength": 64,
+        "description": "echoed in the result, such as SOL-USDT or ETH-USDT-SWAP"
+      },
+      "price": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "reference price in the quote currency: the limit price, or the last price for a market order"
+      },
+      "size": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "requested size in base units (Spot) or contracts (swaps), a multiple of lot_size"
+      },
+      "lot_size": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "lot size from get_instrument"
+      },
+      "tick_size": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "tick size from get_instrument"
+      },
+      "min_size": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "minimum order size; a size reduced below it gives NO_PLAN"
+      },
+      "contract_value": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "contract value of a linear swap in base units, default 1 for Spot"
+      },
+      "quote_rate_usdt": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "USDT per unit of the quote or settlement currency, default 1"
+      },
+      "invalidation_price": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "entry only: the attached stop-loss trigger, on the adverse side and tick-aligned"
+      },
+      "stop_order_price": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "entry only: the stop-loss limit price when it is worse than the trigger"
+      },
+      "exit_buy_distance_pct": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "exit_buy only: distance of the estimated invalidation below the price, default 15"
+      },
+      "cost_bps": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9999,
+        "description": "round-trip fees and slippage, default 30; start from get_fee_rates round_trip_taker_bps"
+      },
+      "max_risk_usdt": {
+        "type": "string",
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})?$",
+        "description": "the server's -max-risk-usdt, default 5"
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "description": "the user-approved rationale copied into the plan"
+      }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "status",
+      "kind",
+      "side",
+      "size",
+      "value_usdt",
+      "estimated_loss_usdt",
+      "cap_usdt",
+      "plan",
+      "reasons"
+    ],
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "SIZE_REDUCED",
+          "NO_PLAN"
+        ],
+        "description": "NO_PLAN means no order should be placed"
+      },
+      "kind": {
+        "type": "string"
+      },
+      "side": {
+        "type": "string"
+      },
+      "instrument": {
+        "type": "string"
+      },
+      "size": {
+        "type": "string",
+        "description": "size to order, reduced to fit the cap for an entry"
+      },
+      "value_usdt": {
+        "type": "string",
+        "description": "estimated order value, rounded up to the cent"
+      },
+      "estimated_loss_usdt": {
+        "type": "string",
+        "description": "value x (distance to the loss price / price + cost_bps / 10000), rounded up to the cent"
+      },
+      "cap_usdt": {
+        "type": "string"
+      },
+      "plan": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "reason",
+          "max_size",
+          "invalidation_price",
+          "cost_bps",
+          "budget_usdt"
+        ],
+        "description": "pass unchanged as plan to place_order or place_trigger_order with the same size and price; null with NO_PLAN",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "max_size": {
+            "type": "string"
+          },
+          "invalidation_price": {
+            "type": "string"
+          },
+          "cost_bps": {
+            "type": "integer"
+          },
+          "budget_usdt": {
+            "type": "string",
+            "description": "estimated loss rounded up to the cent plus one cent"
+          }
+        }
+      },
+      "reasons": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "size_reduced_to_cap",
+            "one_lot_exceeds_cap",
+            "reduced_size_below_minimum",
+            "size_below_minimum",
+            "budget_above_cap"
+          ]
+        }
+      }
+    }
+  },
+  "example": {
+    "kind": "entry",
+    "instrument": "SOL-USDT",
+    "price": "125.40",
+    "size": "1.5",
+    "lot_size": "0.0001",
+    "tick_size": "0.01",
+    "invalidation_price": "121.00",
+    "reason": "Breakout retest with a stop under the range"
+  }
+}

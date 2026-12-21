@@ -5,7 +5,7 @@
 ### 1.0.1-beta source changes
 
 - Add opt-in JSON options, a template, key and type validation, and CLI overrides. The Claude Code plugin retains version 1.0.0-beta.
-- Group the core and 17 independent plugins into six platform archives. The public asset list has 16 files. Existing releases keep their original structure.
+- Group the core and 18 independent plugins into six platform archives. The public asset list has 16 files. Existing releases keep their original structure.
 - Add a public news collector, local SQLite history, calendar import, price comparisons, alerts, HTML reports and 11 MCP tools. The three new analysis plugins start at 1.0.0-beta and require individual approval.
 - Preserve the previous 13 named skills. News analysis cannot authorize trading.
 
@@ -15,6 +15,7 @@
 - Add the read-only `get_fee_rates` tool. It signs one new endpoint, `GET /api/v5/account/trade-fee`, and returns the account's maker and taker costs in basis points with a round-trip starting value for plan `cost_bps` (P1, PL-11).
 - Document a demo server next to the live one, with `examples/clients/live-and-demo.json` (P1, QW-1).
 - Record successful signed requests locally and report the last use and estimated inactivity expiry of a Trade key without IP allowlist in `status`, `status -offline` and `check_key_permissions`, with a `key-expiry-soon` warning (P1, QW-3).
+- Add the offline `plan-builder` plugin 1.0.0-beta. It builds the entry `plan` with the server's loss estimate, reduces an entry to fit the risk cap and returns `NO_PLAN` otherwise (P1, PL-06).
 
 ### Upgrade notes
 
