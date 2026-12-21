@@ -1,0 +1,13 @@
+{
+  "article": {
+    "title": "Simulated SOL outage",
+    "source": "fixture",
+    "url": "https://example.org/sol",
+    "published_ms": 1000,
+    "received_ms": 2000,
+    "available_ms": 3000
+  },
+  "as_of_ms": 3000,
+  "before": 101,
+  "current": 100
+}

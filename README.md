@@ -138,6 +138,8 @@ MCP reads local data through `get_latest_news`, `get_asset_news`, `search_news`,
 
 `okx-mcp news dashboard -out review.html` writes a new, private HTML file. It includes publication and receipt times, evidence and external links. The page loads no remote resources.
 
+`scripts/ci/test-news.sh` runs an offline [fictional SOL incident](examples/news/sol-impact.json) and compares [hypothetical outcomes](examples/news/sol-scenarios.json). A separately defined paper plan exercises partial fills, expiry, fees and replay. News cannot submit orders.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
