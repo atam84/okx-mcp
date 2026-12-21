@@ -18,3 +18,12 @@ func TestGrouping(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func TestAssets(t *testing.T) {
+	got := Assets(Article{Title: "Cardano (ADA) and SOL-USDT, consolidation, link, soldier"})
+	if len(got) != 3 || got[0] != "ADA" || got[1] != "SOL" || got[2] != "USDT" {
+		t.Fatal(got)
+	}
+	if got := Assets(Article{Source: "solana", Title: "incident"}); len(got) != 1 || got[0] != "SOL" {
+		t.Fatal(got)
+	}
+}

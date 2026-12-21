@@ -104,6 +104,8 @@ Utiliser `-source solana` pour les [incidents Solana](https://status.solana.com/
 
 Les titres identiques après normalisation sont regroupés sur 24 h à date d’événement égale. Plusieurs domaines ne prouvent pas une confirmation indépendante.
 
+La [détection des actifs](sdk/go/news/assets.go) utilise une liste limitée de symboles en majuscules et de noms de projets. Les autres restent non attribués.
+
 ## Configuration JSON
 
 Utiliser `okx-mcp serve -config /chemin/absolu/okx.json` ou définir `OKX_CONFIG_FILE` avec un fichier de confiance. Aucun fichier n’est chargé implicitement. Placer l’option après la commande, l’action et l’identifiant éventuel. Priorité aux options explicites, puis aux variables d’environnement, à la section de la commande, à `common` et aux valeurs intégrées. Les chemins suivent les règles de la CLI. Garder les secrets dans le trousseau ou l’environnement. Activer le trading dans ce fichier a le même effet que l’option de la CLI.

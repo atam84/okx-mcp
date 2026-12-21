@@ -96,6 +96,8 @@ Use `-source solana` for [Solana status](https://status.solana.com/history.rss) 
 
 Exact normalized headlines within 24 hours are grouped by scheduled event time. Distinct hostnames do not establish independent confirmation.
 
+[Asset matching](sdk/go/news/assets.go) recognizes a limited list of uppercase tickers and project names. Unmatched assets remain unassigned.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
