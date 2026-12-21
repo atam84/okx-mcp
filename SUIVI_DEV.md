@@ -2,7 +2,44 @@
 
 [Documentation](README.fr.md) · [English](README.md) · [Simulation Spot](README.fr.md#simulation-spot-hors-ligne) · [Cahier des charges](new-features-gpt/strategie_scalping_ia_okx.md)
 
-[Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
+[Corrections et extensions](#corrections-et-extensions-issues-de-la-revue-okx-trading) · [Migration des modules Python vers Go](#migration-des-modules-python-vers-go) · [Fonctionnalités encore absentes](#fonctionnalités-encore-absentes) · [Nouvelles fonctionnalités envisageables](#nouvelles-fonctionnalités-envisageables) · [Journal de validation](#journal-de-validation)
+
+## Corrections et extensions issues de la revue okx-trading
+
+Branche `feature/distribution-config-news` à partir de `7950845`. Sources : [bugs relevés](BUGS_A_CORRIGER.md) et [proposition d’extensions](PROPOSITION-PLUGINS.md) du 21 décembre 2026. Deux agents développent dans ce dépôt, jamais en même temps : relire cette section et le journal avant chaque étape, et y noter l’état avant de rendre la main. Un commit par identifiant. Aucun ordre réel : tests sur doublures, fichiers fictifs ou données publiques.
+
+### Bugs
+
+- [ ] **B01** · Les requêtes d’actualités classent les événements du plus récent au plus ancien avant d’appliquer la limite. Le calendrier liste l’échéance la plus proche en premier.
+- [ ] **B02** · Rapprochement des actifs au-delà des 14 tickers, base de la paire retenue plutôt que la devise de cotation, liste complétable par la configuration.
+- [ ] **B03** · `since_ms` documenté comme heure de disponibilité. Ajout des filtres de publication `published_since_ms` et `published_before_ms`.
+- [ ] **B04** · Parcours position-sizer puis pre-trade-discipline-gate cohérent : entrées facultatives de régime et de coupe-circuit, état GO atteignable.
+- [ ] **B05** · backtest-expert : `slippage_tested` lu dans l’entrée, durée de test décimale.
+- [ ] **B06** · Erreurs de plugin structurées : code et chemin du champ, sans recopie des données.
+- [ ] **B07** · Schémas complets pour trade-hypothesis-ideator et trader-memory-core.
+- [ ] **B08** · trade-performance-coach n’écrit plus « aucune violation » à côté d’un verdict `RULE_VIOLATION`.
+- [ ] **B09** · drawdown-circuit-breaker : égalités d’horodatage traitées de façon prudente.
+- [ ] **B10** · signal-postmortem : relation entre `false_positive` et `false_positive_severe` explicite.
+
+### Suggestions
+
+- [ ] **S01 · QW-2** · `okx-mcp risk show` et `risk rebase -confirm`, en CLI seulement, avec journal.
+- [ ] **S02** · Référence `closes` pour les achats de clôture. **À décider** : touche aux contrôles de trading.
+- [ ] **S03** · Modèle binaire de `calculate_spot_profitability` marqué comme illustratif.
+- [ ] **S04** · Test de non-régression du plafond repris dans les instructions du serveur.
+
+### Extensions
+
+Ordre de réalisation du [§11 de la proposition](PROPOSITION-PLUGINS.md#11-ordre-de-réalisation-proposé-révisé). Les identifiants PL et QW sont ceux de la proposition.
+
+| Phase | Contenu | État |
+|---|---|---|
+| P1 | Bougies 4H et 1D ; plugin `plan-builder` (PL-06) ; `get_fee_rates` (PL-11) ; QW-1 instance démo ; QW-3 expiration de clé | À faire |
+| P2 | PL-15 : magasin SQLite, import des caches, lecture traversante, squelette du démon | À faire |
+| P3 | PL-08 étiquettes et journal d’ordres, PL-09 `reconcile`, PL-10 valeur et argent mis | À faire |
+| P4 | PL-01 données pour plugins, PL-02 `range-scanner`, PL-13 déblocages de tokens | À faire |
+| P5 | PL-03 service `watch`, PL-04 détecteurs intégrés, PL-07 étape 1 (exécutions en lecture seule) | À faire |
+| P6 | PL-05, PL-12, PL-14 ; PL-07 étape 2 (ordres de suite automatiques) | **À décider** : élargit le périmètre de trading |
 
 ## Distribution, configuration et actualités
 
