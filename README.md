@@ -108,6 +108,8 @@ English [classification rules](sdk/go/news/classify.go) report matched words. Ne
 
 Optional `history` contains up to 100 ordered, non-overlapping samples with `available_ms` and `points`. The plugin applies identical costs and horizons, reports median and mean net returns, positive counts and mean excess, and flags fewer than 30 samples. This flag is descriptive only.
 
+[news-market-strategy](plugins/news-market-strategy/README.md) compares holding against selling 25%, 50% or 100% at the current price. You supply a hypothetical future price. The remainder is marked at that price without liquidating it.
+
 ## JSON configuration
 
 Use `okx-mcp serve -config /absolute/path/okx.json` or set `OKX_CONFIG_FILE` to a trusted file. No file is loaded implicitly. Place the option after the command, action and optional ID. Explicit flags override environment settings, then command settings, then `common` and built-in defaults. Paths inside the file follow CLI rules. Keep credentials in the OS keychain or environment. Enabling trading in a trusted configuration has the same effect as the CLI flag.
