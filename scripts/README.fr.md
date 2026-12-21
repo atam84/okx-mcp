@@ -6,6 +6,19 @@ Exécuter les commandes dans **Bash depuis la racine du dépôt**, là où se tr
 
 [Déployer okx-mcp depuis les sources](#déployer-okx-mcp-depuis-les-sources) · [Compiler les 14 plugins en une commande](#compiler-tous-les-plugins) · [Installer les plugins compilés](#installer-les-plugins-compilés)
 
+## Versions portables
+
+Dès la version 1.0.1-beta, extraire une seule archive authentifiée `tar.gz` ou ZIP pour le système et le processeur. Le cœur se trouve dans `okx-mcp/bin/` et tous les plugins sous `okx-mcp/plugins/`. Pour la version 1.0.0-beta.1, il faut encore un ZIP par plugin. Consulter le [guide d’installation](../README.fr.md#installation) pour les empreintes, la sélection et la restauration.
+
+Ces simulations s’exécutent depuis le dossier extrait sous Linux ou macOS. L’installation fonctionne sans Go. Choisir un nouveau répertoire pour la première installation.
+
+```bash
+./install.sh --all --prefix "$HOME/okx-portable" --dry-run
+./install.sh --plugins count-samples,technical-analyst --prefix "$HOME/okx-portable" --dry-run
+```
+
+Sous Windows, extraire dans un nouveau dossier, utiliser `bin\okx-mcp.exe` et définir `OKX_PLUGINS_DIR` avec le chemin absolu de `plugins`. Conserver le dossier précédent pour la restauration.
+
 ## Déployer okx-mcp depuis les sources
 
 [`deploy.sh`](deploy.sh) compile le serveur depuis le dépôt courant, y compris les changements locaux. Il prend en charge Linux et macOS sur amd64 et arm64. Utiliser une copie des sources de confiance. La simulation compile un binaire temporaire, vérifie sa version et l’aide des plugins puis affiche la destination (`~/.local/bin/okx-mcp` par défaut). Elle ne crée pas le répertoire cible.

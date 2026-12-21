@@ -6,6 +6,19 @@ Run these commands in **Bash from the repository root**, where `go.mod`, `plugin
 
 [Deploy okx-mcp from source](#deploy-okx-mcp-from-source) · [Build all 14 plugins with one command](#build-all-plugins) · [Install the built plugins](#install-the-built-plugins)
 
+## Portable releases
+
+From 1.0.1-beta, extract one authenticated `tar.gz` or ZIP for your operating system and CPU. The core is under `okx-mcp/bin/`. All plugin folders are siblings under `okx-mcp/plugins/`. Older 1.0.0-beta.1 downloads have one ZIP per plugin. See the [installation guide](../README.md#installation) for checksum verification, selection and rollback.
+
+The following preview runs inside the extracted directory on Linux or macOS. The installer requires no Go toolchain. Use a new directory for the first install.
+
+```bash
+./install.sh --all --prefix "$HOME/okx-portable" --dry-run
+./install.sh --plugins count-samples,technical-analyst --prefix "$HOME/okx-portable" --dry-run
+```
+
+On Windows, extract into a new folder, use `bin\okx-mcp.exe` and point `OKX_PLUGINS_DIR` at the absolute `plugins` path. Keep the previous extracted folder for rollback.
+
 ## Deploy okx-mcp from source
 
 [`deploy.sh`](deploy.sh) builds the server from the current checkout, including local changes. It supports Linux and macOS on amd64 and arm64. Use a trusted checkout. The preview builds a temporary executable, checks its version and plugin help, and shows the destination (default `~/.local/bin/okx-mcp`) without creating the target directory.

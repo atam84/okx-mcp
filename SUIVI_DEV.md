@@ -22,7 +22,7 @@ Branche `feature/distribution-config-news` depuis `0110def`. Cœur `1.0.1-beta`,
 - [x] **R04** · Installation sélective, simulation et mise à jour sans approbation implicite.
 - [x] **R05** · Désinstallation et restauration des fichiers gérés.
 - [x] **R06** · CI, inventaire et contrôles de sécurité des exécutables et des archives.
-- [ ] **R07** · Validation des six distributions et guide de migration.
+- [x] **R07** · Validation des six distributions et guide de migration.
 
 ### Actualités
 
@@ -462,3 +462,4 @@ Ces demandes restent dans la liste générale du projet, indépendamment de l’
 | 2026-12-21 | R04 | Validé localement | Simulation sans écriture, sélection, refus d’identifiant inconnu et deux mises à jour dans un chemin temporaire avec espaces. |
 | 2026-12-21 | R05 | Validé localement | Restauration et désinstallation simulées puis exécutées sous Linux dans un préfixe temporaire. Dossiers de récupération et fichier tiers conservés. |
 | 2026-12-21 | R06 | Validé localement | Comparaison du contenu final avec les binaires soumis à Trivy et vérification de la liste de diffusion. Test d’altération Linux et ShellCheck réussis. |
+| 2026-12-21 | R07 | Validé localement | 16 fichiers pour les 14 plugins actuels. Six archives vérifiées contre 90 exécutables contrôlés par Trivy. Essais d’installation et de restauration sous Linux. Exécution native macOS et Windows non réalisée. |
