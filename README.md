@@ -823,6 +823,17 @@ okx-mcp data vacuum
 
 `backfill` asks OKX only for the missing closed candles of the window and never changes a stored one. Slots OKX does not return, such as before a listing, stay missing. `export` never overwrites a file and creates it with mode 0600. `prune` deletes only what `-retention` names; 4-hour and daily candles are kept by default.
 
+
+#### Collector daemon
+
+`okx-mcp daemon` keeps the store filled so that tools answer from local data. It loads no key and cannot send an order: it reads public candles, tickers and news only.
+
+```sh
+okx-mcp daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx
+okx-mcp daemon status
+```
+
+Each pass, every `-interval` (1 minute by default), completes the last 600 closed periods of each pair and timeframe, stores one ticker snapshot per pair from a single request and, every `-news-interval` (15 minutes, 0 to disable), syncs public news into the news database. Retention runs hourly. Requests are spaced by 220 ms. One daemon runs per store: it holds a lease renewed at each pass, so a second daemon refuses to start, and a daemon that stopped is replaced once its lease expires (three intervals, at least two minutes). `daemon status` and `data stats` show the lease and the last run of each collector with its errors. `-once` runs a single pass for a scheduler and exits with an error if a collector failed. Servers keep working without the daemon. Holdings, orders and fills are not collected yet.
 ### Movers and liquidity
 
 For `get_spot_movers`, filter the 24-hour ranking by minimum USDT volume.

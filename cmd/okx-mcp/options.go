@@ -47,6 +47,7 @@ var optionTypes = map[string]map[string]string{
 	"status":          fields("config-dir", "demo offline", "", ""),
 	"forget":          fields("", "demo", "", ""),
 	"risk":            fields("config-dir", "demo offline", "max-drawdown-bps", ""),
+	"daemon":          fields("data-dir news-db instruments timeframes news-source retention", "demo tickers", "", "interval news-interval"),
 	"data":            fields("data-dir instrument timeframe since until format out legacy-dir retention", "demo", "days limit", ""),
 }
 

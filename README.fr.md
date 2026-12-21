@@ -1352,6 +1352,28 @@ nomme `-retention` ; les bougies 4h et quotidiennes sont gardées par défaut. L
 cache ignorés à l’import sont listés par `stats` et `verify` sans faire échouer la vérification : leurs
 bougies peuvent être redemandées.
 
+### Démon de collecte
+
+`okx-mcp daemon` alimente le magasin pour que les outils répondent avec les données locales. Il ne
+charge aucune clé et ne peut envoyer aucun ordre : il lit seulement les bougies, les tickers et les
+actualités publics.
+
+```sh
+okx-mcp daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx
+okx-mcp daemon status
+```
+
+À chaque passage, toutes les `-interval` (1 minute par défaut), le démon complète les 600 dernières
+périodes clôturées de chaque paire et période, enregistre un instantané de ticker par paire à partir
+d’une seule requête et, toutes les `-news-interval` (15 minutes, 0 pour désactiver), synchronise les
+actualités publiques dans la base d’actualités. La rétention s’applique toutes les heures. Les requêtes
+sont espacées de 220 ms. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
+passage, un second démon refuse donc de démarrer, et un démon arrêté est remplacé dès l’expiration de
+son bail (trois intervalles, deux minutes au moins). `daemon status` et `data stats` affichent le bail
+et le dernier passage de chaque collecteur avec ses erreurs. `-once` fait un seul passage pour un
+planificateur et sort en erreur si un collecteur a échoué. Les serveurs fonctionnent aussi sans démon.
+Les avoirs, les ordres et les exécutions ne sont pas encore collectés.
+
 ## Régime de marché Spot
 
 L’outil MCP `analyze_spot_regime` classe une paire Spot contre USDT à un instant donné.

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"okx-mcp/internal/bars"
+	"okx-mcp/internal/daemon"
 	"okx-mcp/internal/datastore"
 	"okx-mcp/internal/okx"
 )
@@ -28,6 +29,10 @@ func (f pageFetcher) HistoryCandles(_ context.Context, inst, bar string, after i
 	return f(inst, bar, after, limit)
 }
 
+func (f pageFetcher) Tickers(context.Context, string) ([]okx.Ticker, error) {
+	return nil, errors.New("no tickers in this test")
+}
+
 // isolateStore points the data commands at temporary directories and a
 // fixed clock, with no network.
 func isolateStore(t *testing.T) (cache, data string) {
@@ -39,7 +44,7 @@ func isolateStore(t *testing.T) (cache, data string) {
 	t.Setenv(envDemo, "")
 	oldNow, oldFetch := dataNow, publicFetcher
 	dataNow = func() time.Time { return dataTestNow }
-	publicFetcher = func(bool) (bars.Fetcher, error) { return nil, errors.New("network disabled in tests") }
+	publicFetcher = func(bool) (daemon.Market, error) { return nil, errors.New("network disabled in tests") }
 	t.Cleanup(func() { dataNow, publicFetcher = oldNow, oldFetch })
 	return cache, data
 }
@@ -119,7 +124,7 @@ func TestDataImportVerifyBackfill(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	var asked []string
-	publicFetcher = func(bool) (bars.Fetcher, error) {
+	publicFetcher = func(bool) (daemon.Market, error) {
 		return pageFetcher(func(inst, bar string, after int64, limit int) ([]okx.Candle, error) {
 			asked = append(asked, fmt.Sprintf("%s %s %d", inst, bar, limit))
 			var rows []okx.Candle

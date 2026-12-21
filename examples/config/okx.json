@@ -64,6 +64,17 @@
     "timeframe": "1h",
     "until": ""
   },
+  "daemon": {
+    "data-dir": "",
+    "instruments": "BTC-USDT,ETH-USDT,SOL-USDT",
+    "interval": "1m",
+    "news-db": "",
+    "news-interval": "15m",
+    "news-source": "okx",
+    "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
+    "tickers": true,
+    "timeframes": "5m,1h,4h,1d,1d_okx"
+  },
   "dashboard": {
     "account": false,
     "alerts": "state/alerts.json",

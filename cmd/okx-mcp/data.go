@@ -15,13 +15,15 @@ import (
 	"time"
 
 	"okx-mcp/internal/bars"
+	"okx-mcp/internal/daemon"
 	"okx-mcp/internal/datastore"
 	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/okx"
 )
 
-// publicFetcher reads public candles; tests replace it.
-var publicFetcher = func(demo bool) (bars.Fetcher, error) {
+// publicFetcher reads public candles and tickers, without a key; tests
+// replace it.
+var publicFetcher = func(demo bool) (daemon.Market, error) {
 	return okx.NewProductionClient(okx.Options{Demo: demo})
 }
 
@@ -50,6 +52,7 @@ type dataStats struct {
 	Tickers     datastore.TickerStats `json:"ticker_snapshots"`
 	Conflicts   int                   `json:"candle_conflicts"`
 	Skipped     map[string][]string   `json:"legacy_files_skipped,omitempty"`
+	Daemon      *daemonState          `json:"daemon,omitempty"`
 }
 
 type dataVerify struct {
@@ -231,9 +234,20 @@ func seriesList(instruments, frames string) ([][2]string, error) {
 	return out, nil
 }
 
+type countingFetcher struct {
+	bars.Fetcher
+	n int
+}
+
+func (c *countingFetcher) HistoryCandles(ctx context.Context, inst, bar string, after int64, limit int) ([]okx.Candle, error) {
+	c.n++
+	return c.Fetcher.HistoryCandles(ctx, inst, bar, after, limit)
+}
+
 // backfill completes the closed candles of the last days, newest chunk
 // first, and stores them. Slots OKX does not return stay missing.
-func backfill(ctx context.Context, store *datastore.Store, ex bars.Fetcher, inst, frame string, days int, now time.Time, pause func(context.Context) error) (backfillResult, error) {
+func backfill(ctx context.Context, store *datastore.Store, source bars.Fetcher, inst, frame string, days int, now time.Time, pause func(context.Context) error) (backfillResult, error) {
+	ex := &countingFetcher{Fetcher: source}
 	step := bars.Steps[frame]
 	end := bars.LastClose(now, frame)
 	slots := (time.Duration(days)*24*time.Hour + step - 1) / step
@@ -267,8 +281,11 @@ func backfill(ctx context.Context, store *datastore.Store, ex bars.Fetcher, inst
 		r.Fetched += len(fresh)
 		r.Missing += int64(hi.Sub(lo)/step) - int64(len(have)+len(fresh))
 		hi = lo
-		if err := pause(ctx); err != nil {
-			return r, err
+		if ex.n > 0 {
+			ex.n = 0
+			if err := pause(ctx); err != nil {
+				return r, err
+			}
 		}
 	}
 	return r, nil
@@ -294,7 +311,10 @@ func statsOf(ctx context.Context, store *datastore.Store) (dataStats, error) {
 	if _, r.Conflicts, err = store.Conflicts(ctx, 1); err != nil {
 		return r, err
 	}
-	r.Skipped, err = store.SkippedLegacy(ctx)
+	if r.Skipped, err = store.SkippedLegacy(ctx); err != nil {
+		return r, err
+	}
+	r.Daemon, err = daemonStatus(ctx, store)
 	return r, err
 }
 
