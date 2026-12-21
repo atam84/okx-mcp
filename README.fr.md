@@ -264,6 +264,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
 | `archive -file FILE` | Synchroniser les exécutions d’un marché. `-show` relit le fichier sans clé. |
 | `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
+| `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois |
 | `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
@@ -288,7 +289,7 @@ Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer
 | Plugins locaux | `~/.local/share/okx-mcp/plugins/` ou `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
 | Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
-| Magasin de données local | `~/.local/share/okx-mcp/data/live.db` et `demo.db` (`-data-dir`, `OKX_DATA_DIR`) : bougies, instantanés de tickers et journal d’ordres, voir [Magasin de données local](#magasin-de-données-local) |
+| Magasin de données local | `~/.local/share/okx-mcp/data/live.db` et `demo.db` (`-data-dir`, `OKX_DATA_DIR`) : bougies, instantanés de tickers, journal d’ordres et historique de valeur, voir [Magasin de données local](#magasin-de-données-local) |
 | Caches publics | `~/.cache/okx-mcp/books/`, séparé en `live` et `demo` ; `~/.cache/okx-mcp/candles/` est le cache de bougies des versions précédentes, importé dans le magasin |
 | Identifiants | Trousseau système, service `okx-mcp`, entrée `live` ou `demo`, sauf identifiants fournis par l’environnement |
 
@@ -385,7 +386,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 
 - **Permissions.** Le serveur vérifie `GET /api/v5/account/config`. Il refuse toute clé avec **Withdraw** ou une permission inconnue. En lecture seule, il refuse aussi **Trade**. Une vérification positive est conservée dix minutes pour les lectures. Chaque demande de modification vérifie à nouveau la clé.
 - **Accès au compte.** `archive`, `equity -record` et `dashboard -account` exigent une clé de lecture seule. `status`, `snapshot` et la saisie des positions initiales dans `buckets set` acceptent aussi une clé Trade, avec un client incapable d’envoyer des ordres.
-- **Réseau.** Le client REST limite les appels à 27 combinaisons de méthodes et chemins sur `openapi.okx.com`, dont 19 lectures, 7 écritures liées aux ordres et un réglage du levier. Il ignore les proxys et refuse les redirections. Le carnet utilise uniquement le canal public `books` de `ws.okx.com` ou `wspap.okx.com` en démo, sans clé.
+- **Réseau.** Le client REST limite les appels à 31 combinaisons de méthodes et chemins sur `openapi.okx.com`, dont 23 lectures, 7 écritures liées aux ordres et un réglage du levier. Les historiques de dépôts et de retraits ne sont lus que pour l’[historique de valeur](#valeur-et-argent-mis) : seuls la monnaie, le montant, la date et l’état sont décodés. Il ignore les proxys et refuse les redirections. Le carnet utilise uniquement le canal public `books` de `ws.okx.com` ou `wspap.okx.com` en démo, sans clé.
 - **Limites du compte.** Aucun transfert, retrait, achat ou rachat Earn, changement de mode de compte ou de position, ni gestion de sous-compte. Les permissions ne remplacent pas l’examen de chaque demande par l’utilisateur.
 - **Confidentialité.** Le client IA peut transmettre les résultats à son fournisseur de modèle. `serve -hide-amounts` masque les montants dans les rapports de compte et conserve prix et pourcentages. Les confirmations d’ordres et les données fournies aux simulations peuvent encore contenir des quantités. Garder les exports, journaux et rapports HTML privés.
 - **Données.** La valorisation utilise un cache d’instruments d’une heure et de prix de 15 secondes. Le scanner utilise des listes fraîches. Les lectures paginées sont espacées. Une limitation de débit déclenche une pause.
@@ -393,7 +394,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **49 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **50 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -412,6 +413,7 @@ Le serveur local enregistre **49 outils hors trading**, dont certains exigent un
 | [`get_buckets`](#poches-du-portefeuille) | Poches de long terme et de trading, actifs non affectés et résultat hebdomadaire. |
 | [`get_order_journal`, `get_strategy_pnl`](#journal-dordres-et-résultats-par-stratégie) | Journal d’ordres avec étiquettes, raisons, liens et exécutions, et résultats par stratégie. |
 | [`reconcile_orders`](#rapprochement-des-ordres-ouverts) | Ordres ouverts manquants, inattendus ou différents, et exécutions absentes du journal. |
+| [`get_equity_report`](#valeur-et-argent-mis) | Valeur, argent mis, résultat, part marché et part trading, par jour ou par mois. |
 
 Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
@@ -519,6 +521,23 @@ Le rapport donne :
 - **unjournaled_fills** : les exécutions OKX des 7 derniers jours (`fills_since`) que le journal n’a pas enregistrées, en indiquant s’il connaît leur ordre.
 
 `in_sync` vaut vrai quand rien ne diffère et que chaque liste a été lue en entier. Sinon, la CLI se termine en erreur, ce qui convient à une vérification planifiée. Toutes les requêtes sont des GET signés, déjà utilisés par le journal. La comparaison ne modifie ni le compte ni le journal. Avec `fix_journal` (`-fix-journal`), le journal est ensuite synchronisé depuis OKX, et le résultat indique ce que la synchronisation a lu. Le fichier ou la liste ne sont jamais modifiés.
+
+### Valeur et argent mis
+
+`get_equity_report` et `okx-mcp value` suivent la valeur du compte face à l’argent mis, comme `track.py` dans okx-trading :
+- **valeur** : Trading, Funding et Simple Earn Flexible aux derniers prix Spot, comme `get_portfolio` ;
+- **argent mis** : la base de départ à ses propres prix, plus les dépôts moins les retraits, chacun à sa valeur en USDT à l’arrivée ;
+- **référence** (`hold`) : les avoirs de départ et chaque dépôt gardés tels quels (un dépôt de coin reste ce coin), aux prix de la période ;
+- **résultat** = valeur − argent mis = part **marché** (référence − argent mis : ce qu’aurait rapporté le fait de garder) + part **trading** (valeur − référence).
+
+Chaque ligne clôt un jour UTC ou un mois sur son dernier instantané, avec les variations depuis la ligne précédente. Sauf `offline`, un appel prend un instantané (au plus un toutes les 5 minutes). Il lit aussi les historiques de dépôts et de retraits depuis la base de départ, par deux GET signés : `asset/deposit-history` et `asset/withdrawal-history`. Seuls la monnaie, le montant, la date et l’état sont conservés, sous une empreinte de l’identifiant OKX, jamais les adresses ni les identifiants de transaction. Un dépôt de coin est valorisé à la clôture de sa bougie d’une minute. Un retrait compte ses frais de réseau. Instantanés, flux et base de départ sont rangés dans le [magasin de données local](#magasin-de-données-local) et ne sont jamais purgés.
+
+Les flux détectés ne comptent pas d’eux-mêmes :
+- `okx-mcp value flows` les compare aux flux déclarés : même monnaie, quantité à 1 % près, date à 3 jours près ;
+- les achats P2P, par carte ou en monnaie fiduciaire n’apparaissent jamais dans ces historiques : il faut les déclarer ;
+- une fois la comparaison juste, `okx-mcp value flows -accept` fait compter les flux détectés à partir de maintenant, ou de `-from DATE`. Cette option ne s’accepte qu’en ligne de commande.
+
+`okx-mcp value import -file FILE` lit une base de départ, des `deposits`, des `withdrawals` et des `snapshots` au format de `state.json` d’okx-trading, en ignorant les autres clés. Un dépôt donne `time`, `amount` (sa valeur en USDT à l’arrivée) et, pour un coin, `asset` et `qty`. Une base importée remplace la précédente ; sans elle, le premier instantané sert de base. `value report` reprend l’outil, `value record` collecte seulement, et `data stats` compte l’historique. Avec `serve -hide-amounts`, le rapport ne garde que les pourcentages.
 
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille
@@ -1359,7 +1378,9 @@ reconstituer la file d’attente du carnet.
 
 okx-mcp conserve les données de marché publiques dans un fichier SQLite par environnement, `live.db`
 ou `demo.db`, dans `-data-dir`, `OKX_DATA_DIR` ou `~/.local/share/okx-mcp/data`. Le dossier est créé
-en 0700 et les fichiers en 0600. Aucune clé n’y est enregistrée.
+en 0700 et les fichiers en 0600. Aucune clé n’y est enregistrée. Le même fichier contient le
+[journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et l’[historique de valeur](#valeur-et-argent-mis) :
+ce sont des données privées du compte, rangées sous une empreinte de compte, jamais purgées ni envoyées ailleurs.
 
 - **Lecture traversante.** `get_candles`, `get_spot_indicators`, `get_spot_levels` et `analyze_spot_regime`
   lisent le magasin, ne demandent à OKX que les bougies clôturées manquantes et les y écrivent.

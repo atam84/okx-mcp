@@ -53,6 +53,7 @@ type dataStats struct {
 	Conflicts   int                     `json:"candle_conflicts"`
 	Skipped     map[string][]string     `json:"legacy_files_skipped,omitempty"`
 	Journal     datastore.JournalCounts `json:"order_journal"`
+	Equity      datastore.EquityCounts  `json:"value_history"`
 	Daemon      *daemonState            `json:"daemon,omitempty"`
 }
 
@@ -316,6 +317,9 @@ func statsOf(ctx context.Context, store *datastore.Store) (dataStats, error) {
 		return r, err
 	}
 	if r.Journal, err = store.JournalTotals(ctx); err != nil {
+		return r, err
+	}
+	if r.Equity, err = store.EquityTotals(ctx); err != nil {
 		return r, err
 	}
 	r.Daemon, err = daemonStatus(ctx, store)

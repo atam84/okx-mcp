@@ -49,7 +49,8 @@ type endpoint struct {
 
 // allowedEndpoints is the complete set of requests this program can make,
 // keyed by method and path. There is no transfer, withdrawal, general
-// account configuration, sub-account or Earn purchase/redemption endpoint here.
+// account configuration, sub-account or Earn purchase/redemption endpoint
+// here; deposit and withdrawal histories are read-only GETs.
 var allowedEndpoints = map[string]endpoint{
 	"GET /api/v5/public/funding-rate":                        {},
 	"GET /api/v5/public/funding-rate-history":                {},
@@ -69,6 +70,8 @@ var allowedEndpoints = map[string]endpoint{
 	"GET /api/v5/account/positions":            {signed: true},
 	"GET /api/v5/asset/balances":               {signed: true},
 	"GET /api/v5/finance/savings/balance":      {signed: true},
+	"GET /api/v5/asset/deposit-history":        {signed: true},
+	"GET /api/v5/asset/withdrawal-history":     {signed: true},
 	"GET /api/v5/trade/order":                  {signed: true},
 	"GET /api/v5/trade/orders-pending":         {signed: true},
 	"GET /api/v5/trade/orders-algo-pending":    {signed: true},

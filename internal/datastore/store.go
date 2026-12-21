@@ -83,6 +83,25 @@ CREATE TABLE journal_labels(
  account TEXT NOT NULL, order_id TEXT NOT NULL, tag TEXT NOT NULL, closes TEXT NOT NULL,
  note TEXT NOT NULL, at_ms INTEGER NOT NULL,
  PRIMARY KEY(account, order_id)) WITHOUT ROWID;`,
+	// Account value and money in (PL-10), private to the account fingerprint.
+	// Flows keep only currency, quantity, time, state and value on arrival:
+	// no address, chain or transaction ID; detected ones are keyed by a hash
+	// of OKX's record ID.
+	`CREATE TABLE equity_snapshots(
+ account TEXT NOT NULL, ts_ms INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN ('okx','import')),
+ value_usdt TEXT NOT NULL, trading_usdt TEXT NOT NULL DEFAULT '', funding_usdt TEXT NOT NULL DEFAULT '',
+ earn_usdt TEXT NOT NULL DEFAULT '', holdings TEXT NOT NULL, prices TEXT NOT NULL,
+ partial INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(account, ts_ms)) WITHOUT ROWID;
+CREATE TABLE equity_baselines(
+ account TEXT PRIMARY KEY, ts_ms INTEGER NOT NULL, holdings TEXT NOT NULL, prices TEXT NOT NULL,
+ note TEXT NOT NULL DEFAULT '', set_ms INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE cash_flows(
+ account TEXT NOT NULL, key TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('declared','detected')),
+ ts_ms INTEGER NOT NULL, ccy TEXT NOT NULL, qty TEXT NOT NULL DEFAULT '', value_usdt TEXT NOT NULL DEFAULT '',
+ state TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(account, key)) WITHOUT ROWID;
+CREATE INDEX cash_flows_by_time ON cash_flows(account, ts_ms);`,
 }
 
 // Version is the schema this binary writes.

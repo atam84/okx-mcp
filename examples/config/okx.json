@@ -96,6 +96,16 @@
     "tag": "",
     "until": ""
   },
+  "value": {
+    "by": "day",
+    "config-dir": "",
+    "data-dir": "",
+    "file": "",
+    "limit": 31,
+    "offline": false,
+    "since": "",
+    "until": ""
+  },
   "reconcile": {
     "config-dir": "",
     "data-dir": "",

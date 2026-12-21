@@ -38,6 +38,8 @@ type Exchange interface {
 	Balance(ctx context.Context) (okx.AccountBalance, error)
 	FundingBalances(ctx context.Context) ([]okx.FundingBalance, error)
 	SavingsBalances(ctx context.Context) ([]okx.SavingsBalance, error)
+	DepositHistory(ctx context.Context, before int64) ([]okx.Deposit, error)
+	WithdrawalHistory(ctx context.Context, before int64) ([]okx.Withdrawal, error)
 	Positions(ctx context.Context) ([]okx.Position, error)
 	PendingOrders(ctx context.Context, after string) ([]okx.Order, error)
 	PendingAlgoOrders(ctx context.Context, ordType, after string) ([]okx.AlgoOrder, error)
@@ -361,6 +363,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerBucketsTool(server, s, annotations)
 	registerJournalTools(server, s, annotations)
 	registerReconcileTool(server, s, annotations)
+	registerEquityTool(server, s, annotations)
 	if opts.Trading {
 		registerTradingTools(server, s)
 	}

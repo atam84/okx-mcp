@@ -253,7 +253,7 @@ These commands resolve paths without opening the keychain, contacting OKX, creat
 | Plugin approvals | `~/.config/okx-mcp/plugins.json` |
 | Plugin packages | `~/.local/share/okx-mcp/plugins/` or `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Portfolio split and risk history | `~/.config/okx-mcp/buckets.json` and `~/.config/okx-mcp/risk/` |
-| Local data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): candles and ticker snapshots, see [Local data store](#local-data-store) |
+| Local data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): candles, ticker snapshots, the order journal and the value history, see [Local data store](#local-data-store) |
 | Public caches | `~/.cache/okx-mcp/books/` with live and demo data separated; `~/.cache/okx-mcp/candles/` is the candle cache of earlier versions, imported into the data store |
 | Credentials | OS keychain service `okx-mcp`, entry `live` or `demo` |
 
@@ -343,7 +343,7 @@ For a native client on a private network, see [mobile access](#mobile-access).
 ## Security and privacy
 
 - The server checks `GET /api/v5/account/config` before private access. Positive read checks are cached for ten minutes. The CLI’s `status`, `snapshot` and initial `buckets set` reads can accept a Trade key using a client that cannot send orders. A successful `status` check does not guarantee RO server access. `archive`, `equity -record` and `dashboard -account` require a Read-only key.
-- The REST client allows selected paths on `openapi.okx.com` and rejects redirects. The public `books` channel uses `ws.okx.com` or the demo endpoint `wspap.okx.com`. The server does not offer withdrawals, transfers, Earn subscriptions, subaccount administration or account mode changes.
+- The REST client allows selected paths on `openapi.okx.com` and rejects redirects. The deposit and withdrawal histories are read with signed GETs for the [value history](#value-and-money-in); only the currency, amount, time and state are decoded, never addresses or transaction IDs. The public `books` channel uses `ws.okx.com` or the demo endpoint `wspap.okx.com`. The server does not offer withdrawals, transfers, Earn subscriptions, subaccount administration or account mode changes.
 - Your MCP client may transmit data to its model provider. `serve -hide-amounts` keeps prices and percentages visible. Order confirmations and simulation inputs can still contain quantities. Protect exports, local journals and HTML reports.
 - The core passes a minimal environment to plugins. Approved executables retain your OS access to files and networks. Only run programs you trust.
 
@@ -366,6 +366,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `buckets show`, `buckets set` | Read or change the local portfolio split. Both accept `-file PATH`. |
 | `archive -file FILE` | Sync fills. `-show` reads the existing file offline. |
 | `journal [show\|sync\|pnl\|label]` | Read the [order journal](#order-journal-and-results-by-strategy) and its results by strategy, or tag past orders in it |
+| `value [report\|record\|flows\|import]` | Follow the [account's value against the money put in](#value-and-money-in), by day or month |
 | `reconcile [-file FILE] [-fix-journal]` | [Compare](#reconcile-open-orders) expected open orders with OKX. Exits with an error when anything differs. |
 | `equity -file FILE` | Read the equity series. Use `-record`, `-input` or `-svg` to append, import or plot. |
 | `dashboard -out FILE` | Create a private HTML report from `-input FILE` or `-account` |
@@ -374,7 +375,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **49 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **50 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -390,6 +391,7 @@ The local server registers **49 non-trading tools**. The RW options add nine ord
 | `get_buckets` | Long-term and trading allocations, unassigned assets and weekly trading results |
 | `get_order_journal`, `get_strategy_pnl` | The [order journal](#order-journal-and-results-by-strategy) with tags, reasons, links and fills, and the results by strategy |
 | `reconcile_orders` | [Missing, unexpected and different open orders](#reconcile-open-orders), and fills the journal lacks |
+| `get_equity_report` | [Value, money in, result, market part and trading part](#value-and-money-in), by day or month |
 
 The valuation uses last Spot prices and up to three conversion steps. Stablecoins have no assumed USDT parity. Debts reduce value. Check `partial_valuation`, `unpriced_assets` and warnings about unavailable data. Other Earn products, staking, bots, copy trading and subaccounts are outside the total.
 
@@ -487,6 +489,25 @@ The report lists:
 - **unjournaled_fills**: OKX fills of the last 7 days (`fills_since`) that the journal has not recorded, and whether it knows their order.
 
 `in_sync` is true when nothing differs and every listing was complete. The CLI exits with an error otherwise, which suits a scheduled check. All requests are signed GETs, and no request is new: the comparison changes neither the account nor the journal. With `fix_journal` (`-fix-journal`), the journal is then synced from OKX and the result reports what the sync read. The file or list is never changed.
+
+### Value and money in
+
+`get_equity_report` and `okx-mcp value` follow the account's value against the money put in, as okx-trading's `track.py` does:
+
+- **value**: Trading, Funding and Simple Earn Flexible at last Spot prices, as `get_portfolio`;
+- **money in**: the baseline at its own prices, plus deposits less withdrawals, each at its USDT value on arrival;
+- **hold**: the benchmark. It is the baseline holdings and every deposit kept as it came, so a coin deposit stays that coin, valued at the period's prices;
+- **result** = value − money in = **market** (hold − money in, what holding would have made) + **trading** (value − hold).
+
+Each row closes a UTC day or month on its last snapshot, and gives the changes since the previous row. Unless `offline`, a call takes a snapshot (at most one every 5 minutes) and reads the deposit and withdrawal histories since the baseline. Those are two signed GETs, `asset/deposit-history` and `asset/withdrawal-history`. Only the currency, amount, time and state are kept, under a hash of OKX's record ID. A coin deposit is valued at the close of its one-minute candle. A withdrawal counts its network fee. Snapshots, flows and the baseline live in the [local data store](#local-data-store) and are never pruned.
+
+Detected flows do not count on their own:
+
+- `okx-mcp value flows` compares them with the declared flows, matching the same currency, a quantity within 1% and a time within 3 days.
+- P2P, card and fiat purchases never appear in these histories and must be declared.
+- Once the comparison is right, `okx-mcp value flows -accept` lets detected flows count from now on, or from `-from DATE`. The option is accepted on the command line only.
+
+`okx-mcp value import -file FILE` reads a baseline, `deposits`, `withdrawals` and `snapshots` in the shape of okx-trading's `state.json`, and ignores other keys. A deposit gives `time`, `amount` (its USDT value on arrival) and, for a coin, `asset` and `qty`. An imported baseline replaces the previous one. Without one, the first snapshot is the baseline. `value report` mirrors the tool, `value record` only collects, and `data stats` counts the history. With `serve -hide-amounts`, the report keeps only percentages.
 
 <a id="core-and-trading-buckets"></a>
 ## Portfolio buckets and local reports
@@ -836,7 +857,7 @@ Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly
 
 ### Local data store
 
-okx-mcp keeps public market data in one SQLite file per environment, `live.db` or `demo.db`, in `-data-dir`, `OKX_DATA_DIR` or `~/.local/share/okx-mcp/data`. The directory is created with mode 0700 and the files with 0600. No key is stored.
+okx-mcp keeps public market data in one SQLite file per environment, `live.db` or `demo.db`, in `-data-dir`, `OKX_DATA_DIR` or `~/.local/share/okx-mcp/data`. The directory is created with mode 0700 and the files with 0600. No key is stored. The same file holds the [order journal](#order-journal-and-results-by-strategy) and the [value history](#value-and-money-in): these are private account data, filed under an account fingerprint, never pruned and never sent anywhere.
 
 - **Read-through.** `get_candles`, `get_spot_indicators`, `get_spot_levels` and `analyze_spot_regime` read the store, fetch only the missing closed candles from OKX and write them back. A second identical request makes no request. Several servers can share the store.
 - **Immutable candles.** Only confirmed candles are stored. A candle OKX later reports with other values keeps its stored value; the call fails and the conflict is recorded for review.

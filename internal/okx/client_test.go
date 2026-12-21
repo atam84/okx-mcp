@@ -55,6 +55,8 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 		"GET /api/v5/account/positions":            {signed: true},
 		"GET /api/v5/asset/balances":               {signed: true},
 		"GET /api/v5/finance/savings/balance":      {signed: true},
+		"GET /api/v5/asset/deposit-history":        {signed: true},
+		"GET /api/v5/asset/withdrawal-history":     {signed: true},
 		"GET /api/v5/trade/order":                  {signed: true},
 		"GET /api/v5/trade/orders-pending":         {signed: true},
 		"GET /api/v5/trade/orders-algo-pending":    {signed: true},
@@ -77,7 +79,8 @@ func TestAllowlistIsExactlyTheReviewedSet(t *testing.T) {
 		if (method == http.MethodPost) != ep.write || (ep.write && (!ep.signed || (!strings.HasPrefix(path, "/api/v5/trade/") && path != leveragePath))) {
 			t.Errorf("%s: write=%v", key, ep.write)
 		}
-		if strings.Contains(path, "withdraw") || strings.Contains(path, "transfer") {
+		// The only withdrawal path is the read-only history (PL-10).
+		if (strings.Contains(path, "withdraw") && key != "GET /api/v5/asset/withdrawal-history") || strings.Contains(path, "transfer") {
 			t.Errorf("%s moves funds", key)
 		}
 	}

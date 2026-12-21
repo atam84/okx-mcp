@@ -43,6 +43,7 @@ func commands() []command {
 		{"risk", "Show the drawdown baseline or rebase it after a withdrawal.", "[show [-offline] | rebase [-confirm]] [-demo] [-max-drawdown-bps N]", "risk show -demo", runRisk},
 		{"daemon", "Collect public candles, tickers and news into the data store.", "[run|status] [-instruments PAIR,...] [options]", "daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx", runDaemon},
 		{"journal", "Sync, list and label the order journal and its results by strategy.", "[show|sync|pnl|label] [options]", "journal pnl -strategy T -detail", runJournal},
+		{"value", "Follow the account's value against the money put in, by day or month.", "[report|record|flows|import] [options]", "value report -by month", runValue},
 		{"reconcile", "Compare expected open orders with OKX and recent fills with the journal.", "[-file FILE|-] [-fills-since DATE] [-fix-journal] [-demo]", "reconcile -file expected.json", runReconcile},
 		{"data", "Inspect, verify, complete and export the local data store.", "[stats|verify|import|backfill|export|prune|vacuum] [options]", "data backfill -instrument BTC-USDT,ETH-USDT -timeframe 1h,1d_okx -days 90", runData},
 		{"snapshot", "Export Trading balances to private JSON or CSV files.", "[-format json|csv|both] [-out DIR] [-demo]", "snapshot -format csv -demo", runSnapshot},
@@ -126,6 +127,16 @@ func printCommandHelp(fs *flag.FlagSet) {
 			"{\"order_id\":\"…\",\"tag\":\"T-ARB-4\",\"closes\":\"<sale order ID>\",\"note\":\"…\"}. A later label replaces an\n"+
 			"earlier one; empty tag and closes remove it. pnl groups by the tag prefix before the first dash: sell-first\n"+
 			"round trips as tiers.py (coins gained at the buy-back price plus the quote left), average cost otherwise.")
+	case "value":
+		fmt.Fprintln(w, "report and record take a snapshot (Trading, Funding, Simple Earn Flexible) unless one is under 5 minutes old,\n"+
+			"and read the deposit and withdrawal histories since the baseline: signed GET requests, keeping only currency,\n"+
+			"amount, time and state. report -offline reads the stored history only.\n"+
+			"Money in = baseline at its prices + deposits - withdrawals at their value on arrival. Hold = baseline and deposits\n"+
+			"kept as they came, at current prices (track.py). Market = hold - money in; trading = value - hold.\n"+
+			"import reads a baseline, deposits, withdrawals and snapshots in the shape of okx-trading's state.json; other keys\n"+
+			"are ignored, and an imported baseline replaces the previous one. Without one, the first snapshot is the baseline.\n"+
+			"flows compares the declared flows with the detected ones. Detected flows count only after flows -accept, given\n"+
+			"on the command line: from -from, or from now. P2P and card purchases are never detected: import them.")
 	case "reconcile":
 		fmt.Fprintln(w, "Signed GET requests only. Without -file, the expected orders are the journal's open orders.\n"+
 			"-file lists the orders believed open, as a JSON array or one object per line: order_id or client_order_id,\n"+

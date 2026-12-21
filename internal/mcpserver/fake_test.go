@@ -51,6 +51,8 @@ type fakeExchange struct {
 	fillQueries     []okx.FillQuery
 	details         map[string]okx.Order // by ordId or clOrdId
 	history         []okx.Order          // completed orders
+	deposits        []okx.Deposit
+	withdrawals     []okx.Withdrawal
 
 	placed       []okx.OrderRequest
 	amended      []okx.AmendRequest
@@ -207,6 +209,22 @@ func (f *fakeExchange) OrderHistory(_ context.Context, q okx.OrderHistoryQuery) 
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeExchange) DepositHistory(_ context.Context, before int64) ([]okx.Deposit, error) {
+	f.count("DepositHistory")
+	if before != 0 {
+		return nil, nil
+	}
+	return f.deposits, nil
+}
+
+func (f *fakeExchange) WithdrawalHistory(_ context.Context, before int64) ([]okx.Withdrawal, error) {
+	f.count("WithdrawalHistory")
+	if before != 0 {
+		return nil, nil
+	}
+	return f.withdrawals, nil
 }
 
 func (f *fakeExchange) Fills(_ context.Context, q okx.FillQuery) ([]okx.Fill, error) {
