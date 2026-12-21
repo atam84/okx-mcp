@@ -32,6 +32,47 @@
       },
       "as_of": {
         "type": "string"
+      },
+      "market_regime": {
+        "type": "object",
+        "description": "crypto-regime-analyzer result plus as_of, the RFC 3339 time its inputs were observed. RISK_ON or NEUTRAL within 24 hours allows GO",
+        "required": [
+          "zone",
+          "as_of"
+        ],
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "RISK_ON",
+              "NEUTRAL",
+              "RISK_OFF",
+              "UNKNOWN"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "minLength": 11,
+            "description": "Timestamp with time, not a date alone"
+          }
+        }
+      },
+      "circuit_breaker": {
+        "type": "object",
+        "description": "drawdown-circuit-breaker result for the same UTC day. Only TRADING_ALLOWED allows GO",
+        "required": [
+          "recommendation",
+          "as_of_date"
+        ],
+        "properties": {
+          "recommendation": {
+            "type": "string"
+          },
+          "as_of_date": {
+            "type": "string",
+            "description": "UTC day of the breaker run, YYYY-MM-DD"
+          }
+        }
       }
     },
     "required": [
@@ -58,13 +99,18 @@
       "overall_decision": {
         "type": "string",
         "enum": [
+          "GO",
           "NO_GO",
           "REVIEW_REQUIRED",
           "NO_ACTIONABLE_ORDERS"
-        ]
+        ],
+        "description": "Advisory only: GO never places or authorizes an order"
       },
       "market_context": {
-        "type": "null"
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "candidate_results": {
         "type": "array"

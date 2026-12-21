@@ -35,4 +35,5 @@
 - Stop trade-performance-coach 1.0.1 from adding "did not show a rule violation" to a `RULE_VIOLATION` or `REVIEW_REQUIRED` review. A review rule replaces it (B08).
 - Document in signal-postmortem 1.0.1 that `false_positive_severe` is a subset of `false_positive`. Counts are unchanged (B10).
 - Describe every hypothesis card field in trade-hypothesis-ideator 1.0.1 and make `priority_score` optional. Describe the `thesis_id` format and status order in trader-memory-core 1.0.1. Both name the first invalid field (B07).
+- Let pre-trade-discipline-gate 1.1.0 return `GO` when `market_regime` is fresh and `RISK_ON` or `NEUTRAL` and `circuit_breaker` is `TRADING_ALLOWED` for the same UTC day, as the original script did. position-sizer and trade-performance-coach already asked for this `GO` (B04).
 - Return errors to the caller when `books -replay` encounters malformed input.

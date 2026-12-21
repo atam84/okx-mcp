@@ -4,7 +4,7 @@
 
 Check a list of proposed trades and return findings for each candidate and an overall decision.
 
-Supply nonempty `candidates` and an `as_of` date. Use decimal strings for risk amounts. Actionable candidates cannot receive `GO` without the external reports.
+Supply nonempty `candidates` and an `as_of` date. Use decimal strings for risk amounts. An actionable candidate reaches `GO` only with both reports: `market_regime`, the crypto-regime-analyzer result with the RFC 3339 `as_of` time of its inputs (`RISK_ON` or `NEUTRAL`, at most 24 hours old), and `circuit_breaker`, the drawdown-circuit-breaker result for the same UTC day (`TRADING_ALLOWED`). A stale, defensive or missing report keeps `REVIEW_REQUIRED`. `COOLDOWN` or `HALTED` gives `NO_GO`. An entry without a predefined stop, such as a tier rebuy, stays `NO_GO`. `GO` is advisory: orders still pass the server's own checks.
 
 ## Usage
 

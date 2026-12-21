@@ -15,14 +15,31 @@ const id = "pre-trade-discipline-gate"
 
 type object = map[string]any
 type input struct {
-	Candidates []object `json:"candidates"`
-	AsOf       string   `json:"as_of"`
+	Candidates     []object `json:"candidates"`
+	AsOf           string   `json:"as_of"`
+	MarketRegime   object   `json:"market_regime,omitempty"`
+	CircuitBreaker object   `json:"circuit_breaker,omitempty"`
 }
 
 var separators = regexp.MustCompile(`[^A-Z0-9]+`)
-var decision = []string{"NO_ACTIONABLE_ORDERS", "REVIEW_REQUIRED", "NO_GO"}
 
-func cutoff(raw string) (string, error) {
+// Decisions in increasing severity, as in the original script.
+const (
+	goRank = iota
+	noOrdersRank
+	reviewRank
+	noGoRank
+)
+
+var decision = []string{"GO", "NO_ACTIONABLE_ORDERS", "REVIEW_REQUIRED", "NO_GO"}
+
+func token(v any) string {
+	s, _ := v.(string)
+	return strings.Trim(separators.ReplaceAllString(strings.ToUpper(strings.TrimSpace(s)), "_"), "_")
+}
+
+// parse reads an explicit time. A date alone means the end of that UTC day.
+func parse(raw string) (time.Time, bool) {
 	s := strings.TrimSpace(raw)
 	if len(s) == 10 {
 		s += "T23:59:59.999999"
@@ -30,18 +47,100 @@ func cutoff(raw string) (string, error) {
 	s = strings.Replace(s, " ", "T", 1)
 	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04Z07:00", "2006-01-02T15:04:05", "2006-01-02T15:04"} {
 		if t, err := time.Parse(layout, s); err == nil && t.Year() > 0 && t.UTC().Year() > 0 && t.UTC().Year() < 10000 {
-			at := t.UTC().Truncate(time.Microsecond)
-			format := "2006-01-02T15:04:05"
-			if at.Nanosecond() != 0 {
-				format += ".000000"
-			}
-			return at.Format(format + "-07:00"), nil
+			return t.UTC().Truncate(time.Microsecond), true
 		}
 	}
-	return "", errors.New("expected explicit date")
+	return time.Time{}, false
 }
 
-func evaluate(c object) (object, int, error) {
+func iso(at time.Time) string {
+	format := "2006-01-02T15:04:05"
+	if at.Nanosecond() != 0 {
+		format += ".000000"
+	}
+	return at.Format(format + "-07:00")
+}
+
+type rule struct {
+	rank   int
+	reason string
+}
+
+const maxRegimeAge = 24 * time.Hour
+
+// regime reads a crypto-regime-analyzer result with the time its inputs were
+// observed. A defensive, unknown or stale regime asks for review.
+func regime(r object, at time.Time) ([]rule, object) {
+	if r == nil {
+		return []rule{{reviewRank, "market_regime artifact not provided"}}, nil
+	}
+	zone := token(r["zone"])
+	summary := object{"source": "crypto-regime-analyzer", "zone": nil}
+	if zone != "" {
+		summary["zone"] = zone
+	}
+	raw, _ := r["as_of"].(string)
+	observed, ok := parse(raw)
+	if !ok || len(strings.TrimSpace(raw)) == 10 {
+		return []rule{{reviewRank, "market_regime has no as_of timestamp; supply the time its inputs were observed"}}, summary
+	}
+	summary["as_of"] = iso(observed)
+	age := at.Sub(observed)
+	summary["age_hours"] = float64(age.Round(36*time.Second)) / float64(time.Hour)
+	switch {
+	case age < -5*time.Minute:
+		return []rule{{reviewRank, "market_regime (" + iso(observed) + ") is newer than the evaluation time (" + iso(at) + ")"}}, summary
+	case age > maxRegimeAge:
+		return []rule{{reviewRank, fmt.Sprintf("market_regime is %.1fh old (max 24h); rerun crypto-regime-analyzer", age.Hours())}}, summary
+	}
+	switch zone {
+	case "RISK_ON", "NEUTRAL":
+		return nil, summary
+	case "RISK_OFF":
+		return []rule{{reviewRank, "crypto regime is RISK_OFF (defensive conditions observed); review before adding risk"}}, summary
+	case "UNKNOWN":
+		return []rule{{reviewRank, "crypto regime is UNKNOWN (insufficient data); review before adding risk"}}, summary
+	}
+	label := zone
+	if label == "" {
+		label = "<missing>"
+	}
+	return []rule{{reviewRank, "crypto regime zone is unknown: " + label}}, summary
+}
+
+// breaker reads a drawdown-circuit-breaker result. Only a TRADING_ALLOWED
+// result for the evaluation's UTC day lets an entry through.
+func breaker(b object, at time.Time) ([]rule, any) {
+	if b == nil {
+		return []rule{{reviewRank, "circuit_breaker artifact not provided"}}, nil
+	}
+	var state string
+	for _, key := range []string{"recommendation", "decision", "status"} {
+		if b[key] != nil {
+			state = token(b[key])
+			break
+		}
+	}
+	switch state {
+	case "":
+		return []rule{{reviewRank, "circuit_breaker artifact has no recommendation field"}}, nil
+	case "COOLDOWN", "HALTED", "TRADING_HALTED":
+		return []rule{{noGoRank, "circuit_breaker recommendation is " + state}}, state
+	case "TRADING_ALLOWED":
+	default:
+		return []rule{{reviewRank, "circuit_breaker recommendation is unknown: " + state}}, state
+	}
+	day := at.Format(time.DateOnly)
+	if d, _ := b["as_of_date"].(string); d != day {
+		if d == "" {
+			d = "<missing>"
+		}
+		return []rule{{reviewRank, "circuit_breaker as_of_date " + d + " is not the evaluation day " + day + "; rerun drawdown-circuit-breaker"}}, state
+	}
+	return nil, state
+}
+
+func evaluate(c object, external []rule) (object, int, error) {
 	symbol, ok := c["symbol"].(string)
 	if !ok || strings.TrimSpace(symbol) == "" {
 		return nil, 0, errors.New("missing symbol")
@@ -74,31 +173,37 @@ func evaluate(c object) (object, int, error) {
 		}
 	}
 	reasons := []string{}
-	rank := 1
+	rank := reviewRank
+	raise := func(r int, reason string) {
+		rank = max(rank, r)
+		reasons = append(reasons, reason)
+	}
 	actionable := false
 	switch intent {
 	case "WATCHLIST", "DELAYED_EP_WATCH", "PEAD_HANDOFF", "IGNORE", "REJECTED":
-		rank = 0
+		rank = noOrdersRank
 		reasons = append(reasons, "order_intent "+intent+" has no manual order to place")
 	case "ENTRY_READY", "ACTIONABLE", "ACTIONABLE_DAY1", "MANUAL_ORDER":
 		actionable = true
+		rank = goRank
 		for _, check := range checks {
 			if c[check.key] != true {
-				rank = 2
-				reasons = append(reasons, check.reason)
+				raise(noGoRank, check.reason)
 			}
 		}
 		for i, key := range fields {
 			if risks[i] == nil {
-				reasons = append(reasons, key+" is required and must be a finite non-negative number")
+				raise(reviewRank, key+" is required and must be a finite non-negative number")
 			}
 		}
 		if risks[0] != nil && risks[1] != nil && risks[1].exceeds(risks[0]) {
-			rank = 2
-			reasons = append(reasons, "actual risk "+risks[1].text+" exceeds planned risk "+risks[0].text)
+			raise(noGoRank, "actual risk "+risks[1].text+" exceeds planned risk "+risks[0].text)
 		}
-		// Neither market reports nor trading authority are part of this interface.
-		reasons = append(reasons, "market_regime artifact not provided", "circuit_breaker artifact not provided")
+		// GO needs a fresh regime and a same-day breaker. The result stays
+		// advisory: the core applies its own plan and risk checks to orders.
+		for _, r := range external {
+			raise(r.rank, r.reason)
+		}
 	default:
 		label := intent
 		if label == "" {
@@ -113,29 +218,51 @@ func evaluate(c object) (object, int, error) {
 }
 
 func analyze(in input) (object, error) {
-	at, err := cutoff(in.AsOf)
-	if err != nil || len(in.Candidates) == 0 {
-		return nil, errors.New("expected nonempty checklist and date")
+	at, ok := parse(in.AsOf)
+	if !ok {
+		return nil, plugin.Invalid("date_required", "as_of")
 	}
+	if len(in.Candidates) == 0 {
+		return nil, plugin.Invalid("non_empty", "candidates")
+	}
+	regimeRules, context := regime(in.MarketRegime, at)
+	breakerRules, state := breaker(in.CircuitBreaker, at)
+	external := append(regimeRules, breakerRules...)
 	rows := make([]object, 0, len(in.Candidates))
-	rank, count := 0, 0
-	for _, c := range in.Candidates {
-		row, priority, err := evaluate(c)
+	ranks := make([]int, 0, len(in.Candidates))
+	count := 0
+	for i, c := range in.Candidates {
+		row, priority, err := evaluate(c, external)
 		if err != nil {
-			return nil, err
+			return nil, plugin.Invalid("required", "candidates[%d].symbol", i)
 		}
 		if row["actionable"] == true {
 			count++
 		}
 		rows = append(rows, row)
-		rank = max(rank, priority)
+		ranks = append(ranks, priority)
+	}
+	// Watchlist rows do not lower the decision for actionable candidates.
+	rank := goRank
+	for i, r := range ranks {
+		if count > 0 && rows[i]["actionable"] != true && r == noOrdersRank {
+			continue
+		}
+		rank = max(rank, r)
+	}
+	if count == 0 {
+		rank = max(rank, noOrdersRank)
+	}
+	var zone any
+	if context != nil {
+		zone = context["zone"]
 	}
 	return object{
 		"schema_version": "1.0", "generated_at": time.Now().UTC().Format(time.RFC3339Nano),
-		"as_of": at, "calendar": "crypto", "overall_decision": decision[rank], "market_context": nil,
+		"as_of": iso(at), "calendar": "crypto", "overall_decision": decision[rank], "market_context": context,
 		"candidate_results": rows, "metrics": object{"candidates_total": len(rows), "actionable_candidates": count,
 			"theses_scanned": 0, "revenge_window_hours": 24}, "inputs": object{"state_dir": nil,
-			"market_regime_decision": nil, "circuit_breaker_decision": nil}, "warnings": []string{}, "rationale": "",
+			"market_regime_decision": zone, "circuit_breaker_decision": state}, "warnings": []string{}, "rationale": "",
 	}, nil
 }
 func main() { plugin.Main(id, analyze) }
