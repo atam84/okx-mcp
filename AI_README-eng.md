@@ -1,6 +1,6 @@
 # okx-mcp — reference for AI agents
 
-Compact, factual reference of what okx-mcp and its plugins do and how to use them. Written for an AI agent that calls the MCP tools or runs the CLI. Human documentation: [README.md](README.md) (English) and [README.fr.md](README.fr.md) (French). Core version 1.4.0-beta.
+Compact, factual reference of what okx-mcp and its plugins do and how to use them. Written for an AI agent that calls the MCP tools or runs the CLI. Human documentation: [README.md](README.md) (English) and [README.fr.md](README.fr.md) (French). Core version 1.4.1-beta.
 
 Sources of truth, in order: the live tool schemas (`tools/list`), `get_plugin_schema`, `okx-mcp help <command>`, then this file. If they disagree, trust the live schema and report the difference.
 
@@ -12,6 +12,7 @@ This file describes the source tree. The running server may be older: `okx-mcp v
 | 1.2.0-beta | Watch list: `watch_list`, `get_watch_events`, nine built-in detectors; both legs of a TP/SL in the journal |
 | 1.3.0-beta | `watch_add`, `watch_remove`, `watch_pause`, `ack_watch_event` (`-enable-watch-write`); `backtest_ladder`; budgets by strategy (`-budgets`); detector plugins, `tier-ladder-detector` |
 | 1.4.0-beta | Stored indicators: `get_indicator_history`, `okx-mcp indicators`; `get_spot_indicators` reads 250 candles by default instead of 120; `sr-swing-detector` |
+| 1.4.1-beta | Fix only: a connection lost to a network change is replaced in about 10 seconds instead of 15 minutes. Same tools, same store |
 
 ### Moving from 1.3.0-beta to 1.4.0-beta
 

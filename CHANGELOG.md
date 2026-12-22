@@ -4,6 +4,7 @@
 
 ### 1.4.1-beta source changes
 
+- The core moves to 1.4.1-beta for this fix. The data store and the plugins do not change (V06).
 - Leave a dead connection to OKX within seconds (B13). When the machine changed network or address, the server and the daemon kept sending requests into the lost connection and every call timed out for about 15 minutes, order tools included. A silent connection is now checked with a ping and replaced after about 10 seconds. A request caught in it fails as before and is never sent again by itself: check `get_order` after an unknown outcome. News collection gets the same check.
 
 ### 1.4.0-beta source changes
