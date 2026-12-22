@@ -43,7 +43,7 @@ func regimeFeed(pairSlope, btcSlope int, edit func(string, string, int, *okx.Can
 
 func TestRegimeHourlyBoundaryAndOffline(t *testing.T) {
 	for _, trading := range []bool{false, true} {
-		t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+		isolateData(t)
 		ex := regimeFeed(1, 1, nil)
 		cs := connect(t, ex, Options{Trading: trading, CredentialsErr: errors.New("no credentials")})
 		args := map[string]any{"instrument": " eth-usdt ", "as_of": "2026-10-31T13:00:00+01:00", "spread_bps": "2", "latency_ms": 50, "max_latency_ms": 50}
@@ -92,7 +92,7 @@ func TestRegimeConfirmationAndContext(t *testing.T) {
 		{"ETH-USDT", 0, 1, "neutral", "ETH-USDT unconfirmed"},
 		{"ETH-USDT", -1, 0, "neutral", "BTC-USDT unconfirmed"},
 	} {
-		t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+		isolateData(t)
 		ex := regimeFeed(tc.pair, tc.btc, nil)
 		r, msg := call[regimeResult](t, connect(t, ex, Options{}), regimeTool, map[string]any{"instrument": tc.id})
 		if msg != "" || r.Regime != tc.want || r.Abstain != (tc.reason != "") || tc.reason != "" && !slices.Contains(r.Reasons, tc.reason) {
@@ -125,7 +125,7 @@ func TestRegimeMissingDataAndShocks(t *testing.T) {
 		{"5m", -1, func(c *okx.Candle) { c.High = "205" }, "neutral", "previous_shock"},
 	} {
 		t.Run(tc.reason, func(t *testing.T) {
-			t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+			isolateData(t)
 			ex := regimeFeed(1, 1, func(id, frame string, offset int, c *okx.Candle) {
 				if id == btcPair && frame == tc.frame && offset == tc.offset {
 					tc.edit(c)
@@ -140,7 +140,7 @@ func TestRegimeMissingDataAndShocks(t *testing.T) {
 }
 
 func TestRegimeWeightedVWAPAndRangeBoundary(t *testing.T) {
-	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	isolateData(t)
 	ex := regimeFeed(1, 1, func(id, frame string, offset int, c *okx.Candle) {
 		if frame == "5m" && offset == 0 {
 			c.Volume = "11"
@@ -163,7 +163,7 @@ func TestRegimeWeightedVWAPAndRangeBoundary(t *testing.T) {
 }
 
 func TestRegimeExternalShocksAndValidation(t *testing.T) {
-	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	isolateData(t)
 	ex := newFake()
 	cs := connect(t, ex, Options{})
 	args := map[string]any{"instrument": btcPair, "incident": true, "spread_bps": "2.01", "latency_ms": 101, "max_latency_ms": 100}
@@ -202,7 +202,7 @@ func TestRegimeEMAUsesExponentialWeights(t *testing.T) {
 
 func TestRegimeShockPrecedesGapsAndZeroVolume(t *testing.T) {
 	for _, shock := range []bool{false, true} {
-		t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+		isolateData(t)
 		ex := regimeFeed(1, 1, func(_, frame string, offset int, c *okx.Candle) {
 			if frame != "5m" {
 				return

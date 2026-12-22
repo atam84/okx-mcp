@@ -23,6 +23,24 @@
     "dashboard": "state/backtest.html",
     "input": "examples/backtest/up.json"
   },
+  "backtest ladder": {
+    "as-of": "",
+    "buyback": "all",
+    "capital-usdt": "100",
+    "coin-pct": "50",
+    "core-pct": "50",
+    "days": 180,
+    "instrument": "OP-USDT",
+    "json": false,
+    "maker-bps": "8",
+    "offline": false,
+    "start-from": "coins",
+    "steps": "1.5,2,3",
+    "stop-pct": "0",
+    "taker-bps": "10",
+    "tiers": 4,
+    "timeframe": "5m"
+  },
   "books": {
     "analyze-usdt": "",
     "depth": 10,
@@ -43,6 +61,7 @@
   },
   "common": {
     "config-dir": "",
+    "data-dir": "",
     "demo": true,
     "news-db": "",
     "plugins-dir": ""
@@ -50,12 +69,95 @@
   "config": {
     "json": false
   },
+  "data": {
+    "data-dir": "",
+    "days": 30,
+    "format": "jsonl",
+    "instrument": "BTC-USDT",
+    "legacy-dir": "",
+    "limit": 20,
+    "out": "-",
+    "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
+    "since": "",
+    "timeframe": "1h",
+    "until": ""
+  },
+  "indicators": {
+    "current": false,
+    "data-dir": "",
+    "demo": false,
+    "instrument": "",
+    "json": false,
+    "limit": 24,
+    "offline": false,
+    "out": "-",
+    "since": "",
+    "timeframe": "",
+    "until": ""
+  },
+  "daemon": {
+    "config-dir": "",
+    "data-dir": "",
+    "indicators": true,
+    "instruments": "BTC-USDT,ETH-USDT,SOL-USDT",
+    "interval": "1m",
+    "news-db": "",
+    "news-interval": "15m",
+    "news-source": "okx",
+    "plugins-dir": "",
+    "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
+    "tickers": true,
+    "timeframes": "5m,1h,4h,1d,1d_okx",
+    "watch-interval": "5m"
+  },
+  "watch": {
+    "config-dir": "",
+    "data-dir": "",
+    "interval": "5m",
+    "limit": 100,
+    "news-db": "",
+    "plugins-dir": "",
+    "poll": "15s",
+    "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
+    "top": 5
+  },
   "dashboard": {
     "account": false,
     "alerts": "state/alerts.json",
     "equity": "state/equity.json",
     "input": "examples/account.json",
     "out": "state/account.html"
+  },
+  "journal": {
+    "config-dir": "",
+    "data-dir": "",
+    "detail": false,
+    "file": "",
+    "instrument": "",
+    "limit": 50,
+    "offline": false,
+    "since": "",
+    "state": "",
+    "strategy": "T",
+    "tag": "",
+    "until": ""
+  },
+  "value": {
+    "by": "day",
+    "config-dir": "",
+    "data-dir": "",
+    "file": "",
+    "limit": 31,
+    "offline": false,
+    "since": "",
+    "until": ""
+  },
+  "reconcile": {
+    "config-dir": "",
+    "data-dir": "",
+    "file": "",
+    "fills-since": "",
+    "fix-journal": false
   },
   "equity": {
     "file": "state/equity.json",
@@ -76,11 +178,15 @@
     "as-of-ms": 0,
     "asset": "ADA,SOL",
     "count": 1,
+    "days": 30,
+    "file": "",
     "input": "examples/account.json",
     "limit": 20,
     "out": "state/news.html",
     "pages": 1,
     "pair": "ADA-USDT",
+    "published-before-ms": 0,
+    "published-since-ms": 0,
     "query": "",
     "since-ms": 0,
     "source": "okx",
@@ -109,12 +215,18 @@
     "size-usdt": "500"
   },
   "serve": {
+    "budgets": "",
     "enable-trading": false,
+    "enable-watch-write": false,
     "hide-amounts": true,
     "max-drawdown-bps": 500,
     "max-leverage": 0,
     "max-order-usdt": "100",
     "max-risk-usdt": "5"
+  },
+  "risk": {
+    "max-drawdown-bps": 500,
+    "offline": false
   },
   "setup": {
     "demo": true
@@ -124,6 +236,7 @@
     "out": "private-exports"
   },
   "status": {
-    "demo": true
+    "demo": true,
+    "offline": false
   }
 }

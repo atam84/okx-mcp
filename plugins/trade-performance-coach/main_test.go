@@ -44,3 +44,21 @@ func TestJournalAndLosses(t *testing.T) {
 		t.Fatal("boolean stop")
 	}
 }
+
+// A violation must not come with "did not show a rule violation" (B08).
+func TestNoKeepRuleWithViolation(t *testing.T) {
+	record := object{"trade_id": "paper", "planned": object{"thesis_recorded_before_entry": true, "market_regime": "restrictive"}, "actual": object{"risk_r": "0.5"}, "risk_plan": object{"max_risk_per_trade_r": "1"}}
+	report, err := analyze(input{record})
+	if err != nil || report["overall_verdict"] != "RULE_VIOLATION" {
+		t.Fatal(report, err)
+	}
+	for _, rule := range report["next_session_operating_rules"].([]message) {
+		if rule["rule"] == keepRule["rule"] {
+			t.Fatal("contradictory rule", report)
+		}
+	}
+	clean, err := analyze(input{object{"trade_id": "paper", "planned": object{"thesis_recorded_before_entry": true}, "actual": object{"risk_r": "0.5"}, "risk_plan": object{"max_risk_per_trade_r": "1"}}})
+	if rows := clean["next_session_operating_rules"].([]message); err != nil || clean["overall_verdict"] != "OK" || len(rows) != 1 || rows[0]["rule"] != keepRule["rule"] {
+		t.Fatal(clean, err)
+	}
+}

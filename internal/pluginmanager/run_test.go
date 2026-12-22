@@ -188,9 +188,50 @@ func TestStrictPluginResponse(t *testing.T) {
 		`{"protocol":"1.0","id":"x","result":{"a":1,"a":2}}`,
 		`{"protocol":"1.0","id":"x","result":{}}{}`,
 		`{"protocol":"1.0","id":"x","error":{"code":"invalid","message":"private"}}`,
+		`{"protocol":"1.0","id":"x","error":{"code":"invalid_field","message":"m","field":"theses[0].note=private","rule":"r"}}`,
+		`{"protocol":"1.0","id":"x","error":{"code":"invalid_field","message":"m","field":"theses[0]","rule":"private value"}}`,
 	} {
 		if out, err := c.response("x", []byte(s)); err == nil || out != nil || strings.Contains(err.Error(), "private") {
 			t.Fatal(s, err)
+		}
+	}
+	reply := `{"protocol":"1.0","id":"x","error":{"code":"invalid_field","message":"private","field":"theses[12].status_history[0].at","rule":"timestamp_required"}}`
+	if _, err := c.response("x", []byte(reply)); err == nil || err.Error() != "plugin rejected input field theses[12].status_history[0].at: timestamp_required" {
+		t.Fatal(err)
+	}
+}
+
+// Schema errors name the location and keyword without the rejected values (B06).
+func TestSchemaErrorPath(t *testing.T) {
+	m := sample()
+	m.InputSchema = map[string]any{"type": "object", "additionalProperties": false, "required": []any{"theses"}, "properties": map[string]any{
+		"theses": map[string]any{"type": "array", "items": map[string]any{"type": "object", "required": []any{"at"}, "properties": map[string]any{
+			"at": map[string]any{"type": "string", "pattern": "^[0-9]+$"}, "size": map[string]any{"type": "number", "maximum": 5}}}}}}
+	m.Example = map[string]any{"theses": []any{}}
+	c, err := (Entry{Compatibility: "Compatible", Manifest: &m}).contract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		`{"theses":[{"at":"1"},{"at":"private-1"}]}`: "invalid plugin input at theses[].at (pattern), check the input schema",
+		`{"theses":[{"at":"1","size":12345}]}`:       "invalid plugin input at theses[].size (maximum), check the input schema",
+		`{"theses":[{"at":null}]}`:                   "invalid plugin input at theses[].at (type), check the input schema",
+		`{"theses":[{}]}`:                            "invalid plugin input at theses[].at (required), check the input schema",
+		`{}`:                                         "invalid plugin input at theses (required), check the input schema",
+		`{"theses":[],"privatekey":1}`:               "invalid plugin input at privatekey (additional_properties), check the input schema",
+	} {
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(in), &obj); err != nil {
+			t.Fatal(err)
+		}
+		err := c.input.Validate(obj)
+		if err == nil || schemaError(err).Error() != want || strings.Contains(schemaError(err).Error(), "12345") {
+			t.Fatal(in, err, schemaError(err))
+		}
+	}
+	for _, odd := range []string{"unexpected", "validating root: private 42", ""} {
+		if got := schemaError(errors.New(odd)).Error(); got != "invalid plugin input, check the input schema" {
+			t.Fatal(odd, got)
 		}
 	}
 }

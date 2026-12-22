@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[English](README.md) · **Français** · [Version des sources 1.0.1-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
+[English](README.md) · **Français** · [Version des sources 1.4.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
 
@@ -17,6 +17,8 @@ Par défaut, le serveur démarre en **lecture seule (RO)**. Les ordres et les mo
 [Modes RO et RW](#modes-ro-et-rw) · [Architecture](#architecture-de-lapplication) · [Plugins](#plugins-locaux) · [Créer un plugin](#créer-un-plugin-go) · [Créer un skill](#créer-un-skill) · [Compilation](#compiler-la-distribution) · [Suivi](SUIVI_DEV.md)
 
 [Configuration JSON](#configuration-json) · [Analyse des actualités](#analyse-des-actualités) · [Commandes des actualités](#commandes-des-actualités)
+
+Pour les agents IA : [AI_README-eng.md](AI_README-eng.md), en anglais, résume en un seul document les fonctionnalités, les outils, les contrôles d’ordres et les plugins.
 
 ## Modes RO et RW
 
@@ -62,10 +64,16 @@ flowchart TD
     CLI --> Manager["Gestionnaire de plugins"]
     Serve --> Manager
     Manager -->|JSON stdio| Plugin["Exécutable approuvé"]
+    Daemon["okx-mcp daemon"] -->|données publiques| API
+    Daemon --> Store["Magasin de données local"]
+    Daemon -->|liste de surveillance| Manager
+    Serve --> Store
+    CLI --> Store
 ```
 
 - [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi.
 - [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées.
+- [Le magasin de données](internal/datastore/) garde les bougies, leurs [indicateurs](internal/indicators/), le journal d’ordres, l’historique de valeur et la liste de surveillance, dans un fichier SQLite par environnement. Le [démon](internal/daemon/), facultatif, l’alimente en données publiques et lance la [veille](internal/watch/), sans clé.
 - [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole.
 - [Le catalogue intégré](internal/mcpserver/skills.json) conserve 13 noms pour `run_skill`. Les autres plugins sont accessibles via `run_plugin`. Les répertoires [skills/](skills/README.fr.md) et [strategies/](strategies/README.fr.md) contiennent les guides pour agents et les références. Le serveur analyse uniquement le répertoire configuré pour les plugins.
 
@@ -106,7 +114,7 @@ Utiliser `-source solana` pour les [incidents Solana](https://status.solana.com/
 
 Les titres identiques après normalisation sont regroupés sur 24 h à date d’événement égale. Plusieurs domaines ne prouvent pas une confirmation indépendante.
 
-La [détection des actifs](sdk/go/news/assets.go) utilise une liste limitée de symboles en majuscules et de noms de projets. Les autres restent non attribués.
+La [détection des actifs](sdk/go/news/assets.go) reconnaît plus de 100 symboles en majuscules et des noms de projets sans ambiguïté, en mots entiers : `TOP` ne correspond jamais à `OP`. Dans une paire comme `FIL/USDC` ou `BTC-USDT-SWAP`, seule la base est retenue, même inconnue. La devise de cotation ne compte que si le titre la cite ailleurs. Les symboles demandés avec `-asset`, `portfolio` ou `assets` en MCP sont aussi reconnus, y compris collés comme `PNUTUSDT`. Les mots qui sont aussi des sigles courants, comme `IP`, `ZK` ou `NOT`, ne sont reconnus que dans ces deux cas. Les autres actifs restent non attribués.
 
 Les [règles de classification](sdk/go/news/classify.go) associent aux titres anglais les mots détectés. Négation, incertitude et signaux contradictoires neutralisent la tonalité. Ces indications ne sont pas des probabilités.
 
@@ -128,7 +136,7 @@ Pour comparer une rotation, renseigner `alternative` avec `asset`, `price` et `f
 
 ### Commandes des actualités
 
-`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. Utiliser `-since-ms` et `-as-of-ms` pour l’historique. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
+`sync`, `sync-prices` et `alerts` collectent les données publiques. Définir `news-db` dans la section JSON `common` ou passer `-news-db`. `-since-ms` et `-as-of-ms` portent sur la disponibilité, c’est-à-dire l’heure de réception locale. Après une première synchronisation, tout l’historique importé paraît donc récent. Utiliser `-published-since-ms` pour une fenêtre de publication, et `-published-before-ms` (borne exclue) avec le dernier `published_ms` pour remonter page par page. Les résultats commencent par les événements publiés le plus récemment, et `-limit` conserve ceux-là. `calendar` commence par l’échéance la plus proche. `portfolio` lit un instantané local du tableau de bord. `news impact`, `news backtest` et `news compare` prennent `-input FILE` via les plugins approuvés.
 
 ```sh
 okx-mcp news sources
@@ -138,13 +146,15 @@ okx-mcp news sync-prices -pair ADA-USDT
 okx-mcp news prices -pair ADA-USDT
 okx-mcp news latest -asset ADA,SOL
 okx-mcp news history -asset SOL -limit 50
+okx-mcp news history -asset SOL -published-since-ms 1764547200000
 okx-mcp news search -query upgrade
 okx-mcp news calendar
 okx-mcp news portfolio -input examples/account.json
 okx-mcp news alerts -source okx -watch 5m -count 2
+okx-mcp news unlocks -asset STRK -days 14
 ```
 
-MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`) et `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
+MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_news`, `get_news_history`, `get_news_prices`, `get_portfolio_news` (fournir `assets`), `get_news_alerts` et `get_token_unlocks` ([calendrier des déblocages](#calendrier-des-déblocages-de-tokens)). Ils acceptent les mêmes bornes `published_since_ms` et `published_before_ms`. `since_ms` reste l’heure de disponibilité utilisée par `get_news_alerts`. `get_news_impact`, `backtest_news_event`, `get_event_statistics` et `compare_news_scenarios` exigent l’approbation du plugin correspondant. Passer l’objet d’entrée indiqué par `get_plugin_schema` dans `data`. Ces plugins sont aussi accessibles par `run_plugin`. Le catalogue historique de 13 skills reste distinct.
 
 `okx-mcp news dashboard -out revue.html` crée un fichier HTML privé avec dates, mots détectés et liens externes. La page ne charge aucune ressource distante.
 
@@ -152,13 +162,37 @@ MCP consulte la base locale avec `get_latest_news`, `get_asset_news`, `search_ne
 
 **Exemple de rejeu hors ligne.** Après installation et approbation des plugins concernés, utiliser les fichiers fictifs depuis la racine du dépôt. Pour rejouer un événement observé, renseigner `available_ms` avec la date de disponibilité de l’article, fournir à `points` les clôtures de `news prices` et fixer `as_of_ms` à la fin de la période étudiée. La fenêtre doit être complète. Un import effectué aujourd’hui ne permet pas de simuler une décision prise hier.
 
-Les trois plugins d’actualités `1.0.0-beta` disposent chacun d’un `SKILL.md` en anglais. Ils utilisent les titres, sans lire les articles complets. Un événement n’implique aucune causalité. Les résultats ne mesurent ni la fiabilité d’une source ni la probabilité de gain.
+Les trois plugins d’actualités (news-impact-analyzer en `1.0.1-beta`, les deux autres en `1.0.0-beta`) disposent chacun d’un `SKILL.md` en anglais. Ils utilisent les titres, sans lire les articles complets. Un événement n’implique aucune causalité. Les résultats ne mesurent ni la fiabilité d’une source ni la probabilité de gain.
 
 ```sh
 okx-mcp news impact -input examples/news/sol-impact.json
 okx-mcp news backtest -input examples/news/event-window.json
 okx-mcp news compare -input examples/news/sol-scenarios.json
 ```
+
+### Calendrier des déblocages de tokens
+
+okx-mcp ne télécharge aucun flux de déblocages, faute de source publique gratuite aux conditions d’utilisation claires. On importe plutôt un calendrier par source, en JSON ou en CSV, puis on le lit avec `okx-mcp news unlocks` ou l’outil `get_token_unlocks` :
+
+```sh
+okx-mcp news import-unlocks -file unlocks.csv -source tokenomist-2026-12
+okx-mcp news unlocks -asset STRK,HYPE -days 14
+```
+
+- **CSV** : un en-tête avec `asset`, `time` (RFC 3339 ou `AAAA-MM-JJ`, en UTC), et `quantity` (nombre de tokens) ou `pct_circulating` (pourcentage de l’offre en circulation : `1.5` signifie 1,5 %). `category` et `source` sont facultatifs.
+- **JSON** : `{"source":"…","covers_from":"…","covers_until":"…","unlocks":[{"asset":"STRK","time":"2027-01-15","quantity":127000000,"pct_circulating":3.1,"category":"team"}]}`.
+
+Fonctionnement des imports et des lectures :
+
+- Un fichier contient une seule source. Il couvre la période de son premier à son dernier événement, ou celle de `covers_from` et `covers_until`.
+- Un nouvel import de la même source remplace les événements de cette source sur la période couverte.
+- Une requête regarde d’un jour avant le début à `days` après. `checked` vaut vrai quand une source importée couvre toute la fenêtre. Sinon, une liste vide ne prouve rien.
+
+Conflits et stockage :
+
+- Un déblocage est marqué `conflict` quand une autre source suit le même actif, couvre cette date, et soit l’annonce avec plus de 5 % d’écart (à deux jours près), soit ne l’annonce pas. Les deux versions sont gardées et aucune n’est retenue en silence.
+- Le premier import fait passer la base d’actualités au schéma 3, avec deux tables `unlocks` et `unlock_sources`. Avant cela, la collecte d’actualités garde le schéma 2. Un binaire antérieur à 1.1.0-beta refuse le schéma 3.
+- Les plugins qui déclarent `unlocks` dans leurs [données demandées](#données-de-marché-pour-les-plugins) reçoivent les déblocages de leurs instruments et `unlocks_checked`.
 
 ## Configuration JSON
 
@@ -177,7 +211,7 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
-Le fichier généré contient `common` et les 22 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
+Le fichier généré contient `common` et les 31 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
 
 Pour générer un tableau de bord hors ligne depuis la racine du dépôt, utiliser le modèle ci-dessus dans un espace de travail neuf. Les fichiers produits dans `state/` peuvent déjà exister lors d’un second essai. Choisir alors de nouveaux chemins de sortie. Le mode mobile nécessite ses propres fichiers TLS et un jeton privé.
 
@@ -213,7 +247,7 @@ scripts/deploy.sh
 
 Indiquer le chemin absolu du binaire dans chaque client MCP puis redémarrer les clients concernés. Pour restaurer la sauvegarde, lancer `scripts/deploy.sh --rollback`. Les plugins s’installent [séparément](#plugins-locaux).
 
-Le résultat attendu est `1.0.1-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
+Le résultat attendu est `1.4.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
 
 Le plugin Claude Code reste en `1.0.0-beta`. Sa version et celles des plugins Go évoluent indépendamment du cœur.
 
@@ -225,7 +259,7 @@ Sous Linux ou macOS, lancer `./install.sh --all --dry-run` dans le dossier extra
 
 Après vérification de l’archive téléchargée, extraire son contenu puis vérifier `SHA256SUMS` dans `okx-mcp/` avec `sha256sum -c SHA256SUMS` ou `shasum -a 256 -c SHA256SUMS`. Le fichier `manifest.json` décrit le cœur, la plateforme, les versions, protocoles et empreintes des plugins. `docs/okx.json` est une configuration de démonstration.
 
-La [liste de distribution](scripts/ci/release-files.sh) de la version 1.0.1-beta prévoit 16 fichiers. Six archives portables couvrent Linux, macOS et Windows sur amd64 et arm64. Quatre paquets Linux et quatre extensions MCPB installent le cœur. Les deux fichiers restants sont `SHA256SUMS` et `sbom.cdx.json`. La version 1.0.0-beta.1 conserve ses ZIP de plugins séparés.
+La [liste de distribution](scripts/ci/release-files.sh) de la version 1.4.0-beta prévoit 16 fichiers. Six archives portables couvrent Linux, macOS et Windows sur amd64 et arm64. Quatre paquets Linux et quatre extensions MCPB installent le cœur. Les deux fichiers restants sont `SHA256SUMS` et `sbom.cdx.json`. La version 1.0.0-beta.1 conserve ses ZIP de plugins séparés.
 
 Lorsqu’une version est disponible, choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
 
@@ -252,6 +286,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `scan -pairs BTC-USDT,ETH-USDT -count 1` | Un passage du scanner. Les seuils de volume, taille et écart sont configurables. |
 | `alerts -rules FILE -state FILE` | Notifications locales. Ajouter `-replay FILE` pour travailler hors ligne. |
 | `backtest -input FILE` | Rejeu chronologique. Ajouter `-dashboard FILE` pour un rapport HTML. |
+| `backtest ladder -instrument OP-USDT` | Test d’une [échelle de paliers](#échelle-de-paliers-stratégie-t) sur les bougies publiques. |
 | `paper -journal DIR` | Relire le journal fictif. Ajouter `-input FILE` pour y inscrire des événements. |
 | `automate -input FILE` | Simuler un DCA, une grille ou une stratégie. `-watch` avec `-count` utilise des cotations publiques. |
 | `plugins list` | [Inventaire local](#plugins-locaux) avec langage, version, compatibilité et état. |
@@ -260,6 +295,13 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `snapshot [-demo]` | Exporter les soldes Trading en JSON et CSV dans `./private-exports` ou le dossier `-out`. |
 | `buckets show`, `buckets set` | Consulter ou modifier les poches locales. Les deux acceptent `-file PATH`. |
 | `archive -file FILE` | Synchroniser les exécutions d’un marché. `-show` relit le fichier sans clé. |
+| `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
+| `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois. Chaque action lit le compte avec la clé API enregistrée (Read suffit), `import` compris ; seul `report -offline` s’en passe |
+| `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
+| `daemon [run\|status]` | Tenir à jour les bougies publiques, leurs indicateurs, les tickers et les actualités, et lancer la liste de surveillance. Voir [démon de collecte](#démon-de-collecte). |
+| `data [stats\|verify\|import\|backfill\|export\|prune\|vacuum]` | Entretenir le [magasin de données local](#magasin-de-données-local) |
+| `indicators [show\|update\|rebuild\|export]` | Lire ou calculer les [indicateurs](#indicateurs-conservés) des bougies du magasin |
+| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -283,7 +325,8 @@ Ces commandes fonctionnent sans réseau. Elles calculent les chemins sans créer
 | Plugins locaux | `~/.local/share/okx-mcp/plugins/` ou `$XDG_DATA_HOME/okx-mcp/plugins/` |
 | Poches du portefeuille | `~/.config/okx-mcp/buckets.json` |
 | Sommets de capital et refus | `~/.config/okx-mcp/risk/` |
-| Caches publics | `~/.cache/okx-mcp/books/` et `~/.cache/okx-mcp/candles/`, séparés en `live` et `demo` |
+| Magasin de données local | `~/.local/share/okx-mcp/data/live.db` et `demo.db` (`-data-dir`, `OKX_DATA_DIR`) : bougies, instantanés de tickers, journal d’ordres et historique de valeur, voir [Magasin de données local](#magasin-de-données-local) |
+| Caches publics | `~/.cache/okx-mcp/books/`, séparé en `live` et `demo` ; `~/.cache/okx-mcp/candles/` est le cache de bougies des versions précédentes, importé dans le magasin |
 | Identifiants | Trousseau système, service `okx-mcp`, entrée `live` ou `demo`, sauf identifiants fournis par l’environnement |
 
 Pour choisir un autre dossier, passer `-config-dir` avec un chemin absolu à `config paths`, `plugins`, `serve`, `buckets show` ou `buckets set`. Cette option prime sur `OKX_CONFIG_DIR`, puis sur le dossier de configuration système. Pour les poches, `-file` sur les commandes `buckets` et ensuite `OKX_BUCKETS_FILE` sont prioritaires sur le chemin dérivé du dossier.
@@ -319,6 +362,8 @@ okx-mcp status -demo
 
 La saisie interactive masque les secrets. `setup` vérifie les permissions avant l’enregistrement dans le trousseau du système. Enlever `-demo` pour le compte réel si `OKX_DEMO` est désactivé. `forget -demo` supprime la clé de démonstration du trousseau local. Cela ne révoque pas la clé chez OKX.
 
+OKX supprime une clé avec la permission Trade et sans liste d’IP après 14 jours sans utilisation, sans indiquer la date du dernier usage. okx-mcp enregistre donc chaque requête signée réussie dans `keys/` sous le dossier de configuration, dans un fichier nommé d’après une empreinte de l’environnement et de la clé. `status` et `check_key_permissions` affichent l’usage enregistré avant le contrôle en cours et, pour une telle clé, l’expiration estimée avec `key-expiry-soon` dès trois jours avant. Les appels d’autres programmes ne sont pas comptés : l’estimation pèche par avance. `okx-mcp status -offline` lit seulement cet enregistrement, suppose une clé Trade sans liste d’IP et se termine en erreur en cas d’alerte, ce qui convient à un contrôle quotidien planifié. Utiliser le même `-config-dir` que `serve`.
+
 Le stockage utilise Windows Credential Manager, le trousseau macOS ou Secret Service sous Linux. En l’absence de trousseau, voir les [variables d’environnement](#variables-denvironnement).
 
 <a id="3-connect-an-ai-client"></a>
@@ -341,7 +386,7 @@ claude plugin install okx@okx-mcp-marketplace
 
 ### Claude Desktop
 
-Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.0.1-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
+Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.4.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
 
 ### Codex CLI
 
@@ -359,6 +404,17 @@ args = ["serve", "-enable-trading=false"]
 { "mcpServers": { "okx": { "command": "okx-mcp", "args": ["serve", "-enable-trading=false"] } } }
 ```
 
+### Réel et démo en parallèle
+
+Pour essayer une stratégie pendant quelques semaines sans argent réel, enregistrer un second serveur sur le compte démo à côté du serveur réel. Enregistrer d’abord une clé démo distincte avec `okx-mcp setup -demo`. Chaque processus ne lit que la clé de son environnement, et le client préfixe les outils par le nom du serveur : `okx` et `okx-demo` restent distincts. Indiquer `-demo` explicitement sur les deux pour que `OKX_DEMO` ne bascule pas l’entrée réelle.
+
+```sh
+claude mcp add --scope user --transport stdio okx -- okx-mcp serve -demo=false -enable-trading=false
+claude mcp add --scope user --transport stdio okx-demo -- okx-mcp serve -demo=true -enable-trading=true -max-order-usdt 100
+```
+
+Les autres clients peuvent partir de [`examples/clients/live-and-demo.json`](examples/clients/live-and-demo.json). Les caches de bougies et de carnets, les sommets de drawdown et les entrées du trousseau sont déjà séparés entre démo et réel. Les deux serveurs partagent la répartition en poches, le journal des refus (chaque ligne indique `demo`) et les approbations de plugins. Pour séparer aussi les poches, donner au serveur démo son propre `-config-dir`, puis y approuver ses plugins.
+
 Pour un client distant compatible avec un jeton Bearer et un réseau privé, consulter [l’accès mobile](#accès-mobile-mcp-sur-réseau-privé).
 
 <a id="security-model"></a>
@@ -366,7 +422,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 
 - **Permissions.** Le serveur vérifie `GET /api/v5/account/config`. Il refuse toute clé avec **Withdraw** ou une permission inconnue. En lecture seule, il refuse aussi **Trade**. Une vérification positive est conservée dix minutes pour les lectures. Chaque demande de modification vérifie à nouveau la clé.
 - **Accès au compte.** `archive`, `equity -record` et `dashboard -account` exigent une clé de lecture seule. `status`, `snapshot` et la saisie des positions initiales dans `buckets set` acceptent aussi une clé Trade, avec un client incapable d’envoyer des ordres.
-- **Réseau.** Le client REST limite les appels à 27 combinaisons de méthodes et chemins sur `openapi.okx.com`, dont 19 lectures, 7 écritures liées aux ordres et un réglage du levier. Il ignore les proxys et refuse les redirections. Le carnet utilise uniquement le canal public `books` de `ws.okx.com` ou `wspap.okx.com` en démo, sans clé.
+- **Réseau.** Le client REST limite les appels à 31 combinaisons de méthodes et chemins sur `openapi.okx.com`, dont 23 lectures, 7 écritures liées aux ordres et un réglage du levier. Les historiques de dépôts et de retraits ne sont lus que pour l’[historique de valeur](#valeur-et-argent-mis) : seuls la monnaie, le montant, la date et l’état sont décodés. Il ignore les proxys et refuse les redirections. Le carnet utilise uniquement le canal public `books` de `ws.okx.com` ou `wspap.okx.com` en démo, sans clé.
 - **Limites du compte.** Aucun transfert, retrait, achat ou rachat Earn, changement de mode de compte ou de position, ni gestion de sous-compte. Les permissions ne remplacent pas l’examen de chaque demande par l’utilisateur.
 - **Confidentialité.** Le client IA peut transmettre les résultats à son fournisseur de modèle. `serve -hide-amounts` masque les montants dans les rapports de compte et conserve prix et pourcentages. Les confirmations d’ordres et les données fournies aux simulations peuvent encore contenir des quantités. Garder les exports, journaux et rapports HTML privés.
 - **Données.** La valorisation utilise un cache d’instruments d’une heure et de prix de 15 secondes. Le scanner utilise des listes fraîches. Les lectures paginées sont espacées. Une limitation de débit déclenche une pause.
@@ -374,7 +430,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **45 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **55 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. `-enable-watch-write` ajoute quatre outils qui ne modifient que la [liste de surveillance](#liste-de-surveillance-et-événements) locale. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -388,8 +444,14 @@ Le serveur local enregistre **45 outils hors trading**, dont certains exigent un
 | `get_trade_history` | Exécutions récentes et synthèse par instrument ou marché. |
 | `get_order` | État d’un ordre à partir de son identifiant. |
 | [`get_leverage`](#levier-isolé-des-perpétuels) | Levier isolé et limites du contrat. |
+| [`get_fee_rates`](#frais-du-compte) | Frais maker et taker du compte pour une paire Spot ou un perpétuel linéaire, en points de base. |
 | `check_key_permissions` | Permissions, acceptation de la clé et modes du compte. |
 | [`get_buckets`](#poches-du-portefeuille) | Poches de long terme et de trading, actifs non affectés et résultat hebdomadaire. |
+| [`get_order_journal`, `get_strategy_pnl`](#journal-dordres-et-résultats-par-stratégie) | Journal d’ordres avec étiquettes, raisons, liens et exécutions, et résultats par stratégie. |
+| [`reconcile_orders`](#rapprochement-des-ordres-ouverts) | Ordres ouverts manquants, inattendus ou différents, et exécutions absentes du journal. |
+| [`get_equity_report`](#valeur-et-argent-mis) | Valeur, argent mis, résultat, part marché et part trading, par jour ou par mois. |
+| [`watch_list`, `get_watch_events`](#liste-de-surveillance-et-événements) | La liste de surveillance et les événements de ses passages, après un curseur. Sans clé. |
+| `watch_add`, `watch_remove`, `watch_pause`, `ack_watch_event` | Seulement avec `-enable-watch-write` : modifier la liste de surveillance locale ou acquitter des événements. Chaque modification est journalisée. |
 
 Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
@@ -405,10 +467,11 @@ Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions e
 | [`get_open_interest`](#intérêt-ouvert-des-contrats) | Intérêt ouvert et évolution historique. |
 | [`get_order_book`](#carnet-spot-et-websocket) | Jusqu’à 400 niveaux par côté et rejeu hors ligne. |
 | [`analyze_order_book`](#profondeur-et-glissement) | Profondeur, prix moyen, glissement et écart. |
-| [`get_candles`](#bougies-ohlcv-spot) | Bougies Spot clôturées, périodes de 1 min, 5 min et 1 h. |
+| [`get_candles`](#bougies-ohlcv-spot) | Bougies Spot clôturées, périodes de 1 min, 5 min, 1 h, 4 h et 1 jour UTC. |
 | [`analyze_spot_regime`](#régime-de-marché-spot) | Régime du marché et contexte BTC. |
 | [`get_spot_movers`](#hausses-et-baisses-spot) | Classement des hausses et baisses sur 24 h. |
 | [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR et bandes de Bollinger. |
+| [`get_indicator_history`](#indicateurs-conservés) | Les mêmes indicateurs pour 500 bougies clôturées au plus, avec leurs croisements. |
 | [`get_spot_levels`](#supports-et-résistances-spot) | Zones de support et résistance. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | Filtrage ponctuel selon le volume, l’écart et la taille disponible. |
 
@@ -421,7 +484,7 @@ Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions e
 | `get_plugin_info` | Manifeste pour un `id` du catalogue. |
 | `get_plugin_help` | Description, exemple et éventuel `SKILL.md` local en UTF-8, limité à 64 Kio. |
 | `get_plugin_schema` | Schémas JSON de l’entrée et du résultat. |
-| `run_plugin` | Programme déjà approuvé, appelé avec `id` et `data`. Renvoie `id` et `result`. |
+| `run_plugin` | Programme déjà approuvé, appelé avec `id` et `data`. Renvoie `id` et `result`. Un plugin qui déclare des [données de marché](#données-de-marché-pour-les-plugins) les reçoit d’abord du serveur. |
 
 Utiliser le même répertoire pour la CLI et le serveur local, par exemple `okx-mcp serve -plugins-dir "$HOME/.local/share/okx-mcp/plugins"`. Le serveur suit également `OKX_PLUGINS_DIR` et les [approbations locales](#approbation-et-exécution-locales) du dossier de configuration. Après une installation ou une approbation, appeler `refresh_plugins` puis consulter le schéma et l’exemple avant d’envoyer des données. Les textes fournis par les plugins sont des données externes sans autorité sur le serveur.
 
@@ -434,6 +497,7 @@ Seule la CLI permet de modifier les autorisations. Le serveur vérifie de nouvea
 | [`list_skills`](#modules-locaux-via-mcp) | Catalogue, types d’entrées, exemples et état de configuration. |
 | [`run_skill`](#modules-locaux-via-mcp) | Analyse JSON par plugin approuvé. |
 | [`backtest_spot`](#rejeu-des-stratégies-spot) | Rejeu, coûts et comparaison sous stress. |
+| [`backtest_ladder`](#échelle-de-paliers-stratégie-t) | Échelle de paliers sur les bougies publiques d’une paire, par pas et par demi-période. |
 | [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Courtier en mémoire avec liquidité partagée, latence, frais et [contrôles facultatifs](#contrôles-de-risque-du-courtier-fictif). |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Soldes fictifs, réserves et comparaison à la conservation passive. |
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Frais, gains nets, seuils de rentabilité et espérance hypothétique. |
@@ -460,6 +524,142 @@ Les tailles sont en devise de base pour le Spot ou en contrats pour les swaps. P
 Le plafond `-max-order-usdt` de 1 000 USDT par défaut s’applique à tous les ordres Spot et aux ordres sur perpétuels pouvant augmenter l’exposition. Les réductions garanties sur dérivés et les clôtures en sont exemptées. Toute nouvelle exposition doit aussi satisfaire le [plan de risque](#plan-obligatoire-avant-une-entrée) et le [contrôle de drawdown](#blocage-des-entrées-selon-le-drawdown).
 
 Chaque appel envoie au plus une requête de modification, sans relance automatique. En cas de réponse incertaine, vérifier l’état de l’ordre avec `get_order` ou `get_open_orders`. Pour un lot, rapprocher chaque identifiant client séparément. Ne jamais renvoyer un lot complet à la suite d’un rejet partiel.
+
+### Journal d’ordres et résultats par stratégie
+
+Chaque outil d’ordre accepte une étiquette facultative `tag`, par exemple `T-ARB-4`, `F-SOL-12` ou `G-ETH` : lettres, chiffres, `-`, `_` ou `.`, 48 caractères au plus. La stratégie est la partie qui précède le premier `-`. L’étiquette complète est conservée dans le journal d’ordres local, qui fait référence. OKX n’en reçoit que les lettres et les chiffres, limités à 16 (`T-ARB-4` devient `TARB4`) : c’est un simple repère visible dans l’app OKX. Le journal est rangé dans le [magasin de données local](#magasin-de-données-local) de l’environnement, sous la même empreinte de compte que `risk/`. Il n’est jamais purgé.
+
+Avant d’envoyer un ordre, le serveur inscrit son intention dans le journal : identifiant client, étiquette, `plan` et sa raison, lien `closes`, taille et prix. Il note ensuite la réponse d’OKX, les modifications et les annulations. Si le journal ne peut pas être écrit (disque plein, magasin occupé ou illisible) :
+- un ordre qui ouvre ou augmente une position est refusé, avec la raison `journal` dans `risk/refusals.jsonl` ;
+- en Spot, tout achat ouvre ou augmente une position et attend donc le journal, y compris un rachat qui cite une vente dans `closes` et un stop d’achat ;
+- une réduction (stop en réduction seule compris), un TP/SL de `place_tp_sl`, une vente Spot au comptant (stop de vente compris), `close_position` ou une annulation passe quand même. L’échec est signalé dans le résultat et dans `risk/journal-errors.jsonl`, et la synchronisation suivante relit l’ordre sur OKX.
+
+Un TP/SL attaché à un ordre reçoit un identifiant client dérivé de celui de l’ordre : ses exécutions héritent ainsi de l’étiquette de l’ordre. Un ordre créé par un ordre conditionnel ou algorithmique hérite de l’étiquette de ce dernier.
+
+`get_order_journal` et `get_strategy_pnl` synchronisent d’abord le journal avec OKX, par des requêtes signées en lecture seule : ordres ouverts, ordres algorithmiques ouverts, ordres terminés des trois derniers mois (`orders-history-archive`), exécutions, et registre `closes` de `risk/closes/`. Avec `offline`, ils lisent le journal tel quel. `get_order_journal` filtre par étiquette (`T-ARB-*` pour un préfixe), stratégie, instrument, état et période. Avec `detail`, il ajoute les événements et les exécutions de chaque ordre. Un ordre algorithmique qui n’est plus en attente devient `triggered` si un ordre le cite, sinon `ended` : l’historique d’OKX ne dit pas s’il a été annulé ou s’il a expiré. Un TP/SL ou un OCO montre ses deux branches, `take_profit_trigger` et `stop_loss_trigger` avec leurs prix d’ordre (`-1` : ordre au marché), de même qu’un ordre ordinaire avec un TP/SL attaché. `trigger_price` reprend le déclencheur du stop. Un ordre inscrit avant 1.2.0-beta reçoit sa prise de profit à la synchronisation suivante, tant qu’il est en attente.
+
+`get_strategy_pnl` fait les comptes par stratégie :
+- **Aller-retour qui vend d’abord :** un achat dont `closes` cite une vente forme avec elle un aller-retour, calculé comme dans `tiers.py` d’okx-trading. Les coins gagnés sont la quantité reçue après les frais en coin, moins la quantité vendue. Ils sont valorisés au prix de rachat, et l’on ajoute ce qui reste en devise de cotation du produit net de la vente. L’aller-retour compte dès que les achats ont reçu au moins la quantité vendue, ou dès qu’aucun de ses ordres de rachat n’est encore ouvert.
+- **Autres exécutions Spot :** coût moyen, frais compris. **Swaps :** résultat de clôture fourni par OKX, moins les frais.
+- **Résultat :** réalisé en USDT, frais, coins gagnés, allers-retours, et ce qui reste ouvert (stock au coût, ventes en attente de rachat, ordres ouverts et valeur des achats ouverts). Un gain est daté par son exécution de clôture.
+
+OKX ne permet pas d’ajouter une étiquette à un ordre existant. `okx-mcp journal label -file labels.jsonl` étiquette des ordres passés dans le journal seulement, jamais sur OKX. Le fichier contient un objet JSON par ligne : `{"order_id":"…","tag":"T-ARB-4","closes":"<ID de la vente>","note":"…"}`. Une nouvelle étiquette remplace la précédente ; `tag` et `closes` vides la retirent. Elle s’applique dès qu’une synchronisation lit l’ordre.
+
+Les autres sous-commandes :
+- `journal sync` synchronise seulement ;
+- `journal show` et `journal pnl` reprennent les deux outils, et `-offline` lit le journal sans clé. Avec `serve -hide-amounts`, ces outils et `reconcile_orders` retirent quantités, valeurs, frais et résultats, et gardent prix, états et étiquettes ;
+- `data stats` compte les ordres, exécutions et étiquettes du journal.
+
+### Budgets par stratégie
+
+`serve -budgets FILE` applique aux achats Spot les budgets de l’utilisateur. Sans l’option, rien ne change. Le fichier est en JSON, une entrée par stratégie, c’est-à-dire le préfixe de l’étiquette avant son premier `-` ([exemple](examples/budgets/budgets.json)) :
+
+```json
+{
+  "T-": {"allow_new_buys": false, "allow_follow_up_buys": true},
+  "G-": {"max_open_usdt": "100"},
+  "F-": {"max_open_usdt": "60", "max_new_usdt_per_day": "60"},
+  "default": {"max_open_usdt": "50"}
+}
+```
+
+- **Achats nouveaux et achats de suite.** Un achat qui cite une vente dans `closes` est un achat de suite : seul `allow_follow_up_buys` s’y applique, car la règle de `closes` le borne déjà au produit de la vente. Tout autre achat Spot est un nouvel achat : `allow_new_buys`, `max_open_usdt` et `max_new_usdt_per_day` s’appliquent. Les deux interrupteurs valent `true` par défaut.
+- **Exposition ouverte.** `max_open_usdt` borne ce que la stratégie engage sur les paires en USDT, tel que le journal l’enregistre : le stock au coût moyen (celui de `get_strategy_pnl`), la partie non exécutée des nouveaux achats ouverts et les nouveaux stop-achats en attente, plus l’achat demandé.
+- **Nouveaux achats du jour.** `max_new_usdt_per_day` borne les nouveaux achats passés dans les 24 dernières heures : ceux encore ouverts pour toute leur taille, les autres pour ce qui a été exécuté.
+- **Budget par défaut.** `default` couvre les achats sans étiquette et les stratégies sans budget propre ; `untagged` peut avoir le sien. Sans `default`, ces achats n’ont pas de budget.
+- **Outils concernés.** `place_order`, `place_trigger_order`, chaque achat de `place_batch_orders` (contrôlés ensemble) et un `amend_order` qui agrandit un achat Spot (pour ce qu’il ajoute, compté comme nouvel achat même sur un rachat, puisque l’agrandir exige un plan). Les ventes, réductions, annulations et swaps ne sont pas concernés, et les exemptions reduce-only et clôture du plafond par ordre restent les mêmes.
+
+Le fichier est relu avant chaque achat Spot : une modification s’applique tout de suite. `serve` refuse de démarrer avec un fichier invalide, et un fichier devenu illisible refuse les achats Spot jusqu’à sa correction. Un contrôle et son achat tiennent un verrou, si bien que deux achats ne consomment jamais la même marge. Un refus n’envoie rien, commence par `strategy budget` et est consigné dans `risk/refusals.jsonl` avec le motif `strategy budget`. `get_strategy_pnl` liste chaque budget avec ses stratégies et son utilisation. Le journal est lu tel qu’enregistré : les exécutions depuis la dernière synchronisation comptent comme les ordres ouverts dont elles viennent, et un ordre passé hors de ce serveur compte dès qu’une synchronisation l’a lu.
+
+### Rapprochement des ordres ouverts
+
+`reconcile_orders` et `okx-mcp reconcile` comparent les ordres censés être ouverts avec les ordres ouverts sur OKX, ordinaires et algorithmiques. Par défaut, les ordres attendus sont les ordres ouverts du journal, tel qu’il est enregistré, sans synchronisation préalable. L’option `-file` de la CLI (tableau JSON ou un objet par ligne) et la liste `expected` de l’outil les remplacent, par exemple par les ordres que connaît le fichier d’état d’une stratégie. Chaque entrée donne `order_id` ou `client_order_id` et `instrument`, et peut ajouter `kind` (`order` ou `algo`), `side`, `price`, `trigger_price`, `take_profit_trigger` et `stop_loss_trigger` (ordres algorithmiques), `size`, `filled`, `state` et `tag`. Seuls les champs fournis sont comparés.
+
+Le rapport donne :
+- **missing** : les ordres attendus qu’OKX ne liste plus comme ouverts, avec leur état final lu chez OKX (`filled`, `canceled`), la quantité exécutée et le prix moyen. Pour un ordre algorithmique, l’état est `triggered` si un ordre le cite, sinon `not_pending` ;
+- **unexpected** : les ordres ouverts absents de la liste attendue, avec l’état et l’étiquette du journal s’il les connaît ;
+- **differences** : sens, prix, déclencheur, taille, quantité exécutée ou état. Le déclencheur d’un stop suiveur suit le marché et n’est pas comparé ;
+- **opened_by_expected** : les ordres créés par un ordre attendu (TP/SL attaché, ordre passé au déclenchement). Ils ne comptent pas comme écarts ;
+- **unjournaled_fills** : les exécutions OKX des 7 derniers jours (`fills_since`) que le journal n’a pas enregistrées, en indiquant s’il connaît leur ordre.
+
+`in_sync` vaut vrai quand rien ne diffère et que chaque liste a été lue en entier. Sinon, la CLI se termine en erreur, ce qui convient à une vérification planifiée. Toutes les requêtes sont des GET signés, déjà utilisés par le journal. La comparaison ne modifie ni le compte ni le journal. Avec `fix_journal` (`-fix-journal`), le journal est ensuite synchronisé depuis OKX, et le résultat indique ce que la synchronisation a lu. Le fichier ou la liste ne sont jamais modifiés.
+
+### Valeur et argent mis
+
+`get_equity_report` et `okx-mcp value` suivent la valeur du compte face à l’argent mis, comme `track.py` dans okx-trading :
+- **valeur** : Trading, Funding et Simple Earn Flexible aux derniers prix Spot, comme `get_portfolio` ;
+- **argent mis** : la base de départ à ses propres prix, plus les dépôts moins les retraits, chacun à sa valeur en USDT à l’arrivée ;
+- **référence** (`hold`) : les avoirs de départ et chaque dépôt gardés tels quels (un dépôt de coin reste ce coin), aux prix de la période ;
+- **résultat** = valeur − argent mis = part **marché** (référence − argent mis : ce qu’aurait rapporté le fait de garder) + part **trading** (valeur − référence).
+
+Chaque ligne clôt un jour UTC ou un mois sur son dernier instantané, avec les variations depuis la ligne précédente. Sauf `offline`, un appel prend un instantané (au plus un toutes les 5 minutes). Il lit aussi les historiques de dépôts et de retraits depuis la base de départ, par deux GET signés : `asset/deposit-history` et `asset/withdrawal-history`. Seuls la monnaie, le montant, la date et l’état sont conservés, sous une empreinte de l’identifiant OKX, jamais les adresses ni les identifiants de transaction. Un dépôt de coin est valorisé à la clôture de sa bougie d’une minute. Un retrait compte ses frais de réseau. Instantanés, flux et base de départ sont rangés dans le [magasin de données local](#magasin-de-données-local) et ne sont jamais purgés.
+
+Les flux détectés ne comptent pas d’eux-mêmes :
+- `okx-mcp value flows` les compare aux flux déclarés : même monnaie, quantité à 1 % près, date à 3 jours près ;
+- les achats P2P, par carte ou en monnaie fiduciaire n’apparaissent jamais dans ces historiques : il faut les déclarer ;
+- une fois la comparaison juste, `okx-mcp value flows -accept` fait compter les flux détectés à partir de maintenant, ou de `-from DATE`. Cette option ne s’accepte qu’en ligne de commande.
+
+`okx-mcp value import -file FILE` lit une base de départ, des `deposits`, des `withdrawals` et des `snapshots` au format de `state.json` d’okx-trading, en ignorant les autres clés. Il a besoin de la clé API enregistrée, Read suffit, même s’il ne lit qu’un fichier : il demande seulement à OKX la configuration du compte, pour ranger les lignes sous le compte de la clé. Seul `value report -offline` fonctionne sans clé. Un dépôt donne `time`, `amount` (sa valeur en USDT à l’arrivée) et, pour un coin, `asset` et `qty`. Une base importée remplace la précédente ; sans elle, le premier instantané sert de base. `value report` reprend l’outil, `value record` collecte seulement, et `data stats` compte l’historique. Avec `serve -hide-amounts`, le rapport ne garde que les pourcentages.
+
+### Liste de surveillance et événements
+
+`okx-mcp watch` tient une liste locale de paires à surveiller, chacune avec des détecteurs intégrés ou des [détecteurs en plugin](#détecteurs-en-plugin), et range ce qu’ils trouvent comme événements dans le [magasin de données local](#magasin-de-données-local). Aucune clé n’est nécessaire. Un passage lit les bougies publiques (le magasin d’abord, puis OKX pour les bougies clôturées manquantes), fait une requête de tickers Spot, lit les ordres ouverts du journal et la base d’actualités locale. Il ne passe, ne modifie et n’annule jamais d’ordre. Un agent lit la liste avec `watch_list` et les événements avec `get_watch_events`. Il ne peut modifier la liste que sur un serveur lancé avec `-enable-watch-write`.
+
+```sh
+okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
+okx-mcp watch add '*' -detectors order-touch   # chaque paire Spot USDT avec un ordre ouvert dans le journal
+okx-mcp watch                                  # la liste (watch list)
+okx-mcp watch once                             # un passage ; code de sortie 3 si un événement action est apparu
+okx-mcp watch events -severity action -since 2026-12-21
+okx-mcp watch wait -timeout 1h                 # attend un nouvel événement action ; code de sortie 3
+okx-mcp watch pause SOL-USDT                   # resume, remove
+okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
+okx-mcp watch ack 12,13 -note "ordre toujours ouvert"   # events -unacked montre les autres
+okx-mcp watch changes                          # qui a modifié la liste, et quand
+```
+
+| Détecteur | Événement | Gravité par défaut |
+|---|---|---|
+| `price-cross:PRIX:up\|down` | Le plus haut ou le plus bas en 5 minutes depuis le dernier passage a franchi le prix | action |
+| `big-move[:PCT_1H:PCT_4H]` | Variation d’au moins 3 % en 1 h ou 4 % en 4 h pour BTC et ETH, 5 % et 8 % pour les autres | action en baisse ou si détenue, sinon info |
+| `rsi[:BAS:BAISSE:HAUT:HAUSSE]` | `oversold-dip` : RSI(14) des bougies d’une heure ≤ 25 et variation sur 24 h ≤ −8 % ; `overbought-spike` : ≥ 78 et ≥ +10 % | creux en action ; pic en info, en action si détenue |
+| `volume-spike[:RATIO:PCT]` | Volume de la dernière heure au moins 4 fois la moyenne horaire sur 24 h, avec un mouvement d’au moins 2 % en 1 h | info |
+| `daily-close-level:PRIX:below\|above:1d\|1d_okx` | La dernière clôture quotidienne a passé le niveau (`1d` clôt à 00:00 UTC, `1d_okx` à 16:00 UTC) | action |
+| `regime:JOURS:1d\|1d_okx` | La clôture quotidienne est passée de l’autre côté de sa moyenne simple sur JOURS (2 à 200) | action |
+| `news-risk` | Actualité de sécurité, de retrait de cotation ou de panne réseau sur l’actif dans les dernières 24 h, d’après la base locale | action |
+| `order-touch` | Le prix, le déclencheur ou une jambe TP/SL d’un ordre ouvert du journal était dans la fourchette depuis le dernier passage : il a peut-être été exécuté | action |
+| `range-swing:PAS:MIN[:HEURES]` | Au moins MIN allers-retours par jour de PAS % sur les clôtures horaires des HEURES dernières (6 à 96, 48 par défaut) | info |
+
+`@info` ou `@action` après un détecteur fixe sa gravité, comme `big-move@info`. `price-cross` et `regime` notent le prix ou le régime au premier passage et signalent à partir du suivant. Les mesures et les seuils reprennent `watch.py` d’okx-trading : rejoués sur le 19 décembre 2026 avec 19 paires, les deux donnent les mêmes 51 alertes. Une différence : une clôture quotidienne est désignée par son heure de clôture (`2026-12-21 16:00 UTC`), là où `watch.py` donne le jour d’ouverture de la bougie.
+
+- **Dédoublonnage.** Chaque événement a une clé ; la même clé n’est enregistrée à nouveau qu’après son délai : 4 heures pour les mouvements, creux, volumes et ordres touchés, 24 heures pour les pics et les ranges, 36 heures pour les clôtures quotidiennes et les régimes, 7 jours pour une actualité. Les événements sont gardés 90 jours et leurs identifiants ne sont jamais réutilisés : `after` sert de curseur.
+- **Entrées.** 200 au plus, chacune avec 10 détecteurs au plus et une note de 200 caractères. L’identifiant est la paire, ou `orders` pour `*` ; `-id` ajoute une seconde entrée sur la même paire et `-replace` en modifie une. `-held` marque une paire détenue. `-ttl` (par exemple `7d` ou `12h`, un an au plus) retire l’entrée à son expiration. `-source` vaut `user` ou `agent`.
+- **Passages.** `watch once` fait un passage tout de suite. `watch serve -interval 5m` en fait jusqu’à interruption, et `daemon run` en fait aussi un toutes les `-watch-interval` (5 minutes par défaut, 0 pour désactiver) quand la liste n’est pas vide : un seul démon par magasin, comme pour le [démon de collecte](#démon-de-collecte). Chaque passage couvre la fourchette en 5 minutes depuis le dernier passage réussi de la paire (15 minutes la première fois). Une paire qu’OKX ne permet pas de compléter est signalée dans `last_error` et reprise au passage suivant. Avec 60 paires, le premier passage, qui remplit le magasin, a pris 58 s, et les suivants 19 s.
+- **Modifications par un agent.** `serve -enable-watch-write` ajoute quatre outils : `watch_add`, `watch_remove`, `watch_pause` et `ack_watch_event`. Ils ne modifient que la liste locale, jamais le compte. Une entrée ajoutée ainsi a la source `agent` et expire toujours, au bout de 7 jours sauf `ttl` contraire. Chaque modification de la liste est journalisée avec son origine : `cli` pour ce terminal, `mcp` pour un agent, `scanner` ou `expiry`. `watch changes` les liste. `-tags` (ou `tags`) rattache une entrée à cinq étiquettes d’ordre au plus, comme `F-SOL-12`.
+- **Acquittement.** `watch ack` ou `ack_watch_event` marque des événements comme traités, avec une note ; un événement garde son premier acquittement. `watch events -unacked` et `unacked` montrent les autres.
+- **Scanner de ranges.** `add-from-scan` lit une sortie du [scanner de ranges](#scanner-de-ranges) et surveille ses meilleures paires retenues comme entrées `scanner`, avec `range-swing` au plus petit pas, `big-move` et `news-risk`. Une entrée `user` ou `agent` sur la même paire est laissée telle quelle. Une entrée `scanner` rejetée par deux analyses de suite est retirée.
+
+`watch_list` indique aussi si un démon tient le magasin et comment s’est passé son dernier passage de surveillance. Sans démon, les événements n’apparaissent que lorsque l’utilisateur lance un passage.
+
+### Détecteurs en plugin
+
+Une entrée de veille peut aussi lancer un plugin approuvé qui déclare la capacité `watch-detector` dans son manifeste. On le nomme `plugin:ID` parmi les détecteurs, avec `@info` ou `@action` comme les autres, trois au plus par entrée. `-params` (ou `plugin_params` dans `watch_add`) donne à chacun ses paramètres : un objet JSON par identifiant de plugin, de 4 Kio au plus chacun, vérifié contre le schéma d’entrée du plugin à l’ajout de l’entrée. Le plugin doit déjà être approuvé, comme pour `plugins run`.
+
+```sh
+okx-mcp plugins enable tier-ladder-detector
+okx-mcp watch add OP-USDT -id op-ladder -detectors plugin:tier-ladder-detector,big-move \
+  -params '{"tier-ladder-detector":{"step_pct":2,"tiers":4}}'
+okx-mcp watch once
+```
+
+- **Entrée.** À chaque passage de l’entrée, le cœur lance le plugin une fois par paire, avec l’approbation, l’empreinte et la limite de temps de tout plugin (10 s au plus), et 50 lancements de plugin au plus par passage. Le plugin reçoit `{"watch":{...}}` : l’entrée, la paire, ses paramètres, l’état qu’il a rendu la fois précédente (`null` au début), le dernier prix, l’heure du passage précédent, et les dernières bougies clôturées, 199 de 5 minutes et 250 d’une heure, suivies de la période en cours (99 de chaque pour une paire sans cet historique). Un plugin qui déclare aussi la capacité `watch-indicators` reçoit les [indicateurs](#indicateurs-conservés) de ces deux périodes, pour la dernière bougie clôturée et pour celle en cours. Un détecteur en plugin ne déclare pas de `data_requests` et n’a besoin ni de réseau ni de clé.
+- **Sortie.** Il renvoie `{"events":[...],"state":{...}}`. Chaque événement a un `kind` (lettres minuscules, chiffres et tirets), une `severity`, un message de 300 caractères au plus, une `key` de dédoublonnage, des données facultatives de 4 Kio au plus et un délai de 7 jours au plus (4 heures par défaut). Un passage prend 10 événements au plus. Si l’un enfreint une règle, le cœur rejette tout le résultat et le `last_error` de l’entrée dit pourquoi. Les événements portent le détecteur `plugin:ID` et sont enregistrés, dédoublonnés et acquittés comme les autres.
+- **État.** Un objet de 16 Kio au plus, gardé dans le magasin pour le passage suivant de cette entrée et de cette paire, même si l’entrée est remplacée ou si seule la gravité change. Un état `null` garde le précédent ; un état inutilisé pendant 8 jours est supprimé.
+- **Où il tourne.** `watch once`, `watch serve` et `daemon run` trouvent les plugins avec `-plugins-dir` et leurs approbations avec `-config-dir`, comme `plugins`. Sans dossier de plugins, ces détecteurs échouent sur leur seule entrée.
+
+En Go, `plugin.MainDetector` lit le passage et décode les paramètres dans votre propre type, et `plugintest.RunDetector` le teste. L’exemple [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) suit une échelle de paliers virtuelle comme `tier_grid.py` la trade, et signale `tier-sell`, `tier-buyback` et `tier-stop` (action), et `ref-trail` (info). Rejoué heure par heure sur 1 200 bougies synthétiques avec trois réglages, il donne les mêmes allers-retours, stops de hausse et paliers en attente que [`backtest_ladder`](#échelle-de-paliers-stratégie-t).
+
+[sr-swing-detector](plugins/sr-swing-detector/README.fr.md) suit la stratégie F d’okx-trading : un swing entre support et résistance, du côté de la tendance sur 7 jours. Il signale l’entrée à placer, quand elle doit bouger, et quand l’entrée, la prise de profit ou le stop est touché, avec les indicateurs horaires comme contexte. Ses niveaux sont ceux de `watch.py` sur 250 passages tirés des bougies réelles de cinq paires.
 
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille
@@ -495,7 +695,8 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `OKX_CONFIG_DIR` | Dossier absolu des poches, du suivi du risque et des approbations de plugins. Voir [Emplacements de configuration](#emplacements-de-configuration). |
 | `OKX_BUCKETS_FILE` | Fichier de répartition du portefeuille |
 | `OKX_BOOKS_DIR` | Dernières captures MCP vérifiées, par défaut `okx-mcp/books` dans le cache utilisateur |
-| `OKX_CANDLES_DIR` | Bougies Spot publiques, par défaut `okx-mcp/candles` dans le cache utilisateur |
+| `OKX_DATA_DIR` | Dossier absolu du magasin de données local (`live.db`, `demo.db`), par défaut `okx-mcp/data` dans le dossier de données utilisateur |
+| `OKX_CANDLES_DIR` | Cache de bougies des versions précédentes, par défaut `okx-mcp/candles` dans le cache utilisateur, importé dans le magasin |
 
 `snapshot` crée des exports horodatés sans écraser les précédents. Sous Unix, le dossier doit avoir les permissions `0700` et les fichiers sont créés en `0600`. Éviter de versionner les configurations contenant des secrets ou les données du compte.
 
@@ -514,6 +715,9 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |
 | `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
+| `watch once` ou `watch wait` sort avec le code 3 | Un événement action a été enregistré ; ce n’est pas une erreur. Le lire avec `watch events -severity action`. |
+| Une entrée de surveillance affiche `last_error` | Cette paire n’a pas pu être lue ou évaluée au dernier passage, par exemple un `regime` sans assez de bougies quotidiennes ; les autres paires ont été évaluées. Pour un détecteur en plugin, vérifier qu’il est activé et que le démon utilise les mêmes `-plugins-dir` et `-config-dir`. |
+| `data store schema N is newer than this okx-mcp` | Un binaire plus récent a mis le magasin à niveau. Mettre celui-ci à jour, puis relancer tous les processus okx-mcp qui partagent le magasin. |
 
 ## Stops suiveurs
 
@@ -603,6 +807,8 @@ Sont contrôlés avant envoi les entrées ordinaires ou conditionnelles, les mod
 
 Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/risk`, séparément par compte et environnement. Une donnée absente, un `uTime` vieux de plus de 60 secondes ou en avance de plus de 5 secondes, un verrou occupé ou un sommet illisible bloque les entrées. Après un arrêt brutal, vérifier qu’aucun contrôle ne tourne avant de retirer un éventuel dossier vide `.lock`. Conserver le dossier du compte et son fichier `peak-usd` lors des migrations.
 
+`okx-mcp risk show [-demo]` compare le sommet enregistré à la valeur Trading actuelle après un contrôle en lecture de la clé, et affiche le plancher, le recul en points de base et l’éventuelle suspension des entrées. Passer le même `-max-drawdown-bps` qu’à `serve`. `-offline` liste les sommets enregistrés sans contacter OKX. Après un retrait, `okx-mcp risk rebase [-demo]` affiche le changement proposé puis s’arrête. Le relancer avec `-confirm` sur la ligne de commande remplace le sommet par la valeur actuelle et ajoute le changement à `risk/rebase.jsonl`. Un fichier de configuration ne peut pas fournir `-confirm`, et le serveur MCP n’abaisse jamais le sommet.
+
 ## Plan obligatoire avant une entrée
 
 **Changement de format** pour les clients qui utilisent les outils optionnels. Les nouvelles entrées de `place_order`, `place_trigger_order`, chaque ligne d’entrée de `place_batch_orders` et les modifications potentiellement risquées de `amend_order` exigent désormais un objet `plan` validé par l’utilisateur. Les réductions décrites [plus haut](#blocage-des-entrées-selon-le-drawdown) restent possibles sans plan. La protection `place_tp_sl` sur Spot exige le mode comptant sans emprunt.
@@ -616,6 +822,10 @@ Le sommet persiste dans le dossier de configuration utilisateur sous `okx-mcp/ri
 | `budget_usdt` | Perte prévue maximale, décimal positif inférieur ou égal à `-max-risk-usdt` (5 par défaut) |
 
 La perte estimée vaut le notionnel USDT multiplié par la somme de la distance relative à l’invalidation et des coûts en fraction. La référence est la limite, le dernier prix pour le marché ou le seuil pour une exécution au marché différée. Un stop attaché doit correspondre à l’invalidation et son prix limite est retenu s’il est plus défavorable. Chaque ligne doit respecter son budget, et la somme des pertes estimées d’un lot doit rester sous le plafond du serveur. Le plan ne crée pas de stop. Les exécutions réelles peuvent s’écarter de l’estimation. Le plafond porte sur une demande et ne cumule pas les demandes successives.
+
+Le plugin [plan-builder](plugins/plan-builder/README.fr.md) calcule ce plan hors ligne avec la même estimation, à partir du prix, de la taille, du lot, du pas et du stop ou, pour un rachat sans stop, d’une invalidation estimée sous le prix. Il réduit une entrée trop risquée au plafond au lieu de la fractionner et renvoie `NO_PLAN` quand aucun plan ne tient. Partir de `get_fee_rates` pour `cost_bps`.
+
+Un achat Spot qui referme une vente Spot exécutée peut citer l’identifiant OKX de la vente dans `closes` au lieu d’un `plan`, avec `place_order` ou `place_trigger_order`. Le serveur lit la vente chez OKX : ce doit être une vente Spot de la même paire sur le même compte, exécutée, mise à jour il y a moins de 90 jours (la profondeur de l’historique des ordres OKX), avec des frais éventuels payés dans la devise de cotation. L’ensemble des achats qui referment une vente coûte au plus son produit net de frais. La limite porte sur la valeur et non sur la quantité : un rachat plus bas peut rendre un peu plus de coins que vendus. Le serveur consigne chaque achat de clôture dans un registre par compte sous `risk/closes/` avant l’envoi et relit les précédents chez OKX : ce qu’un achat a dépensé et ce qui reste ouvert comptent, un achat annulé sans exécution ne compte pas, un stop-achat garde toute sa valeur réservée. Un achat de clôture au marché se dimensionne en devise de cotation (`size_unit` `quote`) pour que son coût soit connu. Le plafond par ordre et le blocage selon le drawdown s’appliquent sans changement. `closes` est refusé dans un lot, et agrandir un achat de clôture avec `amend_order` exige un plan. Les refus sont consignés dans `risk/refusals.jsonl` avec le motif `closes`. Le registre relie chaque achat à sa vente pour un futur bilan par stratégie.
 
 Les refus des contrôles locaux d’entrée sont consignés par catégorie dans `okx-mcp/risk/refusals.jsonl` sous le dossier de configuration utilisateur, avec l’heure, l’outil et l’environnement. Le plan reste local. Les erreurs de protocole avant le gestionnaire MCP et les réponses de la plateforme sont hors de ce journal.
 
@@ -736,7 +946,7 @@ La commande `config paths -json` indique le fichier d’approbations `plugins_fi
 
 Avant chaque lancement, le cœur relit le paquet et vérifie le chemin, le manifeste complet et l’empreinte de l’exécutable. Une modification, y compris une simple réécriture du manifeste, rend l’approbation inapplicable au nouveau contenu. Exécuter de nouveau `validate` puis `enable` après vérification. `disable` supprime l’approbation même pour la version précédente.
 
-Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans un dossier privé autorisant l’exécution. Aucun argument de commande ni identifiant OKX n’est transmis par le cœur. Le programme reçoit un environnement minimal, avec une cible mémoire Go de 512 Mio. Sous Linux, `/usr/bin/prlimit` est requis et limite chaque processus à 2 Gio d’espace d’adressage et 10 secondes de processeur. macOS et Windows conservent les limites de temps et d’échanges du protocole, sans plafond système de mémoire imposé par le cœur. L’annulation vise le groupe de processus sous Unix et le processus direct sous Windows.
+Le programme doit fonctionner seul depuis une copie temporaire vérifiée, dans un dossier privé autorisant l’exécution. Aucun argument de commande ni identifiant OKX n’est transmis par le cœur. Le programme reçoit un environnement minimal, avec une cible mémoire Go de 512 Mio. Sous Linux, `/usr/bin/prlimit` est requis et limite chaque processus à 2 Gio d’espace d’adressage et 10 secondes de processeur, ou le délai du plugin s’il est plus long. macOS et Windows conservent les limites de temps et d’échanges du protocole, sans plafond système de mémoire imposé par le cœur. L’annulation vise le groupe de processus sous Unix et le processus direct sous Windows.
 
 ### Architecture retenue
 
@@ -772,7 +982,7 @@ Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple 
 }
 ```
 
-Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities` et `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms). L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
+Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities`, `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms, ou 60 000 ms avec des données de marché) et [`data_requests`](#données-de-marché-pour-les-plugins). `capabilities` liste 8 noms distincts au plus, au format des identifiants ; `watch-detector` en fait un [détecteur en plugin](#détecteurs-en-plugin), qui ne déclare pas de `data_requests` ; avec elle, `watch-indicators` demande les indicateurs de chaque passage. L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
 
 ### Règles de découverte
 
@@ -787,18 +997,31 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | Plugin | Version | Périmètre validé |
 |---|---|---|
 | [crypto-regime-analyzer](plugins/crypto-regime-analyzer/README.fr.md) | 1.0.0 | Score pondéré, zone et couverture, 15 références |
-| [drawdown-circuit-breaker](plugins/drawdown-circuit-breaker/README.fr.md) | 1.0.0 | Pertes réalisées, séries et échéances UTC, 18 références |
+| [drawdown-circuit-breaker](plugins/drawdown-circuit-breaker/README.fr.md) | 1.0.1 | Pertes réalisées, séries et échéances UTC, 18 références |
 | [position-sizer](plugins/position-sizer/README.fr.md) | 1.0.0 | Taille, frais et liquidation au stop, 11 références |
-| [pre-trade-discipline-gate](plugins/pre-trade-discipline-gate/README.fr.md) | 1.0.0 | Checklist sans autorisation d’ordre, 10 références |
-| [signal-postmortem](plugins/signal-postmortem/README.fr.md) | 1.0.0 | Métriques par source et rendement des signaux courts, 10 références |
+| [pre-trade-discipline-gate](plugins/pre-trade-discipline-gate/README.fr.md) | 1.2.0 | Checklist sans autorisation d’ordre, 10 références |
+| [signal-postmortem](plugins/signal-postmortem/README.fr.md) | 1.0.1 | Métriques par source et rendement des signaux courts, 10 références |
 | [technical-analyst](plugins/technical-analyst/README.fr.md) | 1.0.0 | Semaines ISO, retournements et pivots, 13 références |
-| [trade-performance-coach](plugins/trade-performance-coach/README.fr.md) | 1.0.0 | Revue du processus, risques et règles proposées, 12 références |
-| [trader-memory-core](plugins/trader-memory-core/README.fr.md) | 1.0.0 | Schéma et cycle de vie des thèses, 13 références |
+| [trade-performance-coach](plugins/trade-performance-coach/README.fr.md) | 1.0.1 | Revue du processus, risques et règles proposées, 12 références |
+| [trader-memory-core](plugins/trader-memory-core/README.fr.md) | 1.0.1 | Schéma et cycle de vie des thèses, 13 références |
 | [weekly-performance-digest](plugins/weekly-performance-digest/README.fr.md) | 1.0.0 | Résultats réalisés par devise et durées de détention, 10 références |
-| [backtest-expert](plugins/backtest-expert/README.fr.md) | 1.0.0 | Scores et résistance aux coûts du Spot et des perpétuels, 12 références |
+| [backtest-expert](plugins/backtest-expert/README.fr.md) | 1.0.1 | Scores et résistance aux coûts du Spot et des perpétuels, 12 références |
 | [residual-edge-analyzer](plugins/residual-edge-analyzer/README.fr.md) | 1.0.0 | Régression à 1–10 facteurs et diagnostics des résidus, 13 références |
 | [strategy-pivot-designer](plugins/strategy-pivot-designer/README.fr.md) | 1.0.0 | Stagnation et alertes de coût ou de risque, 11 références |
-| [trade-hypothesis-ideator](plugins/trade-hypothesis-ideator/README.fr.md) | 1.0.0 | Extraction et classement stable des hypothèses, 12 références |
+| [trade-hypothesis-ideator](plugins/trade-hypothesis-ideator/README.fr.md) | 1.0.1 | Extraction et classement stable des hypothèses, 12 références |
+
+Neuf autres plugins s’appellent avec `run_plugin`, ou par la [liste de surveillance](#détecteurs-en-plugin) pour les deux détecteurs.
+
+| Plugin | Version | Rôle |
+|---|---|---|
+| [plan-builder](plugins/plan-builder/README.fr.md) | 1.0.0-beta | Construire le `plan` d’une entrée Spot avec la formule de perte du serveur, réduit au plafond de risque |
+| [range-scanner](plugins/range-scanner/README.fr.md) | 1.0.0-beta | Classer les paires Spot USDT pour le trading en range, sur des données fournies par le cœur |
+| [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) | 1.0.0-beta | Détecteur de veille : suivre une échelle de paliers virtuelle et signaler les niveaux touchés |
+| [sr-swing-detector](plugins/sr-swing-detector/README.fr.md) | 1.0.0-beta | Détecteur de veille : suivre un swing entre support et résistance du côté de la tendance |
+| [news-impact-analyzer](plugins/news-impact-analyzer/README.fr.md) | 1.0.1-beta | Classer un titre daté et la réaction des prix qui le précède |
+| [news-event-backtester](plugins/news-event-backtester/README.fr.md) | 1.0.0-beta | Rejouer un événement à la clôture de la minute suivante, avec les coûts |
+| [news-market-strategy](plugins/news-market-strategy/README.fr.md) | 1.0.0-beta | Comparer la conservation à une vente, à un prix hypothétique |
+| [count-samples](plugins/count-samples/README.fr.md) et [count-candles](plugins/count-candles/README.fr.md) | 1.0.0 et 1.0.0-beta | Exemples du protocole, sans et avec données de marché du cœur |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 
@@ -870,7 +1093,66 @@ Pour la version `1.0`, le cœur lance un processus par demande autorisée. L’e
 {"protocol":"1.0","id":"count-samples","result":{"count":3}}
 ```
 
-Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus. Les clés JSON dupliquées sont refusées.
+Le cœur vérifie le protocole, l’identité et les schémas d’entrée et de sortie. Une erreur métier renvoie `error` avec deux chaînes `code` et `message` à la place de `result`. Avec le code `invalid_field`, les chaînes facultatives `field` (un chemin comme `theses[12].status_history[0].at`) et `rule` (un mot en snake_case) sont affichées après contrôle de leur forme. Un refus du schéma d’entrée indique l’emplacement et le mot-clé, par exemple `theses[].at (type)`, sans la valeur refusée. Un code de sortie non nul, une sortie invalide, une annulation ou un dépassement de limite entraînent un échec sans résultat. Le cœur ignore la sortie d’erreur du processus et masque les messages d’erreur du plugin. La requête complète est limitée à 256 Kio et la réponse à 1 Mio, avec un délai d’exécution de 10 secondes au plus, ou 60 secondes pour un plugin alimenté en [données de marché](#données-de-marché-pour-les-plugins). Les clés JSON dupliquées sont refusées.
+
+### Données de marché pour les plugins
+
+Un plugin peut demander au cœur des données de marché publiques au lieu de les recevoir de l’appelant. Il les déclare dans `data_requests` de son manifeste, et l’approbation couvre cette déclaration avec le reste du manifeste. L’exemple [count-candles](plugins/count-candles/README.fr.md) et le [scanner de ranges](#scanner-de-ranges) le font.
+
+```json
+"data_requests": {
+  "universe": {"default_top": 50, "max": 100, "skip_assets": ["USDC", "DAI"]},
+  "candles": {"timeframes": ["1h", "1d"], "default_days": 60, "max_days": 90},
+  "tickers": true,
+  "news": {"days": 14},
+  "unlocks": {"days": 30}
+}
+```
+
+- `universe` borne les instruments, `max` valant au plus 100.
+- `candles` prend des périodes parmi `5m`, `1h`, `4h`, `1d` et `1d_okx`, sur 365 jours au plus. Au maximum, l’ensemble des séries reste sous 600 000 bougies.
+- `tickers` ajoute pour chaque paire le dernier prix, les meilleurs prix acheteur et vendeur avec leurs quantités, et le volume sur 24 h.
+- `news` ajoute les titres enregistrés qui citent chaque actif de base, lus en lecture seule dans la [base d’actualités](#analyse-des-actualités), sur les jours précédant `as_of` (90 au plus).
+- `unlocks` ajoute les déblocages de tokens prévus dans les jours suivants, 180 au plus.
+
+L’appelant choisit avec des champs d’entrée réservés, que le schéma d’entrée du plugin déclare :
+
+- `instruments` : des paires Spot USDT ;
+- `top` : les paires USDT actives les plus échangées sur 24 h, hors `skip_assets`. Sans `instruments`, la valeur par défaut est `default_top` ;
+- `days` : la fenêtre de bougies ;
+- `as_of` : l’instant de décision. Les fenêtres de bougies s’arrêtent à la dernière clôture à cet instant ou avant, comme `get_candles`. Tickers, états des instruments et classement restent actuels ;
+- `offline` : lire seulement le magasin de données local. Il faut alors des instruments explicites.
+
+Comment le cœur collecte :
+
+- Avant de lancer le plugin, le cœur lit les bougies dans le [magasin de données local](#magasin-de-données-local), demande à OKX seulement les bougies confirmées manquantes, et les enregistre.
+- Il écrit le tout dans `market.json`, en lecture seule et limité à 64 Mio, dans le dossier temporaire privé du plugin. La requête désigne ce fichier par `"market":"market.json"`.
+- La collecte a lieu hors du verrou des plugins et hors du délai du plugin. Un tel plugin peut fixer `timeout_ms` jusqu’à 60 secondes, et la limite de processeur sous Linux suit ce délai.
+
+Ce que reçoit le plugin :
+
+- Les paires inconnues sont listées dans `unavailable`. Les bougies manquantes sont comptées, jamais interpolées.
+- `news_checked` et `unlocks_checked` distinguent une liste vide d’une source non lue.
+- Aucune clé, aucun solde ni aucun ordre n’est jamais transmis. `permissions` reste vide, et le plugin n’a besoin d’aucun réseau.
+- Le [SDK Go](sdk/go/) lit le fichier avec `plugin.MainMarket`, et `plugintest.RunMarket` permet de le tester.
+
+`okx-mcp plugins run` et `plugins test` collectent de la même façon. Ils acceptent `-data-dir`, `-news-db` et `-demo`. Les erreurs de collecte, comme une paire inconnue, s’affichent sous la forme `market data: …`. Les erreurs du plugin restent masquées.
+
+
+### Scanner de ranges
+
+[range-scanner](plugins/range-scanner/README.fr.md) s’appuie sur ces données pour classer les paires Spot USDT pour le trading en range. Par défaut, il examine les 40 paires les plus échangées, sans les stablecoins ni les actifs emballés, sur 60 jours de bougies 1h et 1d. Pour chaque paire, il indique :
+
+- l’amplitude des mouvements et la tendance ;
+- deux backtests : la grille de `grid_scan.py` (okx-trading), qui part d’USDT, et la stratégie T, qui part des coins et vend d’abord ;
+- la liquidité à la taille d’ordre visée, mesurée comme `scan_spot_liquidity` ;
+- les annonces de risque et les déblocages de tokens.
+
+Il rend ensuite `passed` ou les motifs de rejet. Sur les mêmes bougies, sa grille donne les mêmes chiffres que `grid_scan.py`.
+
+```sh
+echo '{"top":40,"days":60}' | okx-mcp plugins run range-scanner -input -
+```
 
 ## Créer un plugin Go
 
@@ -1006,6 +1288,14 @@ Pour `drawdown-circuit-breaker`, fournir un capital positif et une date ou un ho
 | `trade-hypothesis-ideator` | Objectif crypto, contexte, contraintes, éventuellement `hypotheses` | [Observations et classement](docs/AUDITS_PYTHON.md#aud-13--trade-hypothesis-ideator) de 1 à 5 fiches à identifiants distincts si fournies. Les ex æquo conservent l’ordre initial. |
 
 Chaque module expose la fonction décrite dans ce tableau. Aucun appel ne transmet d’ordre. `run_skill` utilise le même contrôle d’approbation et les mêmes limites de taille et de durée que `run_plugin`.
+
+## Frais du compte
+
+`get_fee_rates` lit le niveau de frais du compte pour une paire Spot telle que `BTC-USDT` ou un perpétuel linéaire tel que `BTC-USDT-SWAP`. Les taux sont des coûts en points de base : positifs pour une commission, négatifs pour une ristourne. `applicable_scope` désigne le taux qui s’applique à l’instrument : son groupe de frais quand OKX l’indique, sinon le taux de sa devise de cotation ou de marge. `round_trip_taker_bps` double ce coût taker et sert de point de départ pour `cost_bps` dans un plan ; ajouter l’écart et le glissement attendus. Le résultat est conservé 24 heures.
+
+```json
+{"instrument": "BTC-USDT"}
+```
 
 ## Levier isolé des perpétuels
 
@@ -1248,7 +1538,7 @@ et conserve localement les données confirmées. Depuis un client MCP connecté 
 | Paramètre | Utilisation |
 |---|---|
 | `instrument` | Seul champ obligatoire. Une paire Spot telle que `BTC-USDT`. |
-| `timeframes` | Une à trois périodes distinctes. Par défaut, les trois périodes de l’exemple. |
+| `timeframes` | Une à six périodes distinctes parmi `1m`, `5m`, `1h`, `4h`, `1d` et `1d_okx`. Par défaut, les trois périodes de l’exemple. `1d` couvre un jour UTC, de 00:00 à 00:00 (barre OKX `1Dutc`). `1d_okx` est la bougie quotidienne par défaut d’OKX, close à 16:00 UTC (minuit à Hong Kong). Chaque série quotidienne indique `daily_close_utc`, et chaque période a son propre dossier de cache. |
 | `limit` | Nombre de périodes attendues **par série**, de 1 à 600. Par défaut, 20. |
 | `as_of` | Heure de référence commune au format RFC 3339 avec fuseau. Par défaut, début de l’appel. Les dates futures sont refusées. |
 | `offline` | Avec `true`, lire uniquement les fichiers locaux. Par défaut, compléter les données manquantes depuis OKX. |
@@ -1276,11 +1566,75 @@ sont dédupliqués. Deux valeurs différentes pour une même ouverture provoquen
 2. Reprendre la même paire, les mêmes périodes, la même limite et cet horodatage avec `offline` à `true`.
 3. Vérifier `complete`. Une archive vide renvoie la liste des créneaux manquants sans requête réseau.
 
-Le serveur range les fichiers JSON par environnement, paire, période et jour UTC.
-Sous Linux, un exemple de chemin par défaut est `~/.cache/okx-mcp/candles/live/BTC-USDT/1m/2026-12-18.json`.
-Pour conserver les fichiers hors du cache système, définir `OKX_CANDLES_DIR` dans la configuration du serveur.
-Les modes démo et réel ont des dossiers distincts. Le serveur lit les données à la demande, sans collecte
-en arrière-plan ni purge automatique. Les bougies ne permettent pas de reconstituer la file d’attente du carnet.
+Le serveur lit d’abord le [magasin de données local](#magasin-de-données-local) et ne demande à OKX que
+les créneaux manquants. `fetched_candles` donne leur nombre pour chaque série : 0 signifie qu’aucune requête
+n’a été faite. Les modes démo et réel ont des fichiers distincts. Les bougies ne permettent pas de
+reconstituer la file d’attente du carnet.
+
+## Magasin de données local
+
+okx-mcp conserve les données de marché publiques dans un fichier SQLite par environnement, `live.db`
+ou `demo.db`, dans `-data-dir`, `OKX_DATA_DIR` ou `~/.local/share/okx-mcp/data`. Le dossier est créé
+en 0700 et les fichiers en 0600. Aucune clé n’y est enregistrée. Le même fichier contient le
+[journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et l’[historique de valeur](#valeur-et-argent-mis) :
+ce sont des données privées du compte, rangées sous une empreinte de compte, jamais purgées ni envoyées ailleurs.
+Il contient aussi la [liste de surveillance et ses événements](#liste-de-surveillance-et-événements).
+
+- **Lecture traversante.** `get_candles`, `get_spot_indicators`, `get_spot_levels` et `analyze_spot_regime`
+  lisent le magasin, ne demandent à OKX que les bougies clôturées manquantes et les y écrivent.
+  Un second appel identique ne fait aucune requête. Plusieurs serveurs peuvent partager le magasin.
+- **Bougies immuables.** Seules les bougies confirmées sont conservées. Si OKX renvoie plus tard une
+  autre valeur, la bougie enregistrée est gardée, l’appel échoue et le conflit est noté pour contrôle.
+- **Ancien cache.** Les fichiers JSON par jour de `~/.cache/okx-mcp/candles` (`OKX_CANDLES_DIR`) sont
+  importés une fois par paire et par période, au premier usage. Ils sont seulement lus ; les fichiers
+  invalides sont ignorés et listés.
+- **Schéma.** Le fichier porte sa version de schéma. Avant une montée de version, okx-mcp copie le
+  fichier en `live.db.schema-N.bak` ; un binaire plus ancien refuse un schéma plus récent. Pour revenir
+  en arrière, arrêter tous les processus okx-mcp et remettre la copie à sa place.
+
+`okx-mcp config paths` affiche le magasin de l’environnement choisi. La commande `data` l’entretient
+sans clé ; ajouter `-demo` pour le magasin de démonstration.
+
+```sh
+okx-mcp data stats                       # séries, nombre de bougies, trous, conflits, taille
+okx-mcp data import                      # importer tout de suite l’ancien cache JSON (rejouable)
+okx-mcp data backfill -instrument SOL-USDT,ETH-USDT -timeframe 1h,1d_okx -days 365
+okx-mcp data verify                      # intégrité, trous, conflits ; code de sortie 1 en cas de problème
+okx-mcp data export -instrument SOL-USDT -timeframe 1h -since 2026-12-01 -format csv -out sol.csv
+okx-mcp data prune                       # 1m 30 jours, 5m 180 jours, 1h deux ans, tickers 7 jours
+okx-mcp data vacuum
+```
+
+`backfill` ne demande à OKX que les bougies clôturées manquantes de la fenêtre et ne modifie jamais
+une bougie enregistrée. Les créneaux qu’OKX ne fournit pas, par exemple avant la cotation, restent
+manquants. `export` n’écrase jamais un fichier et le crée en 0600. `prune` ne supprime que ce que
+nomme `-retention` ; les bougies 4h et quotidiennes sont gardées par défaut. Les fichiers de l’ancien
+cache ignorés à l’import sont listés par `stats` et `verify` sans faire échouer la vérification : leurs
+bougies peuvent être redemandées.
+
+### Démon de collecte
+
+`okx-mcp daemon` alimente le magasin pour que les outils répondent avec les données locales. Il ne
+charge aucune clé et ne peut envoyer aucun ordre : il lit seulement les bougies, les tickers et les
+actualités publics.
+
+```sh
+okx-mcp daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx
+okx-mcp daemon status
+```
+
+À chaque passage, toutes les `-interval` (1 minute par défaut), le démon complète les 600 dernières
+périodes clôturées de chaque paire et période, calcule leurs [indicateurs](#indicateurs-conservés), enregistre un instantané de ticker par paire à partir
+d’une seule requête et, toutes les `-news-interval` (15 minutes, 0 pour désactiver), synchronise les
+actualités publiques dans la base d’actualités. Toutes les `-watch-interval` (5 minutes, 0 pour désactiver),
+il fait un passage de la [liste de surveillance](#liste-de-surveillance-et-événements) et journalise les
+événements enregistrés. La rétention s’applique toutes les heures. Les requêtes
+sont espacées de 220 ms. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
+passage, un second démon refuse donc de démarrer, et un démon arrêté est remplacé dès l’expiration de
+son bail (trois intervalles, deux minutes au moins). `daemon status` et `data stats` affichent le bail
+et le dernier passage de chaque collecteur avec ses erreurs. `-once` fait un seul passage pour un
+planificateur et sort en erreur si un collecteur a échoué. Les serveurs fonctionnent aussi sans démon.
+Les avoirs, les ordres et les exécutions ne sont pas encore collectés.
 
 ## Régime de marché Spot
 
@@ -1392,11 +1746,11 @@ la commande signale une erreur. L’état de surveillance reste en mémoire jusq
 ## Indicateurs techniques Spot
 
 L’outil MCP `get_spot_indicators` renvoie les dernières valeurs calculées sur une série
-de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut) ou `1h`,
-avec 50 à 600 bougies consécutives, 120 par défaut.
+de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut), `1h`, `4h`, `1d` (jour UTC) ou `1d_okx` (jour OKX clos à 16:00 UTC),
+avec 50 à 600 bougies consécutives, 250 par défaut comme pour les [indicateurs conservés](#indicateurs-conservés).
 
 ```json
-{"instrument":"BTC-USDT","timeframe":"5m","limit":120}
+{"instrument":"BTC-USDT","timeframe":"5m","limit":250}
 ```
 
 `window` indique la première ouverture, la dernière clôture UTC et son cours. Utilisez
@@ -1410,9 +1764,30 @@ le cache. Une série incomplète déclenche une erreur avec la première lacune.
 | EMA 20 et 50 | Moyenne simple initiale puis pondération exponentielle de coefficient 2 / (période + 1) |
 | MACD | EMA 12 moins EMA 26, signal EMA 9 des différences disponibles, histogramme égal à MACD moins signal |
 | Bandes de Bollinger | Moyenne des 20 dernières clôtures, plus ou moins deux écarts types de population |
+| SMA 50 et 200 | Moyennes simples des clôtures, la seconde à partir de 200 bougies |
+| Ratio de volume | Volume en USDT de la bougie sur la moyenne des 20 précédentes |
 
-Les valeurs sont arrondies à 24 décimales au maximum. La taille de la fenêtre détermine
+Les valeurs sont arrondies à 12 chiffres significatifs. La taille de la fenêtre détermine
 l’initialisation des moyennes et peut donc modifier les valeurs lissées.
+
+### Indicateurs conservés
+
+Le [magasin de données](#magasin-de-données-local) garde les indicateurs de ses bougies clôturées de 5m, 1h, 4h, 1d et 1d_okx : ceux du tableau ci-dessus. Les bougies restent la seule source : les indicateurs en sont calculés et peuvent l’être à nouveau à tout moment.
+
+- **Une valeur par bougie.** Chaque valeur utilise exactement 250 bougies clôturées consécutives : elle ne dépend de rien d’autre et ne change jamais. Une bougie qui ne les a pas, par exemple juste après une cotation ou un trou, n’a pas de valeur ; elle en reçoit une quand le trou est comblé.
+- **Démon.** `daemon run` les calcule juste après les bougies : tout l’historique du magasin au premier passage, puis les nouvelles bougies. `-indicators=false` le désactive. Sur 134 796 bougies de 33 séries, le premier calcul a pris 2,7 s, et la partie bougies du magasin est passée de 12,6 à 31 Mo.
+- **Lecture.** `get_indicator_history` et `okx-mcp indicators show` donnent une ligne par bougie et les croisements : MACD et son signal, EMA 20 et 50, clôture et SMA 200, RSI qui passe sous 30 ou au-dessus de 70, clôtures qui sortent des bandes de Bollinger. Les valeurs absentes du magasin sont calculées à la volée à partir de ses bougies, complétées au besoin depuis les données publiques d’OKX. `current` ajoute la bougie en cours au dernier prix : ces valeurs sont provisoires, jamais enregistrées, et sans ATR ni volume.
+- **Un seul moteur.** `get_spot_indicators`, la veille et les détecteurs en plugin utilisent les mêmes formules. Le détecteur `rsi` de la veille garde les 99 heures clôturées et l’heure en cours de `watch.py` : par rapport à 250 heures, son RSI s’écarte de 0,17 point au plus sur les paires testées.
+- **Rétention.** Les indicateurs quittent le magasin avec leurs bougies.
+
+```sh
+okx-mcp indicators show -instrument SOL-USDT -timeframe 1h -limit 24 -current
+okx-mcp indicators update                # calcule ce qui manque pour toutes les séries du magasin
+okx-mcp indicators rebuild -instrument SOL-USDT   # recalcule tout
+okx-mcp indicators export -instrument SOL-USDT -timeframe 1h -since 2026-12-01 -out sol.csv
+```
+
+Ces indicateurs redisent surtout le prix, et plusieurs s’accordent par construction. Ils décrivent le passé : tester une règle sur l’historique avant de s’y fier.
 
 ## Supports et résistances Spot
 
@@ -1528,6 +1903,8 @@ Il pondère le gain et la perte selon la probabilité fournie, puis soustrait la
 commissions et des autres coûts. Avec les valeurs par défaut, l’espérance est de **−4 pb**, soit
 **−0,20 USDT** sur 500 USDT. L’équilibre exige 64 % de succès (`break_even_probability_pct`).
 Au-delà de 100 %, `break_even_possible` vaut `false`. L’outil ne prédit aucune probabilité de succès.
+`illustrative` vaut `true` dès que la probabilité, le gain ou la perte reprend une valeur par défaut :
+le résultat n’est alors qu’un exemple, pas une estimation pour ce marché.
 
 ## Portefeuille fictif Spot
 
@@ -1899,6 +2276,25 @@ Le fichier contient les données du rapport, y compris les notes. Utilisez un no
 chaque export, la commande refuse tout écrasement. Le tableau de bord fonctionne sans serveur,
 sans surveillance en direct et sans notification externe. L’outil MCP ne crée aucun fichier.
 
+### Échelle de paliers (stratégie T)
+
+`okx-mcp backtest ladder` et l’outil `backtest_ladder` testent la stratégie T d’okx-trading sur une paire Spot USDT. Une part des jetons, le cœur, n’est jamais échangée. Le reste est réparti en paliers égaux sur une grille qui suit le prix. Un palier en jetons vend un pas au-dessus de la référence, puis place son rachat un pas sous la vente. Quand rien n’est vendu et que le prix baisse d’un pas, la référence le suit.
+
+```bash
+okx-mcp backtest ladder -instrument OP-USDT -steps 1.5,2,3
+okx-mcp backtest ladder -instrument OP-USDT -start-from usdt -buyback same_quantity -stop-pct 8 -json
+```
+
+- **Départ.** `-start-from coins` (par défaut) vend d’abord. `usdt` achète d’abord, un pas d’écart sous le prix de départ. `mixed` démarre `-coin-pct` des paliers en jetons.
+- **Rachat.** `all` (par défaut) dépense tous les USDT du palier : les jetons augmentent après une baisse. `same_quantity` rachète la quantité vendue et garde le gain en USDT.
+- **Stop de hausse.** `-stop-pct N` rachète au marché un palier vendu dès que le prix dépasse sa vente de N %.
+- **Valeurs par défaut.** Cœur de 50 %, 4 paliers, 100 USDT, frais maker 8 pb et taker 10 pb, 180 jours de bougies de 5 minutes.
+- **Rapport.** Chaque pas est testé sur toute la fenêtre puis sur chaque moitié séparément. Le rapport compare le résultat à la conservation du jeton et donne les allers-retours par jour, le gain moyen par aller-retour et la variation du nombre de jetons.
+
+Les bougies viennent du magasin local. Celles qui manquent sont demandées aux données publiques d’OKX, sans clé, puis enregistrées : le premier test d’une paire sur 180 jours prend environ une minute et demie. L’outil MCP demande au plus environ 18 000 bougies par appel. Pour un historique plus long, rappelez-le ou lancez `okx-mcp data backfill`. `-offline` ne lit que le magasin.
+
+Les exécutions sont simplifiées. Dans une bougie, le prix suit ouverture, plus bas, plus haut, clôture quand elle clôture en hausse, sinon ouverture, plus haut, plus bas, clôture. Un ordre posé s’exécute à son propre prix, avec les frais maker. Le pas de prix, le lot, la taille minimale et la profondeur du carnet sont ignorés. Un palier ne vend jamais plus de jetons qu’il n’en a. Sur les bougies de l’étude d’okx-trading du 18 décembre 2026 (8 paires, 288 tests), le moteur redonne exactement les résultats de son script `tier_grid.py`.
+
 ## Simulation Spot hors ligne
 
 Le [simulateur Go](examples/scalping/main.go) aide à répondre à deux questions.
@@ -1981,8 +2377,8 @@ Le [suivi du développement](SUIVI_DEV.md) indique les étapes et les tests pré
 La version par défaut est définie dans [VERSION](cmd/okx-mcp/VERSION). Les deux scripts acceptent également une version explicite. Utiliser la même valeur pour les binaires et les extensions. La compilation nécessite Bash, Go et `sha256sum`. La création des extensions utilise également Node.js et `npx`.
 
 ```sh
-scripts/build.sh 1.0.1-beta
-scripts/package-mcpb.sh 1.0.1-beta
+scripts/build.sh 1.4.0-beta
+scripts/package-mcpb.sh 1.4.0-beta
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
@@ -2056,6 +2452,6 @@ La publication attend les contrôles de qualité, de sécurité et de distributi
 
 ## Licence
 
-Le cœur, le SDK Go, les exemples et les 17 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+Le cœur, le SDK Go, les exemples et les 22 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
 Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

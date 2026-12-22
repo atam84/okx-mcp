@@ -126,6 +126,9 @@ func TestConfigurationCommands(t *testing.T) {
 		if c.name == "buckets" {
 			names = []string{"buckets show", "buckets set"}
 		}
+		if c.name == "backtest" {
+			names = append(names, "backtest ladder")
+		}
 		for _, name := range names {
 			code, help := cliOutput(t, append([]string{"help"}, strings.Fields(name)...)...)
 			if code != 0 || optionTypes[name] == nil {

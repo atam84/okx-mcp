@@ -46,7 +46,7 @@ func TestSpotLevelsBoundedZone(t *testing.T) {
 }
 
 func TestSpotLevelsMCP(t *testing.T) {
-	t.Setenv("OKX_CANDLES_DIR", t.TempDir())
+	isolateData(t)
 	ex := newFake()
 	ex.candles = func(id, frame string, after int64, limit int) ([]okx.Candle, error) {
 		bars, err := flatHistory(id, frame, after, limit)

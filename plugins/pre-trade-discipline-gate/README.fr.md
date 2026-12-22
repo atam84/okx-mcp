@@ -2,9 +2,9 @@
 
 [English](README.md) · **Français**
 
-Évalue une checklist de discipline hors ligne sans ordre, historique ou rapport externe.
+Évalue une checklist de discipline hors ligne, sans ordre ni historique, avec les rapports de régime et de coupe-circuit fournis.
 
-Fournir une liste `candidates` non vide et une date `as_of`. Utiliser des chaînes décimales pour les risques. Sans rapports externes, un candidat exploitable ne peut pas obtenir `GO`.
+Fournir une liste `candidates` non vide et une date `as_of`. Utiliser des chaînes décimales pour les risques. Un candidat exploitable n’obtient `GO` qu’avec les deux rapports : `market_regime`, le résultat de crypto-regime-analyzer avec l’heure RFC 3339 `as_of` de ses données (`RISK_ON` ou `NEUTRAL`, 24 heures au plus), et `circuit_breaker`, le résultat de drawdown-circuit-breaker du même jour UTC (`TRADING_ALLOWED`). Un rapport absent, ancien ou défensif laisse `REVIEW_REQUIRED`. `COOLDOWN` ou `HALTED` donne `NO_GO`. Une entrée sans stop prédéfini reste `NO_GO`, sauf un achat qui referme une vente Spot exécutée et cite l’identifiant OKX de la vente dans `closes`, comme le `place_order` d’okx-mcp l’accepte : `closes` remplace alors `stop_predefined`, les autres contrôles s’appliquent, et un identifiant mal formé donne `NO_GO`. `GO` reste indicatif : les ordres passent toujours les contrôles propres du serveur.
 
 ## Utilisation
 

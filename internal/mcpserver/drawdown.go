@@ -2,15 +2,14 @@ package mcpserver
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"math/big"
 	"os"
-	"path/filepath"
 	"strconv"
 
 	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/okx"
+	"okx-mcp/internal/riskstate"
 )
 
 const DefaultDrawdownBps = 500
@@ -51,12 +50,12 @@ func (s *service) checkDrawdown(ctx context.Context, uid string, increasing bool
 	if err = os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
-	dir := filepath.Join(root, fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%t/%s", s.opts.Demo, uid)))))
-	lock := dir + ".lock"
-	if err = os.Mkdir(lock, 0700); err != nil {
+	dir := riskstate.Dir(root, s.opts.Demo, uid)
+	unlock, err := riskstate.Lock(dir)
+	if err != nil {
 		return fmt.Errorf("drawdown: state unavailable or busy: %w", err)
 	}
-	defer os.Remove(lock)
+	defer unlock()
 	bal, err := s.ex.Balance(ctx)
 	if err != nil {
 		return fmt.Errorf("drawdown: equity unavailable: %w", err)
@@ -66,17 +65,12 @@ func (s *service) checkDrawdown(ctx context.Context, uid string, increasing bool
 	if err != nil || at < now-60000 || at > now+5000 {
 		return fmt.Errorf("drawdown: missing or stale account timestamp")
 	}
-	equity, raw, err := positiveDecimal("totalEq", string(bal.TotalEq))
+	equity, raw, err := riskstate.Positive("totalEq", string(bal.TotalEq))
 	if err != nil {
 		return fmt.Errorf("drawdown: %w", err)
 	}
-	path := filepath.Join(dir, "peak-usd")
 	if err = os.Mkdir(dir, 0700); os.IsExist(err) {
-		data, err := os.ReadFile(path)
-		if err != nil || len(data) > 64 {
-			return fmt.Errorf("drawdown: unreadable peak")
-		}
-		peak, _, err := positiveDecimal("peak", string(data))
+		peak, _, err := riskstate.ReadPeak(dir)
 		if err != nil {
 			return fmt.Errorf("drawdown: %w", err)
 		}
@@ -90,20 +84,5 @@ func (s *service) checkDrawdown(ctx context.Context, uid string, increasing bool
 	} else if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".peak-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if _, err = f.WriteString(raw); err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(f.Name(), path)
+	return riskstate.WritePeak(dir, raw)
 }

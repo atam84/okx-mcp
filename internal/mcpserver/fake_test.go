@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +23,9 @@ type fakeExchange struct {
 
 	leverage        []okx.Leverage
 	leverageChanges []okx.Leverage
+
+	fees     map[string]okx.FeeRates // by instType/instId/family
+	feeQuery []string
 
 	forecast    okx.FundingRate
 	settlements []okx.FundingRate
@@ -46,6 +50,9 @@ type fakeExchange struct {
 	fills           func(q okx.FillQuery) []okx.Fill
 	fillQueries     []okx.FillQuery
 	details         map[string]okx.Order // by ordId or clOrdId
+	history         []okx.Order          // completed orders
+	deposits        []okx.Deposit
+	withdrawals     []okx.Withdrawal
 
 	placed       []okx.OrderRequest
 	amended      []okx.AmendRequest
@@ -183,7 +190,41 @@ func (f *fakeExchange) OrderDetails(_ context.Context, instID, ordID, clOrdID st
 			return o, nil
 		}
 	}
+	for _, o := range f.details {
+		if ordID == "" && clOrdID != "" && o.ClOrdID == clOrdID && o.InstID == instID {
+			return o, nil
+		}
+	}
 	return okx.Order{}, &okx.APIError{Path: "/api/v5/trade/order", Status: 200, Code: "51603", Message: "Order does not exist"}
+}
+
+func (f *fakeExchange) OrderHistory(_ context.Context, q okx.OrderHistoryQuery) ([]okx.Order, error) {
+	f.count("OrderHistory")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []okx.Order
+	for _, o := range f.history {
+		if o.InstType == q.InstType {
+			out = append(out, o)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeExchange) DepositHistory(_ context.Context, before int64) ([]okx.Deposit, error) {
+	f.count("DepositHistory")
+	if before != 0 {
+		return nil, nil
+	}
+	return f.deposits, nil
+}
+
+func (f *fakeExchange) WithdrawalHistory(_ context.Context, before int64) ([]okx.Withdrawal, error) {
+	f.count("WithdrawalHistory")
+	if before != 0 {
+		return nil, nil
+	}
+	return f.withdrawals, nil
 }
 
 func (f *fakeExchange) Fills(_ context.Context, q okx.FillQuery) ([]okx.Fill, error) {
@@ -355,6 +396,19 @@ func (f *fakeExchange) FundingRate(_ context.Context, id string) (okx.FundingRat
 func (f *fakeExchange) FundingRateHistory(_ context.Context, id string, limit int) ([]okx.FundingRate, error) {
 	f.count("FundingRateHistory " + id + " " + strconv.Itoa(limit))
 	return f.settlements, nil
+}
+
+func (f *fakeExchange) FeeRates(_ context.Context, instType, instID, family string) (okx.FeeRates, error) {
+	f.count("FeeRates")
+	key := instType + "/" + instID + "/" + family
+	f.mu.Lock()
+	f.feeQuery = append(f.feeQuery, key)
+	f.mu.Unlock()
+	r, ok := f.fees[key]
+	if !ok {
+		return okx.FeeRates{}, errors.New("no fee fixture " + key)
+	}
+	return r, nil
 }
 
 func (f *fakeExchange) Leverage(ctx context.Context, id string) ([]okx.Leverage, error) {

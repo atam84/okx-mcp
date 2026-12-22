@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Account modes (acctLv).
@@ -32,6 +33,17 @@ type KeyPermissions struct {
 	AccountMode         string   `json:"account_mode" jsonschema:"spot, futures, multi_currency_margin or portfolio_margin"`
 	PositionMode        string   `json:"position_mode" jsonschema:"net or long_short, for perpetual swaps and futures"`
 	Summary             string   `json:"summary"`
+	// Activity is filled by callers that keep a local record of key use.
+	Activity *KeyActivity `json:"key_activity,omitempty" jsonschema:"local estimate of when OKX may delete an unused key"`
+}
+
+// KeyActivity estimates inactivity expiry from a local record.
+type KeyActivity struct {
+	LastPrivateCall *time.Time `json:"last_private_call,omitempty" jsonschema:"last successful signed request recorded before this check"`
+	EstimatedExpiry *time.Time `json:"estimated_expiry,omitempty" jsonschema:"14 days after that request, for a Trade key without IP allowlist"`
+	Event           string     `json:"event,omitempty" jsonschema:"key-expiry-soon within 3 days of the estimate, key-expired-estimate after it"`
+	Note            string     `json:"note,omitempty"`
+	Basis           string     `json:"basis"`
 }
 
 // EvaluatePermissions fails closed: Withdraw, and any permission OKX adds that

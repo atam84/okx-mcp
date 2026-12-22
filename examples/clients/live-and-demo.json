@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "okx": {
+      "command": "okx-mcp",
+      "args": ["serve", "-demo=false", "-enable-trading=false"]
+    },
+    "okx-demo": {
+      "command": "okx-mcp",
+      "args": ["serve", "-demo=true", "-enable-trading=true", "-max-order-usdt", "100"]
+    }
+  }
+}

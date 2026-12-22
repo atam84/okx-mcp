@@ -39,6 +39,8 @@ type OrderRequest struct {
 	// instead of OKX shrinking it.
 	BanAmend       bool                `json:"banAmend,omitempty"`
 	AttachAlgoOrds []AttachAlgoRequest `json:"attachAlgoOrds,omitempty"`
+	// Tag is OKX's order tag: letters and digits, at most 16.
+	Tag string `json:"tag,omitempty"`
 }
 
 // OrderAck is OKX's answer to a place, amend or cancel request.
@@ -139,6 +141,7 @@ type AlgoOrderRequest struct {
 	SlTriggerPx     string `json:"slTriggerPx,omitempty"`
 	SlOrdPx         string `json:"slOrdPx,omitempty"`
 	SlTriggerPxType string `json:"slTriggerPxType,omitempty"`
+	Tag             string `json:"tag,omitempty"`
 }
 
 // AlgoAck is OKX's answer to an algo order request.
@@ -189,6 +192,7 @@ type ClosePositionRequest struct {
 	// AutoCxl also cancels pending orders that would close this position.
 	AutoCxl bool   `json:"autoCxl,omitempty"`
 	ClOrdID string `json:"clOrdId,omitempty"`
+	Tag     string `json:"tag,omitempty"`
 }
 
 // ClosePositionAck is OKX's answer to a close-position request.

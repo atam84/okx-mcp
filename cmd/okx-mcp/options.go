@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/atam84/okx-mcp/sdk/go"
+
+	"okx-mcp/internal/datastore"
 )
 
 const envFile = "OKX_CONFIG_FILE"
@@ -21,10 +23,10 @@ const envFile = "OKX_CONFIG_FILE"
 // Keep positional actions out of the file. Only expose options the user could
 // supply to that specific command. Never accept credentials or inline keys.
 var optionTypes = map[string]map[string]string{
-	"common":          fields("config-dir plugins-dir news-db", "demo", "", ""),
-	"serve":           fields("config-dir plugins-dir news-db max-risk-usdt max-order-usdt", "demo hide-amounts enable-trading", "max-leverage max-drawdown-bps", ""),
-	"config":          fields("config-dir plugins-dir news-db", "demo json", "", ""),
-	"news":            fields("news-db source asset query input pair out", "", "pages count limit since-ms as-of-ms", "watch"),
+	"common":          fields("config-dir plugins-dir news-db data-dir", "demo", "", ""),
+	"serve":           fields("config-dir plugins-dir news-db data-dir max-risk-usdt max-order-usdt budgets", "demo hide-amounts enable-trading enable-watch-write", "max-leverage max-drawdown-bps", ""),
+	"config":          fields("config-dir plugins-dir news-db data-dir", "demo json", "", ""),
+	"news":            fields("news-db source asset query input pair out file", "", "pages count limit days since-ms published-since-ms published-before-ms as-of-ms", "watch"),
 	"mobile":          fields("listen cert key token-file", "", "", ""),
 	"scan":            fields("pairs size-usdt min-volume-usdt max-spread-bps", "demo", "count", "interval"),
 	"books":           fields("instrument record replay analyze-usdt", "demo", "depth updates", ""),
@@ -32,18 +34,27 @@ var optionTypes = map[string]map[string]string{
 	"archive":         fields("file market since", "demo show", "", ""),
 	"automate":        fields("journal input", "", "count", "watch"),
 	"backtest":        fields("input dashboard", "", "", ""),
+	"backtest ladder": fields("data-dir instrument timeframe as-of steps capital-usdt core-pct start-from coin-pct buyback stop-pct maker-bps taker-bps", "demo offline json", "days tiers", ""),
 	"paper":           fields("input journal", "", "", ""),
 	"dashboard":       fields("out input equity alerts", "demo account", "", ""),
 	"equity":          fields("file input svg", "demo record", "", ""),
 	"snapshot":        fields("format out", "demo", "", ""),
 	"buckets show":    fields("file config-dir", "", "", ""),
 	"buckets set":     fields("file core trading weekly-target config-dir", "demo restart", "", ""),
-	"plugins":         fields("config-dir plugins-dir", "json", "", ""),
+	"plugins":         fields("config-dir plugins-dir data-dir news-db", "json demo", "", ""),
 	"plugins install": fields("from", "dry-run", "", ""),
 	"plugins run":     fields("input", "", "", ""),
 	"setup":           fields("", "demo", "", ""),
-	"status":          fields("", "demo", "", ""),
+	"status":          fields("config-dir", "demo offline", "", ""),
 	"forget":          fields("", "demo", "", ""),
+	"risk":            fields("config-dir", "demo offline", "max-drawdown-bps", ""),
+	"journal":         fields("config-dir data-dir tag strategy instrument state since until file", "demo detail offline", "limit", ""),
+	"reconcile":       fields("config-dir data-dir file fills-since", "demo fix-journal", "", ""),
+	"value":           fields("config-dir data-dir by since until file", "demo offline", "limit", ""),
+	"daemon":          fields("data-dir news-db instruments timeframes news-source retention config-dir plugins-dir", "demo tickers indicators", "", "interval news-interval watch-interval"),
+	"watch":           fields("data-dir news-db retention config-dir plugins-dir", "demo", "limit top", "interval poll"),
+	"indicators":      fields("data-dir instrument timeframe since until out", "demo offline current json", "limit", ""),
+	"data":            fields("data-dir instrument timeframe since until format out legacy-dir retention", "demo", "days limit", ""),
 }
 
 func fields(str, boolean, integer, duration string) map[string]string {
@@ -98,7 +109,7 @@ func loadOptions(path string) (options, error) {
 				s, ok := v.(string)
 				valid = ok && !strings.ContainsRune(s, 0)
 				switch name {
-				case "config-dir", "plugins-dir", "news-db":
+				case "config-dir", "plugins-dir", "news-db", "data-dir", "legacy-dir":
 					valid = valid && (s == "" || filepath.IsAbs(s))
 				case "from":
 					// Only resolve this explicit prefix. Never interpolate arbitrary environment variables.
@@ -140,7 +151,7 @@ func applyOptions(fs *flag.FlagSet, action, path string) error {
 	}
 	supplied := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { supplied[f.Name] = true })
-	env := map[string]string{"news-db": "OKX_NEWS_DB", "demo": envDemo, "enable-trading": envTrading, "hide-amounts": envHideAmounts, "max-order-usdt": envMaxOrder, "config-dir": "OKX_CONFIG_DIR", "plugins-dir": "OKX_PLUGINS_DIR"}
+	env := map[string]string{"news-db": "OKX_NEWS_DB", "demo": envDemo, "enable-trading": envTrading, "hide-amounts": envHideAmounts, "max-order-usdt": envMaxOrder, "config-dir": "OKX_CONFIG_DIR", "plugins-dir": "OKX_PLUGINS_DIR", "data-dir": datastore.Env}
 	if strings.HasPrefix(fs.Name(), "buckets ") {
 		env["file"] = "OKX_BUCKETS_FILE"
 	}

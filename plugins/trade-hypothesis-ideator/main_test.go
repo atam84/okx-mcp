@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
+
+	"github.com/atam84/okx-mcp/sdk/go"
 )
 
 func TestHalfEven(t *testing.T) {
@@ -33,5 +36,32 @@ func TestExtraction(t *testing.T) {
 		if _, e := analyze(d); e == nil {
 			t.Fatal("invalid cards")
 		}
+	}
+}
+
+// priority_score is recomputed, so it may be omitted. Other missing fields are
+// named (B07).
+func TestCardFields(t *testing.T) {
+	card := object{"hypothesis_id": "h1", "title": "t", "thesis": "t", "problem_target": "p", "mechanism": "m", "evidence_basis": []any{"e"},
+		"proposed_rule_changes": []any{object{"component": "entry_logic", "change": "c"}}, "expected_impact": "i", "key_risks": []any{}, "kill_criteria": []any{"k"},
+		"minimum_viable_experiment": object{"goal": "g", "setup": "s", "metrics": []any{"m"}, "sample_size": "60 trades", "duration": "3 weeks"},
+		"score_components":          object{}, "recommendation": "pursue", "rationale": "r", "confidence": "low", "assumptions": []any{}, "dependencies": []any{}}
+	for k := range weights {
+		card["score_components"].(object)[k] = json.Number("4")
+	}
+	d := object{"market": "crypto", "strategy_context": object{"summary": "s", "strategy_name": "test"}, "market_context": object{"summary": "s"}, "objective": object{"goal": "g", "focus_area": "f"}, "constraints": object{"risk_constraints": []any{}, "execution_constraints": []any{}}, "hypotheses": []any{card}}
+	out, err := analyze(d)
+	if err != nil || out["ranked"].([]object)[0]["priority_score"] != 4.0 {
+		t.Fatal(out, err)
+	}
+	delete(card, "title")
+	var field plugin.FieldError
+	if _, err := analyze(d); !errors.As(err, &field) || field.Field != "hypotheses[0].title" || field.Rule != "required" {
+		t.Fatal(err)
+	}
+	card["title"] = "t"
+	delete(card["minimum_viable_experiment"].(object), "duration")
+	if _, err := analyze(d); !errors.As(err, &field) || field.Field != "hypotheses[0].minimum_viable_experiment.duration" {
+		t.Fatal(err)
 	}
 }

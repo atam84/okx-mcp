@@ -4,7 +4,7 @@
 
 Validate a trading thesis in memory and return its identifier without storing it.
 
-Supply `thesis` with its full `status_history` beginning at `IDEA`. Include a time zone in timestamps. The package embeds the validation schema.
+Supply `thesis` with its full `status_history` beginning at `IDEA`. Allowed steps are `IDEA` to `ENTRY_READY` or `INVALIDATED`, `ENTRY_READY` to `ACTIVE` or `INVALIDATED`, then `PARTIALLY_CLOSED`, `CLOSED` or `INVALIDATED`. The last step equals `status`. `thesis_id` follows `th_{ticker}_{type}_{YYYYMMDD}_{4 lowercase hex characters}`, such as `th_BTC_mean_20261201_a3f9`. Include a time zone in timestamps. An error names the first invalid field, such as `thesis.status_history[0].status`. The package embeds the validation schema.
 
 ## Usage
 

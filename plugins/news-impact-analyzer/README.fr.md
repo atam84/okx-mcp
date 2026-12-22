@@ -4,7 +4,7 @@
 
 Classifier un titre daté et mesurer la réaction antérieure en points de base. La tonalité repose sur des mots-clés et ne prédit aucun rendement.
 
-Exemple hors ligne, version 1.0.0-beta. Aucun ordre.
+Exemple hors ligne, version 1.0.1-beta. Aucun ordre.
 
 ```json
 {

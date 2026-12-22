@@ -70,3 +70,37 @@ func TestCompatibility(t *testing.T) {
 		t.Fatal("wrong protocol")
 	}
 }
+
+func TestDataRequests(t *testing.T) {
+	parse := func(extra string) error {
+		raw, _ := json.Marshal(sample())
+		_, err := parseManifest(append([]byte(`{`+extra+`,`), raw[1:]...))
+		return err
+	}
+	good := `"data_requests":{"universe":{"default_top":50,"max":100,"skip_assets":["USDC"]},"candles":{"timeframes":["1h","1d"],"default_days":60,"max_days":90},"tickers":true,"news":{"days":14},"unlocks":{"days":30}}`
+	if err := parse(good + `,"timeout_ms":60000`); err != nil {
+		t.Fatal(err)
+	}
+	// Only plugins fed with data may take up to 60 seconds.
+	if parse(`"timeout_ms":60000`) == nil || parse(good+`,"timeout_ms":60001`) == nil {
+		t.Fatal("timeout accepted")
+	}
+	for _, bad := range []string{
+		`"data_requests":{}`,
+		`"data_requests":{"universe":{"default_top":5,"max":10}}`,
+		`"data_requests":{"universe":{"default_top":11,"max":10},"tickers":true}`,
+		`"data_requests":{"universe":{"default_top":1,"max":101},"tickers":true}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10,"skip_assets":["usdc"]},"tickers":true}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10},"candles":{"timeframes":["1m"],"default_days":1,"max_days":1}}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10},"candles":{"timeframes":["1h","1h"],"default_days":1,"max_days":1}}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10},"candles":{"timeframes":["1h"],"default_days":5,"max_days":4}}`,
+		`"data_requests":{"universe":{"default_top":1,"max":100},"candles":{"timeframes":["5m"],"default_days":30,"max_days":30}}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10},"news":{"days":91}}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10},"unlocks":{"days":0}}`,
+		`"data_requests":{"universe":{"default_top":1,"max":10},"tickers":true,"books":{"depth":5}}`,
+	} {
+		if parse(bad) == nil {
+			t.Error("accepted", bad)
+		}
+	}
+}

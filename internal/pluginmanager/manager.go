@@ -1,6 +1,7 @@
 package pluginmanager
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -17,7 +18,24 @@ import (
 // Manager uses a separate local policy file. No manifest can approve itself.
 type Manager struct {
 	Dir, Core, Policy string
+	// Data collects the market data of plugins that declare data_requests.
+	// Without it, those plugins cannot run.
+	Data Supplier
 }
+
+// Supplier collects the public data a plugin declared, as the JSON of a
+// plugin.Market. It runs before the approval lock is taken, so a long
+// collection never blocks other runs.
+type Supplier interface {
+	Supply(ctx context.Context, plugin string, req DataRequests, input map[string]any) ([]byte, error)
+}
+
+// SupplyError reports why the market data could not be collected. Unlike a
+// plugin failure, its message comes from the core and can be shown.
+type SupplyError struct{ Err error }
+
+func (e *SupplyError) Error() string { return "market data: " + e.Err.Error() }
+func (e *SupplyError) Unwrap() error { return e.Err }
 
 type approvals struct {
 	Version  int               `json:"version"`

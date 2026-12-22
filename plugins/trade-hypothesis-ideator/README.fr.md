@@ -4,7 +4,7 @@
 
 Extrait les observations d’un contexte crypto et classe les fiches fournies.
 
-Fournir l’objectif, le contexte de la stratégie et du marché et les contraintes. Omettre `hypotheses` pour l’extraction seule ou fournir une à cinq fiches avec six notes de 1 à 5. Les ex æquo conservent leur ordre.
+Fournir l’objectif, le contexte de la stratégie et du marché et les contraintes. Omettre `hypotheses` pour l’extraction seule ou fournir une à cinq fiches avec six notes de 1 à 5. Les ex æquo conservent leur ordre. `help` liste chaque champ de fiche avec son type. `priority_score` est facultatif : le plugin le recalcule. Une erreur indique le premier champ manquant, par exemple `hypotheses[0].title`.
 
 ## Utilisation
 

@@ -174,7 +174,8 @@ func TestAttachedTakeProfitAndStopLoss(t *testing.T) {
 		t.Fatal(errText)
 	}
 	attach := ex.placed[0].AttachAlgoOrds
-	if len(attach) != 1 || attach[0] != (okx.AttachAlgoRequest{TpTriggerPx: "105000", TpOrdPx: "-1", TpTriggerPxType: "mark",
+	// The TP/SL takes a client ID derived from the order's, so its fills inherit the order's tag.
+	if len(attach) != 1 || attach[0] != (okx.AttachAlgoRequest{AttachAlgoClOrdID: ex.placed[0].ClOrdID + "a", TpTriggerPx: "105000", TpOrdPx: "-1", TpTriggerPxType: "mark",
 		SlTriggerPx: "90000", SlOrdPx: "89000", SlTriggerPxType: "mark"}) {
 		t.Fatalf("attached %+v", attach)
 	}

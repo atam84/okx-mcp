@@ -25,10 +25,10 @@ func value(a *rat) float64 { f, _ := a.Float64(); return f }
 func floor(a *rat) int     { return int(new(big.Int).Quo(a.Num(), a.Denom()).Int64()) }
 
 type params struct {
-	market                                                string
-	trades, years, count                                  int
-	rate, win, loss, dd, limit, fee, slip, funding, hours float64
-	included                                              bool
+	market                                                       string
+	trades, count                                                int
+	years, rate, win, loss, dd, limit, fee, slip, funding, hours float64
+	included, slipTested                                         bool
 }
 
 var invalid = errors.New("invalid backtest parameters")
@@ -40,7 +40,8 @@ func parse(d object) (params, error) {
 	if !perp && p.market != "crypto-spot" || perp && d["avg_holding_hours"] == nil || !perp && d["funding_rate_8h_pct"] != nil {
 		return p, invalid
 	}
-	if _, ok := d["slippage_tested"].(bool); !ok {
+	var ok bool
+	if p.slipTested, ok = d["slippage_tested"].(bool); !ok {
 		return p, invalid
 	}
 	if v, ok := d["costs_included"]; ok {
@@ -50,7 +51,7 @@ func parse(d object) (params, error) {
 		}
 		p.included = flag
 	}
-	for key, target := range map[string]*int{"total_trades": &p.trades, "years_tested": &p.years, "num_parameters": &p.count} {
+	for key, target := range map[string]*int{"total_trades": &p.trades, "num_parameters": &p.count} {
 		n, _ := d[key].(json.Number)
 		v, e := n.Int64()
 		if e != nil || v < 0 {
@@ -67,7 +68,7 @@ func parse(d object) (params, error) {
 		max      float64
 		optional bool
 	}{
-		"win_rate": {&p.rate, 100, false}, "avg_win_pct": {&p.win, math.MaxFloat64, false}, "avg_loss_pct": {&p.loss, math.MaxFloat64, false}, "max_drawdown_pct": {&p.dd, 100, false},
+		"years_tested": {&p.years, 1000, false}, "win_rate": {&p.rate, 100, false}, "avg_win_pct": {&p.win, math.MaxFloat64, false}, "avg_loss_pct": {&p.loss, math.MaxFloat64, false}, "max_drawdown_pct": {&p.dd, 100, false},
 		"max_acceptable_drawdown_pct": {&p.limit, 100, true}, "fee_pct": {&p.fee, 1, true}, "slippage_pct": {&p.slip, 5, true}, "funding_rate_8h_pct": {&p.funding, 1, true}, "avg_holding_hours": {&p.hours, 100000, true}} {
 		raw, present := d[key]
 		if spec.optional && (!present || raw == nil && key != "max_acceptable_drawdown_pct") {
@@ -116,9 +117,10 @@ func scores(p params, profit, loss *rat) ([]object, int) {
 			}
 		}
 	}
+	// Fractional years score like the original whole-year tiers: 5..9 -> 5..13, 10+ -> 15.
 	robust := 0
 	if p.years >= 5 {
-		robust = 5 + 2*(min(10, p.years)-5)
+		robust = 5 + int(2*(min(10, p.years)-5))
 	}
 	switch {
 	case p.count <= 4:
@@ -128,11 +130,15 @@ func scores(p params, profit, loss *rat) ([]object, int) {
 	case p.count == 7:
 		robust++
 	}
+	execution := 0
+	if p.slipTested {
+		execution = 20
+	}
 	dims := []object{}
 	for i, name := range []string{"Sample Size", "Expectancy", "Risk Management", "Robustness", "Execution Realism"} {
-		dims = append(dims, object{"name": name, "max_score": 20, "score": []int{size, exp, risk, robust, 20}[i]})
+		dims = append(dims, object{"name": name, "max_score": 20, "score": []int{size, exp, risk, robust, execution}[i]})
 	}
-	return dims, size + exp + risk + robust + 20
+	return dims, size + exp + risk + robust + execution
 }
 func analyze(d object) (object, error) {
 	p, err := parse(d)
@@ -181,6 +187,9 @@ func analyze(d object) (object, error) {
 	if p.trades < 30 {
 		flag("small_sample", "high", "Only %d trades — minimum 30 required for statistical confidence.", p.trades)
 	}
+	if !p.slipTested {
+		flag("no_slippage_test", "high", "Slippage/friction not tested — results may not survive real-world execution.")
+	}
 	if p.dd >= 50 {
 		dd := d["max_drawdown_pct"].(json.Number).String()
 		if strings.ContainsAny(dd, ".eE") {
@@ -195,7 +204,7 @@ func analyze(d object) (object, error) {
 		flag("over_optimized", "medium", "%d parameters suggests over-optimization / curve-fitting risk.", p.count)
 	}
 	if p.years < 5 {
-		flag("short_test_period", "medium", "Only %d years tested — may miss regime changes (minimum 5 recommended).", p.years)
+		flag("short_test_period", "medium", "Only %s years tested — may miss regime changes (minimum 5 recommended).", strconv.FormatFloat(p.years, 'f', -1, 64))
 	}
 	if net.Sign() < 0 {
 		flag("negative_expectancy", "high", "Negative expectancy (%.3f%%) — strategy loses money on average.", value(net))
@@ -217,7 +226,7 @@ func analyze(d object) (object, error) {
 		key     string
 		applies bool
 	}{
-		{"profit_factor_overflow", status == "OVERFLOW"}, {"small_sample", p.trades < 30}, {"negative_expectancy", net.Sign() < 0}, {"zero_expectancy", net.Sign() == 0}, {"excessive_drawdown", p.dd >= 50}, {"risk_limit_exceeded", exceeded}, {"short_test_period", p.years < 5}, {"too_good", tooGood}, {"friction_sensitive", gate.Sign() <= 0}} {
+		{"profit_factor_overflow", status == "OVERFLOW"}, {"small_sample", p.trades < 30}, {"negative_expectancy", net.Sign() < 0}, {"zero_expectancy", net.Sign() == 0}, {"excessive_drawdown", p.dd >= 50}, {"risk_limit_exceeded", exceeded}, {"no_slippage_test", !p.slipTested}, {"short_test_period", p.years < 5}, {"too_good", tooGood}, {"friction_sensitive", gate.Sign() <= 0}} {
 		if r.applies {
 			reasons = append(reasons, r.key)
 		}
@@ -237,13 +246,13 @@ func analyze(d object) (object, error) {
 		verdict = "Abandon"
 	case exceeded:
 		decision = "RISK_LIMIT_EXCEEDED"
-	case p.years < 5 || tooGood:
+	case !p.slipTested || p.years < 5 || tooGood:
 		decision = "VALIDATION_REQUIRED"
 	}
 	if len(reasons) > 0 && verdict == "Deploy" {
 		verdict = "Refine"
 	}
-	inputs := object{"total_trades": p.trades, "win_rate": p.rate, "avg_win_pct": p.win, "avg_loss_pct": p.loss, "max_drawdown_pct": p.dd, "years_tested": p.years, "num_parameters": p.count, "slippage_tested": true, "max_acceptable_drawdown_pct": p.limit}
+	inputs := object{"total_trades": p.trades, "win_rate": p.rate, "avg_win_pct": p.win, "avg_loss_pct": p.loss, "max_drawdown_pct": p.dd, "years_tested": p.years, "num_parameters": p.count, "slippage_tested": p.slipTested, "max_acceptable_drawdown_pct": p.limit}
 	return object{"market": p.market, "crypto_friction": friction, "total_score": total, "quality_score": total, "decision": decision, "blocking_reasons": reasons, "verdict": verdict, "dimensions": dims, "red_flags": flags, "profit_factor": factor, "profit_factor_status": status, "expectancy": value(net), "inputs": inputs}, nil
 }
 func main() { plugin.Main(id, analyze) }

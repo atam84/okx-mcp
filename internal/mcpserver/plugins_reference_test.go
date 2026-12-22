@@ -55,7 +55,7 @@ func TestSkillReferenceGo(t *testing.T) {
 				}
 				response, err := m.Run(ctx, name, raw)
 				if err != nil {
-					if !strings.HasPrefix(err.Error(), "invalid plugin input") && err.Error() != "plugin reported an application error" {
+					if !strings.HasPrefix(err.Error(), "invalid plugin input") && !strings.HasPrefix(err.Error(), "plugin rejected input field ") && err.Error() != "plugin reported an application error" {
 						t.Fatalf("unexpected transport or output failure: %v", err)
 					}
 					return nil, err

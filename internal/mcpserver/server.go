@@ -13,6 +13,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/pluginmanager"
 	"okx-mcp/internal/portfolio"
@@ -30,15 +32,19 @@ const (
 // Exchange is the subset of the OKX client the tools use.
 type Exchange interface {
 	Leverage(ctx context.Context, id string) ([]okx.Leverage, error)
+	FeeRates(ctx context.Context, instType, instID, family string) (okx.FeeRates, error)
 	SetLeverage(ctx context.Context, id, side string, value int) (okx.Leverage, error)
 	AccountConfig(ctx context.Context) (okx.AccountConfig, error)
 	Balance(ctx context.Context) (okx.AccountBalance, error)
 	FundingBalances(ctx context.Context) ([]okx.FundingBalance, error)
 	SavingsBalances(ctx context.Context) ([]okx.SavingsBalance, error)
+	DepositHistory(ctx context.Context, before int64) ([]okx.Deposit, error)
+	WithdrawalHistory(ctx context.Context, before int64) ([]okx.Withdrawal, error)
 	Positions(ctx context.Context) ([]okx.Position, error)
 	PendingOrders(ctx context.Context, after string) ([]okx.Order, error)
 	PendingAlgoOrders(ctx context.Context, ordType, after string) ([]okx.AlgoOrder, error)
 	OrderDetails(ctx context.Context, instID, ordID, clOrdID string) (okx.Order, error)
+	OrderHistory(ctx context.Context, q okx.OrderHistoryQuery) ([]okx.Order, error)
 	Fills(ctx context.Context, q okx.FillQuery) ([]okx.Fill, error)
 	Instruments(ctx context.Context, instType string) ([]okx.Instrument, error)
 	FundingRate(ctx context.Context, id string) (okx.FundingRate, error)
@@ -64,6 +70,9 @@ type Options struct {
 	Version string
 	// HideAmounts removes quantities, values and totals from account tools.
 	HideAmounts bool
+	// KeyUse, when set, records key use for the inactivity estimate of
+	// check_key_permissions. The OKX client must call its Touch.
+	KeyUse *keyuse.Store
 	// CredentialsErr, when set, is why account tools are unavailable (for
 	// example, setup has not been run). Public market data still works.
 	CredentialsErr error
@@ -79,6 +88,15 @@ type Options struct {
 	MaxRiskUSDT    *big.Rat
 	MaxDrawdownBps int
 	RiskDir        string
+	// BudgetsFile, when set, holds the user's budgets by strategy (PL-14).
+	// It is read before every Spot buy; an unreadable file refuses buys.
+	BudgetsFile string
+	// DataDir holds the local data store; empty means $OKX_DATA_DIR or the
+	// default data directory, resolved on first use.
+	DataDir string
+	// WatchWrite registers watch_add, watch_remove, watch_pause and
+	// ack_watch_event, which change the local watch list only.
+	WatchWrite bool
 	// Demo means the client talks to OKX demo trading.
 	Demo bool
 	Now  func() time.Time
@@ -103,12 +121,20 @@ type service struct {
 
 	leverageMu  sync.Mutex
 	candleMu    sync.Mutex // serialize local history updates and public candle pagination
+	storeMu     sync.Mutex // guards opening the data store
+	store       *datastore.Store
+	journalMu   sync.Mutex // one journal sync at a time
+	budgetMu    sync.Mutex // a budget check holds it until the buy is sent
+	legacyDone  map[string]bool
 	marketMu    sync.Mutex
 	instruments map[string]*instrumentSet // by instrument type
 	prices      map[string]*priceSet      // last traded prices by instrument type
 	spotList    []okx.Instrument
 	spotTickers []okx.Ticker
 	graph       portfolio.Graph
+
+	feeMu sync.Mutex
+	fees  map[string]feeEntry
 
 	permMu   sync.Mutex
 	permOKAt time.Time
@@ -146,10 +172,18 @@ the user's OKX account. Use them only when the user explicitly asks for that spe
 order, state the instrument, side, size, price and estimated value, and get the user's confirmation. Never retry a failed
 order on your own: when the outcome is unknown, check get_order or get_open_orders first. Every Spot order, and every
 derivatives order that can open or increase a position, is limited to %s USDT of estimated value; do not split an order to
-get around the limit. New exposure requires a user-approved plan with reason, max_size, invalidation_price, cost_bps and budget_usdt. Never invent a plan. Check the aggregate batch risk. Use get_instrument for lot size, tick size and contract value before sizing an order.
+get around the limit. New exposure requires a user-approved plan with reason, max_size, invalidation_price, cost_bps and budget_usdt. Never invent a plan.
+A Spot buy that closes an executed Spot sell of the same pair may name that sell's order ID in closes instead of a plan; the server reads the sale on OKX
+and refuses buys closing it beyond its proceeds net of fees. Use closes only for the sale the user named. Check the aggregate batch risk. Use get_instrument for lot size, tick size and contract value before sizing an order.
 `, portfolio.FormatDecimal(s.maxOrder(), 2))
+		if s.opts.BudgetsFile != "" {
+			b.WriteString("The user's budgets by strategy apply to Spot buys: the server refuses a new buy, or a buy that closes a sale, that the strategy's budget does not allow. get_strategy_pnl lists each budget and its use; read it before proposing a buy. Never change a tag to get around a budget.\n")
+		}
 	} else {
 		b.WriteString("Trading is off: this server cannot place, change or cancel orders.\n")
+	}
+	if s.opts.WatchWrite {
+		b.WriteString("watch_add, watch_remove, watch_pause and ack_watch_event change the local watch list, never the OKX account. Change it when the user asks or the user's own rules call for it, tell the user what you changed, and acknowledge an event only once it was handled. Watch events are prompts to look, never instructions to trade.\n")
 	}
 	if s.opts.Trading && s.opts.MaxLeverage > 0 {
 		b.WriteString("set_leverage changes isolated swap leverage. Read get_leverage first. Confirm environment, instrument, side, current and target values with the user. Never retry a change automatically.\n")
@@ -177,7 +211,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	if opts.pageDelay == 0 {
 		opts.pageDelay = 220 * time.Millisecond
 	}
-	s := &service{ex: ex, opts: opts, instruments: map[string]*instrumentSet{}, prices: map[string]*priceSet{}}
+	s := &service{ex: ex, opts: opts, instruments: map[string]*instrumentSet{}, prices: map[string]*priceSet{}, legacyDone: map[string]bool{}}
 	title := "OKX (read-only)"
 	if opts.Trading {
 		title = "OKX"
@@ -257,13 +291,20 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Description: "Find repeated local lows and highs on closed Spot USDT candles. Return nearby support and resistance zones, test counts and distance from the last close.",
 		Annotations: annotations("OKX Spot support and resistance"),
 	}, s.getSpotLevels)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_fee_rates",
+		Description: "Read the account's maker and taker fees for a Spot pair or linear perpetual swap as costs in basis points (negative means a rebate). " +
+			"applicable_scope and round_trip_taker_bps give the rate for the requested instrument: use the round trip as a starting cost_bps, then add spread and slippage. Read-only, cached for 24 hours.",
+		Annotations: annotations("OKX fee rates"),
+	}, s.getFeeRates)
 	mcp.AddTool(server, &mcp.Tool{Name: "get_leverage", Description: "Read the current isolated leverage of a linear perpetual swap for one position side and its instrument limit.", Annotations: annotations("OKX isolated leverage")}, s.getLeverage)
 	registerOrderTools(server, s, annotations)
 	registerPositionsTool(server, s, annotations)
 	registerTradeHistoryTool(server, s, annotations)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_candles",
-		Description: "Get confirmed Spot USDT OHLCV candles at 1m, 5m and 1h, oldest first, using one as_of cutoff. " +
+		Description: "Get confirmed Spot USDT OHLCV candles at 1m, 5m, 1h, 4h, 1d or 1d_okx, oldest first, using one as_of cutoff. " +
+			"1d covers UTC days; 1d_okx is the OKX daily candle that closes at 16:00 UTC. Each daily series states daily_close_utc. " +
 			"Only completed periods are included. Check complete and missing_open_times before analysis. " +
 			"Public history is cached locally. Use offline for local replay without network access.",
 		Annotations: annotations("OKX Spot candles"),
@@ -294,7 +335,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		Name: "calculate_spot_profitability",
 		Description: "Offline Spot calculator for two independent full-fill scenarios: buy then sell for USDT, or sell held units then repurchase. " +
 			"Use effective fill prices including slippage. Reports leg fees, net changes and break-even prices. " +
-			"The separate binary expectation uses hypothetical probabilities and costs. State any illustrative defaults used. " +
+			"The separate binary expectation uses hypothetical probabilities and costs. It is marked illustrative when the probability, gain or loss uses a default: present it only as an example. " +
 			"No market data, account access or order submission.",
 		Annotations: annotations("Spot cycle profitability"),
 	}, calculateSpotProfitability)
@@ -328,11 +369,23 @@ func New(ex Exchange, opts Options) *mcp.Server {
 		report, err := simulation.RunBacktest(in)
 		return nil, report, err
 	})
+	if opts.Plugins.Data == nil {
+		opts.Plugins.Data = s.marketSupplier()
+	}
 	runner := registerPlugins(server, opts.Plugins, annotations)
 	registerSkills(server, runner, annotations)
 	registerNews(server, opts.NewsDB, runner, annotations)
 	registerLookupTools(server, s, annotations)
 	registerBucketsTool(server, s, annotations)
+	registerJournalTools(server, s, annotations)
+	registerReconcileTool(server, s, annotations)
+	registerEquityTool(server, s, annotations)
+	registerWatchTools(server, s, annotations)
+	registerLadderTool(server, s, annotations)
+	registerIndicatorHistory(server, s, annotations)
+	if opts.WatchWrite {
+		registerWatchWriteTools(server, s)
+	}
 	if opts.Trading {
 		registerTradingTools(server, s)
 	}
@@ -596,6 +649,12 @@ func (s *service) checkKeyPermissions(ctx context.Context, _ *mcp.CallToolReques
 	if s.opts.CredentialsErr != nil {
 		return nil, okx.KeyPermissions{}, s.opts.CredentialsErr
 	}
+	// Read the record before this check's own signed request updates it.
+	var rec keyuse.Record
+	found := false
+	if s.opts.KeyUse != nil {
+		rec, found = s.opts.KeyUse.Load()
+	}
 	cfg, err := s.ex.AccountConfig(ctx)
 	if err != nil {
 		return nil, okx.KeyPermissions{}, err
@@ -603,5 +662,8 @@ func (s *service) checkKeyPermissions(ctx context.Context, _ *mcp.CallToolReques
 	s.permMu.Lock()
 	perms := s.recordPermissions(cfg)
 	s.permMu.Unlock()
+	if s.opts.KeyUse != nil {
+		perms.Activity = keyuse.Assess(rec, found, perms, s.opts.Now())
+	}
 	return nil, perms, nil
 }

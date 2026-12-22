@@ -6,6 +6,8 @@ Regroupe les résultats à cinq jours et la précision des signaux par source.
 
 Chaque élément de `postmortems` exige une source, une catégorie de résultat, une direction et `realized_returns.5d` en fraction. La valeur 0,02 représente 2 %.
 
+`false_positive` compte tous les faux positifs, sévères compris. `false_positive_severe` en est le sous-ensemble classé `FALSE_POSITIVE_SEVERE` : trois stops sévères donnent 3 et 3. `false_positive_rate` et `accuracy` utilisent le compte complet `false_positive`.
+
 ## Utilisation
 
 Plugin Go autonome, protocole 1.0, compatible avec okx-mcp de `1.0.0-beta` inclus à `2.0.0` exclu. Voir [VERSION](VERSION) et [SKILL.md](SKILL.md). Le plugin traite une requête JSON hors ligne, sans clé, accès au compte ni ordre. Il fonctionne en RO et en RW.

@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"okx-mcp/internal/datastore"
 	"okx-mcp/internal/okx"
 )
 
@@ -22,6 +24,7 @@ type BatchItem struct {
 	Code       string  `json:"code,omitempty"`
 	Message    string  `json:"message,omitempty"`
 	Estimate   *string `json:"estimated_value_usdt"`
+	Tag        string  `json:"tag,omitempty"`
 }
 type BatchResult struct {
 	Demo     bool        `json:"demo_trading"`
@@ -29,6 +32,7 @@ type BatchResult struct {
 	Accepted int         `json:"accepted"`
 	Rejected int         `json:"rejected"`
 	Unknown  int         `json:"unknown"`
+	Notes    []string    `json:"notes,omitempty"`
 }
 
 func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, in batchInput) (_ *mcp.CallToolResult, _ BatchResult, failure error) {
@@ -47,13 +51,23 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 	risk := new(big.Rat)
 	increasing := false
 	totals := map[string]*big.Rat{}
+	rows := make([]datastore.JournalOrder, len(in.Orders))
+	var buys []budgetBuy
+	at := s.opts.Now().UnixMilli()
 	for i, item := range in.Orders {
+		if strings.TrimSpace(item.Closes) != "" {
+			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: closes is not accepted in a batch; place each closing buy with place_order", i)
+		}
 		order, err := s.prepareOrder(ctx, item, &cfg)
 		if err != nil {
 			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: %w", i, err)
 		}
 		increasing = increasing || order.increasesRisk()
+		if order.spotBuy() {
+			buys = append(buys, budgetBuy{tag: order.tag, value: order.value})
+		}
 		req[i] = order.request
+		rows[i] = order.journalRow("place_batch_orders", item.Plan, "", at)
 		id := order.request.InstID
 		if order.result.LimitApplies {
 			if totals[id] == nil {
@@ -72,7 +86,16 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 		}
 		out.Results[i] = BatchItem{Instrument: id, ClientID: req[i].ClOrdID, Estimate: order.result.EstimatedValueUSDT}
 	}
+	release, err := s.checkBudgets(ctx, cfg.UID, buys)
+	if err != nil {
+		return nil, zero, err
+	}
+	defer release()
 	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
+		return nil, zero, err
+	}
+	jt, err := s.journalIntent(ctx, "place_batch_orders", cfg.UID, increasing, rows...)
+	if err != nil {
 		return nil, zero, err
 	}
 	sent = true
@@ -105,12 +128,19 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 		switch r.Status {
 		case "accepted":
 			out.Accepted++
+			jt.accepted(ctx, i, r.OrderID, "live")
 		case "rejected":
 			out.Rejected++
+			jt.update(ctx, i, datastore.OrderChange{State: "rejected"}, "rejected", r.Code+" "+r.Message)
 		default:
 			out.Unknown++
 			r.Message = "Do not resubmit. Check get_order with this instrument and client_order_id."
+			jt.update(ctx, i, datastore.OrderChange{State: "unknown"}, "unknown", "no clear acknowledgement")
 		}
+		r.Tag = rows[i].Tag
+	}
+	if jt.err != nil {
+		out.Notes = append(out.Notes, "the order journal could not record this batch ("+jt.err.Error()+"); the next journal sync reads it from OKX")
 	}
 	return nil, out, nil
 }

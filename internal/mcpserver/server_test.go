@@ -3,23 +3,27 @@ package mcpserver
 import (
 	"context"
 	"errors"
+	"math/big"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
 )
 
-var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_news_event", "backtest_spot", "calculate_spot_profitability", "check_key_permissions", "compare_news_scenarios", "get_asset_news", "get_asset_price", "get_buckets", "get_candles", "get_event_statistics", "get_funding_balances", "get_funding_rate", "get_instrument", "get_latest_news", "get_leverage", "get_news_alerts", "get_news_history", "get_news_impact", "get_news_prices", "get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_plugin_help", "get_plugin_info", "get_plugin_schema", "get_portfolio", "get_portfolio_news", "get_positions", "get_spot_indicators", "get_spot_levels", "get_spot_movers", "get_trade_history", "get_trading_balances", "list_plugins", "list_skills", "refresh_plugins", "run_plugin", "run_skill", "scan_spot_liquidity", "search_news", "simulate_spot_orders", "simulate_spot_portfolio"}
+var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_ladder", "backtest_news_event", "backtest_spot", "calculate_spot_profitability", "check_key_permissions", "compare_news_scenarios", "get_asset_news", "get_asset_price", "get_buckets", "get_candles", "get_equity_report", "get_event_statistics", "get_fee_rates", "get_funding_balances", "get_funding_rate", "get_indicator_history", "get_instrument", "get_latest_news", "get_leverage", "get_news_alerts", "get_news_history", "get_news_impact", "get_news_prices", "get_open_interest", "get_open_orders", "get_order", "get_order_book", "get_order_journal", "get_plugin_help", "get_plugin_info", "get_plugin_schema", "get_portfolio", "get_portfolio_news", "get_positions", "get_spot_indicators", "get_spot_levels", "get_spot_movers", "get_strategy_pnl", "get_token_unlocks", "get_trade_history", "get_trading_balances", "get_watch_events", "list_plugins", "list_skills", "reconcile_orders", "refresh_plugins", "run_plugin", "run_skill", "scan_spot_liquidity", "search_news", "simulate_spot_orders", "simulate_spot_portfolio", "watch_list"}
 
 var leverageTools = []string{"set_leverage"}
+
+var watchWriteTools = []string{"ack_watch_event", "watch_add", "watch_pause", "watch_remove"}
 
 var tradingTools = []string{"amend_order", "cancel_algo_order", "cancel_order", "close_position", "place_batch_orders", "place_order", "place_tp_sl", "place_trailing_stop", "place_trigger_order"}
 
 func TestToolsDependOnTradingMode(t *testing.T) {
-	for _, opts := range []Options{{}, {Trading: true}, {MaxLeverage: 3}, {Trading: true, MaxLeverage: 3}} {
+	for _, opts := range []Options{{}, {Trading: true}, {MaxLeverage: 3}, {Trading: true, MaxLeverage: 3}, {WatchWrite: true}} {
 		trading := opts.Trading
 		cs := connect(t, newFake(), opts)
 		res, err := cs.ListTools(context.Background(), nil)
@@ -34,12 +38,23 @@ func TestToolsDependOnTradingMode(t *testing.T) {
 			}
 			writes := slices.Contains([]string{"get_news_impact", "backtest_news_event", "get_event_statistics", "compare_news_scenarios"}, tool.Name) || tool.Name == "run_skill" || tool.Name == "run_plugin" || slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
 			a := tool.Annotations
+			if slices.Contains(watchWriteTools, tool.Name) {
+				// Local writes: never read-only, never open-world.
+				if a == nil || a.ReadOnlyHint || a.DestructiveHint == nil || a.OpenWorldHint == nil || *a.OpenWorldHint {
+					t.Errorf("%s annotations %+v", tool.Name, a)
+				}
+				continue
+			}
 			if a == nil || a.ReadOnlyHint == writes || (writes && (a.DestructiveHint == nil || !*a.DestructiveHint)) {
 				t.Errorf("%s annotations %+v", tool.Name, a)
 			}
 		}
 		slices.Sort(names)
 		want := slices.Clone(readTools)
+		if opts.WatchWrite {
+			want = append(want, watchWriteTools...)
+			slices.Sort(want)
+		}
 		if trading {
 			want = append(want, tradingTools...)
 			if opts.MaxLeverage > 0 {
@@ -58,8 +73,11 @@ func TestInstructionsDescribeTheMode(t *testing.T) {
 	if !strings.Contains(readOnly, "cannot place, change or cancel orders") {
 		t.Errorf("read-only instructions: %s", readOnly)
 	}
-	trading := (&service{opts: Options{Trading: true, Demo: true}}).instructions()
-	for _, want := range []string{"Trading is enabled", "confirmation", "1000 USDT", "demo trading", "do not split"} {
+	if strings.Contains((&service{opts: Options{Trading: true}}).instructions(), "budgets by strategy") {
+		t.Error("budgets mentioned without a budgets file")
+	}
+	trading := (&service{opts: Options{Trading: true, Demo: true, BudgetsFile: "/b.json"}}).instructions()
+	for _, want := range []string{"Trading is enabled", "confirmation", "1000 USDT", "demo trading", "do not split", "budgets by strategy", "Never change a tag"} {
 		if !strings.Contains(trading, want) {
 			t.Errorf("trading instructions miss %q: %s", want, trading)
 		}
@@ -239,5 +257,44 @@ func TestHideAmountsOnBalances(t *testing.T) {
 		if !strings.Contains(out, "allocation_pct") {
 			t.Fatalf("%s: allocation missing: %s", tool, out)
 		}
+	}
+}
+
+// The instructions sent at initialization repeat the configured per-order
+// cap, not the default (S04).
+func TestInstructionsRepeatConfiguredCap(t *testing.T) {
+	for _, tc := range []struct{ limit, want string }{{"110", "110 USDT"}, {"250.5", "250.5 USDT"}} {
+		limit, _ := new(big.Rat).SetString(tc.limit)
+		cs := connect(t, newFake().tradeKey(), Options{Trading: true, MaxOrderUSDT: limit})
+		got := cs.InitializeResult().Instructions
+		if !strings.Contains(got, "limited to "+tc.want+" of estimated value") || strings.Contains(got, "1000 USDT") {
+			t.Fatal(tc.limit, got)
+		}
+	}
+	readOnly := connect(t, newFake(), Options{MaxOrderUSDT: big.NewRat(110, 1)}).InitializeResult().Instructions
+	if strings.Contains(readOnly, "110 USDT") || !strings.Contains(readOnly, "Trading is off") {
+		t.Fatal(readOnly)
+	}
+}
+
+// check_key_permissions reports the use recorded before its own request and
+// warns three days before the 14-day inactivity limit (QW-3).
+func TestKeyActivityWarning(t *testing.T) {
+	ex := newFake().tradeKey()
+	ex.config.IP = ""
+	store := keyuse.Open(t.TempDir(), false, "test-key")
+	store.Touch(testNow.Add(-12*24*time.Hour), false)
+	cs := connect(t, ex, Options{Trading: true, KeyUse: store})
+	perms, msg := call[okx.KeyPermissions](t, cs, "check_key_permissions", nil)
+	a := perms.Activity
+	if msg != "" || a == nil || a.Event != keyuse.SoonEvent || !a.EstimatedExpiry.Equal(testNow.Add(2*24*time.Hour)) {
+		t.Fatal(perms, msg)
+	}
+	ex.config.IP = "203.0.113.9"
+	if perms, _ = call[okx.KeyPermissions](t, connect(t, ex, Options{Trading: true, KeyUse: store}), "check_key_permissions", nil); perms.Activity.Event != "" || perms.Activity.EstimatedExpiry != nil {
+		t.Fatal(perms.Activity)
+	}
+	if perms, _ = call[okx.KeyPermissions](t, connect(t, ex, Options{Trading: true}), "check_key_permissions", nil); perms.Activity != nil {
+		t.Fatal("activity without a record", perms.Activity)
 	}
 }

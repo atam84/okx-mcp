@@ -253,3 +253,19 @@ func checkRegime(hours, bars []ClosedCandle) (regimeCheck, bool) {
 	return regimeCheck{CloseTime: last.CloseTime, ClosePrice: last.Close, HourlyCloseTime: hours[len(hours)-1].CloseTime,
 		EMA20: preciseDecimal(fast), EMA50: preciseDecimal(slow), Change: preciseDecimal(change), VWAP: preciseDecimal(vwap), Regime: regime}, true
 }
+
+// emaLast is the exact exponential average of the values, seeded with the
+// mean of the first period ones: the regime compares it without rounding.
+func emaLast(values []*big.Rat, period int) *big.Rat {
+	mean := new(big.Rat)
+	for _, v := range values[:period] {
+		mean.Add(mean, v)
+	}
+	mean.Quo(mean, big.NewRat(int64(period), 1))
+	alpha := big.NewRat(2, int64(period+1))
+	for _, v := range values[period:] {
+		delta := new(big.Rat).Sub(v, mean)
+		mean.Add(mean, delta.Mul(delta, alpha))
+	}
+	return mean
+}

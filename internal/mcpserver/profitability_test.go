@@ -28,7 +28,7 @@ func TestProfitabilityReferenceOffline(t *testing.T) {
 			c.NetBase != "0.04040909090909090909" || c.BreakEvenBuyPrice != "99.8001" {
 			t.Errorf("inventory result: %+v", c)
 		}
-		if m := r.BinaryModel; m.TotalCostBps != "24" || m.BreakEvenProbabilityPct != "64" || !m.BreakEvenPossible || m.ExpectedNetBps != "-4" || m.ExpectedNetUSDT != "-0.2" {
+		if m := r.BinaryModel; !m.Illustrative || m.TotalCostBps != "24" || m.BreakEvenProbabilityPct != "64" || !m.BreakEvenPossible || m.ExpectedNetBps != "-4" || m.ExpectedNetUSDT != "-0.2" {
 			t.Errorf("binary model: %+v", m)
 		}
 		if len(ex.calls) != 0 || ex.writes() != 0 {
@@ -54,7 +54,7 @@ func TestProfitabilityAsymmetricFees(t *testing.T) {
 		c.NetBase != "1.982008" || c.BreakEvenBuyPrice != "124.7751" {
 		t.Errorf("wrong repurchase: %+v", c)
 	}
-	if m := r.BinaryModel; m.ExpectedNetBps != "8" || m.ExpectedNetUSDT != "0.8" || m.TotalCostBps != "22" || m.BreakEvenProbabilityPct != "62" {
+	if m := r.BinaryModel; m.Illustrative || m.ExpectedNetBps != "8" || m.ExpectedNetUSDT != "0.8" || m.TotalCostBps != "22" || m.BreakEvenProbabilityPct != "62" {
 		t.Errorf("wrong expectation: %+v", m)
 	}
 	// Other execution costs affect the binary model only. The leg prices
@@ -125,6 +125,22 @@ func TestProfitabilityInvalidInputs(t *testing.T) {
 		args[tc.field] = tc.value
 		if _, msg := call[ProfitabilityResult](t, cs, profitabilityTool, args); !strings.Contains(msg, tc.field) {
 			t.Errorf("expected rejection of %s=%q, got %q", tc.field, tc.value, msg)
+		}
+	}
+}
+
+// Supplying only the probability still leaves default gain and loss (S03).
+func TestProfitabilityIllustrativeModel(t *testing.T) {
+	for _, tc := range []struct {
+		in   ProfitabilityInput
+		want bool
+	}{
+		{ProfitabilityInput{BuyPrice: "100", SellPrice: "101", WinProbabilityPct: "55"}, true},
+		{ProfitabilityInput{BuyPrice: "100", SellPrice: "101", WinProbabilityPct: "55", GainBps: "80", LossBps: "50"}, false},
+	} {
+		r, err := SpotProfitability(tc.in)
+		if err != nil || r.BinaryModel.Illustrative != tc.want {
+			t.Fatal(tc.in, r.BinaryModel, err)
 		}
 	}
 }

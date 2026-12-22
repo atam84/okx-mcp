@@ -49,36 +49,41 @@ type endpoint struct {
 
 // allowedEndpoints is the complete set of requests this program can make,
 // keyed by method and path. There is no transfer, withdrawal, general
-// account configuration, sub-account or Earn purchase/redemption endpoint here.
+// account configuration, sub-account or Earn purchase/redemption endpoint
+// here; deposit and withdrawal histories are read-only GETs.
 var allowedEndpoints = map[string]endpoint{
 	"GET /api/v5/public/funding-rate":                        {},
 	"GET /api/v5/public/funding-rate-history":                {},
 	"GET /api/v5/rubik/stat/contracts/open-interest-history": {},
 
-	"GET /api/v5/account/leverage-info":     {signed: true},
-	"POST /api/v5/account/set-leverage":     {signed: true, write: true},
-	"GET /api/v5/public/time":               {},
-	"GET /api/v5/public/open-interest":      {},
-	"GET /api/v5/public/instruments":        {},
-	"GET /api/v5/market/tickers":            {},
-	"GET /api/v5/market/ticker":             {},
-	"GET /api/v5/market/history-candles":    {},
-	"GET /api/v5/account/config":            {signed: true},
-	"GET /api/v5/account/balance":           {signed: true},
-	"GET /api/v5/account/positions":         {signed: true},
-	"GET /api/v5/asset/balances":            {signed: true},
-	"GET /api/v5/finance/savings/balance":   {signed: true},
-	"GET /api/v5/trade/order":               {signed: true},
-	"GET /api/v5/trade/orders-pending":      {signed: true},
-	"GET /api/v5/trade/orders-algo-pending": {signed: true},
-	"GET /api/v5/trade/fills-history":       {signed: true},
-	"POST /api/v5/trade/batch-orders":       {signed: true, write: true, expiry: true},
-	"POST /api/v5/trade/order":              {signed: true, write: true, expiry: true},
-	"POST /api/v5/trade/amend-order":        {signed: true, write: true, expiry: true},
-	"POST /api/v5/trade/cancel-order":       {signed: true, write: true},
-	"POST /api/v5/trade/order-algo":         {signed: true, write: true},
-	"POST /api/v5/trade/cancel-algos":       {signed: true, write: true},
-	"POST /api/v5/trade/close-position":     {signed: true, write: true},
+	"GET /api/v5/account/leverage-info":        {signed: true},
+	"GET /api/v5/account/trade-fee":            {signed: true},
+	"POST /api/v5/account/set-leverage":        {signed: true, write: true},
+	"GET /api/v5/public/time":                  {},
+	"GET /api/v5/public/open-interest":         {},
+	"GET /api/v5/public/instruments":           {},
+	"GET /api/v5/market/tickers":               {},
+	"GET /api/v5/market/ticker":                {},
+	"GET /api/v5/market/history-candles":       {},
+	"GET /api/v5/account/config":               {signed: true},
+	"GET /api/v5/account/balance":              {signed: true},
+	"GET /api/v5/account/positions":            {signed: true},
+	"GET /api/v5/asset/balances":               {signed: true},
+	"GET /api/v5/finance/savings/balance":      {signed: true},
+	"GET /api/v5/asset/deposit-history":        {signed: true},
+	"GET /api/v5/asset/withdrawal-history":     {signed: true},
+	"GET /api/v5/trade/order":                  {signed: true},
+	"GET /api/v5/trade/orders-pending":         {signed: true},
+	"GET /api/v5/trade/orders-algo-pending":    {signed: true},
+	"GET /api/v5/trade/orders-history-archive": {signed: true},
+	"GET /api/v5/trade/fills-history":          {signed: true},
+	"POST /api/v5/trade/batch-orders":          {signed: true, write: true, expiry: true},
+	"POST /api/v5/trade/order":                 {signed: true, write: true, expiry: true},
+	"POST /api/v5/trade/amend-order":           {signed: true, write: true, expiry: true},
+	"POST /api/v5/trade/cancel-order":          {signed: true, write: true},
+	"POST /api/v5/trade/order-algo":            {signed: true, write: true},
+	"POST /api/v5/trade/cancel-algos":          {signed: true, write: true},
+	"POST /api/v5/trade/close-position":        {signed: true, write: true},
 }
 
 // ErrNoCredentials is returned by signed calls on a client built without Auth.
@@ -106,6 +111,9 @@ type Options struct {
 	Trading bool
 	// MaxLeverage separately permits isolated linear swap settings when positive.
 	MaxLeverage int
+	// OnSigned, when set, is called after each successful signed request,
+	// with write true for order and leverage requests.
+	OnSigned func(at time.Time, write bool)
 }
 
 type Client struct {
@@ -115,6 +123,7 @@ type Client struct {
 	demo        bool
 	trading     bool
 	maxLeverage int
+	onSigned    func(time.Time, bool)
 	now         func() time.Time
 
 	mu           sync.Mutex
@@ -138,7 +147,7 @@ func NewProductionClient(opts Options) (*Client, error) {
 }
 
 func newClient(baseURL string, httpClient *http.Client, opts Options) *Client {
-	return &Client{http: httpClient, baseURL: baseURL, auth: opts.Auth, demo: opts.Demo, trading: opts.Trading, maxLeverage: opts.MaxLeverage, now: time.Now}
+	return &Client{http: httpClient, baseURL: baseURL, auth: opts.Auth, demo: opts.Demo, trading: opts.Trading, maxLeverage: opts.MaxLeverage, onSigned: opts.OnSigned, now: time.Now}
 }
 
 // HasCredentials reports whether signed (account) endpoints can be called.
@@ -301,6 +310,9 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 			return fmt.Errorf("server time: %w", err)
 		}
 		err = c.do(ctx, method, path, ep, query, payload, out)
+	}
+	if err == nil && ep.signed && c.onSigned != nil {
+		c.onSigned(c.now(), ep.write)
 	}
 	return err
 }

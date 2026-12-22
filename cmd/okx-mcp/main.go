@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
@@ -20,6 +21,9 @@ import (
 
 	"okx-mcp/internal/credentials"
 	"okx-mcp/internal/export"
+	"okx-mcp/internal/journal"
+	"okx-mcp/internal/keyuse"
+	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/mcpserver"
 	"okx-mcp/internal/okx"
 	"okx-mcp/internal/portfolio"
@@ -70,6 +74,11 @@ func demoFlag(fs *flag.FlagSet) *bool {
 // accountClient builds a client that can read the account but never trade,
 // for the terminal commands.
 func accountClient(demo bool) (*okx.Client, credentials.Credentials, error) {
+	return accountClientIn("", demo)
+}
+
+// accountClientIn also records key use under the configuration directory.
+func accountClientIn(dir string, demo bool) (*okx.Client, credentials.Credentials, error) {
 	creds, err := credentials.Load(demo)
 	if err != nil {
 		return nil, creds, err
@@ -78,8 +87,22 @@ func accountClient(demo bool) (*okx.Client, credentials.Credentials, error) {
 	if err != nil {
 		return nil, creds, err
 	}
-	client, err := okx.NewProductionClient(okx.Options{Auth: auth, Demo: demo})
+	opts := okx.Options{Auth: auth, Demo: demo}
+	if store := keyStore(dir, demo, creds); store != nil {
+		opts.OnSigned = store.Touch
+	}
+	client, err := okx.NewProductionClient(opts)
 	return client, creds, err
+}
+
+// keyStore is nil without a usable configuration directory: recording key
+// use is advisory and never blocks a command.
+func keyStore(dir string, demo bool, creds credentials.Credentials) *keyuse.Store {
+	root, err := localdata.ConfigDir(dir)
+	if err != nil || strings.TrimSpace(creds.APIKey) == "" {
+		return nil
+	}
+	return keyuse.Open(root, demo, strings.TrimSpace(creds.APIKey))
 }
 
 // checkReadKey refuses keys with Withdraw (or unknown) permissions before a
@@ -102,8 +125,10 @@ func runServe(args []string) error {
 	hide := fs.Bool("hide-amounts", envBool(envHideAmounts), "hide quantities, values and totals; keep prices and allocation percentages")
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
+	watchWrite := fs.Bool("enable-watch-write", false, "add watch_add, watch_remove, watch_pause and ack_watch_event, which change the local watch list (logged), never the account")
 	pluginRoot := pluginsDirFlag(fs)
 	newsDB := newsDBFlag(fs)
+	dataDir := dataDirFlag(fs)
 	risk := fs.String("max-risk-usdt", mcpserver.DefaultRiskUSDT, "maximum planned loss per entry or batch, USDT")
 	drawdown := fs.Int("max-drawdown-bps", mcpserver.DefaultDrawdownBps, "suspend new exposure at this equity drawdown in basis points")
 	leverage := fs.Int("max-leverage", 0, "allow isolated linear swap leverage changes up to N, requires -enable-trading")
@@ -112,6 +137,7 @@ func runServe(args []string) error {
 		maxOrderDefault = mcpserver.DefaultMaxOrderUSDT
 	}
 	maxOrder := fs.String("max-order-usdt", maxOrderDefault, "largest estimated value of one order that can open or add to a position, in USDT")
+	budgetsFile := fs.String("budgets", "", "absolute path of a JSON file of budgets by strategy, applied to Spot buys and read before each one (off when empty)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -122,6 +148,17 @@ func runServe(args []string) error {
 	plugins, err := localPlugins(*pluginRoot, *dir)
 	if err != nil && (*pluginRoot != "" || os.Getenv("OKX_PLUGINS_DIR") != "") {
 		return err
+	}
+	if *dataDir != "" && !filepath.IsAbs(*dataDir) {
+		return errors.New("-data-dir must be absolute")
+	}
+	if *budgetsFile != "" {
+		if !filepath.IsAbs(*budgetsFile) {
+			return errors.New("-budgets must be an absolute path")
+		}
+		if _, err := journal.LoadBudgets(*budgetsFile); err != nil {
+			return err
+		}
 	}
 	if !regexp.MustCompile(`^[0-9]{1,20}(\.[0-9]{1,20})?$`).MatchString(*risk) {
 		return fmt.Errorf("-max-risk-usdt must be a positive decimal")
@@ -158,19 +195,32 @@ func runServe(args []string) error {
 	if *demo {
 		mode += ", demo trading"
 	}
+	if *watchWrite {
+		mode += ", watch list writes"
+	}
+	if *budgetsFile != "" {
+		mode += ", strategy budgets"
+	}
 	if credErr != nil {
 		logger.Printf("account tools disabled: %v", credErr)
 	} else {
 		logger.Printf("using key %s from the %s (%s)", creds.MaskedKey(), creds.Source, mode)
 	}
-	client, err := okx.NewProductionClient(okx.Options{Auth: auth, Demo: *demo, Trading: *trading, MaxLeverage: *leverage})
+	clientOpts := okx.Options{Auth: auth, Demo: *demo, Trading: *trading, MaxLeverage: *leverage}
+	var keyUse *keyuse.Store
+	if credErr == nil {
+		if keyUse = keyStore(*dir, *demo, creds); keyUse != nil {
+			clientOpts.OnSigned = keyUse.Touch
+		}
+	}
+	client, err := okx.NewProductionClient(clientOpts)
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := mcpserver.New(client, mcpserver.Options{NewsDB: *newsDB, Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
-		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo})
+		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo, KeyUse: keyUse, DataDir: *dataDir, WatchWrite: *watchWrite, BudgetsFile: *budgetsFile})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err
 	}
@@ -218,11 +268,13 @@ func acceptedWord(ok bool) string {
 
 func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	dir := configDirFlag(fs)
 	demo := demoFlag(fs)
+	offline := fs.Bool("offline", false, "only report the recorded key use and estimated expiry, without contacting OKX")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	client, creds, err := accountClient(*demo)
+	client, creds, err := accountClientIn(*dir, *demo)
 	if err != nil {
 		return err
 	}
@@ -231,6 +283,16 @@ func runStatus(args []string) error {
 		env = "demo trading"
 	}
 	fmt.Printf("API key:      %s (%s, from the %s)\n", creds.MaskedKey(), env, creds.Source)
+	var rec keyuse.Record
+	found := false
+	store := keyStore(*dir, *demo, creds)
+	if store != nil {
+		rec, found = store.Load()
+	}
+	if *offline {
+		// Without OKX the permissions are unknown: assume the strictest case.
+		return printKeyActivity(keyuse.Assess(rec, found, okx.KeyPermissions{Trade: true}, time.Now()), true)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cfg, err := client.AccountConfig(ctx)
@@ -238,8 +300,37 @@ func runStatus(args []string) error {
 		return fmt.Errorf("permission check: %w", err)
 	}
 	printPermissions(cfg, *demo)
-	if trading := okx.EvaluatePermissions(cfg, true, *demo); !trading.Accepted {
+	trading := okx.EvaluatePermissions(cfg, true, *demo)
+	if store != nil {
+		_ = printKeyActivity(keyuse.Assess(rec, found, trading, time.Now()), false)
+	}
+	if !trading.Accepted {
 		return errors.New("this key is not accepted; the MCP server will refuse it")
+	}
+	return nil
+}
+
+// printKeyActivity returns an error for a warning when offline, so that a
+// scheduled check exits with a nonzero status.
+func printKeyActivity(a *okx.KeyActivity, offline bool) error {
+	last := "none recorded"
+	if a.LastPrivateCall != nil {
+		last = a.LastPrivateCall.Format(time.RFC3339)
+	}
+	fmt.Printf("Last use:     %s (before this check; %s)\n", last, a.Basis)
+	switch {
+	case a.EstimatedExpiry != nil && offline:
+		fmt.Printf("Expiry:       about %s if unused, for a key with Trade and no IP allowlist\n", a.EstimatedExpiry.Format(time.RFC3339))
+	case a.EstimatedExpiry != nil:
+		fmt.Printf("Expiry:       about %s if unused; this check counts as a new use\n", a.EstimatedExpiry.Format(time.RFC3339))
+	case a.Note != "":
+		fmt.Printf("Expiry:       %s\n", a.Note)
+	}
+	if a.Event != "" {
+		fmt.Printf("Warning:      %s, check the key on OKX and use it or bind it to an IP address\n", a.Event)
+		if offline {
+			return errors.New(a.Event)
+		}
 	}
 	return nil
 }

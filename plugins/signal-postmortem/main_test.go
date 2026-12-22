@@ -50,3 +50,15 @@ func TestMissingReturnIsNotZero(t *testing.T) {
 		}
 	}
 }
+
+// Severe false positives are a documented subset of false_positive (B10).
+func TestSevereIsSubset(t *testing.T) {
+	row := func(category string) map[string]any {
+		return map[string]any{"source_skill": "F", "predicted_direction": "LONG", "outcome_category": category, "realized_returns": map[string]any{"5d": json.Number("-0.05")}}
+	}
+	out, err := analyze(input{[]map[string]any{row("FALSE_POSITIVE_SEVERE"), row("FALSE_POSITIVE_SEVERE"), row("FALSE_POSITIVE_SEVERE"), row("FALSE_POSITIVE")}})
+	m := out.Metrics["F"]
+	if err != nil || m.False != 4 || m.Severe != 3 || m.FalseRate != 1 || m.Accuracy != 0 {
+		t.Fatal(m, err)
+	}
+}

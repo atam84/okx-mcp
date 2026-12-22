@@ -81,11 +81,13 @@
             },
             "false_positive": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "description": "All false positives, the severe ones included: false_positive_severe is a subset"
             },
             "false_positive_severe": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "description": "Subset of false_positive classified FALSE_POSITIVE_SEVERE"
             },
             "regime_mismatch": {
               "type": "integer",
@@ -96,10 +98,12 @@
               "minimum": 0
             },
             "accuracy": {
-              "type": "number"
+              "type": "number",
+              "description": "true_positive divided by true_positive plus false_positive"
             },
             "false_positive_rate": {
-              "type": "number"
+              "type": "number",
+              "description": "false_positive, severe ones included, divided by sample_size"
             },
             "avg_return_5d": {
               "type": "number"
