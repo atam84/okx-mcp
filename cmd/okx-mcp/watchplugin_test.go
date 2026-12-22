@@ -154,3 +154,29 @@ func TestWatchPluginDetector(t *testing.T) {
 		t.Fatal(code, out)
 	}
 }
+
+// The sr-swing-detector plugin gets a week of hours and the indicators; the
+// tier ladder plugin, which does not ask for them, still runs beside it.
+func TestWatchSwingDetector(t *testing.T) {
+	isolateStore(t)
+	t.Setenv("OKX_API_KEY", "never-loaded")
+	dir := t.TempDir()
+	t.Setenv("OKX_PLUGINS_DIR", dir)
+	t.Setenv("OKX_CONFIG_DIR", t.TempDir())
+	publicFetcher = func(bool) (daemon.Market, error) { return steadyMarket(), nil }
+	buildPlugin(t, dir, "sr-swing-detector")
+	buildPlugin(t, dir, "tier-ladder-detector")
+	if code, out := cliOutput(t, "plugins", "test", "sr-swing-detector"); code != 0 || !strings.Contains(out, `"swing-entry"`) || !strings.Contains(out, `"swing-exit"`) {
+		t.Fatal(code, out)
+	}
+	code, out := cliOutput(t, "watch", "add", "SOL-USDT", "-detectors", "plugin:sr-swing-detector,plugin:tier-ladder-detector", "-params", `{"sr-swing-detector":{"target_pct":1.5}}`)
+	if code != 0 {
+		t.Fatal(out)
+	}
+	code, out = cliOutput(t, "watch", "once")
+	r := decode[watch.Report](t, out)
+	if code != 3 || len(r.Errors) != 0 || len(r.Events) != 2 || r.Events[0].Kind != "swing-entry-due" || r.Events[1].Kind != "ladder-start" ||
+		!strings.Contains(r.Events[0].Message, "UP entry, buy at 38.1") || !strings.Contains(r.Events[0].Message, "1h: RSI") || !strings.Contains(string(r.Events[0].Data), `"sma_200"`) {
+		t.Fatal(code, out)
+	}
+}

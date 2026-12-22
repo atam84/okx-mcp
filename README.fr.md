@@ -650,6 +650,8 @@ okx-mcp watch once
 
 En Go, `plugin.MainDetector` lit le passage et décode les paramètres dans votre propre type, et `plugintest.RunDetector` le teste. L’exemple [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) suit une échelle de paliers virtuelle comme `tier_grid.py` la trade, et signale `tier-sell`, `tier-buyback` et `tier-stop` (action), et `ref-trail` (info). Rejoué heure par heure sur 1 200 bougies synthétiques avec trois réglages, il donne les mêmes allers-retours, stops de hausse et paliers en attente que [`backtest_ladder`](#échelle-de-paliers-stratégie-t).
 
+[sr-swing-detector](plugins/sr-swing-detector/README.fr.md) suit la stratégie F d’okx-trading : un swing entre support et résistance, du côté de la tendance sur 7 jours. Il signale l’entrée à placer, quand elle doit bouger, et quand l’entrée, la prise de profit ou le stop est touché, avec les indicateurs horaires comme contexte. Ses niveaux sont ceux de `watch.py` sur 250 passages tirés des bougies réelles de cinq paires.
+
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille
 

@@ -620,6 +620,8 @@ okx-mcp watch once
 
 In Go, `plugin.MainDetector` reads the pass and decodes the parameters into your own type, and `plugintest.RunDetector` tests it. The [tier-ladder-detector](plugins/tier-ladder-detector/README.md) example follows a virtual tier ladder as `tier_grid.py` trades it, and reports `tier-sell`, `tier-buyback` and `tier-stop` (action), and `ref-trail` (info). Replayed an hour at a time over 1,200 synthetic candles with three settings, it reports the same round trips, rally stops and waiting tiers as [`backtest_ladder`](#ladder-backtest).
 
+[sr-swing-detector](plugins/sr-swing-detector/README.md) follows okx-trading's strategy F: a swing between support and resistance on the side of the 7-day trend. It reports the entry to place, when it must move, and when the entry, the take profit or the stop is touched, with the hourly indicators as context. Its levels match those of `watch.py` on 250 passes drawn from the real candles of five pairs.
+
 <a id="core-and-trading-buckets"></a>
 ## Portfolio buckets and local reports
 
