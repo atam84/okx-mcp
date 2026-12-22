@@ -11,6 +11,9 @@ import (
 )
 
 func runBacktest(args []string) error {
+	if len(args) > 0 && args[0] == "ladder" {
+		return runBacktestLadder(args[1:])
+	}
 	fs := flag.NewFlagSet("backtest", flag.ContinueOnError)
 	html := fs.String("dashboard", "", "write a new standalone local HTML report")
 	input := fs.String("input", "", "offline JSON scenario, or - for stdin")

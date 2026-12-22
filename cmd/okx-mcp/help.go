@@ -32,7 +32,7 @@ func commands() []command {
 		{"books", "Stream, record or replay a Spot order book.", "-instrument PAIR [-record FILE | -replay FILE] [options]", "books -instrument BTC-USDT -updates 0", runBooks},
 		{"scan", "Watch Spot liquidity and report changes as JSON lines.", "-pairs PAIR[,PAIR...] [options]", "scan -pairs BTC-USDT,ETH-USDT -count 1", runScan},
 		{"alerts", "Notify locally when a Spot price crosses a threshold.", "-rules FILE -state FILE [-replay FILE | -interval DURATION] [options]", "alerts -rules examples/alerts.json -state alerts.json -replay examples/prices.json", runAlerts},
-		{"backtest", "Replay a Spot strategy offline and optionally export HTML.", "-input FILE|- [-dashboard FILE]", "backtest -input examples/backtest/up.json", runBacktest},
+		{"backtest", "Replay a Spot strategy offline, or backtest a tier ladder on candles.", "-input FILE|- [-dashboard FILE]  |  ladder -instrument PAIR [options]", "backtest ladder -instrument OP-USDT -steps 1.5,2,3", runBacktest},
 		{"paper", "Replay a paper journal or append simulated events.", "-journal DIR [-input FILE|-]", "paper -journal state/paper -input examples/paper/entry.json", runPaper},
 		{"automate", "Simulate DCA, a grid or entry and exit rules.", "-input FILE [-watch DURATION -count N] [-journal FILE]", "automate -input examples/automation/dca.json", runAutomate},
 		{"plugins", "Inspect, install, approve and run trusted local plugins.", "list|scan|doctor [options]\n       okx-mcp plugins install [ID] -from DIR [-dry-run] [options]\n       okx-mcp plugins info|help|validate|enable|disable|test ID [options]\n       okx-mcp plugins run ID -input FILE|- [options]", "plugins list", runPlugins},
@@ -106,6 +106,8 @@ func printCommandHelp(fs *flag.FlagSet) {
 		c = command{name: fs.Name(), summary: "Read the local allocation file.", syntax: "[-file PATH] [-config-dir DIR]"}
 	case "buckets set":
 		c = command{name: fs.Name(), summary: "Update allocations. New trading assets require an account lookup.", syntax: "[options]", example: "buckets set -core BTC,ETH -trading USDT"}
+	case "backtest ladder":
+		c = command{name: fs.Name(), summary: "Backtest a Spot tier ladder on closed public candles.", syntax: "-instrument PAIR [options]", example: "backtest ladder -instrument OP-USDT -steps 1.5,2,3"}
 	}
 	fmt.Fprintf(w, "Usage: okx-mcp %s %s\n\n%s\n", c.name, c.syntax, c.summary)
 	switch c.name {
@@ -117,6 +119,8 @@ func printCommandHelp(fs *flag.FlagSet) {
 		fmt.Fprintln(w, "Public data and simulations work without an API key.\nlist_skills shows 13 examples. run_skill uses approved plugins only.\nAfter approving a plugin locally, call refresh_plugins or restart serve.\nNew exposure requires a risk plan. Use 'okx-mcp help env' for defaults.")
 	case "risk":
 		fmt.Fprintln(w, "show reads the stored peak and current Trading equity with a read-only check of the key.\n-offline lists stored peaks without contacting OKX. The directory name is a hash, not the UID.\nrebase replaces the peak with current equity. It prints the change and stops unless -confirm is given\non the command line, then appends it to rebase.jsonl. The MCP server can only raise the peak.")
+	case "backtest ladder":
+		fmt.Fprintln(w, ladderHelp)
 	case "watch":
 		fmt.Fprintln(w, "add watches a Spot USDT pair, or * for every pair with an open order in the journal (order-touch only).\n"+
 			"Detectors: price-cross:PRICE:up|down, big-move[:PCT_1H:PCT_4H], rsi[:LOW:DROP_24H:HIGH:RISE_24H],\n"+
@@ -228,8 +232,10 @@ func dispatch(args []string) int {
 			name, rest = "config", []string{"--help"}
 		case len(rest) == 2 && rest[0] == "buckets" && (rest[1] == "show" || rest[1] == "set"):
 			name, rest = "buckets", []string{rest[1], "--help"}
+		case len(rest) == 2 && rest[0] == "backtest" && rest[1] == "ladder":
+			name, rest = "backtest", []string{"ladder", "--help"}
 		default:
-			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | config paths | plugins list | buckets show | buckets set | env]")
+			fmt.Fprintln(os.Stderr, "Usage: okx-mcp help [command | config paths | plugins list | buckets show | buckets set | backtest ladder | env]")
 			return 2
 		}
 	}

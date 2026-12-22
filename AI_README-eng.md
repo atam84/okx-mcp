@@ -82,9 +82,9 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (67 when everything is enabled)
+## 4. MCP tools (68 when everything is enabled)
 
-53 tools are registered without trading or `-enable-watch-write`. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+54 tools are registered without trading or `-enable-watch-write`. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -166,6 +166,7 @@ Writes (`watch_list.can_change` true): add or change an entry when the user asks
 | `simulate_spot_portfolio` | Fictional portfolio vs passive holding with the same flows |
 | `simulate_spot_orders` | Fictional limit orders with latency, expiry, fees and shared liquidity; `risk: {}` enables risk limits |
 | `backtest_spot` | Chronological replay of Spot plans with fees, partial fills and stress comparison |
+| `backtest_ladder` | Strategy T tier ladder on closed 5m or 1h candles of one Spot USDT pair: `steps_pct` (default 1.5, 2, 3), `core_pct` (50), `tiers` (4), `start_from` `coins`/`usdt`/`mixed`, `buyback` `all` (coins grow) or `same_quantity` (gain kept in USDT), optional `stop_pct`, `maker_bps` 8 and `taker_bps` 10, `days` 7–365 (180). Each step runs over the whole window and each half; compare `vs_hold_usdt`, `round_trips_per_day`, `avg_gain_per_trip_usdt`, `coins_change_pct`. Reads the store first and fetches missing public candles, at most about 18,000 per call: on a "candles are missing" error, call again or have the user run `data backfill`. Never sells beyond the stock; tick, lot and order book ignored. A past simulation, not a forecast. |
 
 ### Plugins
 
@@ -340,6 +341,8 @@ Rejection reasons and default thresholds:
 
 `score` is the realized USDT of the grid with the best final value, as `grid_scan.py` ranks; in `sell_first` mode, that of the best ladder.
 
+To study one passed pair as strategy T, call `backtest_ladder` with the user's steps, core share and buy-back size: it reports each half of the window apart (a rising and a falling half often disagree) and the comparison with holding the coin.
+
 ### Pre-trade check chain
 
 `crypto-regime-analyzer` (attach `as_of` of its inputs) + `drawdown-circuit-breaker` (same UTC day) → `pre-trade-discipline-gate`. Even `GO` only means the checklist passed; the order still needs the user's confirmation and the server checks.
@@ -372,6 +375,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard`, `unlocks`, `import-unlocks -file FILE [-source NAME]` | Local news and the imported token unlock calendar |
 | `books`, `scan`, `alerts` | Public order book, liquidity watch, local price alerts |
 | `backtest`, `paper`, `automate` | Offline simulations |
+| `backtest ladder -instrument PAIR [-steps 1.5,2,3 -core-pct 50 -tiers 4 -start-from coins\|usdt\|mixed -buyback all\|same_quantity -stop-pct N -days 180 -timeframe 5m -offline -json]` | Tier ladder backtest on stored public candles, missing ones fetched without a key, as `backtest_ladder` but without its fetch bound |
 | `snapshot`, `buckets show`, `buckets set`, `archive`, `equity`, `dashboard` | Private exports and reports. `archive`, `equity -record` and `dashboard -account` need a Read-only key. |
 | `version`, `help env` | Version, environment variables |
 

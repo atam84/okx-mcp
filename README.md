@@ -383,6 +383,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `scan -pairs BTC-USDT,ETH-USDT -count 1` | Screen public Spot liquidity once |
 | `alerts -rules FILE -state FILE` | Track price crossings locally. Use `-replay FILE` offline. |
 | `backtest -input FILE` | Replay a strategy. Add `-dashboard FILE` for HTML. |
+| `backtest ladder -instrument OP-USDT` | Backtest a [tier ladder](#ladder-backtest) on public candles |
 | `paper -journal DIR` | Replay a simulated journal. Add `-input FILE` to append events. |
 | `automate -input FILE` | Simulate DCA, grids or rules. `-watch` with `-count` polls public quotes. |
 | `plugins list`, `config paths` | Inspect installed packages and configuration paths |
@@ -401,7 +402,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **53 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. `-enable-watch-write` adds four tools that change the local [watch list](#watch-list-and-events) only. Registration and permission to perform a particular call are separate checks.
+The local server registers **54 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. `-enable-watch-write` adds four tools that change the local [watch list](#watch-list-and-events) only. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -447,6 +448,7 @@ Trade history covers up to three months and fetches up to 1,000 fills. The view 
 | `calculate_spot_profitability` | Estimate a round trip after costs |
 | `simulate_spot_portfolio`, `simulate_spot_orders` | Model asset balances, orders, partial fills and risk controls in memory |
 | `backtest_spot` | Replay a Spot strategy chronologically and compare outcomes |
+| `backtest_ladder` | Backtest a [tier ladder](#ladder-backtest) on one pair's public candles, per step and per half period |
 
 ### Optional RW tools
 
@@ -1134,6 +1136,25 @@ Write an interactive local report using a synthetic example.
 mkdir -p build
 go run ./examples/backtest dashboard | ./okx-mcp backtest -input - -dashboard build/simulation-demo.html
 ```
+
+### Ladder backtest
+
+`okx-mcp backtest ladder` and the `backtest_ladder` tool test okx-trading's strategy T on one Spot USDT pair. A core share of the coins is never traded. The rest is split into equal tiers on a trailing grid: a tier holding coins sells one step above the reference and rests its buy-back one step under the sale. When nothing is sold and the price falls one step, the reference follows it down.
+
+```bash
+okx-mcp backtest ladder -instrument OP-USDT -steps 1.5,2,3
+okx-mcp backtest ladder -instrument OP-USDT -start-from usdt -buyback same_quantity -stop-pct 8 -json
+```
+
+- **Start.** `-start-from coins` (default) sells first. `usdt` buys first, one step apart under the start price. `mixed` starts `-coin-pct` of the tiers as coins.
+- **Buy-back.** `all` (default) spends the tier's whole USDT, so the coins grow after a fall. `same_quantity` buys the sold quantity back and keeps the gain in USDT.
+- **Rally stop.** `-stop-pct N` buys a sold tier back at market once the price is N % above its sale.
+- **Defaults.** 50 % core, 4 tiers, 100 USDT, maker 8 bps and taker 10 bps, 180 days of 5-minute candles.
+- **Report.** Each step runs over the whole window and over each half on its own. The report compares it with holding the coin and gives round trips per day, the average gain per trip and the change in coins.
+
+The candles come from the local store. The missing ones are fetched from OKX's public market data, without a key, and stored: the first 180-day run of a pair takes about a minute and a half. The tool fetches at most about 18,000 candles per call; call it again, or run `okx-mcp data backfill`, for a longer history. `-offline` reads only the store.
+
+Fills are simplified. Inside a candle the price goes open, low, high, close when the candle closes up, else open, high, low, close. A resting order fills at its own price, with the maker fee. Tick size, lot size, minimum order size and book depth are ignored. A tier never sells more coins than it holds. On okx-trading's study candles of 18 December 2026 (8 pairs, 288 runs) the engine gives the results of its `tier_grid.py` script exactly.
 
 ### Standalone Go simulation
 

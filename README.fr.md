@@ -280,6 +280,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `scan -pairs BTC-USDT,ETH-USDT -count 1` | Un passage du scanner. Les seuils de volume, taille et écart sont configurables. |
 | `alerts -rules FILE -state FILE` | Notifications locales. Ajouter `-replay FILE` pour travailler hors ligne. |
 | `backtest -input FILE` | Rejeu chronologique. Ajouter `-dashboard FILE` pour un rapport HTML. |
+| `backtest ladder -instrument OP-USDT` | Test d’une [échelle de paliers](#échelle-de-paliers-stratégie-t) sur les bougies publiques. |
 | `paper -journal DIR` | Relire le journal fictif. Ajouter `-input FILE` pour y inscrire des événements. |
 | `automate -input FILE` | Simuler un DCA, une grille ou une stratégie. `-watch` avec `-count` utilise des cotations publiques. |
 | `plugins list` | [Inventaire local](#plugins-locaux) avec langage, version, compatibilité et état. |
@@ -420,7 +421,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **53 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. `-enable-watch-write` ajoute quatre outils qui ne modifient que la [liste de surveillance](#liste-de-surveillance-et-événements) locale. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **54 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. `-enable-watch-write` ajoute quatre outils qui ne modifient que la [liste de surveillance](#liste-de-surveillance-et-événements) locale. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -486,6 +487,7 @@ Seule la CLI permet de modifier les autorisations. Le serveur vérifie de nouvea
 | [`list_skills`](#modules-locaux-via-mcp) | Catalogue, types d’entrées, exemples et état de configuration. |
 | [`run_skill`](#modules-locaux-via-mcp) | Analyse JSON par plugin approuvé. |
 | [`backtest_spot`](#rejeu-des-stratégies-spot) | Rejeu, coûts et comparaison sous stress. |
+| [`backtest_ladder`](#échelle-de-paliers-stratégie-t) | Échelle de paliers sur les bougies publiques d’une paire, par pas et par demi-période. |
 | [`simulate_spot_orders`](#courtier-fictif-et-journal-local) | Courtier en mémoire avec liquidité partagée, latence, frais et [contrôles facultatifs](#contrôles-de-risque-du-courtier-fictif). |
 | [`simulate_spot_portfolio`](#portefeuille-fictif-spot) | Soldes fictifs, réserves et comparaison à la conservation passive. |
 | [`calculate_spot_profitability`](#rentabilité-des-cycles-spot) | Frais, gains nets, seuils de rentabilité et espérance hypothétique. |
@@ -2187,6 +2189,25 @@ pour les blocages encore actifs.
 Le fichier contient les données du rapport, y compris les notes. Utilisez un nouveau nom à
 chaque export, la commande refuse tout écrasement. Le tableau de bord fonctionne sans serveur,
 sans surveillance en direct et sans notification externe. L’outil MCP ne crée aucun fichier.
+
+### Échelle de paliers (stratégie T)
+
+`okx-mcp backtest ladder` et l’outil `backtest_ladder` testent la stratégie T d’okx-trading sur une paire Spot USDT. Une part des jetons, le cœur, n’est jamais échangée. Le reste est réparti en paliers égaux sur une grille qui suit le prix. Un palier en jetons vend un pas au-dessus de la référence, puis place son rachat un pas sous la vente. Quand rien n’est vendu et que le prix baisse d’un pas, la référence le suit.
+
+```bash
+okx-mcp backtest ladder -instrument OP-USDT -steps 1.5,2,3
+okx-mcp backtest ladder -instrument OP-USDT -start-from usdt -buyback same_quantity -stop-pct 8 -json
+```
+
+- **Départ.** `-start-from coins` (par défaut) vend d’abord. `usdt` achète d’abord, un pas d’écart sous le prix de départ. `mixed` démarre `-coin-pct` des paliers en jetons.
+- **Rachat.** `all` (par défaut) dépense tous les USDT du palier : les jetons augmentent après une baisse. `same_quantity` rachète la quantité vendue et garde le gain en USDT.
+- **Stop de hausse.** `-stop-pct N` rachète au marché un palier vendu dès que le prix dépasse sa vente de N %.
+- **Valeurs par défaut.** Cœur de 50 %, 4 paliers, 100 USDT, frais maker 8 pb et taker 10 pb, 180 jours de bougies de 5 minutes.
+- **Rapport.** Chaque pas est testé sur toute la fenêtre puis sur chaque moitié séparément. Le rapport compare le résultat à la conservation du jeton et donne les allers-retours par jour, le gain moyen par aller-retour et la variation du nombre de jetons.
+
+Les bougies viennent du magasin local. Celles qui manquent sont demandées aux données publiques d’OKX, sans clé, puis enregistrées : le premier test d’une paire sur 180 jours prend environ une minute et demie. L’outil MCP demande au plus environ 18 000 bougies par appel. Pour un historique plus long, rappelez-le ou lancez `okx-mcp data backfill`. `-offline` ne lit que le magasin.
+
+Les exécutions sont simplifiées. Dans une bougie, le prix suit ouverture, plus bas, plus haut, clôture quand elle clôture en hausse, sinon ouverture, plus haut, plus bas, clôture. Un ordre posé s’exécute à son propre prix, avec les frais maker. Le pas de prix, le lot, la taille minimale et la profondeur du carnet sont ignorés. Un palier ne vend jamais plus de jetons qu’il n’en a. Sur les bougies de l’étude d’okx-trading du 18 décembre 2026 (8 paires, 288 tests), le moteur redonne exactement les résultats de son script `tier_grid.py`.
 
 ## Simulation Spot hors ligne
 

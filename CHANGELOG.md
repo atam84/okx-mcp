@@ -4,6 +4,7 @@
 
 ### 1.3.0-beta source changes
 
+- Add tier ladder backtests (P6, PL-12). `okx-mcp backtest ladder` and the read tool `backtest_ladder` (54 tools without trading) run okx-trading's strategy T on the closed 5m or 1h candles of one Spot USDT pair: a core share never traded, equal tiers on a trailing grid, a start from coins, USDT or both, a buy-back of the whole tier's USDT or of the same quantity (gain kept in USDT), an optional rally stop, maker and taker fees. Each step runs over the whole window and each half, against holding the coin. Candles come from the store; missing ones are fetched from OKX's public data and stored, at most about 18,000 per tool call. On okx-trading's study candles of 18 December 2026 (8 pairs, 288 runs), the results match its `tier_grid.py` script exactly.
 - Let an agent change the watch list when the server allows it (P6, PL-03). `serve -enable-watch-write` registers `watch_add`, `watch_remove`, `watch_pause` and `ack_watch_event`; they are absent by default and never touch the account. An entry added through MCP has the source `agent` and always expires, after 7 days by default. Every change to the list is logged with its origin (`cli`, `mcp`, `scanner` or `expiry`) and listed by `okx-mcp watch changes`. Events can be acknowledged with a note (`watch ack`, `ack_watch_event`) and filtered with `-unacked` or `unacked`. Entries take up to five order tags (`-tags`, `tags`). `watch_list` says whether the server accepts changes (`can_change`).
 
 ### 1.2.0-beta source changes

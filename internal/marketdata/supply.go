@@ -49,6 +49,9 @@ type Supplier struct {
 	// Lock, when set, serializes candle writes with other readers of the
 	// same store in this process.
 	Lock sync.Locker
+	// MaxPages, when positive, bounds the OKX requests of one Window call;
+	// the candles still missing stay missing until the next call.
+	MaxPages int
 }
 
 // Request is what the caller asked for, from the reserved input fields.
@@ -312,6 +315,9 @@ func (s Supplier) series(ctx context.Context, store *datastore.Store, ex bars.Fe
 			}
 		}
 		pages := count/300 + 2
+		if s.MaxPages > 0 {
+			pages = min(pages, s.MaxPages)
+		}
 		fresh, err := bars.Fill(ctx, ex, inst, frame, start.UnixMilli(), end.UnixMilli(), have, pages, pause)
 		var conflict *bars.ConflictError
 		switch {
@@ -353,11 +359,14 @@ func (s Supplier) series(ctx context.Context, store *datastore.Store, ex bars.Fe
 	return out, note, nil
 }
 
+// maxWindow is a year of 5-minute candles, for ladder backtests.
+const maxWindow = 366 * 288
+
 // Window reads the count closed candles of one series that end at the last
 // close at or before asOf, from the store, completed from OKX and stored
 // unless offline. The note reports a failed fetch or a conflict.
 func (s Supplier) Window(ctx context.Context, inst, frame string, count int, asOf time.Time, offline bool) (plugin.Series, string, error) {
-	if _, ok := bars.Steps[frame]; !ok || count < 1 || count > 10000 || !bars.SpotUSDT.MatchString(inst) {
+	if _, ok := bars.Steps[frame]; !ok || count < 1 || count > maxWindow || !bars.SpotUSDT.MatchString(inst) {
 		return plugin.Series{}, "", errors.New("invalid candle window")
 	}
 	store, err := s.Store(ctx)

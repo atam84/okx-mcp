@@ -23,6 +23,24 @@
     "dashboard": "state/backtest.html",
     "input": "examples/backtest/up.json"
   },
+  "backtest ladder": {
+    "as-of": "",
+    "buyback": "all",
+    "capital-usdt": "100",
+    "coin-pct": "50",
+    "core-pct": "50",
+    "days": 180,
+    "instrument": "OP-USDT",
+    "json": false,
+    "maker-bps": "8",
+    "offline": false,
+    "start-from": "coins",
+    "steps": "1.5,2,3",
+    "stop-pct": "0",
+    "taker-bps": "10",
+    "tiers": 4,
+    "timeframe": "5m"
+  },
   "books": {
     "analyze-usdt": "",
     "depth": 10,

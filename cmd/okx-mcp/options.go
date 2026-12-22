@@ -34,6 +34,7 @@ var optionTypes = map[string]map[string]string{
 	"archive":         fields("file market since", "demo show", "", ""),
 	"automate":        fields("journal input", "", "count", "watch"),
 	"backtest":        fields("input dashboard", "", "", ""),
+	"backtest ladder": fields("data-dir instrument timeframe as-of steps capital-usdt core-pct start-from coin-pct buyback stop-pct maker-bps taker-bps", "demo offline json", "days tiers", ""),
 	"paper":           fields("input journal", "", "", ""),
 	"dashboard":       fields("out input equity alerts", "demo account", "", ""),
 	"equity":          fields("file input svg", "demo record", "", ""),
