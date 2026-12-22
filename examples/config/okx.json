@@ -82,9 +82,23 @@
     "timeframe": "1h",
     "until": ""
   },
+  "indicators": {
+    "current": false,
+    "data-dir": "",
+    "demo": false,
+    "instrument": "",
+    "json": false,
+    "limit": 24,
+    "offline": false,
+    "out": "-",
+    "since": "",
+    "timeframe": "",
+    "until": ""
+  },
   "daemon": {
     "config-dir": "",
     "data-dir": "",
+    "indicators": true,
     "instruments": "BTC-USDT,ETH-USDT,SOL-USDT",
     "interval": "1m",
     "news-db": "",

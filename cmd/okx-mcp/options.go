@@ -51,8 +51,9 @@ var optionTypes = map[string]map[string]string{
 	"journal":         fields("config-dir data-dir tag strategy instrument state since until file", "demo detail offline", "limit", ""),
 	"reconcile":       fields("config-dir data-dir file fills-since", "demo fix-journal", "", ""),
 	"value":           fields("config-dir data-dir by since until file", "demo offline", "limit", ""),
-	"daemon":          fields("data-dir news-db instruments timeframes news-source retention config-dir plugins-dir", "demo tickers", "", "interval news-interval watch-interval"),
+	"daemon":          fields("data-dir news-db instruments timeframes news-source retention config-dir plugins-dir", "demo tickers indicators", "", "interval news-interval watch-interval"),
 	"watch":           fields("data-dir news-db retention config-dir plugins-dir", "demo", "limit top", "interval poll"),
+	"indicators":      fields("data-dir instrument timeframe since until out", "demo offline current json", "limit", ""),
 	"data":            fields("data-dir instrument timeframe since until format out legacy-dir retention", "demo", "days limit", ""),
 }
 

@@ -47,6 +47,7 @@ func commands() []command {
 		{"value", "Follow the account's value against the money put in, by day or month.", "[report|record|flows|import] [options]", "value report -by month", runValue},
 		{"reconcile", "Compare expected open orders with OKX and recent fills with the journal.", "[-file FILE|-] [-fills-since DATE] [-fix-journal] [-demo]", "reconcile -file expected.json", runReconcile},
 		{"data", "Inspect, verify, complete and export the local data store.", "[stats|verify|import|backfill|export|prune|vacuum] [options]", "data backfill -instrument BTC-USDT,ETH-USDT -timeframe 1h,1d_okx -days 90", runData},
+		{"indicators", "Show, compute and export the indicators of the stored candles, without a key.", "[show|update|rebuild|export] [options]", "indicators show -instrument SOL-USDT -timeframe 1h -limit 24", runIndicators},
 		{"snapshot", "Export Trading balances to private JSON or CSV files.", "[-format json|csv|both] [-out DIR] [-demo]", "snapshot -format csv -demo", runSnapshot},
 		{"buckets", "Show or configure core and trading allocations.", "show|set [options]", "buckets show", runBuckets},
 		{"archive", "Sync fills with a read-only key or inspect a local archive.", "-file FILE [-market MARKET] [-since DATE] [-demo]\n       okx-mcp archive -file FILE -show", "archive -file spot.json -show", runArchive},
@@ -141,6 +142,14 @@ func printCommandHelp(fs *flag.FlagSet) {
 			"changes are kept 90 days.")
 	case "daemon":
 		fmt.Fprintln(w, "run collects until interrupted: each pass completes the last 600 closed periods of every pair and timeframe,\nstores a ticker snapshot per pair, syncs news every -news-interval, runs the watch list every -watch-interval and prunes hourly with -retention.\nThe watch runs approved detector plugins from -plugins-dir with the approvals of -config-dir.\nNo key is loaded and no order can be sent. One daemon per store: a second one refuses to start\nwhile the first renews its lease. status shows the lease and the last run of each collector.")
+	case "indicators":
+		fmt.Fprintln(w, "RSI 14, ATR 14, EMA 20 and 50, SMA 20, 50 and 200, MACD 12-26-9, Bollinger bands and the volume over the mean of\n"+
+			"the 20 candles before, for 5m, 1h, 4h, 1d and 1d_okx candles. Each value uses exactly 250 consecutive closed\n"+
+			"candles, so it never changes and can be computed again at any time. The daemon keeps them for its pairs.\n"+
+			"show lists the last closed candles and their crossings, reading OKX's public candles only when some are\n"+
+			"missing; -current adds provisional values at the last price, never stored. update computes what is missing for\n"+
+			"every stored series, or -instrument and -timeframe. rebuild computes all of it again. export writes CSV.\n"+
+			"No key is loaded. Indicators describe past prices and are no trading signal by themselves.")
 	case "data":
 		fmt.Fprintln(w, "stats, verify and export only read. verify exits with an error on gaps, conflicts or damage, and lists skipped legacy files.\nimport copies the JSON candle cache of earlier versions; files stay in place.\nbackfill completes closed public candles from OKX, without a key. Stored candles never change.\nprune applies -retention; vacuum compacts the file. Live and demo stores are separate (-demo).")
 	case "journal":

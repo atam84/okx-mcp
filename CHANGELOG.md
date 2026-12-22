@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 1.4.0-beta source changes
+
+- Keep the indicators of the stored candles (PL-16). One engine now computes RSI 14, ATR 14, EMA 20/50, SMA 20/50/200, MACD, Bollinger bands and the volume ratio for the MCP tools, the daemon, the watch and the detector plugins. The store keeps them for closed 5m, 1h, 4h, 1d and 1d_okx candles; each value uses exactly 250 consecutive closed candles, so it never changes and can be computed again at any time. `daemon run` computes them after the candles (`-indicators`, on by default). The new read tool `get_indicator_history` (55 tools without trading) and `okx-mcp indicators show|update|rebuild|export` read them, with the crossings and, on request, provisional values for the candle in progress. `data stats` counts them and `prune` removes them with their candles.
+- `get_spot_indicators` uses 250 candles by default instead of 120, so that it agrees with the stored values, adds SMA 50, SMA 200 and the volume ratio, and rounds to 12 significant digits. An `offline` call with fewer stored candles needs an explicit `limit`.
+- Detector plugins receive 199 closed 5-minute and 250 closed hourly candles instead of 99 of each, and the indicators of both when they declare the capability `watch-indicators`. `plugin.HandleDetector` now ignores fields a newer core adds to a pass; the core leaves the new field out for plugins that do not ask for it.
+
 ### 1.3.0-beta source changes
 
 - The core moves to 1.3.0-beta for watch list writes (data store schema 6), ladder backtests, strategy budgets and detector plugins. The 20 earlier Go plugins and the Claude Code plugin keep their versions; `tier-ladder-detector` 1.0.0-beta requires this core (V04).
@@ -60,6 +66,7 @@
 - Candles now live in `~/.local/share/okx-mcp/data/live.db` (or `demo.db`). The first candle request of each pair and timeframe imports the earlier JSON cache; `~/.cache/okx-mcp/candles` can be removed once every series in use has been read. Before a later schema upgrade okx-mcp keeps a `*.schema-N.bak` copy; restore it to go back to an older binary.
 - The order journal and the value history (P3) upgrade the data store to schema 3 and copy the previous file to `live.db.schema-N.bak` (or `demo.db.schema-N.bak`, N the previous schema) first. An older binary refuses schema 3. Orders placed before the upgrade carry no tag: tag them with `okx-mcp journal label`. Import the value baseline and the deposits declared so far with `okx-mcp value import`, compare them with `okx-mcp value flows`, then run `okx-mcp value flows -accept`.
 - The journal fix of B11 upgrades the data store to schema 4 (four columns of `journal_orders`) and keeps a `*.schema-3.bak` copy first. Binaries before 1.2.0-beta refuse schema 4: upgrade every okx-mcp that shares the store, MCP servers and daemon. Pending TP/SL and OCO orders get their take-profit at the next journal sync.
+- Indicators (PL-16) upgrade the data store to schema 7 (one table, rebuildable) and keep a `*.schema-6.bak` copy first. Binaries before 1.4.0-beta then refuse the store: upgrade every okx-mcp that shares it at once.
 - Watch list writes (P6) upgrade the data store to schema 6 (entry tags, acknowledgments and the table `watch_changes`) and keep a `*.schema-5.bak` copy first. Binaries before 1.3.0-beta then refuse the store: upgrade every okx-mcp that shares it at once.
 - The watch list (P5) upgrades the data store to schema 5 (tables `watch_entries`, `watch_events`, `watch_fired` and `watch_state`) and keeps a `*.schema-4.bak` copy first. As for schema 4, binaries before 1.2.0-beta refuse it. `daemon run` now makes watch passes by default; pass `-watch-interval 0` to keep the earlier behavior. A daemon with no `-instruments` and `-news-interval 0` now runs for the watch alone instead of refusing to start.
 - The first unlock import upgrades the news database to schema 3 (tables `unlocks` and `unlock_sources`). News collection alone keeps schema 2. A binary before 1.1.0-beta refuses a news database at schema 3, so upgrade every client that shares it before importing unlocks.

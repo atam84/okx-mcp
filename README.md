@@ -402,7 +402,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **54 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. `-enable-watch-write` adds four tools that change the local [watch list](#watch-list-and-events) only. Registration and permission to perform a particular call are separate checks.
+The local server registers **55 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. `-enable-watch-write` adds four tools that change the local [watch list](#watch-list-and-events) only. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -436,6 +436,7 @@ Trade history covers up to three months and fetches up to 1,000 fills. The view 
 | `get_candles`, `analyze_spot_regime` | Closed Spot candles, regime and BTC context |
 | `get_spot_movers`, `scan_spot_liquidity` | 24-hour gainers and losers, volume, spread and size filters |
 | `get_spot_indicators`, `get_spot_levels` | RSI, EMA, MACD, ATR, Bollinger bands, support and resistance |
+| `get_indicator_history` | The same [indicators](#stored-indicators) for up to 500 closed candles, with their crossings |
 
 ### Local plugins, analyses and simulation
 
@@ -612,7 +613,7 @@ okx-mcp watch add OP-USDT -id op-ladder -detectors plugin:tier-ladder-detector,b
 okx-mcp watch once
 ```
 
-- **Input.** At each pass of the entry, the core runs the plugin once per pair, with the approval, digest and time limit of any plugin (10 s at most), and at most 50 plugin runs a pass. The plugin receives `{"watch":{...}}`: the entry, the pair, its parameters, the state it returned last time (`null` at first), the last price, the time of the previous pass, and the last 99 closed 5-minute and hourly candles followed by the period in progress. These are the candles the built-in detectors read. A detector plugin declares no `data_requests` and needs no network or key.
+- **Input.** At each pass of the entry, the core runs the plugin once per pair, with the approval, digest and time limit of any plugin (10 s at most), and at most 50 plugin runs a pass. The plugin receives `{"watch":{...}}`: the entry, the pair, its parameters, the state it returned last time (`null` at first), the last price, the time of the previous pass, and the last 199 closed 5-minute and 250 closed hourly candles followed by the period in progress (99 of each for a pair without that history). A plugin that also declares the capability `watch-indicators` gets the [indicators](#stored-indicators) of both timeframes, for the last closed candle and for the one in progress. A detector plugin declares no `data_requests` and needs no network or key.
 - **Output.** It returns `{"events":[...],"state":{...}}`. Each event has a `kind` (lowercase letters, digits and dashes), a `severity`, a message of up to 300 characters, a `key` for deduplication, optional data up to 4 KiB and a cooldown of up to 7 days (4 hours by default). A pass takes at most 10 events. When one breaks a rule, the core rejects the whole result and the entry's `last_error` says why. Events carry the detector `plugin:ID`, and are recorded, deduplicated and acknowledged like the others.
 - **State.** An object of up to 16 KiB, kept in the store for the next pass of that entry and pair. A `null` state keeps the previous one; a state unused for 8 days is dropped.
 - **Where it runs.** `watch once`, `watch serve` and `daemon run` find the plugins with `-plugins-dir` and their approvals with `-config-dir`, as `plugins` does. Without a plugin directory, these detectors fail on their entry only.
@@ -729,7 +730,7 @@ Each package supplies a UTF-8 `manifest.json` of up to 64 KiB. This Linux x86-64
 }
 ```
 
-IDs start with a lowercase ASCII letter and use up to 63 lowercase letters, digits or hyphens. `language` is declared by the author. Compatibility checks use the inclusive lower and exclusive upper SemVer bounds, exact protocol and `GOOS/GOARCH`. The executable must be a regular file in the same directory, at most 128 MiB and executable on Unix. Symlinks, duplicate IDs or a changed binary can prevent use. All fields shown above are required. `permissions` must be empty. Optional fields include `author`, `category`, `capabilities`, `timeout_ms` and [`data_requests`](#market-data-for-plugins). `capabilities` lists up to 8 distinct names in the ID format; `watch-detector` makes a [detector plugin](#detector-plugins), which declares no `data_requests`.
+IDs start with a lowercase ASCII letter and use up to 63 lowercase letters, digits or hyphens. `language` is declared by the author. Compatibility checks use the inclusive lower and exclusive upper SemVer bounds, exact protocol and `GOOS/GOARCH`. The executable must be a regular file in the same directory, at most 128 MiB and executable on Unix. Symlinks, duplicate IDs or a changed binary can prevent use. All fields shown above are required. `permissions` must be empty. Optional fields include `author`, `category`, `capabilities`, `timeout_ms` and [`data_requests`](#market-data-for-plugins). `capabilities` lists up to 8 distinct names in the ID format; `watch-detector` makes a [detector plugin](#detector-plugins), which declares no `data_requests`; with it, `watch-indicators` asks for the indicators of each pass.
 
 Schemas must be self-contained, without external lookups or references. Compatible packages start disabled. Review `COMPATIBILITY` and `STATUS` separately. A plugin can describe itself as compatible while awaiting local approval.
 
@@ -1018,7 +1019,7 @@ Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly
 {"instrument":"ETH-USDT","as_of":"2026-12-18T23:00:00Z"}
 ```
 
-`get_spot_indicators` and `get_spot_levels` share the instrument, timeframe and observation count. Indicators summarize closed bars. Level analysis reports repeated lows and highs, distances and touches.
+`get_spot_indicators` and `get_spot_levels` share the instrument, timeframe and observation count (`limit`: 250 candles by default for the indicators, 120 for the levels). Indicators summarize closed bars. Level analysis reports repeated lows and highs, distances and touches.
 
 ```json
 {"instrument":"BTC-USDT","timeframe":"5m","limit":120}
@@ -1048,6 +1049,25 @@ okx-mcp data vacuum
 `backfill` asks OKX only for the missing closed candles of the window and never changes a stored one. Slots OKX does not return, such as before a listing, stay missing. `export` never overwrites a file and creates it with mode 0600. `prune` deletes only what `-retention` names; 4-hour and daily candles are kept by default.
 
 
+#### Stored indicators
+
+The store keeps the indicators of its closed 5m, 1h, 4h, 1d and 1d_okx candles: RSI 14, ATR 14, EMA 20 and 50, SMA 20, 50 and 200, MACD 12-26-9, Bollinger bands and the candle's USDT volume over the mean of the 20 before it. The candles stay the only source: indicators are computed from them and can be computed again at any time.
+
+- **One value per candle.** Each value uses exactly 250 consecutive closed candles, so it depends on nothing else and never changes. A candle without them, such as in the first days of a listing or after a hole, has no value; it gets one once the hole is filled.
+- **Daemon.** `daemon run` computes them right after the candles: the whole stored history at its first pass, then the new candles. `-indicators=false` turns this off. On 134,796 candles of 33 series, the first computation took 2.7 s and the candle part of the store went from 12.6 to 31 MB.
+- **Reading.** `get_indicator_history` and `okx-mcp indicators show` return one row per candle and the crossings: MACD and its signal, EMA 20 and 50, the close and SMA 200, RSI entering 30 or 70, closes leaving the Bollinger bands. Values the store lacks are computed on the fly from its candles, after OKX's public ones complete them. `current` adds the candle in progress at the last price: these values are provisional, never stored, and leave out ATR and volume.
+- **One engine.** `get_spot_indicators`, the watch and the detector plugins use the same formulas. The watch's `rsi` detector keeps the 99 closed hours and the one in progress of `watch.py`: against 250 hours, its RSI differs by 0.17 point at most on the pairs tested.
+- **Retention.** Indicators leave the store with their candles.
+
+```sh
+okx-mcp indicators show -instrument SOL-USDT -timeframe 1h -limit 24 -current
+okx-mcp indicators update                # compute what is missing for every stored series
+okx-mcp indicators rebuild -instrument SOL-USDT   # compute everything again
+okx-mcp indicators export -instrument SOL-USDT -timeframe 1h -since 2026-12-01 -out sol.csv
+```
+
+These indicators mostly restate the price, and several of them agree by construction. They describe the past: test a rule on history before trusting it.
+
 #### Collector daemon
 
 `okx-mcp daemon` keeps the store filled so that tools answer from local data. It loads no key and cannot send an order: it reads public candles, tickers and news only.
@@ -1057,7 +1077,7 @@ okx-mcp daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx
 okx-mcp daemon status
 ```
 
-Each pass, every `-interval` (1 minute by default), completes the last 600 closed periods of each pair and timeframe, stores one ticker snapshot per pair from a single request and, every `-news-interval` (15 minutes, 0 to disable), syncs public news into the news database. Every `-watch-interval` (5 minutes, 0 to disable) it makes a pass of the [watch list](#watch-list-and-events) and logs the events it records. Retention runs hourly. Requests are spaced by 220 ms. One daemon runs per store: it holds a lease renewed at each pass, so a second daemon refuses to start, and a daemon that stopped is replaced once its lease expires (three intervals, at least two minutes). `daemon status` and `data stats` show the lease and the last run of each collector with its errors. `-once` runs a single pass for a scheduler and exits with an error if a collector failed. Servers keep working without the daemon. Holdings, orders and fills are not collected yet.
+Each pass, every `-interval` (1 minute by default), completes the last 600 closed periods of each pair and timeframe, computes their [indicators](#stored-indicators), stores one ticker snapshot per pair from a single request and, every `-news-interval` (15 minutes, 0 to disable), syncs public news into the news database. Every `-watch-interval` (5 minutes, 0 to disable) it makes a pass of the [watch list](#watch-list-and-events) and logs the events it records. Retention runs hourly. Requests are spaced by 220 ms. One daemon runs per store: it holds a lease renewed at each pass, so a second daemon refuses to start, and a daemon that stopped is replaced once its lease expires (three intervals, at least two minutes). `daemon status` and `data stats` show the lease and the last run of each collector with its errors. `-once` runs a single pass for a scheduler and exits with an error if a collector failed. Servers keep working without the daemon. Holdings, orders and fills are not collected yet.
 ### Movers and liquidity
 
 For `get_spot_movers`, filter the 24-hour ranking by minimum USDT volume.

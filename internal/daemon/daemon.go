@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 
 	"okx-mcp/internal/bars"
 	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/indicators"
 	"okx-mcp/internal/okx"
 )
 
@@ -36,11 +38,13 @@ type Market interface {
 
 // Config describes one daemon. Zero durations disable news and pruning.
 type Config struct {
-	Store        *datastore.Store
-	Market       Market
-	Instruments  []string
-	Timeframes   []string
-	Tickers      bool
+	Store       *datastore.Store
+	Market      Market
+	Instruments []string
+	Timeframes  []string
+	Tickers     bool
+	// Indicators keeps the indicators of the collected candles in the store.
+	Indicators   bool
 	Interval     time.Duration
 	NewsInterval time.Duration
 	// SyncNews collects public news into the news database; nil disables it.
@@ -140,6 +144,8 @@ type runner struct {
 	ttl     time.Duration
 	renewed time.Time
 	lost    error
+	// computed holds the series whose whole history has its indicators.
+	computed map[string]bool
 }
 
 // renew keeps the lease alive during a long pass: a daemon with many pairs
@@ -167,7 +173,7 @@ func Run(ctx context.Context, c Config, once bool) error {
 	if c.Log == nil {
 		c.Log = log.New(nopWriter{}, "", 0)
 	}
-	r := &runner{Config: c, market: spaced{c.Market, &spacer{gap: c.RequestGap}}}
+	r := &runner{Config: c, market: spaced{c.Market, &spacer{gap: c.RequestGap}}, computed: map[string]bool{}}
 	var err error
 	if r.status, err = Collectors(ctx, c.Store); err != nil {
 		return err
@@ -232,6 +238,9 @@ func (r *runner) pass(ctx context.Context) []string {
 	runs := map[string]func(context.Context, time.Time) Collector{}
 	if len(r.Instruments) > 0 && len(r.Timeframes) > 0 {
 		runs["candles"] = r.candles
+	}
+	if r.Indicators && len(r.Instruments) > 0 {
+		runs["indicators"] = r.indicators
 	}
 	if r.Tickers && len(r.Instruments) > 0 {
 		runs["tickers"] = r.tickers
@@ -321,6 +330,40 @@ func (r *runner) candles(ctx context.Context, now time.Time) Collector {
 			if err != nil {
 				c.Errors = append(c.Errors, fmt.Sprintf("%s %s: %v", inst, frame, err))
 			}
+		}
+	}
+	return c
+}
+
+// indicators computes the missing indicators of the collected series, right
+// after the candles: of their whole stored history at the first pass, then
+// of the candles whose window the candles collector keeps complete.
+func (r *runner) indicators(ctx context.Context, now time.Time) Collector {
+	var c Collector
+	for _, inst := range r.Instruments {
+		if err := r.renew(ctx); err != nil {
+			r.lost = err
+			c.Errors = append(c.Errors, "lease: "+err.Error())
+			return c
+		}
+		for _, frame := range r.Timeframes {
+			if ctx.Err() != nil {
+				return c
+			}
+			if !slices.Contains(indicators.Frames, frame) {
+				continue
+			}
+			end, from := bars.LastClose(now, frame), int64(0)
+			if r.computed[inst+" "+frame] {
+				from = end.Add(-(window - indicators.Window) * bars.Steps[frame]).UnixMilli()
+			}
+			n, err := r.Store.UpdateIndicators(ctx, inst, frame, from, end.UnixMilli())
+			c.Added += n
+			if err != nil {
+				c.Errors = append(c.Errors, fmt.Sprintf("%s %s: %v", inst, frame, err))
+				continue
+			}
+			r.computed[inst+" "+frame] = true
 		}
 	}
 	return c

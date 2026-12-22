@@ -77,15 +77,15 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 | Journal write failures | `<config-dir>/risk/journal-errors.jsonl` (time, tool, demo, error) |
 | Peak rebases | `<config-dir>/risk/rebase.jsonl` |
 | Key-use records | `<config-dir>/keys/<sha256>.json` |
-| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX, the order journal and the value history (never pruned), the watch list and its events (kept 90 days); the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
+| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles and their indicators, read before OKX, the order journal and the value history (never pruned), the watch list and its events (kept 90 days); the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
 | News database | `~/.local/share/okx-mcp/news/news.db` (`-news-db`, `OKX_NEWS_DB`): articles, minute prices and the imported token unlock calendar. The first unlock import moves it to schema 3; binaries before 1.1.0-beta then refuse it (`not a supported OKX news database`). |
 | Order book captures | `~/.cache/okx-mcp/books/` (`OKX_BOOKS_DIR`) |
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (68 when everything is enabled)
+## 4. MCP tools (69 when everything is enabled)
 
-54 tools are registered without trading or `-enable-watch-write`. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+55 tools are registered without trading or `-enable-watch-write`. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -114,8 +114,9 @@ Keep the whole `risk/` directory when moving a configuration: an empty one start
 | `get_asset_price` | `asset` | USDT price via at most three Spot markets |
 | `get_instrument` | `instrument` | Tick size, lot size, minimum size, contract value, max leverage, prices, minimum order value. Read it before sizing any order. |
 | `get_candles` | `instrument`, `timeframes`, `limit` (default 20, max 600), `as_of`, `offline` | Closed Spot USDT candles, oldest first, read from the local data store first; check `complete` and `missing_open_times`; `fetched_candles` is the number taken from OKX |
-| `get_spot_indicators` | `instrument`, `timeframe`, `limit` (50–600, default 120), `as_of`, `offline` | RSI, ATR, EMA, MACD, Bollinger bands |
-| `get_spot_levels` | same as indicators | Support and resistance zones, test counts, distance |
+| `get_spot_indicators` | `instrument`, `timeframe`, `limit` (50–600, default 250), `as_of`, `offline` | Last closed candle: RSI, ATR, EMA 20/50, SMA 50/200, MACD, Bollinger bands, volume ratio |
+| `get_indicator_history` | `instrument`, `timeframe` (5m, 1h default, 4h, 1d, 1d_okx), `limit` (1–500, default 24), `as_of`, `offline`, `current` | `rows[]`, one per closed candle, oldest first, with the same indicators as numbers; `signals[]` (`macd_cross_up\|down`, `ema_20_50_cross_up\|down`, `close_above\|below_sma_200`, `rsi_below_30`, `rsi_above_70`, `close_above\|below_bollinger`), dated by the candle's close; `missing`; with `current`, provisional values of the candle in progress (no ATR, no volume): never report them as final. Values are context, not a trading signal |
+| `get_spot_levels` | same as indicators, `limit` default 120 | Support and resistance zones, test counts, distance |
 | `analyze_spot_regime` | `instrument`, `as_of`, optional observed spread/latency/incident | Hourly EMA20/50, 5m closes, VWAP and BTC context; never a signal |
 | `get_order_book` | `instrument`, `depth` (1–400), `updates`, `offline` | Verified book from the public WebSocket; offline replay is historical only |
 | `analyze_order_book` | `instrument`, `size_usdt` or `quantity`, `band_bps` | Simulated buy and sell: depth, average price, slippage |
@@ -154,7 +155,7 @@ Detectors (grammar `NAME[:ARG...][@info|@action]`) and their default severity:
 - `news-risk` (action): SECURITY, DELISTING or NETWORK_OUTAGE news on the asset in the last 24 h, from the local news database.
 - `order-touch` (action): an open journal order's price, trigger or TP/SL leg was inside the range since the last pass (Spot USDT pairs; trailing stops skipped).
 - `range-swing:STEP:MIN[:HOURS]` (info): at least MIN round trips a day of STEP % on hourly closes over HOURS (6–96, default 48).
-- `plugin:ID` (severity from the plugin, overridden by `@info|@action`): an approved plugin with the `watch-detector` capability, at most 3 an entry; its parameters are in `plugin_params` (checked against the plugin's input schema at `watch_add`), and `watch_list` shows them. It gets the pair's candles, its parameters and its last state at each pass. `tier-ladder-detector` (`step_pct` 2, `tiers` 4, `held_tiers`, `ref`, `stop_pct`) reports `tier-sell`, `tier-buyback`, `tier-stop` (action) and `ladder-start`, `ref-trail`, `ladder-gap` (info) for a virtual tier ladder as `tier_grid.py` trades it; it places no order, and its data give `ref`, `held`, `waiting`, `next_sell`, `next_buyback`. A plugin detector that fails shows in the entry's `last_error`.
+- `plugin:ID` (severity from the plugin, overridden by `@info|@action`): an approved plugin with the `watch-detector` capability, at most 3 an entry; its parameters are in `plugin_params` (checked against the plugin's input schema at `watch_add`), and `watch_list` shows them. It gets the pair's candles, its parameters and its last state at each pass, and the indicators if it also declares `watch-indicators`. `tier-ladder-detector` (`step_pct` 2, `tiers` 4, `held_tiers`, `ref`, `stop_pct`) reports `tier-sell`, `tier-buyback`, `tier-stop` (action) and `ladder-start`, `ref-trail`, `ladder-gap` (info) for a virtual tier ladder as `tier_grid.py` trades it; it places no order, and its data give `ref`, `held`, `waiting`, `next_sell`, `next_buyback`. A plugin detector that fails shows in the entry's `last_error`.
 
 A key repeats only after its cooldown (4 h; spikes and ranges 24 h; daily closes and regimes 36 h; news 7 days). Rules: an `order-touch` means the order **may** have filled; confirm with `get_order` before saying so. An event is a prompt to look, never an instruction to trade: an order still needs the user's request and confirmation. Only the terminal changes the list (`okx-mcp watch add|remove|pause|resume|add-from-scan`); suggest the command, do not claim to have added anything. Keep `next_after` as the cursor between calls. Events exist only if a daemon, `watch serve` or `watch once` runs passes; `watch_list.runner.running` false with an old `last_pass` means the events are stale.
 
@@ -369,7 +370,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `serve`, `mobile` | MCP over stdio; private HTTPS server with 4 public tools only |
 | `setup [-demo]`, `status [-demo] [-offline]`, `forget [-demo]` | Store, check, remove a key. `status -offline` warns before an unused Trade key expires (OKX deletes a Trade key without IP allowlist after 14 days unused). |
 | `risk show [-offline]`, `risk rebase [-confirm]` | Inspect or reset the drawdown peak |
-| `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, a watch-list pass every `-watch-interval` (5m, 0 disables, detector plugins from `-plugins-dir` with the approvals of `-config-dir`), retention. No key, no orders; one daemon per store (lease). |
+| `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, their indicators (`-indicators=false` to skip), ticker snapshots, news sync, a watch-list pass every `-watch-interval` (5m, 0 disables, detector plugins from `-plugins-dir` with the approvals of `-config-dir`), retention. No key, no orders; one daemon per store (lease). |
 | `watch [list], add PAIR -detectors A,B [-params JSON -ttl 7d -note -tags -held -id -replace -source user\|agent], remove ID, pause ID, resume ID, ack IDS [-note], events [-unacked], changes, once, wait, serve, add-from-scan -file FILE -top N` | Watch list and events, no key, no orders. `changes` lists every change to the list with its origin. `once` (one pass) and `wait` (block until a new action event, `-timeout`) exit with 3 when an action event appeared; `serve -interval 5m` runs passes alone. `add-from-scan` watches the best passing pairs of a `range-scanner` output as `scanner` entries and removes one rejected by two scans in a row. |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
@@ -378,6 +379,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `config example`, `options`, `validate`, `paths` | Configuration |
 | `plugins list`, `scan`, `info`, `help`, `doctor`, `validate`, `install`, `enable`, `test`, `run`, `disable` | Plugin management. `run` and `test` collect a data plugin's market data with `-data-dir`, `-news-db` and `-demo`. |
 | `news sources`, `sync`, `sync-prices`, `prices`, `latest`, `history`, `search`, `calendar`, `portfolio`, `alerts`, `impact`, `backtest`, `compare`, `dashboard`, `unlocks`, `import-unlocks -file FILE [-source NAME]` | Local news and the imported token unlock calendar |
+| `indicators [show\|update\|rebuild\|export] -instrument PAIR -timeframe TF` | Indicators of the stored candles, no key: `show -limit N [-current -offline -json]`, `update` (compute what is missing), `rebuild`, `export` (CSV) |
 | `books`, `scan`, `alerts` | Public order book, liquidity watch, local price alerts |
 | `backtest`, `paper`, `automate` | Offline simulations |
 | `backtest ladder -instrument PAIR [-steps 1.5,2,3 -core-pct 50 -tiers 4 -start-from coins\|usdt\|mixed -buyback all\|same_quantity -stop-pct N -days 180 -timeframe 5m -offline -json]` | Tier ladder backtest on stored public candles, missing ones fetched without a key, as `backtest_ladder` but without its fetch bound |

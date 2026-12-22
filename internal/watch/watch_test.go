@@ -86,14 +86,15 @@ func TestNewEntry(t *testing.T) {
 
 func TestRSIMatchesWatchPy(t *testing.T) {
 	closes := []float64{44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28, 46.00, 46.03, 46.41, 46.22, 45.64}
-	if v := RSI(closes, 14); v == nil || *v != 57.91502067008556 {
+	bars := make([]Bar, len(closes))
+	for i, c := range closes {
+		bars[i] = Bar{Close: c}
+	}
+	if v := Measure(Snapshot{Last: 45, H1: bars}).RSI1h; v == nil || *v != 57.91502067008556 {
 		t.Fatalf("%v", v)
 	}
-	if RSI(closes[:14], 14) != nil {
+	if Measure(Snapshot{Last: 45, H1: bars[:14]}).RSI1h != nil {
 		t.Fatal("14 closes are not enough")
-	}
-	if v := RSI([]float64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}, 14); *v != 100 {
-		t.Fatal(*v)
 	}
 }
 

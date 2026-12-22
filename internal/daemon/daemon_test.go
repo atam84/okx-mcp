@@ -230,3 +230,28 @@ func TestStopsWhenLeaseIsTaken(t *testing.T) {
 		t.Fatal("released the new holder's lease", lease)
 	}
 }
+
+func TestDaemonKeepsIndicators(t *testing.T) {
+	store, _, cfg := setup(t)
+	ctx := context.Background()
+	cfg.Indicators, cfg.Timeframes = true, []string{"1h", "1d_okx", "1m"}
+	// Older candles than the daemon's window get their indicators too.
+	old := bars.LastClose(now, "1h").Add(-900 * time.Hour)
+	var list []okx.Candle
+	for i := range 300 {
+		list = append(list, okx.Candle{OpenMS: old.Add(time.Duration(i) * time.Hour).UnixMilli(), Open: "1", High: "2", Low: "0.5", Close: "1.5", Volume: "3", QuoteVolume: "4.5", Confirmed: true})
+	}
+	if _, _, err := store.PutCandles(ctx, "BTC-USDT", "1h", list, "test", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(ctx, cfg, true); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := Collectors(ctx, store)
+	if err != nil || !runs["indicators"].OK || runs["indicators"].Added != (900-249)+3*(600-249) || runs["indicators"].Requests != 0 {
+		t.Fatalf("%+v %v", runs["indicators"], err)
+	}
+	if c, _ := store.IndicatorTotals(ctx); c.Series != 4 {
+		t.Fatalf("%+v", c)
+	}
+}

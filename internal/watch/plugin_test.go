@@ -114,7 +114,7 @@ func TestPluginPass(t *testing.T) {
 	}
 	in := src.inputs[0].Watch
 	if in.Entry != "op" || in.Instrument != "OP-USDT" || string(in.Params) != `{"step_pct":2}` || string(in.State) != "null" || in.LastPrice != 10.2 ||
-		len(in.M5) != 100 || len(in.H1) != 100 || in.M5[99].Close != 10.2 || in.NowMS != t0.UnixMilli() || in.SinceMS != t0.Add(-firstScan).UnixMilli() || !in.Held {
+		len(in.M5) != 200 || len(in.H1) != 100 || in.M5[199].Close != 10.2 || in.NowMS != t0.UnixMilli() || in.SinceMS != t0.Add(-firstScan).UnixMilli() || !in.Held {
 		t.Errorf("input %+v", in)
 	}
 	// The state comes back; the same key stays quiet for 4 hours.
@@ -156,5 +156,31 @@ func TestPluginPass(t *testing.T) {
 	}
 	if list, _ := Load(ctx, st); !strings.Contains(list[0].LastError, "plugin detectors cannot run here") {
 		t.Errorf("%q", list[0].LastError)
+	}
+}
+
+// A plugin detector gets 250 closed hours and indicators; a pair without
+// that history keeps the ordinary 99, without indicators.
+func TestPluginHistory(t *testing.T) {
+	st := openStore(t)
+	hourly := func(i int) (float64, float64) { return 10 + float64(i%7), 12000 }
+	src := &pluginSource{fakeSource: &fakeSource{bars: map[string][]Bar{"OP-USDT 5m": series("5m", t0, 300, flat(10)), "OP-USDT 1h": series("1h", t0, 300, hourly)},
+		last: map[string]float64{"OP-USDT": 10.2}}, reply: func(plugin.Watch) string { return `{"events":[]}` }}
+	add(t, st, "op", "OP-USDT", []string{"plugin:levels", "rsi"}, false, 0, t0)
+	if r, err := Run(ctx, st, src, t0); err != nil || len(r.Errors) != 0 {
+		t.Fatal(r, err)
+	}
+	in := src.inputs[0].Watch
+	h1 := in.Indicators["1h"]
+	if len(in.H1) != 251 || in.H1[250].Close != 10.2 || h1.Closed.ATR14 == nil || h1.Current.ATR14 != nil || h1.Closed.RSI14 == h1.Current.RSI14 || in.Indicators["5m"].Closed.SMA200 == nil {
+		t.Fatalf("%d %+v", len(in.H1), h1)
+	}
+	src.bars["OP-USDT 1h"] = series("1h", t0, 120, hourly)
+	if r, err := Run(ctx, st, src, t0); err != nil || len(r.Errors) != 0 {
+		t.Fatal(r, err)
+	}
+	in = src.inputs[1].Watch
+	if _, ok := in.Indicators["1h"]; ok || len(in.H1) != 100 || len(in.M5) != 200 {
+		t.Fatalf("%d %v", len(in.H1), in.Indicators)
 	}
 }

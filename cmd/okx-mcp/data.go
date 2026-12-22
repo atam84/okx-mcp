@@ -44,18 +44,19 @@ func pauseFor(d time.Duration) func(context.Context) error {
 }
 
 type dataStats struct {
-	Environment string                  `json:"environment"`
-	Path        string                  `json:"path"`
-	Schema      int                     `json:"schema"`
-	SizeBytes   int64                   `json:"size_bytes"`
-	Series      []datastore.Series      `json:"candle_series"`
-	Tickers     datastore.TickerStats   `json:"ticker_snapshots"`
-	Conflicts   int                     `json:"candle_conflicts"`
-	Skipped     map[string][]string     `json:"legacy_files_skipped,omitempty"`
-	Journal     datastore.JournalCounts `json:"order_journal"`
-	Equity      datastore.EquityCounts  `json:"value_history"`
-	Watch       datastore.WatchCounts   `json:"watch"`
-	Daemon      *daemonState            `json:"daemon,omitempty"`
+	Environment string                    `json:"environment"`
+	Path        string                    `json:"path"`
+	Schema      int                       `json:"schema"`
+	SizeBytes   int64                     `json:"size_bytes"`
+	Series      []datastore.Series        `json:"candle_series"`
+	Tickers     datastore.TickerStats     `json:"ticker_snapshots"`
+	Conflicts   int                       `json:"candle_conflicts"`
+	Skipped     map[string][]string       `json:"legacy_files_skipped,omitempty"`
+	Journal     datastore.JournalCounts   `json:"order_journal"`
+	Equity      datastore.EquityCounts    `json:"value_history"`
+	Watch       datastore.WatchCounts     `json:"watch"`
+	Indicators  datastore.IndicatorCounts `json:"indicators"`
+	Daemon      *daemonState              `json:"daemon,omitempty"`
 }
 
 type dataVerify struct {
@@ -324,6 +325,9 @@ func statsOf(ctx context.Context, store *datastore.Store) (dataStats, error) {
 		return r, err
 	}
 	if r.Watch, err = store.WatchTotals(ctx); err != nil {
+		return r, err
+	}
+	if r.Indicators, err = store.IndicatorTotals(ctx); err != nil {
 		return r, err
 	}
 	r.Daemon, err = daemonStatus(ctx, store)

@@ -122,6 +122,20 @@ func (s *Store) Prune(ctx context.Context, keep Retention, now time.Time) (map[s
 		if out[key], err = res.RowsAffected(); err != nil {
 			return nil, err
 		}
+		if key == "tickers" {
+			continue
+		}
+		// Indicators leave with their candles.
+		if res, err = s.db.ExecContext(ctx, "DELETE FROM indicators WHERE tf=? AND open_ms<?", key, cut); err != nil {
+			return nil, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			out["indicators"] += n
+		}
 	}
 	return out, nil
 }

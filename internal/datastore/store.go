@@ -134,6 +134,14 @@ CREATE TABLE watch_changes(
  origin TEXT NOT NULL CHECK(origin IN ('cli','mcp','scanner','expiry')),
  action TEXT NOT NULL, entry TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}');
 CREATE INDEX watch_changes_by_time ON watch_changes(ts_ms);`,
+	// Indicators of the stored candles (PL-16), computed from them and
+	// rebuildable at any time. version names the formulas.
+	`CREATE TABLE indicators(
+ inst TEXT NOT NULL, tf TEXT NOT NULL, open_ms INTEGER NOT NULL, version INTEGER NOT NULL,
+ rsi_14 REAL NOT NULL, atr_14 REAL, ema_20 REAL NOT NULL, ema_50 REAL NOT NULL,
+ sma_20 REAL NOT NULL, sma_50 REAL NOT NULL, sma_200 REAL, macd REAL NOT NULL, macd_signal REAL NOT NULL,
+ bollinger_upper REAL NOT NULL, bollinger_lower REAL NOT NULL, volume_ratio_20 REAL,
+ PRIMARY KEY(inst, tf, open_ms)) WITHOUT ROWID;`,
 }
 
 // Version is the schema this binary writes.

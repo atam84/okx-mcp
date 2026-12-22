@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/atam84/okx-mcp/sdk/go"
+	"okx-mcp/internal/indicators"
 )
 
 // PluginSource is a Source that can run detector plugins (PL-05). A pass
@@ -61,8 +62,12 @@ func runPlugin(ctx context.Context, src Source, d Detector, e Entry, s Snapshot,
 	if len(params) == 0 {
 		params = json.RawMessage("{}")
 	}
+	long := s.Long
+	if long == nil {
+		long = &Long{M5: s.M5, H1: s.H1}
+	}
 	input, err := json.Marshal(plugin.DetectorInput{Watch: plugin.Watch{Entry: e.ID, Instrument: s.Instrument, Params: params, State: prev,
-		LastPrice: s.Last, SinceMS: s.Since, NowMS: s.Now.UnixMilli(), Held: e.Held, Tags: e.Tags, M5: pluginBars(s.M5), H1: pluginBars(s.H1)}})
+		LastPrice: s.Last, SinceMS: s.Since, NowMS: s.Now.UnixMilli(), Held: e.Held, Tags: e.Tags, M5: pluginBars(long.M5), H1: pluginBars(long.H1), Indicators: long.Indicators}})
 	if err != nil {
 		return Output{}, err
 	}
@@ -135,4 +140,44 @@ func pluginOutput(d Detector, e Entry, s Snapshot, raw json.RawMessage, state st
 			Message: ev.Message, Data: data, Key: e.ID + ":" + PluginDetector + ":" + d.Plugin + ":" + ev.Key, Cooldown: cool})
 	}
 	return out, nil
+}
+
+// deepM5 is what fits the plugins' input schemas: 200 candles with the one
+// in progress.
+const deepM5 = 199
+
+// deepen reads the longer history of the plugin detectors. A pair without
+// it, such as a new listing, keeps the ordinary one, without indicators.
+func deepen(ctx context.Context, src Source, s Snapshot) (*Long, error) {
+	l := &Long{M5: s.M5, H1: s.H1, Indicators: map[string]plugin.WatchIndicatorSet{}}
+	for _, f := range []struct {
+		frame string
+		now   Bar
+		keep  int
+		to    *[]Bar
+	}{{"5m", s.M5[len(s.M5)-1], deepM5, &l.M5}, {"1h", s.H1[len(s.H1)-1], indicators.Window, &l.H1}} {
+		filled, err := grid(ctx, src, s.Instrument, f.frame, indicators.Window, s.Now)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			continue
+		}
+		*f.to = append(append([]Bar{}, tail(filled, f.keep)...), f.now)
+		// Indicators want real candles: a filled slot is no price.
+		closed, err := src.Window(ctx, s.Instrument, f.frame, indicators.Window, s.Now)
+		if err != nil || len(closed) != indicators.Window {
+			continue
+		}
+		list := make([]indicators.Bar, len(closed))
+		for i, b := range closed {
+			list[i] = indicators.Bar{OpenMS: b.OpenMS, High: b.High, Low: b.Low, Close: b.Close, VolumeUSDT: b.VolumeQuote}
+		}
+		done, ok := indicators.At(list)
+		current, ok2 := indicators.Provisional(list, s.Last)
+		if ok && ok2 {
+			l.Indicators[f.frame] = plugin.WatchIndicatorSet{Closed: indicators.Rounded(done), Current: indicators.Rounded(current)}
+		}
+	}
+	return l, nil
 }

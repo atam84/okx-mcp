@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"okx-mcp/internal/indicatorhistory"
+	"okx-mcp/internal/indicators"
 	"okx-mcp/internal/okx"
 )
 
@@ -24,7 +26,10 @@ func TestSpotIndicatorsSeries(t *testing.T) {
 			price := 100 + i*tc.step
 			bars[i] = ClosedCandle{High: strconv.Itoa(price + 1), Low: strconv.Itoa(price - 1), Close: strconv.Itoa(price)}
 		}
-		r := indicators(bars)
+		r, err := spotIndicators(bars)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if r.RSI != tc.rsi || r.ATR != "2" || r.EMA20 != tc.ema20 || r.EMA50 != tc.ema50 || r.MACD != tc.macd || r.Signal != r.MACD || r.Histogram != "0" || r.Middle != tc.mean {
 			t.Fatal(r)
 		}
@@ -65,12 +70,45 @@ func TestSpotIndicatorsMCP(t *testing.T) {
 	}
 	args["offline"] = false
 	got, msg := call[SpotIndicators](t, cs, "get_spot_indicators", args)
-	if msg != "" || got.RSI != "50" || got.ATR != "2" || got.Window.Count != 120 || !got.Window.End.Equal(testNow) || got.Window.Timeframe != "5m" {
+	if msg != "" || got.RSI != "50" || got.ATR != "2" || got.Window.Count != 250 || !got.Window.End.Equal(testNow) || got.Window.Timeframe != "5m" {
 		t.Fatal(got, msg)
 	}
 	args["offline"] = true
 	cached, msg := call[SpotIndicators](t, cs, "get_spot_indicators", args)
 	if msg != "" || !reflect.DeepEqual(got, cached) || len(ex.calls) != 1 || ex.callCount("HistoryCandles 5m") != 1 {
 		t.Fatal(cached, msg, ex.calls)
+	}
+}
+
+func TestIndicatorHistory(t *testing.T) {
+	isolateData(t)
+	ex := newFake()
+	swingCandles(ex)
+	ex.tickers[okx.InstSpot] = append(ex.tickers[okx.InstSpot], okx.Ticker{InstID: "OP-USDT", Last: "101"})
+	cs := connect(t, ex, Options{CredentialsErr: okx.ErrNoCredentials})
+	r, msg := call[indicatorhistory.Report](t, cs, "get_indicator_history", map[string]any{"instrument": "op-usdt", "limit": 200, "current": true})
+	if msg != "" || r.Timeframe != "1h" || len(r.Rows) != 200 || r.Missing != 0 || r.Current == nil || r.Current.Price != 101 || r.Current.ATR14 != nil || r.Rows[199].ATR14 == nil || len(r.Signals) == 0 {
+		t.Fatalf("%+v %s", r, msg)
+	}
+	// The last row and get_spot_indicators agree.
+	one, msg := call[SpotIndicators](t, cs, "get_spot_indicators", map[string]any{"instrument": "OP-USDT", "timeframe": "1h", "offline": true})
+	last := r.Rows[199]
+	if msg != "" || one.RSI != indicators.Text(last.RSI14) || one.MACD != indicators.Text(last.MACD) || one.SMA200 != indicators.Text(*last.SMA200) || one.Volume != indicators.Text(*last.VolumeRatio20) {
+		t.Fatalf("%+v %+v %s", one, last, msg)
+	}
+	// The same rows offline, without a request.
+	calls := ex.calls["HistoryCandles 1H"]
+	again, msg := call[indicatorhistory.Report](t, cs, "get_indicator_history", map[string]any{"instrument": "OP-USDT", "limit": 200, "offline": true})
+	if msg != "" || !reflect.DeepEqual(again.Rows, r.Rows) || !reflect.DeepEqual(again.Signals, r.Signals) || ex.calls["HistoryCandles 1H"] != calls {
+		t.Fatal(msg, ex.calls)
+	}
+	if short, msg := call[indicatorhistory.Report](t, cs, "get_indicator_history", map[string]any{"instrument": "OP-USDT", "limit": 500, "offline": true}); msg != "" || short.Missing != 299 {
+		t.Fatal(short.Missing, msg)
+	}
+	for _, bad := range []map[string]any{{"instrument": "OP-USDT", "limit": 501}, {"instrument": "OP-USDT", "timeframe": "1m"}, {"instrument": "OP-USDC"},
+		{"instrument": "OP-USDT", "as_of": "today"}, {"instrument": "OP-USDT", "as_of": "2030-01-01T00:00:00Z"}, {"instrument": "OP-USDT", "current": true, "offline": true}} {
+		if _, msg := call[indicatorhistory.Report](t, cs, "get_indicator_history", bad); msg == "" {
+			t.Errorf("accepted %v", bad)
+		}
 	}
 }

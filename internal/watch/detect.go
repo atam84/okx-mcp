@@ -11,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/atam84/okx-mcp/sdk/go"
 	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/indicators"
 	"okx-mcp/internal/news"
 )
 
@@ -35,10 +37,19 @@ type Snapshot struct {
 	M5         []Bar
 	H1         []Bar
 	Daily      map[string][]Bar
+	// Long is the deeper history of the plugin detectors, nil without one.
+	Long *Long
 	// Since is the previous pass: touches and crossings look at the 5-minute
 	// candles that end after it.
 	Since int64
 	Now   time.Time
+}
+
+// Long is what a plugin detector reads: like M5 and H1, but deeper, and the
+// indicators of both.
+type Long struct {
+	M5, H1     []Bar
+	Indicators map[string]plugin.WatchIndicatorSet
 }
 
 // Metrics are the measures of watch.py's basic_metrics. A nil value lacks
@@ -57,35 +68,6 @@ func pct(a, b float64) float64 { return (a/b - 1) * 100 }
 // tail is Python's s[-n:].
 func tail(s []Bar, n int) []Bar { return s[max(0, len(s)-n):] }
 
-// RSI is Wilder's RSI seeded with the mean of the first n changes, as
-// watch.py computes it.
-func RSI(closes []float64, n int) *float64 {
-	if len(closes) <= n {
-		return nil
-	}
-	d := make([]float64, len(closes)-1)
-	for i := range d {
-		d[i] = closes[i+1] - closes[i]
-	}
-	var g, l float64
-	for _, x := range d[:n] {
-		g += max(x, 0)
-	}
-	for _, x := range d[:n] {
-		l += max(-x, 0)
-	}
-	g, l = g/float64(n), l/float64(n)
-	for _, x := range d[n:] {
-		g = (g*float64(n-1) + max(x, 0)) / float64(n)
-		l = (l*float64(n-1) + max(-x, 0)) / float64(n)
-	}
-	v := 100.0
-	if l != 0 {
-		v = 100 - 100/(1+g/l)
-	}
-	return &v
-}
-
 // Measure computes the metrics of a snapshot.
 func Measure(s Snapshot) Metrics {
 	m := Metrics{Price: s.Last}
@@ -103,7 +85,10 @@ func Measure(s Snapshot) Metrics {
 	for i, b := range s.H1 {
 		closes[i] = b.Close
 	}
-	m.RSI1h = RSI(closes, 14)
+	// Over the 99 closed hours and the one in progress, as watch.py.
+	if v, ok := indicators.RSI(closes, 14); ok {
+		m.RSI1h = &v
+	}
 	// h1[-25:-1]: the 24 closed hours before the one in progress.
 	var hourly []Bar
 	if n := len(s.H1); n > 1 {

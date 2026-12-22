@@ -421,7 +421,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **54 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. `-enable-watch-write` ajoute quatre outils qui ne modifient que la [liste de surveillance](#liste-de-surveillance-et-événements) locale. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **55 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. `-enable-watch-write` ajoute quatre outils qui ne modifient que la [liste de surveillance](#liste-de-surveillance-et-événements) locale. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -462,6 +462,7 @@ Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions e
 | [`analyze_spot_regime`](#régime-de-marché-spot) | Régime du marché et contexte BTC. |
 | [`get_spot_movers`](#hausses-et-baisses-spot) | Classement des hausses et baisses sur 24 h. |
 | [`get_spot_indicators`](#indicateurs-techniques-spot) | RSI, EMA, MACD, ATR et bandes de Bollinger. |
+| [`get_indicator_history`](#indicateurs-conservés) | Les mêmes indicateurs pour 500 bougies clôturées au plus, avec leurs croisements. |
 | [`get_spot_levels`](#supports-et-résistances-spot) | Zones de support et résistance. |
 | [`scan_spot_liquidity`](#scanner-de-liquidité-spot) | Filtrage ponctuel selon le volume, l’écart et la taille disponible. |
 
@@ -642,7 +643,7 @@ okx-mcp watch add OP-USDT -id op-ladder -detectors plugin:tier-ladder-detector,b
 okx-mcp watch once
 ```
 
-- **Entrée.** À chaque passage de l’entrée, le cœur lance le plugin une fois par paire, avec l’approbation, l’empreinte et la limite de temps de tout plugin (10 s au plus), et 50 lancements de plugin au plus par passage. Le plugin reçoit `{"watch":{...}}` : l’entrée, la paire, ses paramètres, l’état qu’il a rendu la fois précédente (`null` au début), le dernier prix, l’heure du passage précédent, et les 99 dernières bougies clôturées de 5 minutes et d’une heure, suivies de la période en cours. Ce sont les bougies que lisent les détecteurs intégrés. Un détecteur en plugin ne déclare pas de `data_requests` et n’a besoin ni de réseau ni de clé.
+- **Entrée.** À chaque passage de l’entrée, le cœur lance le plugin une fois par paire, avec l’approbation, l’empreinte et la limite de temps de tout plugin (10 s au plus), et 50 lancements de plugin au plus par passage. Le plugin reçoit `{"watch":{...}}` : l’entrée, la paire, ses paramètres, l’état qu’il a rendu la fois précédente (`null` au début), le dernier prix, l’heure du passage précédent, et les dernières bougies clôturées, 199 de 5 minutes et 250 d’une heure, suivies de la période en cours (99 de chaque pour une paire sans cet historique). Un plugin qui déclare aussi la capacité `watch-indicators` reçoit les [indicateurs](#indicateurs-conservés) de ces deux périodes, pour la dernière bougie clôturée et pour celle en cours. Un détecteur en plugin ne déclare pas de `data_requests` et n’a besoin ni de réseau ni de clé.
 - **Sortie.** Il renvoie `{"events":[...],"state":{...}}`. Chaque événement a un `kind` (lettres minuscules, chiffres et tirets), une `severity`, un message de 300 caractères au plus, une `key` de dédoublonnage, des données facultatives de 4 Kio au plus et un délai de 7 jours au plus (4 heures par défaut). Un passage prend 10 événements au plus. Si l’un enfreint une règle, le cœur rejette tout le résultat et le `last_error` de l’entrée dit pourquoi. Les événements portent le détecteur `plugin:ID` et sont enregistrés, dédoublonnés et acquittés comme les autres.
 - **État.** Un objet de 16 Kio au plus, gardé dans le magasin pour le passage suivant de cette entrée et de cette paire. Un état `null` garde le précédent ; un état inutilisé pendant 8 jours est supprimé.
 - **Où il tourne.** `watch once`, `watch serve` et `daemon run` trouvent les plugins avec `-plugins-dir` et leurs approbations avec `-config-dir`, comme `plugins`. Sans dossier de plugins, ces détecteurs échouent sur leur seule entrée.
@@ -969,7 +970,7 @@ Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple 
 }
 ```
 
-Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities`, `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms, ou 60 000 ms avec des données de marché) et [`data_requests`](#données-de-marché-pour-les-plugins). `capabilities` liste 8 noms distincts au plus, au format des identifiants ; `watch-detector` en fait un [détecteur en plugin](#détecteurs-en-plugin), qui ne déclare pas de `data_requests`. L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
+Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities`, `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms, ou 60 000 ms avec des données de marché) et [`data_requests`](#données-de-marché-pour-les-plugins). `capabilities` liste 8 noms distincts au plus, au format des identifiants ; `watch-detector` en fait un [détecteur en plugin](#détecteurs-en-plugin), qui ne déclare pas de `data_requests` ; avec elle, `watch-indicators` demande les indicateurs de chaque passage. L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
 
 ### Règles de découverte
 
@@ -1598,7 +1599,7 @@ okx-mcp daemon status
 ```
 
 À chaque passage, toutes les `-interval` (1 minute par défaut), le démon complète les 600 dernières
-périodes clôturées de chaque paire et période, enregistre un instantané de ticker par paire à partir
+périodes clôturées de chaque paire et période, calcule leurs [indicateurs](#indicateurs-conservés), enregistre un instantané de ticker par paire à partir
 d’une seule requête et, toutes les `-news-interval` (15 minutes, 0 pour désactiver), synchronise les
 actualités publiques dans la base d’actualités. Toutes les `-watch-interval` (5 minutes, 0 pour désactiver),
 il fait un passage de la [liste de surveillance](#liste-de-surveillance-et-événements) et journalise les
@@ -1721,10 +1722,10 @@ la commande signale une erreur. L’état de surveillance reste en mémoire jusq
 
 L’outil MCP `get_spot_indicators` renvoie les dernières valeurs calculées sur une série
 de [bougies clôturées](#bougies-ohlcv-spot). Choisissez `1m`, `5m` (par défaut), `1h`, `4h`, `1d` (jour UTC) ou `1d_okx` (jour OKX clos à 16:00 UTC),
-avec 50 à 600 bougies consécutives, 120 par défaut.
+avec 50 à 600 bougies consécutives, 250 par défaut comme pour les [indicateurs conservés](#indicateurs-conservés).
 
 ```json
-{"instrument":"BTC-USDT","timeframe":"5m","limit":120}
+{"instrument":"BTC-USDT","timeframe":"5m","limit":250}
 ```
 
 `window` indique la première ouverture, la dernière clôture UTC et son cours. Utilisez
@@ -1738,9 +1739,30 @@ le cache. Une série incomplète déclenche une erreur avec la première lacune.
 | EMA 20 et 50 | Moyenne simple initiale puis pondération exponentielle de coefficient 2 / (période + 1) |
 | MACD | EMA 12 moins EMA 26, signal EMA 9 des différences disponibles, histogramme égal à MACD moins signal |
 | Bandes de Bollinger | Moyenne des 20 dernières clôtures, plus ou moins deux écarts types de population |
+| SMA 50 et 200 | Moyennes simples des clôtures, la seconde à partir de 200 bougies |
+| Ratio de volume | Volume en USDT de la bougie sur la moyenne des 20 précédentes |
 
-Les valeurs sont arrondies à 24 décimales au maximum. La taille de la fenêtre détermine
+Les valeurs sont arrondies à 12 chiffres significatifs. La taille de la fenêtre détermine
 l’initialisation des moyennes et peut donc modifier les valeurs lissées.
+
+### Indicateurs conservés
+
+Le [magasin de données](#magasin-de-données-local) garde les indicateurs de ses bougies clôturées de 5m, 1h, 4h, 1d et 1d_okx : ceux du tableau ci-dessus. Les bougies restent la seule source : les indicateurs en sont calculés et peuvent l’être à nouveau à tout moment.
+
+- **Une valeur par bougie.** Chaque valeur utilise exactement 250 bougies clôturées consécutives : elle ne dépend de rien d’autre et ne change jamais. Une bougie qui ne les a pas, par exemple juste après une cotation ou un trou, n’a pas de valeur ; elle en reçoit une quand le trou est comblé.
+- **Démon.** `daemon run` les calcule juste après les bougies : tout l’historique du magasin au premier passage, puis les nouvelles bougies. `-indicators=false` le désactive. Sur 134 796 bougies de 33 séries, le premier calcul a pris 2,7 s, et la partie bougies du magasin est passée de 12,6 à 31 Mo.
+- **Lecture.** `get_indicator_history` et `okx-mcp indicators show` donnent une ligne par bougie et les croisements : MACD et son signal, EMA 20 et 50, clôture et SMA 200, RSI qui passe sous 30 ou au-dessus de 70, clôtures qui sortent des bandes de Bollinger. Les valeurs absentes du magasin sont calculées à la volée à partir de ses bougies, complétées au besoin depuis les données publiques d’OKX. `current` ajoute la bougie en cours au dernier prix : ces valeurs sont provisoires, jamais enregistrées, et sans ATR ni volume.
+- **Un seul moteur.** `get_spot_indicators`, la veille et les détecteurs en plugin utilisent les mêmes formules. Le détecteur `rsi` de la veille garde les 99 heures clôturées et l’heure en cours de `watch.py` : par rapport à 250 heures, son RSI s’écarte de 0,17 point au plus sur les paires testées.
+- **Rétention.** Les indicateurs quittent le magasin avec leurs bougies.
+
+```sh
+okx-mcp indicators show -instrument SOL-USDT -timeframe 1h -limit 24 -current
+okx-mcp indicators update                # calcule ce qui manque pour toutes les séries du magasin
+okx-mcp indicators rebuild -instrument SOL-USDT   # recalcule tout
+okx-mcp indicators export -instrument SOL-USDT -timeframe 1h -since 2026-12-01 -out sol.csv
+```
+
+Ces indicateurs redisent surtout le prix, et plusieurs s’accordent par construction. Ils décrivent le passé : tester une règle sur l’historique avant de s’y fier.
 
 ## Supports et résistances Spot
 

@@ -382,6 +382,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerEquityTool(server, s, annotations)
 	registerWatchTools(server, s, annotations)
 	registerLadderTool(server, s, annotations)
+	registerIndicatorHistory(server, s, annotations)
 	if opts.WatchWrite {
 		registerWatchWriteTools(server, s)
 	}

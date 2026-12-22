@@ -63,5 +63,23 @@ func (m Manager) Detect(ctx context.Context, id string, input []byte) (json.RawM
 	if err != nil {
 		return nil, err
 	}
+	if !slices.Contains(e.Manifest.Capabilities, plugin.WatchIndicators) {
+		if input, err = withoutIndicators(input); err != nil {
+			return nil, err
+		}
+	}
 	return m.RunListed(ctx, e, input)
+}
+
+// withoutIndicators removes the indicators from a pass: a plugin built
+// before they existed refuses a field it does not know.
+func withoutIndicators(input []byte) ([]byte, error) {
+	var pass struct {
+		Watch map[string]json.RawMessage `json:"watch"`
+	}
+	if err := json.Unmarshal(input, &pass); err != nil {
+		return nil, err
+	}
+	delete(pass.Watch, "indicators")
+	return json.Marshal(pass)
 }

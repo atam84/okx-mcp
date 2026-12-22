@@ -111,8 +111,9 @@ func Add(ctx context.Context, store *datastore.Store, e Entry, replace bool, ori
 }
 
 type needs struct {
-	daily map[string]int
-	news  bool
+	daily   map[string]int
+	news    bool
+	plugins bool
 }
 
 // Run makes one pass: it prunes expired entries and old events, reads the
@@ -181,6 +182,7 @@ func Run(ctx context.Context, store *datastore.Store, src Source, now time.Time)
 					n.daily[frame] = max(n.daily[frame], count)
 				}
 				n.news = n.news || d.Name == "news-risk"
+				n.plugins = n.plugins || d.Name == PluginDetector
 			}
 		}
 	}
@@ -358,6 +360,11 @@ func snapshot(ctx context.Context, src Source, inst string, n *needs, last float
 			return s, err
 		}
 		s.Daily[frame] = d
+	}
+	if n.plugins {
+		if s.Long, err = deepen(ctx, src, s); err != nil {
+			return s, err
+		}
 	}
 	return s, nil
 }

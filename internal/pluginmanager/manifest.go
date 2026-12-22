@@ -8,6 +8,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/atam84/okx-mcp/sdk/go"
@@ -167,7 +168,7 @@ func parseManifest(raw []byte) (Manifest, error) {
 	case m.DataRequests != nil && !m.DataRequests.valid():
 		return Manifest{}, errors.New("invalid data_requests")
 	case !validCapabilities(m.Capabilities, m.DataRequests != nil):
-		return Manifest{}, errors.New("invalid capabilities: up to 8 distinct names, and a watch-detector declares no data_requests")
+		return Manifest{}, errors.New("invalid capabilities: up to 8 distinct names, a watch-detector declares no data_requests, and watch-indicators needs watch-detector")
 	case m.InputSchema["type"] != "object" || m.OutputSchema["type"] != "object" || m.Example == nil:
 		return Manifest{}, errors.New("expected object schemas and example")
 	}
@@ -178,6 +179,9 @@ func parseManifest(raw []byte) (Manifest, error) {
 // receives its candles from the watch pass, never from data_requests.
 func validCapabilities(list []string, data bool) bool {
 	if len(list) > 8 {
+		return false
+	}
+	if slices.Contains(list, plugin.WatchIndicators) && !slices.Contains(list, WatchDetector) {
 		return false
 	}
 	seen := map[string]bool{}

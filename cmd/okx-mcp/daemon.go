@@ -52,6 +52,7 @@ func runDaemon(args []string) error {
 	instruments := fs.String("instruments", "", "Spot USDT pairs to collect, PAIR[,PAIR...]")
 	frames := fs.String("timeframes", "5m,1h,4h,1d,1d_okx", "candle timeframes kept complete over their last 600 closed periods")
 	tickers := fs.Bool("tickers", true, "store a ticker snapshot of each pair at every pass")
+	withIndicators := fs.Bool("indicators", true, "keep the indicators of the collected candles in the store (5m and longer), see help indicators")
 	interval := fs.Duration("interval", time.Minute, "time between passes, 30s to 1h")
 	newsEvery := fs.Duration("news-interval", 15*time.Minute, "public news sync period, 0 to disable, at least 1m")
 	source := fs.String("news-source", "okx", "news source for the sync, see news sources")
@@ -99,7 +100,7 @@ func runDaemon(args []string) error {
 	if err != nil {
 		return err
 	}
-	cfg := daemon.Config{Tickers: *tickers, Interval: *interval, NewsInterval: *newsEvery, Retention: keep,
+	cfg := daemon.Config{Tickers: *tickers, Indicators: *withIndicators, Interval: *interval, NewsInterval: *newsEvery, Retention: keep,
 		RequestGap: pageGap, PID: os.Getpid(), Now: dataNow, Log: log.New(os.Stderr, "okx-mcp daemon: ", log.LstdFlags)}
 	if strings.TrimSpace(*instruments) != "" {
 		series, err := seriesList(*instruments, *frames)

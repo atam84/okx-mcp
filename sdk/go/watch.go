@@ -12,6 +12,10 @@ import (
 // declares no data_requests: the core gives it the candles the pass read.
 const WatchDetector = "watch-detector"
 
+// WatchIndicators is a second capability of a detector plugin: the core then
+// fills Watch.Indicators.
+const WatchIndicators = "watch-indicators"
+
 // Severities of a detector event: an action event wakes the agent, an info
 // event does not.
 const (
@@ -42,11 +46,25 @@ type Watch struct {
 	NowMS   int64    `json:"now_ms"`
 	Held    bool     `json:"held"`
 	Tags    []string `json:"tags,omitempty"`
-	// M5 and H1 hold the last 99 closed candles, oldest first, then the
-	// period in progress, whose close is LastPrice. A missing slot repeats
-	// the previous close without volume.
+	// M5 holds the last 199 closed candles, H1 the last 250, oldest first,
+	// then the period in progress, whose close is LastPrice. A missing slot
+	// repeats the previous close without volume. A pair without that much
+	// history gets the last 99 of each.
 	M5 []Bar `json:"m5"`
 	H1 []Bar `json:"h1"`
+	// Indicators holds the indicators of the 5m and 1h candles, by
+	// timeframe, for a plugin that declares WatchIndicators. A timeframe
+	// without 250 consecutive closed candles is absent.
+	Indicators map[string]WatchIndicatorSet `json:"indicators,omitempty"`
+}
+
+// WatchIndicatorSet holds the indicators of one timeframe at a pass.
+type WatchIndicatorSet struct {
+	// Closed is the last closed candle: final values.
+	Closed Indicators `json:"closed"`
+	// Current values the candle in progress at LastPrice; they change until
+	// it closes.
+	Current Indicators `json:"current"`
 }
 
 // DetectorOutput is the result of a detector plugin. The core records each
@@ -76,9 +94,14 @@ type DetectorEvent struct {
 }
 
 // HandleDetector is Handle for a detector plugin: detect receives the pass
-// and its parameters decoded into P, which rejects unknown fields.
+// and its parameters decoded into P, which rejects unknown fields. Fields a
+// newer core adds to the pass are ignored.
 func HandleDetector[P any](r io.Reader, w io.Writer, id string, detect func(Watch, P) (DetectorOutput, error)) error {
-	return Handle(r, w, id, func(in DetectorInput) (DetectorOutput, error) {
+	return Handle(r, w, id, func(data json.RawMessage) (DetectorOutput, error) {
+		var in DetectorInput
+		if json.Unmarshal(data, &in) != nil {
+			return DetectorOutput{}, errors.New("invalid pass")
+		}
 		var params P
 		raw := in.Watch.Params
 		if len(raw) == 0 || string(raw) == "null" {
