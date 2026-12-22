@@ -3,6 +3,7 @@ package watch
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -109,7 +110,7 @@ func TestPluginPass(t *testing.T) {
 		t.Fatalf("%+v %v", r, err)
 	}
 	ev := r.Events[0]
-	if ev.Detector != "plugin:levels@action" || ev.Severity != Action || ev.Kind != "tier-sell" || ev.Key != "op:plugin:levels:sell:1" || string(ev.Data) != `{"n":1}` {
+	if ev.Detector != "plugin:levels@action" || ev.Severity != Action || ev.Kind != "tier-sell" || ev.Key != "op:plugin:levels:OP-USDT:sell:1" || string(ev.Data) != `{"n":1}` {
 		t.Errorf("event %+v", ev)
 	}
 	in := src.inputs[0].Watch
@@ -134,7 +135,7 @@ func TestPluginPass(t *testing.T) {
 	if _, err = Run(ctx, st, src, later); err != nil {
 		t.Fatal(err)
 	}
-	if v, _, _ := st.WatchState(ctx, "entry:op:plugin:levels@action:OP-USDT"); v != `{"N":2}` {
+	if v, _, _ := st.WatchState(ctx, "entry:op:plugin:levels:OP-USDT"); v != `{"N":2}` {
 		t.Errorf("kept state %q", v)
 	}
 	for _, bad := range []string{`{"events":[{"kind":"Bad","message":"m","key":"k"}]}`, `{"events":[{"kind":"k","message":"a\nb","key":"k"}]}`,
@@ -182,5 +183,55 @@ func TestPluginHistory(t *testing.T) {
 	in = src.inputs[1].Watch
 	if _, ok := in.Indicators["1h"]; ok || len(in.H1) != 100 || len(in.M5) != 200 {
 		t.Fatalf("%d %v", len(in.H1), in.Indicators)
+	}
+}
+
+// Changing only @info or @action keeps the plugin's state: starting over,
+// its counter would reuse keys still in their cooldown and hide events.
+func TestPluginStateSurvivesSeverity(t *testing.T) {
+	st := openStore(t)
+	src := &pluginSource{fakeSource: &fakeSource{bars: map[string][]Bar{"OP-USDT 5m": series("5m", t0, 300, flat(10)), "OP-USDT 1h": series("1h", t0, 120, flat(10))}}}
+	src.reply = func(w plugin.Watch) string {
+		n := 1
+		if string(w.State) != "null" {
+			_, _ = fmt.Sscanf(string(w.State), `{"N":%d}`, &n)
+			n++
+		}
+		return fmt.Sprintf(`{"events":[{"kind":"tier-sell","message":"m","key":"sell:%d"}],"state":{"N":%d}}`, n, n)
+	}
+	for _, spec := range []string{"plugin:levels", "plugin:levels@action", "plugin:levels@info"} {
+		e, err := NewEntry("op", "OP-USDT", []string{spec}, "user", "", false, 0, t0)
+		if err == nil {
+			_, err = Add(ctx, st, e, true, datastore.OriginCLI)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r, err := Run(ctx, st, src, t0); err != nil || len(r.Events) != 1 {
+			t.Fatalf("%s: event hidden: %+v %v", spec, r.Events, err)
+		}
+	}
+	// The same entry ID on another pair starts over, and hides nothing.
+	src.bars["ADA-USDT 5m"], src.bars["ADA-USDT 1h"] = series("5m", t0, 300, flat(1)), series("1h", t0, 120, flat(1))
+	e, err := NewEntry("op", "ADA-USDT", []string{"plugin:levels"}, "user", "", false, 0, t0)
+	if err == nil {
+		_, err = Add(ctx, st, e, true, datastore.OriginCLI)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Run(ctx, st, src, t0); err != nil || len(r.Events) != 1 {
+		t.Fatalf("another pair: event hidden: %+v %v", r.Events, err)
+	}
+	// A state stored by 1.3.0-beta under the full specification is read.
+	if err := st.SetWatchState(ctx, map[string]string{"entry:old:plugin:levels@action:OP-USDT": `{"N":7}`}, t0); err != nil {
+		t.Fatal(err)
+	}
+	add(t, st, "old", "OP-USDT", []string{"plugin:levels@action"}, false, 0, t0)
+	if _, err := Run(ctx, st, src, t0); err != nil {
+		t.Fatal(err)
+	}
+	if v, _, _ := st.WatchState(ctx, "entry:old:plugin:levels:OP-USDT"); v != `{"N":8}` {
+		t.Fatalf("state %q", v)
 	}
 }

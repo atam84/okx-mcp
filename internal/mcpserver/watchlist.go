@@ -56,7 +56,7 @@ type watchEventsInput struct {
 	Since      string `json:"since,omitempty" jsonschema:"only events from this time, YYYY-MM-DD or RFC 3339 UTC"`
 	Severity   string `json:"severity,omitempty" jsonschema:"info or action"`
 	Instrument string `json:"instrument,omitempty" jsonschema:"such as SOL-USDT"`
-	Kind       string `json:"kind,omitempty" jsonschema:"price-cross, big-move, oversold-dip, overbought-spike, volume-spike, daily-close-level, regime-flip, news-risk, order-touch or range-swing"`
+	Kind       string `json:"kind,omitempty" jsonschema:"price-cross, big-move, oversold-dip, overbought-spike, volume-spike, daily-close-level, regime-flip, news-risk, order-touch, range-swing, or a kind of a detector plugin such as tier-sell or swing-entry-due"`
 	Limit      int    `json:"limit,omitempty" jsonschema:"at most this many events, 1 to 500, default 100"`
 	Unacked    bool   `json:"unacked,omitempty" jsonschema:"only events not yet acknowledged"`
 }

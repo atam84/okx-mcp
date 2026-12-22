@@ -137,7 +137,7 @@ func pluginOutput(d Detector, e Entry, s Snapshot, raw json.RawMessage, state st
 			cool = time.Duration(ev.CooldownMinutes) * time.Minute
 		}
 		out.Alerts = append(out.Alerts, Alert{Entry: e.ID, Instrument: s.Instrument, Detector: d.String(), Kind: ev.Kind, Severity: sev,
-			Message: ev.Message, Data: data, Key: e.ID + ":" + PluginDetector + ":" + d.Plugin + ":" + ev.Key, Cooldown: cool})
+			Message: ev.Message, Data: data, Key: e.ID + ":" + PluginDetector + ":" + d.Plugin + ":" + s.Instrument + ":" + ev.Key, Cooldown: cool})
 	}
 	return out, nil
 }

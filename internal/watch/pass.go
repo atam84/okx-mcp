@@ -253,9 +253,22 @@ func Run(ctx context.Context, store *datastore.Store, src Source, now time.Time)
 			m := Measure(s)
 			for _, d := range e.Specs {
 				key := "entry:" + e.ID + ":" + d.String() + ":" + inst
-				prev, _, err := store.WatchState(ctx, key)
+				prev, found, err := store.WatchState(ctx, key)
 				if err != nil {
 					return r, err
+				}
+				if d.Name == PluginDetector && d.Severity != "" {
+					// The severity is no part of a plugin's state: a change
+					// of it must not start the plugin over. Up to 1.3.0-beta
+					// the state was stored with it.
+					key = "entry:" + e.ID + ":" + PluginDetector + ":" + d.Plugin + ":" + inst
+					kept, ok, err := store.WatchState(ctx, key)
+					if err != nil {
+						return r, err
+					}
+					if ok || !found {
+						prev = kept
+					}
 				}
 				var out Output
 				switch d.Name {

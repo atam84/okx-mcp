@@ -28,7 +28,7 @@ type watchAddInput struct {
 	Note         string                    `json:"note,omitempty" jsonschema:"why the pair is watched, at most 200 characters"`
 	Tags         []string                  `json:"tags,omitempty" jsonschema:"up to 5 order tags or strategies the entry follows, such as T-ARB-4"`
 	Held         bool                      `json:"held,omitempty" jsonschema:"the user holds the pair: rises and spikes become action events"`
-	Replace      bool                      `json:"replace,omitempty" jsonschema:"replace the entry with the same ID, whoever added it; its pass state restarts"`
+	Replace      bool                      `json:"replace,omitempty" jsonschema:"replace the entry with the same ID, whoever added it; a detector left unchanged keeps its state, and a plugin whose parameters change starts over"`
 }
 
 // WatchAddResult answers watch_add.

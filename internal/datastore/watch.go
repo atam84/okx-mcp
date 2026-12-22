@@ -116,8 +116,9 @@ func validOrigin(origin string) error {
 }
 
 // AddWatchEntry stores a new entry, or replaces one with the same ID when
-// replace is set, and logs the change. The pass state of a replaced entry
-// restarts. It reports whether an entry was replaced.
+// replace is set, and logs the change. The detectors' states are kept by
+// entry ID, so an unchanged detector goes on. It reports whether an entry
+// was replaced.
 func (s *Store) AddWatchEntry(ctx context.Context, e WatchEntry, replace bool, origin string) (bool, error) {
 	if err := validOrigin(origin); err != nil {
 		return false, err
