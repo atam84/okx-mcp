@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**English** · [Français](README.fr.md) · [Source version 1.1.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
+**English** · [Français](README.fr.md) · [Source version 1.2.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS and Windows · [MIT](#license)
 
 **okx-mcp** is a local [Model Context Protocol](https://modelcontextprotocol.io) server and command-line application written in Go. Use it to inspect OKX markets, review account balances and positions, replay Spot strategies, generate local reports and run independent analysis plugins.
 
@@ -233,7 +233,7 @@ scripts/deploy.sh
 
 Set the executable’s absolute path in each MCP client and restart those clients. Run `scripts/deploy.sh --rollback` to restore the backup. Install [plugins separately](#local-plugins).
 
-Expect `1.1.0-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
+Expect `1.2.0-beta`. When migrating from 0.4.0, update trading clients to provide an approved entry plan and handle drawdown refusals.
 
 The Claude Code plugin remains at `1.0.0-beta`. It and the Go plugins are versioned independently of the core.
 
@@ -245,7 +245,7 @@ On Linux or macOS, run `./install.sh --all --dry-run` inside the verified extrac
 
 After verifying the downloaded archive, extract it and check `SHA256SUMS` inside `okx-mcp/` with `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. The internal `manifest.json` lists the core version, host platform and plugin versions, protocols and executable digests. `docs/okx.json` is a demo configuration.
 
-The [release file list](scripts/ci/release-files.sh) for version 1.1.0-beta has 16 entries. Six portable archives cover Linux, macOS and Windows on amd64 and arm64. Four native Linux packages and four MCPB bundles install the core. The remaining two files are `SHA256SUMS` and `sbom.cdx.json`. The 1.0.0-beta.1 release retains separate plugin ZIPs.
+The [release file list](scripts/ci/release-files.sh) for version 1.2.0-beta has 16 entries. Six portable archives cover Linux, macOS and Windows on amd64 and arm64. Four native Linux packages and four MCPB bundles install the core. The remaining two files are `SHA256SUMS` and `sbom.cdx.json`. The 1.0.0-beta.1 release retains separate plugin ZIPs.
 
 When a release is available, use the matching [GitHub release](https://github.com/atam84/okx-mcp/releases) and the installer from the same revision. Choose a Linux or macOS `tar.gz`, a Windows ZIP, or a native Linux DEB or RPM. Download `SHA256SUMS` alongside the file and verify its provenance before installing. The native packages install under `/usr/bin`. A copy under `~/.local/bin` can take precedence in `PATH`. Check `command -v okx-mcp` before switching methods.
 
@@ -1223,8 +1223,8 @@ Each archive contains one directory with an executable, manifest, version, Engli
 The [build script](scripts/build.sh) produces six CGO-disabled binaries for Linux, macOS and Windows on amd64 and arm64. It moves an existing `dist/` under `build/previous-*/`. The [MCPB script](scripts/package-mcpb.sh) uses npx to validate manifests and create four Windows and macOS bundles. These commands build locally without publishing.
 
 ```sh
-scripts/build.sh 1.1.0-beta
-scripts/package-mcpb.sh 1.1.0-beta
+scripts/build.sh 1.2.0-beta
+scripts/package-mcpb.sh 1.2.0-beta
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
