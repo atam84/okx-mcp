@@ -2,6 +2,7 @@ package watch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"time"
@@ -23,6 +24,17 @@ type Live struct {
 	Store   *datastore.Store
 	// OpenNews opens the news database read-only; nil disables news-risk.
 	OpenNews func() (*news.Store, error)
+	// Plugins runs an approved detector plugin; nil leaves plugin
+	// detectors failing.
+	Plugins func(ctx context.Context, id string, input []byte) (json.RawMessage, error)
+}
+
+// Detect implements PluginSource.
+func (l Live) Detect(ctx context.Context, id string, input []byte) (json.RawMessage, error) {
+	if l.Plugins == nil {
+		return nil, errors.New("plugin detectors need the plugin directory, unavailable here")
+	}
+	return l.Plugins(ctx, id, input)
 }
 
 // Window implements Source.

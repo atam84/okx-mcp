@@ -20,6 +20,8 @@ replace github.com/atam84/okx-mcp/sdk/go => ../../sdk/go
 3. End input with EOF. The entire request is limited to 256 KiB, the response to 1 MiB and JSON nesting to 64 levels. Invalid requests and failed writes are transport errors. The SDK masks internal details when a handler returns an application error. To name the rejected field, return `plugin.Invalid("timestamp_required", "theses[%d].at", i)`: the reply carries the path and the snake_case rule, never the message or input values. A path or rule outside the allowed pattern falls back to the generic error.
 4. Import the `plugintest` subpackage and call `plugintest.Check(t, "my-id", analyze, input, expected)`. It verifies a JSON round trip and rejects wrong IDs, unsupported protocols, duplicate keys and concatenated documents. Add tests for your own calculation.
 
+A [detector plugin](../../README.md#detector-plugins) for the watch list declares the capability `watch-detector` and calls `plugin.MainDetector("my-id", detect)` with `func(plugin.Watch, P) (plugin.DetectorOutput, error)`: the pass arrives in `plugin.Watch` and its parameters are decoded into your type `P`, which refuses unknown fields. Test it with `plugintest.RunDetector`; see [tier-ladder-detector](../../plugins/tier-ladder-detector/main.go).
+
 Run `go test -race ./...` and `go vet ./...` from this directory and each plugin directory. See the [working example](../../plugins/count-samples/main.go), [tests](../../plugins/count-samples/main_test.go), [plugin tutorial](../../README.md#create-a-go-plugin) and [executable protocol](../../README.md#executable-protocol).
 
 This module uses the [MIT license](LICENSE) of okx-mcp.

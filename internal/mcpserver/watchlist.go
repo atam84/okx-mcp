@@ -18,16 +18,18 @@ import (
 type WatchEntry struct {
 	ID         string   `json:"id"`
 	Instrument string   `json:"instrument" jsonschema:"a Spot USDT pair, or * for every pair with an open order in the journal"`
-	Detectors  []string `json:"detectors" jsonschema:"NAME[:ARG...][@info|@action]"`
-	Source     string   `json:"source" jsonschema:"user, agent or scanner"`
-	Note       string   `json:"note,omitempty"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"order tags or strategies the entry follows"`
-	Held       bool     `json:"held" jsonschema:"rises and spikes of a held pair are action events"`
-	Paused     bool     `json:"paused"`
-	Added      string   `json:"added"`
-	Expires    string   `json:"expires,omitempty" jsonschema:"empty: never expires"`
-	LastPass   string   `json:"last_pass,omitempty"`
-	LastError  string   `json:"last_error,omitempty" jsonschema:"why the last pass could not read or evaluate this entry"`
+	Detectors  []string `json:"detectors" jsonschema:"NAME[:ARG...][@info|@action], or plugin:ID[@info|@action] for a detector plugin"`
+	// PluginParams are the parameters of its plugin detectors, by plugin ID.
+	PluginParams map[string]map[string]any `json:"plugin_params,omitempty" jsonschema:"parameters of the plugin detectors, by plugin ID"`
+	Source       string                    `json:"source" jsonschema:"user, agent or scanner"`
+	Note         string                    `json:"note,omitempty"`
+	Tags         []string                  `json:"tags,omitempty" jsonschema:"order tags or strategies the entry follows"`
+	Held         bool                      `json:"held" jsonschema:"rises and spikes of a held pair are action events"`
+	Paused       bool                      `json:"paused"`
+	Added        string                    `json:"added"`
+	Expires      string                    `json:"expires,omitempty" jsonschema:"empty: never expires"`
+	LastPass     string                    `json:"last_pass,omitempty"`
+	LastError    string                    `json:"last_error,omitempty" jsonschema:"why the last pass could not read or evaluate this entry"`
 }
 
 // WatchRunner is the process that runs the passes, if any.
@@ -97,9 +99,19 @@ func entryView(e watch.Entry) WatchEntry {
 		specs[i] = d.String()
 	}
 	if len(specs) == 0 && e.Detectors != "" {
-		_ = json.Unmarshal([]byte(e.Detectors), &specs)
+		specs = watch.StoredSpecs(e.Detectors)
 	}
-	return WatchEntry{ID: e.ID, Instrument: e.Instrument, Detectors: specs, Source: e.Source, Note: e.Note, Tags: e.Tags,
+	var params map[string]map[string]any
+	for id, raw := range e.PluginParams() {
+		var obj map[string]any
+		if json.Unmarshal(raw, &obj) == nil {
+			if params == nil {
+				params = map[string]map[string]any{}
+			}
+			params[id] = obj
+		}
+	}
+	return WatchEntry{ID: e.ID, Instrument: e.Instrument, Detectors: specs, PluginParams: params, Source: e.Source, Note: e.Note, Tags: e.Tags,
 		Held: e.Held, Paused: e.Paused, Added: stamp(e.AddedMS), Expires: stamp(e.ExpiresMS), LastPass: stamp(e.LastPassMS), LastError: e.LastError}
 }
 

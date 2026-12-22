@@ -593,7 +593,7 @@ Les flux détectés ne comptent pas d’eux-mêmes :
 
 ### Liste de surveillance et événements
 
-`okx-mcp watch` tient une liste locale de paires à surveiller, chacune avec des détecteurs intégrés, et range ce qu’ils trouvent comme événements dans le [magasin de données local](#magasin-de-données-local). Aucune clé n’est nécessaire. Un passage lit les bougies publiques (le magasin d’abord, puis OKX pour les bougies clôturées manquantes), fait une requête de tickers Spot, lit les ordres ouverts du journal et la base d’actualités locale. Il ne passe, ne modifie et n’annule jamais d’ordre. Un agent lit la liste avec `watch_list` et les événements avec `get_watch_events`. Il ne peut modifier la liste que sur un serveur lancé avec `-enable-watch-write`.
+`okx-mcp watch` tient une liste locale de paires à surveiller, chacune avec des détecteurs intégrés ou des [détecteurs en plugin](#détecteurs-en-plugin), et range ce qu’ils trouvent comme événements dans le [magasin de données local](#magasin-de-données-local). Aucune clé n’est nécessaire. Un passage lit les bougies publiques (le magasin d’abord, puis OKX pour les bougies clôturées manquantes), fait une requête de tickers Spot, lit les ordres ouverts du journal et la base d’actualités locale. Il ne passe, ne modifie et n’annule jamais d’ordre. Un agent lit la liste avec `watch_list` et les événements avec `get_watch_events`. Il ne peut modifier la liste que sur un serveur lancé avec `-enable-watch-write`.
 
 ```sh
 okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
@@ -630,6 +630,24 @@ okx-mcp watch changes                          # qui a modifié la liste, et qua
 - **Scanner de ranges.** `add-from-scan` lit une sortie du [scanner de ranges](#scanner-de-ranges) et surveille ses meilleures paires retenues comme entrées `scanner`, avec `range-swing` au plus petit pas, `big-move` et `news-risk`. Une entrée `user` ou `agent` sur la même paire est laissée telle quelle. Une entrée `scanner` rejetée par deux analyses de suite est retirée.
 
 `watch_list` indique aussi si un démon tient le magasin et comment s’est passé son dernier passage de surveillance. Sans démon, les événements n’apparaissent que lorsque l’utilisateur lance un passage.
+
+### Détecteurs en plugin
+
+Une entrée de veille peut aussi lancer un plugin approuvé qui déclare la capacité `watch-detector` dans son manifeste. On le nomme `plugin:ID` parmi les détecteurs, avec `@info` ou `@action` comme les autres, trois au plus par entrée. `-params` (ou `plugin_params` dans `watch_add`) donne à chacun ses paramètres : un objet JSON par identifiant de plugin, de 4 Kio au plus chacun, vérifié contre le schéma d’entrée du plugin à l’ajout de l’entrée. Le plugin doit déjà être approuvé, comme pour `plugins run`.
+
+```sh
+okx-mcp plugins enable tier-ladder-detector
+okx-mcp watch add OP-USDT -id op-ladder -detectors plugin:tier-ladder-detector,big-move \
+  -params '{"tier-ladder-detector":{"step_pct":2,"tiers":4}}'
+okx-mcp watch once
+```
+
+- **Entrée.** À chaque passage de l’entrée, le cœur lance le plugin une fois par paire, avec l’approbation, l’empreinte et la limite de temps de tout plugin (10 s au plus), et 50 lancements de plugin au plus par passage. Le plugin reçoit `{"watch":{...}}` : l’entrée, la paire, ses paramètres, l’état qu’il a rendu la fois précédente (`null` au début), le dernier prix, l’heure du passage précédent, et les 99 dernières bougies clôturées de 5 minutes et d’une heure, suivies de la période en cours. Ce sont les bougies que lisent les détecteurs intégrés. Un détecteur en plugin ne déclare pas de `data_requests` et n’a besoin ni de réseau ni de clé.
+- **Sortie.** Il renvoie `{"events":[...],"state":{...}}`. Chaque événement a un `kind` (lettres minuscules, chiffres et tirets), une `severity`, un message de 300 caractères au plus, une `key` de dédoublonnage, des données facultatives de 4 Kio au plus et un délai de 7 jours au plus (4 heures par défaut). Un passage prend 10 événements au plus. Si l’un enfreint une règle, le cœur rejette tout le résultat et le `last_error` de l’entrée dit pourquoi. Les événements portent le détecteur `plugin:ID` et sont enregistrés, dédoublonnés et acquittés comme les autres.
+- **État.** Un objet de 16 Kio au plus, gardé dans le magasin pour le passage suivant de cette entrée et de cette paire. Un état `null` garde le précédent ; un état inutilisé pendant 8 jours est supprimé.
+- **Où il tourne.** `watch once`, `watch serve` et `daemon run` trouvent les plugins avec `-plugins-dir` et leurs approbations avec `-config-dir`, comme `plugins`. Sans dossier de plugins, ces détecteurs échouent sur leur seule entrée.
+
+En Go, `plugin.MainDetector` lit le passage et décode les paramètres dans votre propre type, et `plugintest.RunDetector` le teste. L’exemple [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) suit une échelle de paliers virtuelle comme `tier_grid.py` la trade, et signale `tier-sell`, `tier-buyback` et `tier-stop` (action), et `ref-trail` (info). Rejoué heure par heure sur 1 200 bougies synthétiques avec trois réglages, il donne les mêmes allers-retours, stops de hausse et paliers en attente que [`backtest_ladder`](#échelle-de-paliers-stratégie-t).
 
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille
@@ -951,7 +969,7 @@ Chaque sous-dossier fournit un `manifest.json` UTF-8 de 64 Kio maximum. Exemple 
 }
 ```
 
-Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities`, `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms, ou 60 000 ms avec des données de marché) et [`data_requests`](#données-de-marché-pour-les-plugins). L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
+Les champs ci-dessus sont obligatoires. `id` commence par une lettre minuscule et accepte minuscules ASCII, chiffres et tirets, sur 63 caractères au plus. `language` indique le langage de développement déclaré par l’auteur. Le cœur compare sa version SemVer à la borne basse incluse et à la borne haute exclue. Il vérifie séparément le protocole exact et la cible `GOOS/GOARCH`. `executable` désigne un fichier du même dossier. Les permissions doivent être vides. Les champs facultatifs sont `author`, `category`, `capabilities`, `timeout_ms` (0 ou absent pour 10 s, maximum 10 000 ms, ou 60 000 ms avec des données de marché) et [`data_requests`](#données-de-marché-pour-les-plugins). `capabilities` liste 8 noms distincts au plus, au format des identifiants ; `watch-detector` en fait un [détecteur en plugin](#détecteurs-en-plugin), qui ne déclare pas de `data_requests`. L’inventaire contrôle la forme des schémas et de l’exemple. Les commandes `validate` et `doctor` effectuent une vérification approfondie sans lancer le programme.
 
 ### Règles de découverte
 

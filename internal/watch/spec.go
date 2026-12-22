@@ -5,6 +5,7 @@
 package watch
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,7 +38,15 @@ const (
 	maxNote      = 200
 	maxTags      = 5
 	MaxTTL       = 365 * 24 * time.Hour
+	// A plugin detector (PL-05): at most maxPlugins an entry, each with a
+	// JSON object of parameters up to maxParams bytes.
+	maxPlugins = 3
+	maxParams  = 4 << 10
 )
+
+// PluginDetector is the name of a detector run by a plugin, written
+// plugin:ID[@info|@action].
+const PluginDetector = "plugin"
 
 // Detector is one parsed detector specification,
 // NAME[:ARG...][@info|@action].
@@ -50,14 +59,19 @@ type Detector struct {
 	Period   int
 	A, B     float64 // big-move 1h/4h, volume-spike ratio/move, range-swing step/min
 	C, D     float64 // rsi high and rise (A low, B drop)
+	// Plugin is the plugin ID of a plugin detector, and Params its
+	// parameters, a compact JSON object; empty means {}.
+	Plugin string
+	Params string
 }
 
 // Names lists the built-in detectors.
 var Names = []string{"price-cross", "big-move", "rsi", "volume-spike", "daily-close-level", "regime", "news-risk", "order-touch", "range-swing"}
 
 var (
-	entryID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
-	specRe  = regexp.MustCompile(`^[a-z-]{1,20}(:[A-Za-z0-9._-]{1,20}){0,4}(@(info|action))?$`)
+	entryID  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
+	specRe   = regexp.MustCompile(`^[a-z-]{1,20}(:[A-Za-z0-9._-]{1,20}){0,4}(@(info|action))?$`)
+	pluginRe = regexp.MustCompile(`^plugin:([a-z][a-z0-9-]{0,62})(@(info|action))?$`)
 )
 
 func number(s string, lo, hi float64) (float64, bool) {
@@ -67,6 +81,13 @@ func number(s string, lo, hi float64) (float64, bool) {
 
 // ParseDetector reads one specification.
 func ParseDetector(spec string) (Detector, error) {
+	if strings.HasPrefix(spec, PluginDetector+":") {
+		m := pluginRe.FindStringSubmatch(spec)
+		if m == nil {
+			return Detector{}, fmt.Errorf("invalid detector %q: use plugin:ID[@info|@action] with the plugin's ID", spec)
+		}
+		return Detector{Name: PluginDetector, Plugin: m[1], Severity: m[3]}, nil
+	}
 	if !specRe.MatchString(spec) {
 		return Detector{}, fmt.Errorf("invalid detector %q: use NAME[:ARG...][@info|@action]", spec)
 	}
@@ -165,7 +186,7 @@ func ParseDetector(spec string) (Detector, error) {
 			return bad(d.Name)
 		}
 	default:
-		return Detector{}, fmt.Errorf("unknown detector %q, use one of %s", d.Name, strings.Join(Names, ", "))
+		return Detector{}, fmt.Errorf("unknown detector %q, use one of %s, or plugin:ID", d.Name, strings.Join(Names, ", "))
 	}
 	return d, nil
 }
@@ -191,6 +212,8 @@ func (d Detector) String() string {
 		args = []string{strconv.Itoa(d.Period), d.Frame}
 	case "range-swing":
 		args = []string{f(d.A), f(d.B), strconv.Itoa(d.Period)}
+	case PluginDetector:
+		args = []string{d.Plugin}
 	}
 	s := strings.Join(append([]string{d.Name}, args...), ":")
 	if d.Severity != "" {
@@ -214,8 +237,49 @@ func (e Entry) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(struct {
 		plain
-		Detectors []string `json:"detectors"`
-	}{plain(e.WatchEntry), specs})
+		Detectors    []string                   `json:"detectors"`
+		PluginParams map[string]json.RawMessage `json:"plugin_params,omitempty"`
+	}{plain(e.WatchEntry), specs, e.PluginParams()})
+}
+
+// storedDetector is a plugin detector with parameters, as stored; other
+// detectors are stored as their specification.
+type storedDetector struct {
+	Spec   string          `json:"spec"`
+	Params json.RawMessage `json:"params"`
+}
+
+// encode stores the detectors in the entry.
+func (e *Entry) encode() {
+	list := make([]any, len(e.Specs))
+	for i, d := range e.Specs {
+		list[i] = d.String()
+		if d.Name == PluginDetector && len(d.Params) > 2 {
+			list[i] = storedDetector{Spec: d.String(), Params: json.RawMessage(d.Params)}
+		}
+	}
+	raw, _ := json.Marshal(list)
+	e.Detectors = string(raw)
+}
+
+// SetParams gives the plugin detectors of the entry their parameters, by
+// plugin ID: each a JSON object up to 4 KiB. A plugin detector left out
+// keeps {}.
+func (e *Entry) SetParams(params map[string]json.RawMessage) error {
+	for id, raw := range params {
+		i := slices.IndexFunc(e.Specs, func(d Detector) bool { return d.Name == PluginDetector && d.Plugin == id })
+		if i < 0 {
+			return fmt.Errorf("params for %s, which is not a plugin detector of the entry", id)
+		}
+		var obj map[string]json.RawMessage
+		compact := new(bytes.Buffer)
+		if len(raw) > maxParams || json.Unmarshal(raw, &obj) != nil || obj == nil || json.Compact(compact, raw) != nil {
+			return fmt.Errorf("params for %s: a JSON object up to %d bytes", id, maxParams)
+		}
+		e.Specs[i].Params = compact.String()
+	}
+	e.encode()
+	return nil
 }
 
 // NewEntry validates an entry to add. ttl 0 never expires.
@@ -250,27 +314,42 @@ func NewEntry(id, instrument string, specs []string, source, note string, held b
 		e.ExpiresMS = now.Add(ttl).UnixMilli()
 	}
 	seen := map[string]bool{}
+	plugins := 0
 	for _, s := range specs {
 		d, err := ParseDetector(strings.TrimSpace(s))
 		if err != nil {
 			return Entry{}, err
 		}
-		if seen[d.String()] {
+		// One detector per plugin, whatever its severity.
+		same := d.String()
+		if d.Name == PluginDetector {
+			same, plugins = PluginDetector+":"+d.Plugin, plugins+1
+		}
+		if seen[same] {
 			return Entry{}, fmt.Errorf("duplicate detector %s", d)
 		}
-		seen[d.String()] = true
+		seen[same] = true
 		if instrument == AllOrders && d.Name != "order-touch" {
 			return Entry{}, errors.New("the * entry takes order-touch only")
 		}
 		e.Specs = append(e.Specs, d)
 	}
-	texts := make([]string, len(e.Specs))
-	for i, d := range e.Specs {
-		texts[i] = d.String()
+	if plugins > maxPlugins {
+		return Entry{}, fmt.Errorf("at most %d plugin detectors an entry", maxPlugins)
 	}
-	raw, _ := json.Marshal(texts)
-	e.Detectors = string(raw)
+	e.encode()
 	return e, nil
+}
+
+// Plugins lists the plugin IDs of the entry's detectors.
+func (e Entry) Plugins() []string {
+	var out []string
+	for _, d := range e.Specs {
+		if d.Name == PluginDetector {
+			out = append(out, d.Plugin)
+		}
+	}
+	return out
 }
 
 // ParseTTL reads a lifetime: Nd, Nh or a Go duration; 0 or empty never
@@ -320,19 +399,59 @@ func (e *Entry) SetTags(tags []string) error {
 
 // Parse reads a stored entry.
 func Parse(w datastore.WatchEntry) (Entry, error) {
-	var texts []string
-	if err := json.Unmarshal([]byte(w.Detectors), &texts); err != nil {
+	var list []json.RawMessage
+	if err := json.Unmarshal([]byte(w.Detectors), &list); err != nil {
 		return Entry{WatchEntry: w}, errors.New("invalid stored detectors")
 	}
 	e := Entry{WatchEntry: w}
-	for _, t := range texts {
-		d, err := ParseDetector(t)
+	for _, raw := range list {
+		var stored storedDetector
+		if err := json.Unmarshal(raw, &stored.Spec); err != nil {
+			if err := json.Unmarshal(raw, &stored); err != nil || stored.Params == nil {
+				return e, errors.New("invalid stored detectors")
+			}
+		}
+		d, err := ParseDetector(stored.Spec)
 		if err != nil {
 			return e, err
+		}
+		if d.Name == PluginDetector && stored.Params != nil {
+			d.Params = string(stored.Params)
 		}
 		e.Specs = append(e.Specs, d)
 	}
 	return e, nil
+}
+
+// StoredSpecs lists the specifications of stored detectors, even when one
+// no longer parses.
+func StoredSpecs(detectors string) []string {
+	var list []json.RawMessage
+	_ = json.Unmarshal([]byte(detectors), &list)
+	out := []string{}
+	for _, raw := range list {
+		var stored storedDetector
+		if json.Unmarshal(raw, &stored.Spec) != nil {
+			_ = json.Unmarshal(raw, &stored)
+		}
+		out = append(out, stored.Spec)
+	}
+	return out
+}
+
+// PluginParams returns the parameters of the entry's plugin detectors that
+// have some, by plugin ID; nil when none.
+func (e Entry) PluginParams() map[string]json.RawMessage {
+	var out map[string]json.RawMessage
+	for _, d := range e.Specs {
+		if d.Name == PluginDetector && len(d.Params) > 2 {
+			if out == nil {
+				out = map[string]json.RawMessage{}
+			}
+			out[d.Plugin] = json.RawMessage(d.Params)
+		}
+	}
+	return out
 }
 
 // Expired reports whether the entry's TTL has passed.

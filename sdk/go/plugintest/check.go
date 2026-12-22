@@ -94,3 +94,35 @@ func RunMarket[I, O any](t *testing.T, id string, fn func(I, plugin.Market) (O, 
 	}
 	return result, nil
 }
+
+// RunDetector runs a detector plugin through the protocol on one pass. It
+// returns the result, or an error carrying the plugin's error reply.
+func RunDetector[P any](t *testing.T, id string, fn func(plugin.Watch, P) (plugin.DetectorOutput, error), w plugin.Watch) (plugin.DetectorOutput, error) {
+	t.Helper()
+	var result plugin.DetectorOutput
+	data, err := json.Marshal(plugin.DetectorInput{Watch: w})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := json.Marshal(plugin.Request{ID: id, Protocol: plugin.Protocol, Data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := plugin.HandleDetector(bytes.NewReader(request), &output, id, fn); err != nil {
+		t.Fatal(err)
+	}
+	var response plugin.Response
+	if json.Unmarshal(output.Bytes(), &response) != nil || response.ID != id || (response.Error == nil) == (response.Result == nil) {
+		t.Fatal("invalid reply")
+	}
+	if response.Error != nil {
+		return result, errors.New(string(response.Error))
+	}
+	dec := json.NewDecoder(bytes.NewReader(response.Result))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	return result, nil
+}

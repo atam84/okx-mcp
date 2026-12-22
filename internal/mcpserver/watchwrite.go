@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/pluginmanager"
 	"okx-mcp/internal/watch"
 )
 
@@ -18,14 +20,15 @@ import (
 const defaultAgentTTL = 7 * 24 * time.Hour
 
 type watchAddInput struct {
-	Instrument string   `json:"instrument" jsonschema:"a Spot USDT pair such as SOL-USDT, or * for every pair with an open order in the journal (order-touch only)"`
-	Detectors  []string `json:"detectors" jsonschema:"1 to 10 detectors, NAME[:ARG...][@info|@action]: price-cross:PRICE:up|down, big-move[:PCT_1H:PCT_4H], rsi[:LOW:DROP_24H:HIGH:RISE_24H], volume-spike[:RATIO:PCT_1H], daily-close-level:PRICE:below|above:1d|1d_okx, regime:SMA_DAYS:1d|1d_okx, news-risk, order-touch, range-swing:STEP_PCT:MIN_PER_DAY[:HOURS]"`
-	ID         string   `json:"id,omitempty" jsonschema:"entry ID, default the instrument (orders for *); another ID adds a second entry on the same pair"`
-	TTL        string   `json:"ttl,omitempty" jsonschema:"lifetime such as 7d or 12h, default 7d, at most 365d; an entry added here always expires"`
-	Note       string   `json:"note,omitempty" jsonschema:"why the pair is watched, at most 200 characters"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"up to 5 order tags or strategies the entry follows, such as T-ARB-4"`
-	Held       bool     `json:"held,omitempty" jsonschema:"the user holds the pair: rises and spikes become action events"`
-	Replace    bool     `json:"replace,omitempty" jsonschema:"replace the entry with the same ID, whoever added it; its pass state restarts"`
+	Instrument   string                    `json:"instrument" jsonschema:"a Spot USDT pair such as SOL-USDT, or * for every pair with an open order in the journal (order-touch only)"`
+	Detectors    []string                  `json:"detectors" jsonschema:"1 to 10 detectors, NAME[:ARG...][@info|@action]: price-cross:PRICE:up|down, big-move[:PCT_1H:PCT_4H], rsi[:LOW:DROP_24H:HIGH:RISE_24H], volume-spike[:RATIO:PCT_1H], daily-close-level:PRICE:below|above:1d|1d_okx, regime:SMA_DAYS:1d|1d_okx, news-risk, order-touch, range-swing:STEP_PCT:MIN_PER_DAY[:HOURS]; or plugin:ID[@info|@action] for an approved detector plugin, at most 3"`
+	PluginParams map[string]map[string]any `json:"plugin_params,omitempty" jsonschema:"parameters of the plugin detectors, by plugin ID, each checked against the plugin's input schema (watch.params)"`
+	ID           string                    `json:"id,omitempty" jsonschema:"entry ID, default the instrument (orders for *); another ID adds a second entry on the same pair"`
+	TTL          string                    `json:"ttl,omitempty" jsonschema:"lifetime such as 7d or 12h, default 7d, at most 365d; an entry added here always expires"`
+	Note         string                    `json:"note,omitempty" jsonschema:"why the pair is watched, at most 200 characters"`
+	Tags         []string                  `json:"tags,omitempty" jsonschema:"up to 5 order tags or strategies the entry follows, such as T-ARB-4"`
+	Held         bool                      `json:"held,omitempty" jsonschema:"the user holds the pair: rises and spikes become action events"`
+	Replace      bool                      `json:"replace,omitempty" jsonschema:"replace the entry with the same ID, whoever added it; its pass state restarts"`
 }
 
 // WatchAddResult answers watch_add.
@@ -92,6 +95,20 @@ func (s *service) watchAdd(ctx context.Context, _ *mcp.CallToolRequest, in watch
 	if err == nil {
 		err = e.SetTags(in.Tags)
 	}
+	if err == nil && len(in.PluginParams) > 0 {
+		raw := map[string]json.RawMessage{}
+		for id, obj := range in.PluginParams {
+			if raw[id], err = json.Marshal(obj); err != nil {
+				break
+			}
+		}
+		if err == nil {
+			err = e.SetParams(raw)
+		}
+	}
+	if err == nil {
+		err = checkPlugins(s.opts.Plugins, e)
+	}
 	if err != nil {
 		return nil, out, err
 	}
@@ -107,6 +124,19 @@ func (s *service) watchAdd(ctx context.Context, _ *mcp.CallToolRequest, in watch
 	}
 	out.Entry = entryView(e)
 	return nil, out, nil
+}
+
+// checkPlugins refuses an entry whose plugin detectors cannot run: each
+// must be approved, declare the watch-detector capability and accept its
+// parameters.
+func checkPlugins(m pluginmanager.Manager, e watch.Entry) error {
+	params := e.PluginParams()
+	for _, id := range e.Plugins() {
+		if err := m.CheckDetector(id, params[id]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *service) storedEntry(ctx context.Context, store *datastore.Store, id string) (watch.Entry, error) {

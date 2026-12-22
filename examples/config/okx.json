@@ -83,22 +83,26 @@
     "until": ""
   },
   "daemon": {
+    "config-dir": "",
     "data-dir": "",
     "instruments": "BTC-USDT,ETH-USDT,SOL-USDT",
     "interval": "1m",
     "news-db": "",
     "news-interval": "15m",
     "news-source": "okx",
+    "plugins-dir": "",
     "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
     "tickers": true,
     "timeframes": "5m,1h,4h,1d,1d_okx",
     "watch-interval": "5m"
   },
   "watch": {
+    "config-dir": "",
     "data-dir": "",
     "interval": "5m",
     "limit": 100,
     "news-db": "",
+    "plugins-dir": "",
     "poll": "15s",
     "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
     "top": 5

@@ -166,10 +166,28 @@ func parseManifest(raw []byte) (Manifest, error) {
 		return Manifest{}, errors.New("invalid permissions or timeout")
 	case m.DataRequests != nil && !m.DataRequests.valid():
 		return Manifest{}, errors.New("invalid data_requests")
+	case !validCapabilities(m.Capabilities, m.DataRequests != nil):
+		return Manifest{}, errors.New("invalid capabilities: up to 8 distinct names, and a watch-detector declares no data_requests")
 	case m.InputSchema["type"] != "object" || m.OutputSchema["type"] != "object" || m.Example == nil:
 		return Manifest{}, errors.New("expected object schemas and example")
 	}
 	return m, nil
+}
+
+// validCapabilities checks the declared capabilities. A watch detector
+// receives its candles from the watch pass, never from data_requests.
+func validCapabilities(list []string, data bool) bool {
+	if len(list) > 8 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, c := range list {
+		if !identifier.MatchString(c) || seen[c] || c == WatchDetector && data {
+			return false
+		}
+		seen[c] = true
+	}
+	return true
 }
 
 func (m Manifest) incompatibility(core, target string) string {

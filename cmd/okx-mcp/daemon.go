@@ -58,6 +58,8 @@ func runDaemon(args []string) error {
 	retention := fs.String("retention", datastore.DefaultRetention.String(), "hourly pruning, TF=DAYSd or tickers=DAYSd; empty disables pruning")
 	watchEvery := fs.Duration("watch-interval", 5*time.Minute, "watch list pass period (see help watch), 0 to disable, at least 1m")
 	once := fs.Bool("once", false, "run one pass and exit, with an error if a collector failed (command line only)")
+	pluginRoot := pluginsDirFlag(fs)
+	config := configDirFlag(fs)
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -140,7 +142,11 @@ func runDaemon(args []string) error {
 	}
 	defer cfg.Store.Close()
 	if *watchEvery > 0 {
-		cfg.Watch, cfg.WatchInterval = watchCollector(cfg.Store, *newsDB, cfg.Log), *watchEvery
+		plugins, err := detectorPlugins(*pluginRoot, *config)
+		if err != nil {
+			return err
+		}
+		cfg.Watch, cfg.WatchInterval = watchCollector(cfg.Store, *newsDB, plugins, cfg.Log), *watchEvery
 	}
 	mode := "live"
 	if *demo {

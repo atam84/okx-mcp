@@ -563,7 +563,7 @@ Detected flows do not count on their own:
 
 ### Watch list and events
 
-`okx-mcp watch` keeps a local list of pairs to watch, each with built-in detectors, and records what they find as events in the [local data store](#local-data-store). It needs no key: a pass reads public candles (the store first, then OKX for the missing closed ones), one Spot tickers request, the journal's open orders and the local news database. It never places, changes or cancels an order. An agent reads the list with `watch_list` and the events with `get_watch_events`. It can change the list only on a server started with `-enable-watch-write`.
+`okx-mcp watch` keeps a local list of pairs to watch, each with built-in detectors or [detector plugins](#detector-plugins), and records what they find as events in the [local data store](#local-data-store). It needs no key: a pass reads public candles (the store first, then OKX for the missing closed ones), one Spot tickers request, the journal's open orders and the local news database. It never places, changes or cancels an order. An agent reads the list with `watch_list` and the events with `get_watch_events`. It can change the list only on a server started with `-enable-watch-write`.
 
 ```sh
 okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
@@ -600,6 +600,24 @@ okx-mcp watch changes                          # who changed the list, and when
 - **Range scanner.** `add-from-scan` reads a [range-scanner](#range-scanner) output and watches its best passing pairs as `scanner` entries with `range-swing` at the smallest step, `big-move` and `news-risk`. A user or agent entry on the same pair is kept as it is. A scanner entry the scan rejects twice in a row is removed.
 
 `watch_list` also says whether a daemon holds the store and how its last watch pass went. Without one, events appear only when the user runs a pass.
+
+### Detector plugins
+
+A watch entry can also run an approved plugin that declares the `watch-detector` capability in its manifest. Name it `plugin:ID` among the detectors, with `@info` or `@action` as for the others, at most three an entry. `-params` (or `plugin_params` in `watch_add`) gives each one its parameters: a JSON object by plugin ID, each up to 4 KiB, checked against the plugin's input schema when the entry is added. The plugin must already be approved, as for `plugins run`.
+
+```sh
+okx-mcp plugins enable tier-ladder-detector
+okx-mcp watch add OP-USDT -id op-ladder -detectors plugin:tier-ladder-detector,big-move \
+  -params '{"tier-ladder-detector":{"step_pct":2,"tiers":4}}'
+okx-mcp watch once
+```
+
+- **Input.** At each pass of the entry, the core runs the plugin once per pair, with the approval, digest and time limit of any plugin (10 s at most), and at most 50 plugin runs a pass. The plugin receives `{"watch":{...}}`: the entry, the pair, its parameters, the state it returned last time (`null` at first), the last price, the time of the previous pass, and the last 99 closed 5-minute and hourly candles followed by the period in progress. These are the candles the built-in detectors read. A detector plugin declares no `data_requests` and needs no network or key.
+- **Output.** It returns `{"events":[...],"state":{...}}`. Each event has a `kind` (lowercase letters, digits and dashes), a `severity`, a message of up to 300 characters, a `key` for deduplication, optional data up to 4 KiB and a cooldown of up to 7 days (4 hours by default). A pass takes at most 10 events. When one breaks a rule, the core rejects the whole result and the entry's `last_error` says why. Events carry the detector `plugin:ID`, and are recorded, deduplicated and acknowledged like the others.
+- **State.** An object of up to 16 KiB, kept in the store for the next pass of that entry and pair. A `null` state keeps the previous one; a state unused for 8 days is dropped.
+- **Where it runs.** `watch once`, `watch serve` and `daemon run` find the plugins with `-plugins-dir` and their approvals with `-config-dir`, as `plugins` does. Without a plugin directory, these detectors fail on their entry only.
+
+In Go, `plugin.MainDetector` reads the pass and decodes the parameters into your own type, and `plugintest.RunDetector` tests it. The [tier-ladder-detector](plugins/tier-ladder-detector/README.md) example follows a virtual tier ladder as `tier_grid.py` trades it, and reports `tier-sell`, `tier-buyback` and `tier-stop` (action), and `ref-trail` (info). Replayed an hour at a time over 1,200 synthetic candles with three settings, it reports the same round trips, rally stops and waiting tiers as [`backtest_ladder`](#ladder-backtest).
 
 <a id="core-and-trading-buckets"></a>
 ## Portfolio buckets and local reports
@@ -711,7 +729,7 @@ Each package supplies a UTF-8 `manifest.json` of up to 64 KiB. This Linux x86-64
 }
 ```
 
-IDs start with a lowercase ASCII letter and use up to 63 lowercase letters, digits or hyphens. `language` is declared by the author. Compatibility checks use the inclusive lower and exclusive upper SemVer bounds, exact protocol and `GOOS/GOARCH`. The executable must be a regular file in the same directory, at most 128 MiB and executable on Unix. Symlinks, duplicate IDs or a changed binary can prevent use. All fields shown above are required. `permissions` must be empty. Optional fields include `author`, `category`, `capabilities`, `timeout_ms` and [`data_requests`](#market-data-for-plugins).
+IDs start with a lowercase ASCII letter and use up to 63 lowercase letters, digits or hyphens. `language` is declared by the author. Compatibility checks use the inclusive lower and exclusive upper SemVer bounds, exact protocol and `GOOS/GOARCH`. The executable must be a regular file in the same directory, at most 128 MiB and executable on Unix. Symlinks, duplicate IDs or a changed binary can prevent use. All fields shown above are required. `permissions` must be empty. Optional fields include `author`, `category`, `capabilities`, `timeout_ms` and [`data_requests`](#market-data-for-plugins). `capabilities` lists up to 8 distinct names in the ID format; `watch-detector` makes a [detector plugin](#detector-plugins), which declares no `data_requests`.
 
 Schemas must be self-contained, without external lookups or references. Compatible packages start disabled. Review `COMPATIBILITY` and `STATUS` separately. A plugin can describe itself as compatible while awaiting local approval.
 

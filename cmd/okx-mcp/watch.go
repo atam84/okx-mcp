@@ -24,6 +24,7 @@ import (
 	"okx-mcp/internal/marketdata"
 	"okx-mcp/internal/news"
 	"okx-mcp/internal/okx"
+	"okx-mcp/internal/pluginmanager"
 	"okx-mcp/internal/watch"
 )
 
@@ -43,21 +44,67 @@ func (noInstruments) Instruments(context.Context, string) ([]okx.Instrument, err
 	return nil, errors.New("instrument listing is not available to the watch")
 }
 
-// watchSource reads the store, completed with public data from m.
-func watchSource(store *datastore.Store, m daemon.Market, newsDB string) watch.Live {
-	return watch.Live{
+// watchSource reads the store, completed with public data from m. plugins
+// runs the detector plugins; nil leaves them failing.
+func watchSource(store *datastore.Store, m daemon.Market, newsDB string, plugins *pluginmanager.Manager) watch.Live {
+	l := watch.Live{
 		Candles: marketdata.Supplier{Exchange: noInstruments{m},
 			Store: func(context.Context) (*datastore.Store, error) { return store, nil }, Now: dataNow, PageGap: pageGap},
 		Tickers:  m.Tickers,
 		Store:    store,
 		OpenNews: func() (*news.Store, error) { return news.Open(newsDB, false) },
 	}
+	if plugins != nil {
+		l.Plugins = plugins.Detect
+	}
+	return l
+}
+
+// detectorPlugins opens the local plugins for the watch's plugin
+// detectors. Without an explicit directory, a missing one only disables
+// them.
+func detectorPlugins(root, config string) (*pluginmanager.Manager, error) {
+	m, err := localPlugins(root, config)
+	if err != nil {
+		if root != "" || os.Getenv("OKX_PLUGINS_DIR") != "" {
+			return nil, err
+		}
+		return nil, nil
+	}
+	return &m, nil
+}
+
+// checkDetectorPlugins refuses an entry whose plugin detectors cannot run.
+func checkDetectorPlugins(m *pluginmanager.Manager, e watch.Entry) error {
+	params := e.PluginParams()
+	for _, id := range e.Plugins() {
+		if m == nil {
+			return errors.New("plugin detectors need the plugin directory: see -plugins-dir")
+		}
+		if err := m.CheckDetector(id, params[id]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// parsePluginParams reads -params: a JSON object of parameter objects by
+// plugin ID.
+func parsePluginParams(s string) (map[string]json.RawMessage, error) {
+	if strings.TrimSpace(s) == "" {
+		return nil, nil
+	}
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(s), &out); err != nil || out == nil {
+		return nil, errors.New(`-params: a JSON object by plugin ID, such as {"tier-ladder-detector":{"step_pct":2}}`)
+	}
+	return out, nil
 }
 
 // watchCollector runs a pass for the daemon and logs its events.
-func watchCollector(store *datastore.Store, newsDB string, logger *log.Logger) func(context.Context, daemon.Market, time.Time) daemon.Collector {
+func watchCollector(store *datastore.Store, newsDB string, plugins *pluginmanager.Manager, logger *log.Logger) func(context.Context, daemon.Market, time.Time) daemon.Collector {
 	return func(ctx context.Context, m daemon.Market, now time.Time) daemon.Collector {
-		r, err := watch.Run(ctx, store, watchSource(store, m, newsDB), now)
+		r, err := watch.Run(ctx, store, watchSource(store, m, newsDB, plugins), now)
 		c := daemon.Collector{Added: len(r.Events), Errors: r.Errors}
 		if err != nil {
 			c.Errors = append(c.Errors, err.Error())
@@ -101,7 +148,10 @@ func runWatch(args []string) error {
 	dir := dataDirFlag(fs)
 	demo := demoFlag(fs)
 	newsDB := newsDBFlag(fs)
-	detectors := fs.String("detectors", "", "add: detectors, NAME[:ARG...][@info|@action] separated by commas")
+	detectors := fs.String("detectors", "", "add: detectors, NAME[:ARG...][@info|@action] or plugin:ID[@info|@action], separated by commas")
+	params := fs.String("params", "", `add: parameters of the plugin detectors, a JSON object by plugin ID such as {"tier-ladder-detector":{"step_pct":2}}`)
+	pluginRoot := pluginsDirFlag(fs)
+	config := configDirFlag(fs)
 	id := fs.String("id", "", "add: entry ID, default the instrument (orders for *)")
 	ttl := fs.String("ttl", "", "add, add-from-scan: lifetime such as 7d or 12h; 0 or empty never expires (add-from-scan: default 7d)")
 	note := fs.String("note", "", "add, ack: free text, at most 200 characters")
@@ -127,8 +177,15 @@ func runWatch(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var plugins *pluginmanager.Manager
+	if action == "add" || action == "once" || action == "serve" {
+		var err error
+		if plugins, err = detectorPlugins(*pluginRoot, *config); err != nil {
+			return err
+		}
+	}
 	if action == "serve" {
-		return watchServe(ctx, *dir, *newsDB, *demo, *interval, *retention)
+		return watchServe(ctx, *dir, *newsDB, *demo, *interval, *retention, plugins)
 	}
 	store, err := datastore.Open(ctx, *dir, *demo, true)
 	if err != nil {
@@ -157,6 +214,16 @@ func runWatch(args []string) error {
 		e, err := watch.NewEntry(*id, target, strings.Split(*detectors, ","), *source, *note, *held, life, now)
 		if err == nil {
 			err = e.SetTags(strings.Split(*tags, ","))
+		}
+		var list map[string]json.RawMessage
+		if err == nil {
+			list, err = parsePluginParams(*params)
+		}
+		if err == nil && list != nil {
+			err = e.SetParams(list)
+		}
+		if err == nil {
+			err = checkDetectorPlugins(plugins, e)
 		}
 		if err != nil {
 			return err
@@ -221,7 +288,7 @@ func runWatch(args []string) error {
 		if err != nil {
 			return err
 		}
-		r, err := watch.Run(ctx, store, watchSource(store, m, *newsDB), now)
+		r, err := watch.Run(ctx, store, watchSource(store, m, *newsDB, plugins), now)
 		if err != nil {
 			return err
 		}
@@ -370,7 +437,7 @@ func watchWait(ctx context.Context, store *datastore.Store, after int64, severit
 
 // watchServe runs the watch passes alone, as a daemon without other
 // collectors: one daemon per store.
-func watchServe(ctx context.Context, dir, newsDB string, demo bool, interval time.Duration, retention string) error {
+func watchServe(ctx context.Context, dir, newsDB string, demo bool, interval time.Duration, retention string, plugins *pluginmanager.Manager) error {
 	if interval < time.Minute || interval > time.Hour {
 		return errors.New("-interval must be 1m to 1h")
 	}
@@ -393,7 +460,7 @@ func watchServe(ctx context.Context, dir, newsDB string, demo bool, interval tim
 		return err
 	}
 	defer cfg.Store.Close()
-	cfg.Watch = watchCollector(cfg.Store, newsDB, logger)
+	cfg.Watch = watchCollector(cfg.Store, newsDB, plugins, logger)
 	logger.Printf("watching the list of %s every %s, no key, no orders", cfg.Store.Path(), interval)
 	return daemon.Run(ctx, cfg, false)
 }

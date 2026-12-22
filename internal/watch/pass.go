@@ -229,6 +229,7 @@ func Run(ctx context.Context, store *datastore.Store, src Source, now time.Time)
 
 	var alerts []Alert
 	state := map[string]string{}
+	runs := 0
 	for _, e := range active {
 		var problems []string
 		insts := []string{e.Instrument}
@@ -254,14 +255,28 @@ func Run(ctx context.Context, store *datastore.Store, src Source, now time.Time)
 				if err != nil {
 					return r, err
 				}
-				in := Input{Entry: e, Snapshot: s, Metrics: m, State: prev}
+				var out Output
 				switch d.Name {
-				case "order-touch":
-					in.Orders = orders[inst]
-				case "news-risk":
-					in.News = articles[base(inst)]
+				case PluginDetector:
+					if runs >= maxPluginRuns {
+						err = fmt.Errorf("skipped, more than %d plugin runs in a pass", maxPluginRuns)
+						break
+					}
+					runs++
+					out, err = runPlugin(ctx, src, d, e, s, prev)
+					if ctx.Err() != nil {
+						return r, ctx.Err()
+					}
+				default:
+					in := Input{Entry: e, Snapshot: s, Metrics: m, State: prev}
+					switch d.Name {
+					case "order-touch":
+						in.Orders = orders[inst]
+					case "news-risk":
+						in.News = articles[base(inst)]
+					}
+					out, err = Evaluate(d, in)
 				}
-				out, err := Evaluate(d, in)
 				if err != nil {
 					problems = append(problems, d.String()+": "+err.Error())
 					continue
