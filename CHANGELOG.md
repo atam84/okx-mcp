@@ -4,6 +4,7 @@
 
 ### 1.5.0-beta source changes
 
+- The core moves to 1.5.0-beta for the blind watch. The data store and the plugins do not change (V07).
 - Say when the watch is blind (PL-17). A pair without market data for 10 minutes over two passes raises one `watch-blind` action event, then `watch-restored` with the length of the gap. When no pass runs, `watch_list` and `get_watch_events` carry a `warning`, `watch list` and `watch events` warn on stderr, and `watch wait` exits with the new code 4 after `-blind-after` (15 minutes by default, 0 for never): scripts that treat only 0 and 3 should handle it.
 - Keep a daemon pass short when OKX does not answer (PL-17). After three requests in a row without an answer, the rest of the pass is skipped; it could last several minutes and delay the watch.
 - Redraw the architecture, and explain in the READMEs which kind of plugin fits which data and how to read the SQLite files (DOC-ARCHI).
