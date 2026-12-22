@@ -1267,6 +1267,7 @@ These notes describe the RW tools. Review the [mode](#ro-and-rw-modes) and [limi
 |---|---|
 | The server waits silently | `serve` expects MCP messages over stdio. Use `help` for the CLI. |
 | Private reads fail while `status` succeeds | Check `check_key_permissions` and use a Read-only key in RO. |
+| Every call times out after a network change | Before 1.4.1-beta a process could keep a dead connection for about 15 minutes. Restart it, then check `get_order` for any order sent meanwhile. |
 | `50101` or `50102` | Match the demo/live key and check the system clock. Confirm the outcome of any previous write. |
 | `50105`, `50111`, `50119` or `50113` | Check the credential set and signature without sharing the secrets. |
 | `50110` or `50120` | Check the IP allowlist, key permissions and server mode. |

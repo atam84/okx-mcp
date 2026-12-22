@@ -473,6 +473,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `get_token_unlocks` empty or `checked: false` | No imported calendar covers the window: the user runs `okx-mcp news import-unlocks -file FILE -source NAME`. Never read it as "no unlock". |
 | `not a supported OKX news database` | A binary older than 1.1.0-beta opened a news database already moved to schema 3 by an unlock import: upgrade that client. |
 | Plugin error `market data: …` | The core could not collect the declared data (bad `instruments`, `top`, `days` or `as_of`); fix the input, never pass the data yourself. |
+| Every OKX call fails with `request failed (check network/TLS)` | A network failure. Before 1.4.1-beta, a change of network or address could also leave a server or daemon on a dead connection for about 15 minutes: restart it, or wait. For an order, treat the outcome as unknown. |
 | Write outcome unknown | `get_order` / `get_open_orders` before anything else. |
 | `get_watch_events` empty or stale | No pass ran: check `watch_list.runner`; the user runs `okx-mcp watch once`, `watch serve` or `daemon run`. |
 | Watch entry with `last_error` | That pair or detector failed at the last pass; the others were evaluated. `not_enough_history`, or too few daily candles for `regime`: wait or `data backfill`. `plugin … is not enabled` or `unknown plugin`: the user installs and enables it, and the daemon needs the same `-plugins-dir` and `-config-dir`. `plugin runner busy`: another plugin was running, the next pass tries again. |

@@ -710,6 +710,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `50105`, `50111`, `50119`, `50113` | Phrase secrète, clé, secret ou signature |
 | `50110` | Liste des adresses IP autorisées |
 | `50120` ou refus de permissions | Vérifier `okx-mcp status` et le mode du serveur |
+| Tous les appels expirent après un changement de réseau | Avant la 1.4.1-beta, un processus pouvait garder une connexion morte une quinzaine de minutes. Le relancer, puis vérifier avec `get_order` tout ordre envoyé entre-temps. |
 | `50011` ou HTTP 429 | Limitation de débit, attendre la fin de la pause |
 | `51008`, `51131` | Solde disponible |
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |

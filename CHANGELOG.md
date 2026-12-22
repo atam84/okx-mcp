@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 1.4.1-beta source changes
+
+- Leave a dead connection to OKX within seconds (B13). When the machine changed network or address, the server and the daemon kept sending requests into the lost connection and every call timed out for about 15 minutes, order tools included. A silent connection is now checked with a ping and replaced after about 10 seconds. A request caught in it fails as before and is never sent again by itself: check `get_order` after an unknown outcome. News collection gets the same check.
+
 ### 1.4.0-beta source changes
 
 - Add the detector plugin `sr-swing-detector` 1.0.0-beta (PL-05). It follows the cycle of okx-trading's strategy F on one pair with the levels of `watch.py`: the entry to place, its re-pricing after an hour and 0.3 %, a change of side with the 7-day trend, then the entry, take profit or stop touched. `direction` keeps one side only, and `trade` follows an existing order. Hourly indicators end the messages as context; no event depends on them. It requires 1.4.0-beta and places no order.
