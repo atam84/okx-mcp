@@ -1,6 +1,6 @@
 # okx-mcp — reference for AI agents
 
-Compact, factual reference of what okx-mcp and its plugins do and how to use them. Written for an AI agent that calls the MCP tools or runs the CLI. Human documentation: [README.md](README.md) (English) and [README.fr.md](README.fr.md) (French). Core version 1.2.0-beta.
+Compact, factual reference of what okx-mcp and its plugins do and how to use them. Written for an AI agent that calls the MCP tools or runs the CLI. Human documentation: [README.md](README.md) (English) and [README.fr.md](README.fr.md) (French). Core version 1.3.0-beta.
 
 Sources of truth, in order: the live tool schemas (`tools/list`), `get_plugin_schema`, `okx-mcp help <command>`, then this file. If they disagree, trust the live schema and report the difference.
 

@@ -34,7 +34,7 @@ Each event's data holds the levels touched and the ladder after the pass: `ref`,
 
 ## Usage
 
-This standalone Go plugin uses protocol 1.0 and supports okx-mcp from `1.2.0-beta` inclusive to `2.0.0` exclusive; it runs as a detector from the core that brings plugin detectors. See [VERSION](VERSION) and [SKILL.md](SKILL.md). It reads no key, account or network.
+This standalone Go plugin uses protocol 1.0 and supports okx-mcp from `1.3.0-beta`, the first core with detector plugins, inclusive to `2.0.0` exclusive. See [VERSION](VERSION) and [SKILL.md](SKILL.md). It reads no key, account or network.
 
 ```sh
 okx-mcp plugins enable tier-ladder-detector

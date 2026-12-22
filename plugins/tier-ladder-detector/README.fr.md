@@ -34,7 +34,7 @@ Les données de chaque événement donnent les niveaux touchés et l’échelle 
 
 ## Utilisation
 
-Plugin Go autonome, protocole 1.0, compatible avec okx-mcp de `1.2.0-beta` inclus à `2.0.0` exclu ; il tourne comme détecteur à partir du cœur qui apporte les détecteurs en plugin. Voir [VERSION](VERSION) et [SKILL.md](SKILL.md). Il ne lit ni clé, ni compte, ni réseau.
+Plugin Go autonome, protocole 1.0, compatible avec okx-mcp de `1.3.0-beta` inclus, premier cœur à lancer des détecteurs en plugin, à `2.0.0` exclu. Voir [VERSION](VERSION) et [SKILL.md](SKILL.md). Il ne lit ni clé, ni compte, ni réseau.
 
 ```sh
 okx-mcp plugins enable tier-ladder-detector

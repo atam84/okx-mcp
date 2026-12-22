@@ -49,7 +49,7 @@ func approvedPlugin(t *testing.T, m pluginmanager.Manager, id string) {
 func TestWatchAddPluginDetector(t *testing.T) {
 	isolateData(t)
 	at := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
-	m := pluginmanager.Manager{Dir: t.TempDir(), Core: "1.2.0-beta", Policy: filepath.Join(t.TempDir(), "plugins.json")}
+	m := pluginmanager.Manager{Dir: t.TempDir(), Core: "1.3.0-beta", Policy: filepath.Join(t.TempDir(), "plugins.json")}
 	approvedPlugin(t, m, "tier-ladder-detector")
 	cs := connect(t, newFake(), Options{WatchWrite: true, Plugins: m, Version: m.Core, Now: func() time.Time { return at }})
 	for bad, want := range map[string]map[string]any{
