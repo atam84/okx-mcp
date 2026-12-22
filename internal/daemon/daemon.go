@@ -117,23 +117,74 @@ func (s *spacer) count() int {
 	return s.n
 }
 
+// maxFailures is the number of requests without any answer from OKX, one
+// after the other, that ends the requests of a pass.
+const maxFailures = 3
+
+// breaker keeps a pass short when OKX does not answer: each request waits 15
+// seconds, and a pass over a hundred series would last half an hour while
+// the watch waits for its turn.
+type breaker struct {
+	mu   sync.Mutex
+	n    int
+	last error
+}
+
+func (b *breaker) reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.n, b.last = 0, nil
+}
+
+func (b *breaker) open() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.n < maxFailures {
+		return nil
+	}
+	return fmt.Errorf("OKX does not answer, other requests of this pass skipped: %w", b.last)
+}
+
+func (b *breaker) note(err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var lost *okx.TransportError
+	if errors.As(err, &lost) {
+		b.n, b.last = b.n+1, err
+	} else {
+		b.n = 0
+	}
+}
+
 type spaced struct {
 	Market
 	s *spacer
+	b *breaker
+}
+
+func (m spaced) ready(ctx context.Context) error {
+	if err := m.b.open(); err != nil {
+		return err
+	}
+	return m.s.wait(ctx)
 }
 
 func (m spaced) HistoryCandles(ctx context.Context, inst, bar string, after int64, limit int) ([]okx.Candle, error) {
-	if err := m.s.wait(ctx); err != nil {
+	if err := m.ready(ctx); err != nil {
 		return nil, err
 	}
-	return m.Market.HistoryCandles(ctx, inst, bar, after, limit)
+	rows, err := m.Market.HistoryCandles(ctx, inst, bar, after, limit)
+	m.b.note(err)
+	return rows, err
 }
 
 func (m spaced) Tickers(ctx context.Context, instType string) ([]okx.Ticker, error) {
-	if err := m.s.wait(ctx); err != nil {
+	if err := m.ready(ctx); err != nil {
 		return nil, err
 	}
-	return m.Market.Tickers(ctx, instType)
+	rows, err := m.Market.Tickers(ctx, instType)
+	m.b.note(err)
+	return rows, err
 }
 
 type runner struct {
@@ -173,7 +224,7 @@ func Run(ctx context.Context, c Config, once bool) error {
 	if c.Log == nil {
 		c.Log = log.New(nopWriter{}, "", 0)
 	}
-	r := &runner{Config: c, market: spaced{c.Market, &spacer{gap: c.RequestGap}}, computed: map[string]bool{}}
+	r := &runner{Config: c, market: spaced{c.Market, &spacer{gap: c.RequestGap}, &breaker{}}, computed: map[string]bool{}}
 	var err error
 	if r.status, err = Collectors(ctx, c.Store); err != nil {
 		return err
@@ -235,6 +286,7 @@ func (r *runner) due(name string, every time.Duration, now time.Time) bool {
 
 func (r *runner) pass(ctx context.Context) []string {
 	now := r.Now()
+	r.market.b.reset()
 	runs := map[string]func(context.Context, time.Time) Collector{}
 	if len(r.Instruments) > 0 && len(r.Timeframes) > 0 {
 		runs["candles"] = r.candles

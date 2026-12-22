@@ -335,7 +335,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `daemon [run\|status]` | Tenir à jour les bougies publiques, leurs indicateurs, les tickers et les actualités, et lancer la liste de surveillance. Voir [démon de collecte](#démon-de-collecte). |
 | `data [stats\|verify\|import\|backfill\|export\|prune\|vacuum]` | Entretenir le [magasin de données local](#magasin-de-données-local) |
 | `indicators [show\|update\|rebuild\|export]` | Lire ou calculer les [indicateurs](#indicateurs-conservés) des bougies du magasin |
-| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
+| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu, `wait` avec le code 4 si la veille est aveugle. |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -670,6 +670,9 @@ okx-mcp watch changes                          # qui a modifié la liste, et qua
 - **Entrées.** 200 au plus, chacune avec 10 détecteurs au plus et une note de 200 caractères. L’identifiant est la paire, ou `orders` pour `*` ; `-id` ajoute une seconde entrée sur la même paire et `-replace` en modifie une. `-held` marque une paire détenue. `-ttl` (par exemple `7d` ou `12h`, un an au plus) retire l’entrée à son expiration. `-source` vaut `user` ou `agent`.
 - **Passages.** `watch once` fait un passage tout de suite. `watch serve -interval 5m` en fait jusqu’à interruption, et `daemon run` en fait aussi un toutes les `-watch-interval` (5 minutes par défaut, 0 pour désactiver) quand la liste n’est pas vide : un seul démon par magasin, comme pour le [démon de collecte](#démon-de-collecte). Chaque passage couvre la fourchette en 5 minutes depuis le dernier passage réussi de la paire (15 minutes la première fois). Une paire qu’OKX ne permet pas de compléter est signalée dans `last_error` et reprise au passage suivant. Avec 60 paires, le premier passage, qui remplit le magasin, a pris 58 s, et les suivants 19 s.
 - **Modifications par un agent.** `serve -enable-watch-write` ajoute quatre outils : `watch_add`, `watch_remove`, `watch_pause` et `ack_watch_event`. Ils ne modifient que la liste locale, jamais le compte. Une entrée ajoutée ainsi a la source `agent` et expire toujours, au bout de 7 jours sauf `ttl` contraire. Chaque modification de la liste est journalisée avec son origine : `cli` pour ce terminal, `mcp` pour un agent, `scanner` ou `expiry`. `watch changes` les liste. `-tags` (ou `tags`) rattache une entrée à cinq étiquettes d’ordre au plus, comme `F-SOL-12`.
+- **Une veille aveugle le dit.** L’absence d’événement peut vouloir dire que rien ne s’est passé, ou que personne ne regardait.
+  - Quand une paire n’a plus de données de marché depuis 10 minutes, sur deux passages au moins, la veille enregistre un seul événement `watch-blind` (action) pour les paires concernées, puis `watch-restored` (info) au retour des données, avec la durée du trou.
+  - Quand aucun passage n’a lieu, parce que le démon est arrêté ou bloqué, rien ne peut enregistrer d’événement. `watch_list` (`runner.blind`, `runner.warning`) et `get_watch_events` (`warning`) le disent alors, `watch list` et `watch events` avertissent sur la sortie d’erreur, et `watch wait` se termine avec le code 4 après `-blind-after` (15 minutes par défaut, 0 pour jamais). Un passage est en retard après 15 minutes, ou deux fois et demie l’écart habituel entre passages.
 - **Acquittement.** `watch ack` ou `ack_watch_event` marque des événements comme traités, avec une note ; un événement garde son premier acquittement. `watch events -unacked` et `unacked` montrent les autres.
 - **Scanner de ranges.** `add-from-scan` lit une sortie du [scanner de ranges](#scanner-de-ranges) et surveille ses meilleures paires retenues comme entrées `scanner`, avec `range-swing` au plus petit pas, `big-move` et `news-risk`. Une entrée `user` ou `agent` sur la même paire est laissée telle quelle. Une entrée `scanner` rejetée par deux analyses de suite est retirée.
 
@@ -750,6 +753,7 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |
 | `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
+| `watch wait` sort avec le code 4, ou un événement `watch-blind` | La veille ne voit plus le marché. Vérifier `daemon status`, relancer le démon au besoin, puis contrôler sur OKX les ordres ouverts et les stops pour la durée du trou. |
 | `watch once` ou `watch wait` sort avec le code 3 | Un événement action a été enregistré ; ce n’est pas une erreur. Le lire avec `watch events -severity action`. |
 | Une entrée de surveillance affiche `last_error` | Cette paire n’a pas pu être lue ou évaluée au dernier passage, par exemple un `regime` sans assez de bougies quotidiennes ; les autres paires ont été évaluées. Pour un détecteur en plugin, vérifier qu’il est activé et que le démon utilise les mêmes `-plugins-dir` et `-config-dir`. |
 | `data store schema N is newer than this okx-mcp` | Un binaire plus récent a mis le magasin à niveau. Mettre celui-ci à jour, puis relancer tous les processus okx-mcp qui partagent le magasin. |
@@ -1797,7 +1801,7 @@ d’une seule requête et, toutes les `-news-interval` (15 minutes, 0 pour désa
 actualités publiques dans la base d’actualités. Toutes les `-watch-interval` (5 minutes, 0 pour désactiver),
 il fait un passage de la [liste de surveillance](#liste-de-surveillance-et-événements) et journalise les
 événements enregistrés. La rétention s’applique toutes les heures. Les requêtes
-sont espacées de 220 ms. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
+sont espacées de 220 ms. Après trois requêtes de suite sans aucune réponse d’OKX, le reste du passage est sauté et le passage suivant réessaie. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
 passage, un second démon refuse donc de démarrer, et un démon arrêté est remplacé dès l’expiration de
 son bail (trois intervalles, deux minutes au moins). `daemon status` et `data stats` affichent le bail
 et le dernier passage de chaque collecteur avec ses erreurs. `-once` fait un seul passage pour un

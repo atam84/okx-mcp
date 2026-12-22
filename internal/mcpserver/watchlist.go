@@ -40,6 +40,9 @@ type WatchRunner struct {
 	LastOK    bool     `json:"last_pass_ok"`
 	NewEvents int      `json:"last_pass_events"`
 	Errors    []string `json:"last_pass_errors,omitempty"`
+	Blind     bool     `json:"blind" jsonschema:"no pass for longer than usual, or passes without market data: the absence of events then proves nothing"`
+	SeenSince string   `json:"seen_until,omitempty" jsonschema:"with blind, the last time the watch saw the market"`
+	Warning   string   `json:"warning,omitempty"`
 }
 
 // WatchListResult answers watch_list.
@@ -56,7 +59,7 @@ type watchEventsInput struct {
 	Since      string `json:"since,omitempty" jsonschema:"only events from this time, YYYY-MM-DD or RFC 3339 UTC"`
 	Severity   string `json:"severity,omitempty" jsonschema:"info or action"`
 	Instrument string `json:"instrument,omitempty" jsonschema:"such as SOL-USDT"`
-	Kind       string `json:"kind,omitempty" jsonschema:"price-cross, big-move, oversold-dip, overbought-spike, volume-spike, daily-close-level, regime-flip, news-risk, order-touch, range-swing, or a kind of a detector plugin such as tier-sell or swing-entry-due"`
+	Kind       string `json:"kind,omitempty" jsonschema:"price-cross, big-move, oversold-dip, overbought-spike, volume-spike, daily-close-level, regime-flip, news-risk, order-touch, range-swing, watch-blind, watch-restored, or a kind of a detector plugin such as tier-sell or swing-entry-due"`
 	Limit      int    `json:"limit,omitempty" jsonschema:"at most this many events, 1 to 500, default 100"`
 	Unacked    bool   `json:"unacked,omitempty" jsonschema:"only events not yet acknowledged"`
 }
@@ -83,6 +86,7 @@ type WatchEventsResult struct {
 	Events      []WatchEvent `json:"events"`
 	NextAfter   int64        `json:"next_after" jsonschema:"pass as after to read the following events"`
 	More        bool         `json:"more" jsonschema:"more events match after next_after"`
+	Warning     string       `json:"warning,omitempty" jsonschema:"set when the watch is blind: it runs no pass or gets no market data, so the absence of events proves nothing"`
 	LastEventID int64        `json:"last_event_id"`
 }
 
@@ -146,6 +150,13 @@ func (s *service) watchList(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 	if c, ok := runs["watch"]; ok {
 		out.Runner.LastPass, out.Runner.LastOK, out.Runner.NewEvents, out.Runner.Errors = c.At.UTC().Format(time.RFC3339), c.OK, c.Added, c.Errors
 	}
+	h, err := watch.Check(ctx, store, s.opts.Now())
+	if err != nil {
+		return nil, out, err
+	}
+	if out.Runner.Blind, out.Runner.Warning = h.Blind, h.Warning; h.Blind {
+		out.Runner.SeenSince = h.Since.Format(time.RFC3339)
+	}
 	if !out.Runner.Running {
 		out.Note = "no daemon runs the passes: events appear only when the user runs okx-mcp watch once, watch serve or daemon run"
 	}
@@ -195,7 +206,9 @@ func (s *service) getWatchEvents(ctx context.Context, _ *mcp.CallToolRequest, in
 	if out.LastEventID, err = store.LastWatchEvent(ctx); err != nil {
 		return nil, out, err
 	}
-	return nil, out, nil
+	h, err := watch.Check(ctx, store, s.opts.Now())
+	out.Warning = h.Warning
+	return nil, out, err
 }
 
 func registerWatchTools(server *mcp.Server, s *service, annotations func(string) *mcp.ToolAnnotations) {
@@ -211,7 +224,8 @@ func registerWatchTools(server *mcp.Server, s *service, annotations func(string)
 		Description: "Events recorded by the watch passes, oldest first after a cursor: big moves, RSI dips and spikes, volume spikes, " +
 			"price crossings, daily closes past a level, regime flips, risk news, open journal orders whose price was touched, and " +
 			"active ranges. An action event asks the agent to look now (an order-touch means the order may have filled: check it with " +
-			"get_order). Events never place or change orders. Keep next_after as the cursor for the next call.",
+			"get_order). A watch-blind event or a warning means that the watch no longer sees the market: tell the user, and check open orders and " +
+			"stops with get_open_orders. Events never place or change orders. Keep next_after as the cursor for the next call.",
 		Annotations: annotations("Watch events"),
 	}, s.getWatchEvents)
 }

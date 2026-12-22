@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"strings"
 	"sync"
 	"testing"
@@ -254,4 +256,52 @@ func TestDaemonKeepsIndicators(t *testing.T) {
 	if c, _ := store.IndicatorTotals(ctx); c.Series != 4 {
 		t.Fatalf("%+v", c)
 	}
+}
+
+// When OKX does not answer, a pass gives up after three requests, watch
+// included, and the next pass tries again.
+func TestPassStopsAskingWhenOKXIsSilent(t *testing.T) {
+	_, m, cfg := setup(t)
+	silent := &silentMarket{market: m, down: true}
+	cfg.Market = silent
+	cfg.Timeframes = []string{"5m", "1h", "4h", "1d"}
+	var watchErr error
+	cfg.Watch = func(ctx context.Context, m Market, _ time.Time) Collector {
+		_, watchErr = m.Tickers(ctx, "SPOT")
+		return Collector{}
+	}
+	cfg.WatchInterval, cfg.Log = time.Minute, log.New(io.Discard, "", 0)
+	r := &runner{Config: cfg, market: spaced{silent, &spacer{}, &breaker{}}, status: map[string]Collector{}, computed: map[string]bool{}, ttl: time.Hour,
+		lease: datastore.Lease{Owner: cfg.Owner, TTL: time.Hour.String()}}
+	r.pass(context.Background())
+	if silent.asked != maxFailures || watchErr == nil || !strings.Contains(watchErr.Error(), "OKX does not answer") {
+		t.Fatalf("%d requests, watch: %v", silent.asked, watchErr)
+	}
+	silent.down, r.status = false, map[string]Collector{}
+	r.pass(context.Background())
+	if c := r.status["candles"]; !c.OK || c.Added == 0 || watchErr != nil {
+		t.Fatalf("%+v %v", c, watchErr)
+	}
+}
+
+type silentMarket struct {
+	*market
+	down  bool
+	asked int
+}
+
+func (s *silentMarket) HistoryCandles(ctx context.Context, inst, bar string, after int64, limit int) ([]okx.Candle, error) {
+	if s.down {
+		s.asked++
+		return nil, &okx.TransportError{Path: "/candles", Reason: "timeout"}
+	}
+	return s.market.HistoryCandles(ctx, inst, bar, after, limit)
+}
+
+func (s *silentMarket) Tickers(ctx context.Context, instType string) ([]okx.Ticker, error) {
+	if s.down {
+		s.asked++
+		return nil, &okx.TransportError{Path: "/tickers", Reason: "timeout"}
+	}
+	return s.market.Tickers(ctx, instType)
 }
