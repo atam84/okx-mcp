@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 1.3.0-beta source changes
+
+- Let an agent change the watch list when the server allows it (P6, PL-03). `serve -enable-watch-write` registers `watch_add`, `watch_remove`, `watch_pause` and `ack_watch_event`; they are absent by default and never touch the account. An entry added through MCP has the source `agent` and always expires, after 7 days by default. Every change to the list is logged with its origin (`cli`, `mcp`, `scanner` or `expiry`) and listed by `okx-mcp watch changes`. Events can be acknowledged with a note (`watch ack`, `ack_watch_event`) and filtered with `-unacked` or `unacked`. Entries take up to five order tags (`-tags`, `tags`). `watch_list` says whether the server accepts changes (`can_change`).
+
 ### 1.2.0-beta source changes
 
 - The core moves to 1.2.0-beta for the journal's TP/SL legs (data store schema 4) and the watch service (schema 5, two read tools). The 20 Go plugins and the Claude Code plugin keep their versions (V03).
@@ -52,6 +56,7 @@
 - Candles now live in `~/.local/share/okx-mcp/data/live.db` (or `demo.db`). The first candle request of each pair and timeframe imports the earlier JSON cache; `~/.cache/okx-mcp/candles` can be removed once every series in use has been read. Before a later schema upgrade okx-mcp keeps a `*.schema-N.bak` copy; restore it to go back to an older binary.
 - The order journal and the value history (P3) upgrade the data store to schema 3 and copy the previous file to `live.db.schema-N.bak` (or `demo.db.schema-N.bak`, N the previous schema) first. An older binary refuses schema 3. Orders placed before the upgrade carry no tag: tag them with `okx-mcp journal label`. Import the value baseline and the deposits declared so far with `okx-mcp value import`, compare them with `okx-mcp value flows`, then run `okx-mcp value flows -accept`.
 - The journal fix of B11 upgrades the data store to schema 4 (four columns of `journal_orders`) and keeps a `*.schema-3.bak` copy first. Binaries before 1.2.0-beta refuse schema 4: upgrade every okx-mcp that shares the store, MCP servers and daemon. Pending TP/SL and OCO orders get their take-profit at the next journal sync.
+- Watch list writes (P6) upgrade the data store to schema 6 (entry tags, acknowledgments and the table `watch_changes`) and keep a `*.schema-5.bak` copy first. Binaries before 1.3.0-beta then refuse the store: upgrade every okx-mcp that shares it at once.
 - The watch list (P5) upgrades the data store to schema 5 (tables `watch_entries`, `watch_events`, `watch_fired` and `watch_state`) and keeps a `*.schema-4.bak` copy first. As for schema 4, binaries before 1.2.0-beta refuse it. `daemon run` now makes watch passes by default; pass `-watch-interval 0` to keep the earlier behavior. A daemon with no `-instruments` and `-news-interval 0` now runs for the watch alone instead of refusing to start.
 - The first unlock import upgrades the news database to schema 3 (tables `unlocks` and `unlock_sources`). News collection alone keeps schema 2. A binary before 1.1.0-beta refuses a news database at schema 3, so upgrade every client that shares it before importing unlocks.
 

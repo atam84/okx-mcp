@@ -31,8 +31,8 @@ func TestWatchCommands(t *testing.T) {
 	t.Setenv("OKX_NEWS_DB", filepath.Join(t.TempDir(), "news.db"))
 	publicFetcher = func(bool) (daemon.Market, error) { return steadyMarket(), nil }
 
-	code, out := cliOutput(t, "watch", "add", "SOL-USDT", "-detectors", "big-move,order-touch", "-ttl", "7d", "-note", "stop F SOL-12", "-held")
-	if code != 0 || !strings.Contains(out, `"detectors": [`) || !strings.Contains(out, `"held": true`) {
+	code, out := cliOutput(t, "watch", "add", "SOL-USDT", "-detectors", "big-move,order-touch", "-ttl", "7d", "-note", "stop F SOL-12", "-held", "-tags", "F-SOL-12")
+	if code != 0 || !strings.Contains(out, `"detectors": [`) || !strings.Contains(out, `"held": true`) || !strings.Contains(out, `"F-SOL-12"`) {
 		t.Fatal(code, out)
 	}
 	for _, bad := range [][]string{
@@ -41,6 +41,11 @@ func TestWatchCommands(t *testing.T) {
 		{"add", "ETH-USDT", "-detectors", "nope"},
 		{"add", "ETH-USDT", "-detectors", "big-move", "-ttl", "2y"},
 		{"add", "ETH-USDT", "-detectors", "big-move", "-source", "scanner"},
+		{"add", "ETH-USDT", "-detectors", "big-move", "-tags", "a,b,c,d,e,f"},
+		{"ack"},
+		{"ack", "0"},
+		{"ack", "1", "-note", "a\tb"},
+		{"changes", "-limit", "0"},
 		{"add", "*", "-detectors", "big-move"},
 		{"events", "-severity", "urgent"},
 		{"wait", "-poll", "10ms"},
@@ -72,6 +77,16 @@ func TestWatchCommands(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	if code, out := cliOutput(t, "watch", "wait", "-after", "0", "-poll", "1s", "-timeout", "5s"); code != 3 || !strings.Contains(out, `"severity": "action"`) {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "watch", "ack", "1,99", "-note", "looked"); code != 0 || !strings.Contains(out, `"acknowledged": [
+    1
+  ]`) || !strings.Contains(out, `"skipped": [
+    99
+  ]`) {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "watch", "events", "-unacked"); code != 0 || strings.Contains(out, `"id": 1,`) || !strings.Contains(out, `"id": 2,`) {
 		t.Fatal(code, out)
 	}
 	began := time.Now()
@@ -126,5 +141,15 @@ func TestWatchCommands(t *testing.T) {
 	}
 	if code, out := cliOutput(t, "watch", "list"); code != 0 || strings.Contains(out, "ARB-USDT") || !strings.Contains(out, "ETH-USDT") || !strings.Contains(out, "OP-USDT") {
 		t.Fatal(code, out)
+	}
+	code, out = cliOutput(t, "watch", "changes", "-limit", "3")
+	if code != 0 || strings.Count(out, `"origin": "scanner"`) != 3 || !strings.Contains(out, `"action": "remove"`) {
+		t.Fatal(code, out)
+	}
+	code, out = cliOutput(t, "watch", "changes")
+	for _, want := range []string{`"origin": "cli"`, `"action": "ack"`, `"action": "pause"`, `"action": "resume"`, `"action": "add"`} {
+		if code != 0 || !strings.Contains(out, want) {
+			t.Fatal(want, code, out)
+		}
 	}
 }

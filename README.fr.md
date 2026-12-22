@@ -291,7 +291,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
 | `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois. Chaque action lit le compte avec la clé API enregistrée (Read suffit), `import` compris ; seul `report -offline` s’en passe |
 | `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
-| `watch [list\|add\|remove\|pause\|resume\|events\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
+| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -420,7 +420,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **53 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **53 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. `-enable-watch-write` ajoute quatre outils qui ne modifient que la [liste de surveillance](#liste-de-surveillance-et-événements) locale. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -441,6 +441,7 @@ Le serveur local enregistre **53 outils hors trading**, dont certains exigent un
 | [`reconcile_orders`](#rapprochement-des-ordres-ouverts) | Ordres ouverts manquants, inattendus ou différents, et exécutions absentes du journal. |
 | [`get_equity_report`](#valeur-et-argent-mis) | Valeur, argent mis, résultat, part marché et part trading, par jour ou par mois. |
 | [`watch_list`, `get_watch_events`](#liste-de-surveillance-et-événements) | La liste de surveillance et les événements de ses passages, après un curseur. Sans clé. |
+| `watch_add`, `watch_remove`, `watch_pause`, `ack_watch_event` | Seulement avec `-enable-watch-write` : modifier la liste de surveillance locale ou acquitter des événements. Chaque modification est journalisée. |
 
 Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
@@ -569,7 +570,7 @@ Les flux détectés ne comptent pas d’eux-mêmes :
 
 ### Liste de surveillance et événements
 
-`okx-mcp watch` tient une liste locale de paires à surveiller, chacune avec des détecteurs intégrés, et range ce qu’ils trouvent comme événements dans le [magasin de données local](#magasin-de-données-local). Aucune clé n’est nécessaire. Un passage lit les bougies publiques (le magasin d’abord, puis OKX pour les bougies clôturées manquantes), fait une requête de tickers Spot, lit les ordres ouverts du journal et la base d’actualités locale. Il ne passe, ne modifie et n’annule jamais d’ordre. Un agent lit la liste avec `watch_list` et les événements avec `get_watch_events` ; seul le terminal modifie la liste.
+`okx-mcp watch` tient une liste locale de paires à surveiller, chacune avec des détecteurs intégrés, et range ce qu’ils trouvent comme événements dans le [magasin de données local](#magasin-de-données-local). Aucune clé n’est nécessaire. Un passage lit les bougies publiques (le magasin d’abord, puis OKX pour les bougies clôturées manquantes), fait une requête de tickers Spot, lit les ordres ouverts du journal et la base d’actualités locale. Il ne passe, ne modifie et n’annule jamais d’ordre. Un agent lit la liste avec `watch_list` et les événements avec `get_watch_events`. Il ne peut modifier la liste que sur un serveur lancé avec `-enable-watch-write`.
 
 ```sh
 okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
@@ -580,6 +581,8 @@ okx-mcp watch events -severity action -since 2026-12-21
 okx-mcp watch wait -timeout 1h                 # attend un nouvel événement action ; code de sortie 3
 okx-mcp watch pause SOL-USDT                   # resume, remove
 okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
+okx-mcp watch ack 12,13 -note "ordre toujours ouvert"   # events -unacked montre les autres
+okx-mcp watch changes                          # qui a modifié la liste, et quand
 ```
 
 | Détecteur | Événement | Gravité par défaut |
@@ -599,6 +602,8 @@ okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
 - **Dédoublonnage.** Chaque événement a une clé ; la même clé n’est enregistrée à nouveau qu’après son délai : 4 heures pour les mouvements, creux, volumes et ordres touchés, 24 heures pour les pics et les ranges, 36 heures pour les clôtures quotidiennes et les régimes, 7 jours pour une actualité. Les événements sont gardés 90 jours et leurs identifiants ne sont jamais réutilisés : `after` sert de curseur.
 - **Entrées.** 200 au plus, chacune avec 10 détecteurs au plus et une note de 200 caractères. L’identifiant est la paire, ou `orders` pour `*` ; `-id` ajoute une seconde entrée sur la même paire et `-replace` en modifie une. `-held` marque une paire détenue. `-ttl` (par exemple `7d` ou `12h`, un an au plus) retire l’entrée à son expiration. `-source` vaut `user` ou `agent`.
 - **Passages.** `watch once` fait un passage tout de suite. `watch serve -interval 5m` en fait jusqu’à interruption, et `daemon run` en fait aussi un toutes les `-watch-interval` (5 minutes par défaut, 0 pour désactiver) quand la liste n’est pas vide : un seul démon par magasin, comme pour le [démon de collecte](#démon-de-collecte). Chaque passage couvre la fourchette en 5 minutes depuis le dernier passage réussi de la paire (15 minutes la première fois). Une paire qu’OKX ne permet pas de compléter est signalée dans `last_error` et reprise au passage suivant. Avec 60 paires, le premier passage, qui remplit le magasin, a pris 58 s, et les suivants 19 s.
+- **Modifications par un agent.** `serve -enable-watch-write` ajoute quatre outils : `watch_add`, `watch_remove`, `watch_pause` et `ack_watch_event`. Ils ne modifient que la liste locale, jamais le compte. Une entrée ajoutée ainsi a la source `agent` et expire toujours, au bout de 7 jours sauf `ttl` contraire. Chaque modification de la liste est journalisée avec son origine : `cli` pour ce terminal, `mcp` pour un agent, `scanner` ou `expiry`. `watch changes` les liste. `-tags` (ou `tags`) rattache une entrée à cinq étiquettes d’ordre au plus, comme `F-SOL-12`.
+- **Acquittement.** `watch ack` ou `ack_watch_event` marque des événements comme traités, avec une note ; un événement garde son premier acquittement. `watch events -unacked` et `unacked` montrent les autres.
 - **Scanner de ranges.** `add-from-scan` lit une sortie du [scanner de ranges](#scanner-de-ranges) et surveille ses meilleures paires retenues comme entrées `scanner`, avec `range-swing` au plus petit pas, `big-move` et `news-risk`. Une entrée `user` ou `agent` sur la même paire est laissée telle quelle. Une entrée `scanner` rejetée par deux analyses de suite est retirée.
 
 `watch_list` indique aussi si un démon tient le magasin et comment s’est passé son dernier passage de surveillance. Sans démon, les événements n’apparaissent que lorsque l’utilisateur lance un passage.

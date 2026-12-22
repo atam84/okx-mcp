@@ -180,6 +180,7 @@
   },
   "serve": {
     "enable-trading": false,
+    "enable-watch-write": false,
     "hide-amounts": true,
     "max-drawdown-bps": 500,
     "max-leverage": 0,

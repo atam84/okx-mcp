@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"okx-mcp/internal/bars"
 	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/journal"
 )
 
 // Severities: an action event wakes the agent, an info event does not.
@@ -33,6 +35,7 @@ const (
 	MaxEntries   = 200
 	maxDetectors = 10
 	maxNote      = 200
+	maxTags      = 5
 	MaxTTL       = 365 * 24 * time.Hour
 )
 
@@ -268,6 +271,51 @@ func NewEntry(id, instrument string, specs []string, source, note string, held b
 	raw, _ := json.Marshal(texts)
 	e.Detectors = string(raw)
 	return e, nil
+}
+
+// ParseTTL reads a lifetime: Nd, Nh or a Go duration; 0 or empty never
+// expires.
+func ParseTTL(s string) (time.Duration, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "0" {
+		return 0, nil
+	}
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		n, err := strconv.Atoi(days)
+		if err != nil || n < 0 {
+			return 0, errors.New("-ttl: use 7d, 12h or 0")
+		}
+		return time.Duration(n) * 24 * time.Hour, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d < 0 {
+		return 0, errors.New("-ttl: use 7d, 12h or 0")
+	}
+	return d, nil
+}
+
+// SetTags links the entry to order tags or strategies, such as T-ARB-4 or
+// F-SOL-12: at most 5, each a valid journal tag.
+func (e *Entry) SetTags(tags []string) error {
+	var out []string
+	for _, t := range tags {
+		t = strings.TrimSpace(t)
+		if t == "" {
+			continue
+		}
+		tag, _, err := journal.ParseTag(t)
+		if err != nil {
+			return fmt.Errorf("tag %q: %w", t, err)
+		}
+		if !slices.Contains(out, tag) {
+			out = append(out, tag)
+		}
+	}
+	if len(out) > maxTags {
+		return fmt.Errorf("at most %d tags", maxTags)
+	}
+	e.Tags = out
+	return nil
 }
 
 // Parse reads a stored entry.

@@ -214,7 +214,7 @@ func TestMCPBToolCatalog(t *testing.T) {
 		t.Fatal("unexpected extension arguments")
 	}
 	expected := map[string]bool{}
-	for _, names := range [][]string{readTools, tradingTools, leverageTools} {
+	for _, names := range [][]string{readTools, tradingTools, leverageTools, watchWriteTools} {
 		for _, name := range names {
 			expected[name] = true
 		}

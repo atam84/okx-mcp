@@ -123,6 +123,17 @@ CREATE TABLE watch_events(
 CREATE INDEX watch_events_by_time ON watch_events(ts_ms);
 CREATE TABLE watch_fired(key TEXT PRIMARY KEY, at_ms INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE watch_state(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ms INTEGER NOT NULL) WITHOUT ROWID;`,
+	// Watch list writes (P6): entry tags, acknowledged events and the log
+	// of every change to the list, whoever made it.
+	`ALTER TABLE watch_entries ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE watch_events ADD COLUMN acked_ms INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE watch_events ADD COLUMN ack_origin TEXT NOT NULL DEFAULT '';
+ALTER TABLE watch_events ADD COLUMN ack_note TEXT NOT NULL DEFAULT '';
+CREATE TABLE watch_changes(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, ts_ms INTEGER NOT NULL,
+ origin TEXT NOT NULL CHECK(origin IN ('cli','mcp','scanner','expiry')),
+ action TEXT NOT NULL, entry TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}');
+CREATE INDEX watch_changes_by_time ON watch_changes(ts_ms);`,
 }
 
 // Version is the schema this binary writes.

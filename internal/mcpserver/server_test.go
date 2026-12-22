@@ -18,10 +18,12 @@ var readTools = []string{"analyze_order_book", "analyze_spot_regime", "backtest_
 
 var leverageTools = []string{"set_leverage"}
 
+var watchWriteTools = []string{"ack_watch_event", "watch_add", "watch_pause", "watch_remove"}
+
 var tradingTools = []string{"amend_order", "cancel_algo_order", "cancel_order", "close_position", "place_batch_orders", "place_order", "place_tp_sl", "place_trailing_stop", "place_trigger_order"}
 
 func TestToolsDependOnTradingMode(t *testing.T) {
-	for _, opts := range []Options{{}, {Trading: true}, {MaxLeverage: 3}, {Trading: true, MaxLeverage: 3}} {
+	for _, opts := range []Options{{}, {Trading: true}, {MaxLeverage: 3}, {Trading: true, MaxLeverage: 3}, {WatchWrite: true}} {
 		trading := opts.Trading
 		cs := connect(t, newFake(), opts)
 		res, err := cs.ListTools(context.Background(), nil)
@@ -36,12 +38,23 @@ func TestToolsDependOnTradingMode(t *testing.T) {
 			}
 			writes := slices.Contains([]string{"get_news_impact", "backtest_news_event", "get_event_statistics", "compare_news_scenarios"}, tool.Name) || tool.Name == "run_skill" || tool.Name == "run_plugin" || slices.Contains(tradingTools, tool.Name) || slices.Contains(leverageTools, tool.Name)
 			a := tool.Annotations
+			if slices.Contains(watchWriteTools, tool.Name) {
+				// Local writes: never read-only, never open-world.
+				if a == nil || a.ReadOnlyHint || a.DestructiveHint == nil || a.OpenWorldHint == nil || *a.OpenWorldHint {
+					t.Errorf("%s annotations %+v", tool.Name, a)
+				}
+				continue
+			}
 			if a == nil || a.ReadOnlyHint == writes || (writes && (a.DestructiveHint == nil || !*a.DestructiveHint)) {
 				t.Errorf("%s annotations %+v", tool.Name, a)
 			}
 		}
 		slices.Sort(names)
 		want := slices.Clone(readTools)
+		if opts.WatchWrite {
+			want = append(want, watchWriteTools...)
+			slices.Sort(want)
+		}
 		if trading {
 			want = append(want, tradingTools...)
 			if opts.MaxLeverage > 0 {

@@ -93,20 +93,21 @@ func Load(ctx context.Context, store *datastore.Store) ([]Entry, error) {
 	return out, nil
 }
 
-// Add validates and stores an entry, within the watch list limit.
-func Add(ctx context.Context, store *datastore.Store, e Entry, replace bool) error {
+// Add validates and stores an entry, within the watch list limit, and logs
+// the change under origin. It reports whether an entry was replaced.
+func Add(ctx context.Context, store *datastore.Store, e Entry, replace bool, origin string) (bool, error) {
 	list, err := store.WatchEntries(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	exists := slices.ContainsFunc(list, func(w datastore.WatchEntry) bool { return w.ID == e.ID })
 	if !exists && len(list) >= MaxEntries {
-		return fmt.Errorf("the watch list holds %d entries, the limit", MaxEntries)
+		return false, fmt.Errorf("the watch list holds %d entries, the limit", MaxEntries)
 	}
 	if exists && !replace {
-		return fmt.Errorf("entry %s exists: remove it or add -replace", e.ID)
+		return false, fmt.Errorf("entry %s exists: remove it or replace it", e.ID)
 	}
-	return store.AddWatchEntry(ctx, e.WatchEntry, replace)
+	return store.AddWatchEntry(ctx, e.WatchEntry, replace, origin)
 }
 
 type needs struct {

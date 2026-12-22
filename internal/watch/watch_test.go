@@ -346,7 +346,7 @@ func add(t *testing.T, st *datastore.Store, id, inst string, specs []string, hel
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Add(ctx, st, e, false); err != nil {
+	if _, err := Add(ctx, st, e, false, datastore.OriginCLI); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -377,10 +377,10 @@ func TestPass(t *testing.T) {
 	add(t, st, "", "BTC-USDT", []string{"regime:50:1d_okx"}, false, 0, t0)
 	add(t, st, "old", "ETH-USDT", []string{"big-move"}, false, time.Hour, t0.Add(-2*time.Hour))
 	add(t, st, "quiet", "ETH-USDT", []string{"big-move"}, false, 0, t0)
-	if ok, err := st.PauseWatchEntry(ctx, "quiet", true, t0); err != nil || !ok {
+	if ok, err := st.PauseWatchEntry(ctx, "quiet", true, datastore.OriginCLI, t0); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if e, _ := NewEntry("", "SOL-USDT", []string{"rsi"}, "user", "", false, 0, t0); Add(ctx, st, e, false) == nil {
+	if e, _ := NewEntry("", "SOL-USDT", []string{"rsi"}, "user", "", false, 0, t0); func() error { _, err := Add(ctx, st, e, false, datastore.OriginCLI); return err }() == nil {
 		t.Fatal("an existing ID must need -replace")
 	}
 
@@ -462,5 +462,30 @@ func TestGridFillsGaps(t *testing.T) {
 	src.bars["X-USDT 5m"] = append(append([]Bar{}, all[:30]...), all[50:]...)
 	if _, err := grid(ctx, src, "X-USDT", "5m", 99, t0); err == nil {
 		t.Fatal("20 missing candles are too many")
+	}
+}
+
+func TestTagsAndTTL(t *testing.T) {
+	e, err := NewEntry("", "SOL-USDT", []string{"big-move"}, "agent", "", false, time.Hour, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SetTags([]string{" F-SOL-12 ", "", "F-SOL-12", "T-ARB-4"}); err != nil || len(e.Tags) != 2 || e.Tags[0] != "F-SOL-12" {
+		t.Fatal(e.Tags, err)
+	}
+	for _, bad := range [][]string{{"a b"}, {"-x"}, {"a", "b", "c", "d", "e", "f"}} {
+		if err := e.SetTags(bad); err == nil {
+			t.Errorf("accepted tags %v", bad)
+		}
+	}
+	for in, want := range map[string]time.Duration{"": 0, "0": 0, "7d": 7 * 24 * time.Hour, "12h": 12 * time.Hour, "90m": 90 * time.Minute} {
+		if got, err := ParseTTL(in); err != nil || got != want {
+			t.Errorf("%q: %v %v", in, got, err)
+		}
+	}
+	for _, bad := range []string{"-1d", "1y", "d", "-2h"} {
+		if _, err := ParseTTL(bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
 	}
 }

@@ -393,7 +393,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `journal [show\|sync\|pnl\|label]` | Read the [order journal](#order-journal-and-results-by-strategy) and its results by strategy, or tag past orders in it |
 | `value [report\|record\|flows\|import]` | Follow the [account's value against the money put in](#value-and-money-in), by day or month. Every action reads the account with the stored API key (Read is enough), `import` included; only `report -offline` runs without it |
 | `reconcile [-file FILE] [-fix-journal]` | [Compare](#reconcile-open-orders) expected open orders with OKX. Exits with an error when anything differs. |
-| `watch [list\|add\|remove\|pause\|resume\|events\|once\|wait\|serve\|add-from-scan]` | Keep a [watch list](#watch-list-and-events) and record events without a key. `once` and `wait` exit with 3 when an action event appeared. |
+| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Keep a [watch list](#watch-list-and-events) and record events without a key. `once` and `wait` exit with 3 when an action event appeared. |
 | `equity -file FILE` | Read the equity series. Use `-record`, `-input` or `-svg` to append, import or plot. |
 | `dashboard -out FILE` | Create a private HTML report from `-input FILE` or `-account` |
 | `help env`, `version` | Show environment options or the build version |
@@ -401,7 +401,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **53 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **53 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. `-enable-watch-write` adds four tools that change the local [watch list](#watch-list-and-events) only. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -419,6 +419,7 @@ The local server registers **53 non-trading tools**. The RW options add nine ord
 | `reconcile_orders` | [Missing, unexpected and different open orders](#reconcile-open-orders), and fills the journal lacks |
 | `get_equity_report` | [Value, money in, result, market part and trading part](#value-and-money-in), by day or month |
 | `watch_list`, `get_watch_events` | The [watch list](#watch-list-and-events) and the events of its passes, after a cursor. No key needed. |
+| `watch_add`, `watch_remove`, `watch_pause`, `ack_watch_event` | Only with `-enable-watch-write`: change the local watch list or acknowledge events. Every change is logged. |
 
 The valuation uses last Spot prices and up to three conversion steps. Stablecoins have no assumed USDT parity. Debts reduce value. Check `partial_valuation`, `unpriced_assets` and warnings about unavailable data. Other Earn products, staking, bots, copy trading and subaccounts are outside the total.
 
@@ -538,7 +539,7 @@ Detected flows do not count on their own:
 
 ### Watch list and events
 
-`okx-mcp watch` keeps a local list of pairs to watch, each with built-in detectors, and records what they find as events in the [local data store](#local-data-store). It needs no key: a pass reads public candles (the store first, then OKX for the missing closed ones), one Spot tickers request, the journal's open orders and the local news database. It never places, changes or cancels an order. An agent reads the list with `watch_list` and the events with `get_watch_events`; only the terminal changes the list.
+`okx-mcp watch` keeps a local list of pairs to watch, each with built-in detectors, and records what they find as events in the [local data store](#local-data-store). It needs no key: a pass reads public candles (the store first, then OKX for the missing closed ones), one Spot tickers request, the journal's open orders and the local news database. It never places, changes or cancels an order. An agent reads the list with `watch_list` and the events with `get_watch_events`. It can change the list only on a server started with `-enable-watch-write`.
 
 ```sh
 okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
@@ -549,6 +550,8 @@ okx-mcp watch events -severity action -since 2026-12-21
 okx-mcp watch wait -timeout 1h                 # block until a new action event; exit code 3
 okx-mcp watch pause SOL-USDT                   # resume, remove
 okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
+okx-mcp watch ack 12,13 -note "order still open"   # events -unacked shows the others
+okx-mcp watch changes                          # who changed the list, and when
 ```
 
 | Detector | Event | Default severity |
@@ -568,6 +571,8 @@ okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
 - **Deduplication.** An event has a key; the same key is recorded again only after its cooldown: 4 hours for moves, dips, volume and touched orders, 24 hours for spikes and ranges, 36 hours for daily closes and regimes, 7 days for a news item. Events are kept 90 days, and their IDs are never reused, so `after` works as a cursor.
 - **Entries.** At most 200, each with up to 10 detectors and a note of 200 characters. The ID is the pair, or `orders` for `*`; `-id` adds a second entry on the same pair, and `-replace` changes one. `-held` marks a held pair. `-ttl` (such as `7d` or `12h`, at most a year) removes the entry when it expires. `-source` is `user` or `agent`.
 - **Passes.** `watch once` runs one pass now. `watch serve -interval 5m` runs them until interrupted, and `daemon run` also runs one every `-watch-interval` (5 minutes by default, 0 to disable) when the list is not empty: one daemon per store, as for the [collector](#collector-daemon). Each pass covers the 5-minute range since the previous successful pass of the pair (15 minutes the first time). A pair OKX cannot complete is reported in `last_error` and tried again at the next pass. With 60 pairs, the first pass, which fills the store, took 58 s, and the next ones 19 s.
+- **Changes by an agent.** `serve -enable-watch-write` adds four tools: `watch_add`, `watch_remove`, `watch_pause` and `ack_watch_event`. They change the local list only, never the account. An entry added this way has the source `agent` and always expires, after 7 days unless `ttl` says otherwise. Every change to the list is logged with its origin: `cli` for this terminal, `mcp` for an agent, `scanner`, or `expiry`. `watch changes` lists them. `-tags` (or `tags`) links an entry to up to five order tags, such as `F-SOL-12`.
+- **Acknowledgment.** `watch ack` or `ack_watch_event` marks events as handled with a note; an event keeps its first acknowledgment. `watch events -unacked` and `unacked` show the rest.
 - **Range scanner.** `add-from-scan` reads a [range-scanner](#range-scanner) output and watches its best passing pairs as `scanner` entries with `range-swing` at the smallest step, `big-move` and `news-risk`. A user or agent entry on the same pair is kept as it is. A scanner entry the scan rejects twice in a row is removed.
 
 `watch_list` also says whether a daemon holds the store and how its last watch pass went. Without one, events appear only when the user runs a pass.

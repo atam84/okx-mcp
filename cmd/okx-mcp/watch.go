@@ -13,6 +13,7 @@ import (
 	"math"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -33,26 +34,6 @@ type exitStatus int
 func (e exitStatus) Error() string { return "exit status " + strconv.Itoa(int(e)) }
 
 const actionExit = exitStatus(3)
-
-// parseTTL reads Nd, Nh or a Go duration; 0 never expires.
-func parseTTL(s string) (time.Duration, error) {
-	s = strings.TrimSpace(s)
-	if s == "" || s == "0" {
-		return 0, nil
-	}
-	if days, ok := strings.CutSuffix(s, "d"); ok {
-		n, err := strconv.Atoi(days)
-		if err != nil || n < 0 {
-			return 0, errors.New("-ttl: use 7d, 12h or 0")
-		}
-		return time.Duration(n) * 24 * time.Hour, nil
-	}
-	d, err := time.ParseDuration(s)
-	if err != nil || d < 0 {
-		return 0, errors.New("-ttl: use 7d, 12h or 0")
-	}
-	return d, nil
-}
 
 // noInstruments completes a daemon market for the candle supplier, which
 // never lists instruments for the watch.
@@ -103,12 +84,16 @@ func runWatch(args []string) error {
 	}
 	var target string
 	switch action {
-	case "add", "remove", "pause", "resume":
+	case "add", "remove", "pause", "resume", "ack":
 		if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-			return fmt.Errorf("watch %s needs an %s first", action, map[bool]string{true: "instrument", false: "entry ID"}[action == "add"])
+			need := map[string]string{"add": "an instrument", "ack": "event IDs"}[action]
+			if need == "" {
+				need = "an entry ID"
+			}
+			return fmt.Errorf("watch %s needs %s first", action, need)
 		}
 		target, args = args[0], args[1:]
-	case "list", "events", "once", "wait", "serve", "add-from-scan":
+	case "list", "events", "once", "wait", "serve", "add-from-scan", "changes":
 	default:
 		return errors.New("unknown watch action, see help watch")
 	}
@@ -119,16 +104,18 @@ func runWatch(args []string) error {
 	detectors := fs.String("detectors", "", "add: detectors, NAME[:ARG...][@info|@action] separated by commas")
 	id := fs.String("id", "", "add: entry ID, default the instrument (orders for *)")
 	ttl := fs.String("ttl", "", "add, add-from-scan: lifetime such as 7d or 12h; 0 or empty never expires (add-from-scan: default 7d)")
-	note := fs.String("note", "", "add: free text, at most 200 characters")
+	note := fs.String("note", "", "add, ack: free text, at most 200 characters")
+	tags := fs.String("tags", "", "add: up to 5 order tags or strategies the entry follows, such as T-ARB-4,F-SOL-12")
+	unacked := fs.Bool("unacked", false, "events: only events not yet acknowledged")
 	source := fs.String("source", "user", "add: user or agent")
 	held := fs.Bool("held", false, "add: the instrument is held, which makes rises and spikes action events")
 	replace := fs.Bool("replace", false, "add: replace an entry with the same ID")
 	after := fs.Int64("after", -1, "events, wait: event ID cursor; wait defaults to the latest event")
-	since := fs.String("since", "", "events: first time (YYYY-MM-DD or RFC 3339, UTC)")
+	since := fs.String("since", "", "events, changes: first time (YYYY-MM-DD or RFC 3339, UTC)")
 	severity := fs.String("severity", "", "events: info or action; wait: default action, any for every event")
 	instrument := fs.String("instrument", "", "events: one instrument")
 	kind := fs.String("kind", "", "events: one event kind, such as big-move or order-touch")
-	limit := fs.Int("limit", 100, "events: at most this many, 1 to 1000")
+	limit := fs.Int("limit", 100, "events, changes: at most this many, 1 to 1000")
 	timeout := fs.Duration("timeout", 0, "wait: give up after this long, 0 waits until an event")
 	poll := fs.Duration("poll", 15*time.Second, "wait: time between reads of the store, 1s to 5m")
 	interval := fs.Duration("interval", 5*time.Minute, "serve: time between passes, 1m to 1h")
@@ -163,35 +150,67 @@ func runWatch(args []string) error {
 		if *source != "user" && *source != "agent" {
 			return errors.New("-source must be user or agent; add-from-scan adds scanner entries")
 		}
-		life, err := parseTTL(*ttl)
+		life, err := watch.ParseTTL(*ttl)
 		if err != nil {
 			return err
 		}
 		e, err := watch.NewEntry(*id, target, strings.Split(*detectors, ","), *source, *note, *held, life, now)
+		if err == nil {
+			err = e.SetTags(strings.Split(*tags, ","))
+		}
 		if err != nil {
 			return err
 		}
-		if err := watch.Add(ctx, store, e, *replace); err != nil {
+		if _, err := watch.Add(ctx, store, e, *replace, datastore.OriginCLI); err != nil {
 			return err
 		}
 		return encodeJSON(os.Stdout, e)
 	case "remove":
-		ok, err := store.RemoveWatchEntry(ctx, target)
+		ok, err := store.RemoveWatchEntry(ctx, target, datastore.OriginCLI, now)
 		if err == nil && !ok {
 			err = fmt.Errorf("no watch entry %s", target)
 		}
 		return err
 	case "pause", "resume":
-		ok, err := store.PauseWatchEntry(ctx, target, action == "pause", now)
+		ok, err := store.PauseWatchEntry(ctx, target, action == "pause", datastore.OriginCLI, now)
 		if err == nil && !ok {
 			err = fmt.Errorf("no watch entry %s", target)
 		}
 		return err
+	case "ack":
+		ids, err := eventIDs(target)
+		if err == nil {
+			err = checkNote(*note)
+		}
+		if err != nil {
+			return err
+		}
+		done, err := store.AckWatchEvents(ctx, ids, *note, datastore.OriginCLI, now)
+		if err != nil {
+			return err
+		}
+		return encodeJSON(os.Stdout, map[string]any{"acknowledged": done, "skipped": skippedIDs(ids, done)})
+	case "changes":
+		if *limit < 1 || *limit > 1000 {
+			return errors.New("-limit must be 1 to 1000")
+		}
+		var from int64
+		if *since != "" {
+			if from, _, err = cliWindow(*since, ""); err != nil {
+				return errors.New("-since: use YYYY-MM-DD or an RFC 3339 time")
+			}
+		}
+		list, err := store.WatchChanges(ctx, from, *limit)
+		if err != nil {
+			return err
+		}
+		return encodeJSON(os.Stdout, changeViews(list))
 	case "events":
 		f, err := eventFilter(*after, *since, *severity, *instrument, *kind, *limit)
 		if err != nil {
 			return err
 		}
+		f.Unacked = *unacked
 		list, err := store.WatchEvents(ctx, f)
 		if err != nil {
 			return err
@@ -218,13 +237,63 @@ func runWatch(args []string) error {
 	case "add-from-scan":
 		life := 7 * 24 * time.Hour
 		if *ttl != "" {
-			if life, err = parseTTL(*ttl); err != nil {
+			if life, err = watch.ParseTTL(*ttl); err != nil {
 				return err
 			}
 		}
 		return addFromScan(ctx, store, *file, *top, life, now)
 	}
 	return nil
+}
+
+// eventIDs reads 1 to 100 event IDs separated by commas.
+func eventIDs(s string) ([]int64, error) {
+	var ids []int64
+	for _, part := range strings.Split(s, ",") {
+		id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+		if err != nil || id < 1 {
+			return nil, fmt.Errorf("event IDs are positive numbers separated by commas, got %q", part)
+		}
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > 100 {
+		return nil, errors.New("at most 100 event IDs at once")
+	}
+	return ids, nil
+}
+
+func checkNote(note string) error {
+	if len([]rune(note)) > 200 || strings.ContainsFunc(note, func(r rune) bool { return r < 0x20 }) {
+		return errors.New("note: at most 200 characters, no control characters")
+	}
+	return nil
+}
+
+// skippedIDs are the requested events not acknowledged now: unknown,
+// pruned or acknowledged before.
+func skippedIDs(asked, done []int64) []int64 {
+	out := []int64{}
+	for _, id := range asked {
+		if !slices.Contains(done, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+type changeView struct {
+	datastore.WatchChange
+	Time string `json:"time"`
+}
+
+func changeViews(list []datastore.WatchChange) []changeView {
+	out := make([]changeView, len(list))
+	for i, c := range list {
+		out[i] = changeView{c, time.UnixMilli(c.TsMS).UTC().Format(time.RFC3339)}
+	}
+	return out
 }
 
 func eventFilter(after int64, since, severity, instrument, kind string, limit int) (datastore.WatchFilter, error) {
@@ -391,7 +460,7 @@ func addFromScan(ctx context.Context, store *datastore.Store, path string, top i
 		if !r.Passed {
 			if known && e.Source == "scanner" {
 				if prev, _, _ := store.WatchState(ctx, missKey); prev == "1" {
-					if _, err := store.RemoveWatchEntry(ctx, e.ID); err != nil {
+					if _, err := store.RemoveWatchEntry(ctx, e.ID, datastore.OriginScanner, now); err != nil {
 						return err
 					}
 					report.Removed = append(report.Removed, e.ID)
@@ -417,7 +486,7 @@ func addFromScan(ctx context.Context, store *datastore.Store, path string, top i
 		if err != nil {
 			return err
 		}
-		if err := watch.Add(ctx, store, entry, true); err != nil {
+		if _, err := watch.Add(ctx, store, entry, true, datastore.OriginScanner); err != nil {
 			return err
 		}
 		report.Added = append(report.Added, entry.ID)

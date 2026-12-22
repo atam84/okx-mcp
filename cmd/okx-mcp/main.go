@@ -124,6 +124,7 @@ func runServe(args []string) error {
 	hide := fs.Bool("hide-amounts", envBool(envHideAmounts), "hide quantities, values and totals; keep prices and allocation percentages")
 	demo := demoFlag(fs)
 	trading := fs.Bool("enable-trading", envBool(envTrading), "add the order tools; the API key then needs Trade permission")
+	watchWrite := fs.Bool("enable-watch-write", false, "add watch_add, watch_remove, watch_pause and ack_watch_event, which change the local watch list (logged), never the account")
 	pluginRoot := pluginsDirFlag(fs)
 	newsDB := newsDBFlag(fs)
 	dataDir := dataDirFlag(fs)
@@ -184,6 +185,9 @@ func runServe(args []string) error {
 	if *demo {
 		mode += ", demo trading"
 	}
+	if *watchWrite {
+		mode += ", watch list writes"
+	}
 	if credErr != nil {
 		logger.Printf("account tools disabled: %v", credErr)
 	} else {
@@ -203,7 +207,7 @@ func runServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := mcpserver.New(client, mcpserver.Options{NewsDB: *newsDB, Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
-		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo, KeyUse: keyUse, DataDir: *dataDir})
+		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo, KeyUse: keyUse, DataDir: *dataDir, WatchWrite: *watchWrite})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err
 	}

@@ -40,6 +40,7 @@ A key with Withdraw permission or an unknown permission is always refused. Permi
 |---|---|---|---|
 | `-demo` | `OKX_DEMO` | false | Demo account and demo key |
 | `-enable-trading` | `OKX_ENABLE_TRADING` | false | Register order tools |
+| `-enable-watch-write` | | false | Register `watch_add`, `watch_remove`, `watch_pause` and `ack_watch_event` (local watch list only, logged) |
 | `-max-order-usdt` | `OKX_MAX_ORDER_USDT` | 1000 | Max estimated value of one order that can open or add exposure; every Spot order counts |
 | `-max-risk-usdt` | | 5 | Max planned loss per entry, or per batch in total |
 | `-max-drawdown-bps` | | 500 | Block new exposure at this decline from the stored Trading-equity peak |
@@ -81,9 +82,9 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (63 when everything is enabled)
+## 4. MCP tools (67 when everything is enabled)
 
-53 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+53 tools are registered without trading or `-enable-watch-write`. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -137,7 +138,10 @@ The database is filled by the CLI (`okx-mcp news sync`, `news sync-prices`, `new
 | Tool | Key inputs | Returns |
 |---|---|---|
 | `watch_list` | — | `entries[]`: `id`, `instrument` (`*` = every Spot USDT pair with an open journal order), `detectors` in canonical form, `source` (`user`, `agent`, `scanner`), `note`, `held`, `paused`, `expires`, `last_pass`, `last_error`; `runner` (`running` when a daemon or `watch serve` holds the store, its last watch pass and errors); `last_event_id`; `note` when no daemon runs |
-| `get_watch_events` | `after` (event ID cursor), `since`, `severity` (`info`, `action`), `instrument`, `kind`, `limit` (1–500, default 100) | Events oldest first: `id`, `time`, `entry`, `instrument`, `detector`, `kind`, `severity`, `message`, `dedupe_key`, `data` (the measures: price, 1 h/4 h/24 h changes in %, RSI, volume ratio, level, touched order…); `next_after`, `more`, `last_event_id` |
+| `get_watch_events` | `after` (event ID cursor), `since`, `severity` (`info`, `action`), `instrument`, `kind`, `unacked`, `limit` (1–500, default 100) | Events oldest first: `id`, `time`, `entry`, `instrument`, `detector`, `kind`, `severity`, `message`, `dedupe_key`, `data` (the measures: price, 1 h/4 h/24 h changes in %, RSI, volume ratio, level, touched order…), `acked`, `ack_origin`, `ack_note`; `next_after`, `more`, `last_event_id` |
+| `watch_add` (only with `-enable-watch-write`) | `instrument`, `detectors`, `id`, `ttl` (default `7d`, at most `365d`, never 0), `note`, `tags` (≤5 order tags), `held`, `replace` | The entry, `source: agent`, and `replaced` |
+| `watch_remove`, `watch_pause` (only with `-enable-watch-write`) | `id`; `paused` (default true, false resumes) | The removed or changed entry |
+| `ack_watch_event` (only with `-enable-watch-write`) | `ids` (1–100), `note` | `acknowledged`, `skipped` (unknown, pruned or already acknowledged) |
 
 Detectors (grammar `NAME[:ARG...][@info|@action]`) and their default severity:
 - `price-cross:PRICE:up|down` (action): the 5-minute range since the last pass crossed the price; silent on the entry's first pass.
@@ -151,6 +155,8 @@ Detectors (grammar `NAME[:ARG...][@info|@action]`) and their default severity:
 - `range-swing:STEP:MIN[:HOURS]` (info): at least MIN round trips a day of STEP % on hourly closes over HOURS (6–96, default 48).
 
 A key repeats only after its cooldown (4 h; spikes and ranges 24 h; daily closes and regimes 36 h; news 7 days). Rules: an `order-touch` means the order **may** have filled; confirm with `get_order` before saying so. An event is a prompt to look, never an instruction to trade: an order still needs the user's request and confirmation. Only the terminal changes the list (`okx-mcp watch add|remove|pause|resume|add-from-scan`); suggest the command, do not claim to have added anything. Keep `next_after` as the cursor between calls. Events exist only if a daemon, `watch serve` or `watch once` runs passes; `watch_list.runner.running` false with an old `last_pass` means the events are stale.
+
+Writes (`watch_list.can_change` true): add or change an entry when the user asks or the user's own rules call for it (for example a `price-cross` on a stop level after placing an order), then say what you changed. Agent entries always expire (default 7 days); renew with `replace`. Removing or replacing a user's entry is allowed but tell the user. Acknowledge an event only after it was handled, with a note saying what was done (`get_order` checked, user told…). Every change, with its origin (`cli`, `mcp`, `scanner`, `expiry`), is logged and shown by `okx-mcp watch changes`.
 
 ### Simulation (offline, no key, no orders)
 
@@ -356,7 +362,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `setup [-demo]`, `status [-demo] [-offline]`, `forget [-demo]` | Store, check, remove a key. `status -offline` warns before an unused Trade key expires (OKX deletes a Trade key without IP allowlist after 14 days unused). |
 | `risk show [-offline]`, `risk rebase [-confirm]` | Inspect or reset the drawdown peak |
 | `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, a watch-list pass every `-watch-interval` (5m, 0 disables), retention. No key, no orders; one daemon per store (lease). |
-| `watch [list], add PAIR -detectors A,B [-ttl 7d -note -held -id -replace -source user\|agent], remove ID, pause ID, resume ID, events, once, wait, serve, add-from-scan -file FILE -top N` | Watch list and events, no key, no orders. `once` (one pass) and `wait` (block until a new action event, `-timeout`) exit with 3 when an action event appeared; `serve -interval 5m` runs passes alone. `add-from-scan` watches the best passing pairs of a `range-scanner` output as `scanner` entries and removes one rejected by two scans in a row. |
+| `watch [list], add PAIR -detectors A,B [-ttl 7d -note -tags -held -id -replace -source user\|agent], remove ID, pause ID, resume ID, ack IDS [-note], events [-unacked], changes, once, wait, serve, add-from-scan -file FILE -top N` | Watch list and events, no key, no orders. `changes` lists every change to the list with its origin. `once` (one pass) and `wait` (block until a new action event, `-timeout`) exit with 3 when an action event appeared; `serve -interval 5m` runs passes alone. `add-from-scan` watches the best passing pairs of a `range-scanner` output as `scanner` entries and removes one rejected by two scans in a row. |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
 | `value [report\|record\|flows\|import]` | Value history: report (by day or month), record a snapshot and detect flows, compare flows (`-accept` on the command line only), import a baseline, deposits and snapshots in okx-trading's `state.json` shape. Every action needs the stored API key (Read is enough), `import` included, to identify the account; only `report -offline` runs without it. |

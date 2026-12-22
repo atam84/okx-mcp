@@ -21,6 +21,7 @@ type WatchEntry struct {
 	Detectors  []string `json:"detectors" jsonschema:"NAME[:ARG...][@info|@action]"`
 	Source     string   `json:"source" jsonschema:"user, agent or scanner"`
 	Note       string   `json:"note,omitempty"`
+	Tags       []string `json:"tags,omitempty" jsonschema:"order tags or strategies the entry follows"`
 	Held       bool     `json:"held" jsonschema:"rises and spikes of a held pair are action events"`
 	Paused     bool     `json:"paused"`
 	Added      string   `json:"added"`
@@ -44,6 +45,7 @@ type WatchListResult struct {
 	Entries     []WatchEntry `json:"entries"`
 	Runner      WatchRunner  `json:"runner"`
 	LastEventID int64        `json:"last_event_id" jsonschema:"the newest event ID, a cursor for get_watch_events"`
+	CanChange   bool         `json:"can_change" jsonschema:"watch_add, watch_remove, watch_pause and ack_watch_event are enabled on this server"`
 	Note        string       `json:"note,omitempty"`
 }
 
@@ -54,6 +56,7 @@ type watchEventsInput struct {
 	Instrument string `json:"instrument,omitempty" jsonschema:"such as SOL-USDT"`
 	Kind       string `json:"kind,omitempty" jsonschema:"price-cross, big-move, oversold-dip, overbought-spike, volume-spike, daily-close-level, regime-flip, news-risk, order-touch or range-swing"`
 	Limit      int    `json:"limit,omitempty" jsonschema:"at most this many events, 1 to 500, default 100"`
+	Unacked    bool   `json:"unacked,omitempty" jsonschema:"only events not yet acknowledged"`
 }
 
 // WatchEvent is one recorded event.
@@ -68,6 +71,9 @@ type WatchEvent struct {
 	Message    string         `json:"message"`
 	Key        string         `json:"dedupe_key" jsonschema:"the same key repeats only after its cooldown"`
 	Data       map[string]any `json:"data" jsonschema:"the measures behind the event"`
+	Acked      string         `json:"acked,omitempty" jsonschema:"when the event was acknowledged, empty if not"`
+	AckOrigin  string         `json:"ack_origin,omitempty" jsonschema:"cli (the user's terminal) or mcp"`
+	AckNote    string         `json:"ack_note,omitempty"`
 }
 
 // WatchEventsResult answers get_watch_events.
@@ -85,6 +91,18 @@ func stamp(ms int64) string {
 	return time.UnixMilli(ms).UTC().Format(time.RFC3339)
 }
 
+func entryView(e watch.Entry) WatchEntry {
+	specs := make([]string, len(e.Specs))
+	for i, d := range e.Specs {
+		specs[i] = d.String()
+	}
+	if len(specs) == 0 && e.Detectors != "" {
+		_ = json.Unmarshal([]byte(e.Detectors), &specs)
+	}
+	return WatchEntry{ID: e.ID, Instrument: e.Instrument, Detectors: specs, Source: e.Source, Note: e.Note, Tags: e.Tags,
+		Held: e.Held, Paused: e.Paused, Added: stamp(e.AddedMS), Expires: stamp(e.ExpiresMS), LastPass: stamp(e.LastPassMS), LastError: e.LastError}
+}
+
 func (s *service) watchList(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, WatchListResult, error) {
 	out := WatchListResult{Entries: []WatchEntry{}}
 	store, err := s.dataStore(ctx)
@@ -96,13 +114,9 @@ func (s *service) watchList(ctx context.Context, _ *mcp.CallToolRequest, _ struc
 		return nil, out, err
 	}
 	for _, e := range list {
-		specs := make([]string, len(e.Specs))
-		for i, d := range e.Specs {
-			specs[i] = d.String()
-		}
-		out.Entries = append(out.Entries, WatchEntry{ID: e.ID, Instrument: e.Instrument, Detectors: specs, Source: e.Source, Note: e.Note,
-			Held: e.Held, Paused: e.Paused, Added: stamp(e.AddedMS), Expires: stamp(e.ExpiresMS), LastPass: stamp(e.LastPassMS), LastError: e.LastError})
+		out.Entries = append(out.Entries, entryView(e))
 	}
+	out.CanChange = s.opts.WatchWrite
 	if out.LastEventID, err = store.LastWatchEvent(ctx); err != nil {
 		return nil, out, err
 	}
@@ -151,7 +165,7 @@ func (s *service) getWatchEvents(ctx context.Context, _ *mcp.CallToolRequest, in
 		return nil, out, err
 	}
 	list, err := store.WatchEvents(ctx, datastore.WatchFilter{After: in.After, Since: from, Severity: severity,
-		Instrument: strings.ToUpper(strings.TrimSpace(in.Instrument)), Kind: strings.TrimSpace(in.Kind), Limit: limit + 1})
+		Instrument: strings.ToUpper(strings.TrimSpace(in.Instrument)), Kind: strings.TrimSpace(in.Kind), Unacked: in.Unacked, Limit: limit + 1})
 	if err != nil {
 		return nil, out, err
 	}
@@ -163,7 +177,7 @@ func (s *service) getWatchEvents(ctx context.Context, _ *mcp.CallToolRequest, in
 		data := map[string]any{}
 		_ = json.Unmarshal([]byte(e.Data), &data)
 		out.Events = append(out.Events, WatchEvent{ID: e.ID, Time: stamp(e.TsMS), Entry: e.Entry, Instrument: e.Instrument, Detector: e.Detector,
-			Kind: e.Kind, Severity: e.Severity, Message: e.Message, Key: e.Key, Data: data})
+			Kind: e.Kind, Severity: e.Severity, Message: e.Message, Key: e.Key, Data: data, Acked: stamp(e.AckedMS), AckOrigin: e.AckOrigin, AckNote: e.AckNote})
 		out.NextAfter = e.ID
 	}
 	if out.LastEventID, err = store.LastWatchEvent(ctx); err != nil {

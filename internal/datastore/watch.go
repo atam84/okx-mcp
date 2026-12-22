@@ -3,26 +3,36 @@ package datastore
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
-	"strings"
+	"fmt"
 	"time"
+)
+
+// Origins of a watch list change.
+const (
+	OriginCLI     = "cli"
+	OriginMCP     = "mcp"
+	OriginScanner = "scanner"
+	OriginExpiry  = "expiry"
 )
 
 // WatchEntry is one instrument under watch (PL-03). Detectors holds the
 // detector specifications as a JSON array; the watch package parses it.
 type WatchEntry struct {
-	ID         string `json:"id"`
-	Instrument string `json:"instrument"`
-	Detectors  string `json:"-"`
-	Source     string `json:"source"`
-	Note       string `json:"note,omitempty"`
-	Held       bool   `json:"held"`
-	Paused     bool   `json:"paused"`
-	AddedMS    int64  `json:"added_ms"`
-	ExpiresMS  int64  `json:"expires_ms,omitempty"`
-	UpdatedMS  int64  `json:"updated_ms"`
-	LastPassMS int64  `json:"last_pass_ms,omitempty"`
-	LastError  string `json:"last_error,omitempty"`
+	ID         string   `json:"id"`
+	Instrument string   `json:"instrument"`
+	Detectors  string   `json:"-"`
+	Source     string   `json:"source"`
+	Note       string   `json:"note,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+	Held       bool     `json:"held"`
+	Paused     bool     `json:"paused"`
+	AddedMS    int64    `json:"added_ms"`
+	ExpiresMS  int64    `json:"expires_ms,omitempty"`
+	UpdatedMS  int64    `json:"updated_ms"`
+	LastPassMS int64    `json:"last_pass_ms,omitempty"`
+	LastError  string   `json:"last_error,omitempty"`
 }
 
 // WatchAlert is a candidate event. It becomes an event unless the same
@@ -44,6 +54,19 @@ type WatchEvent struct {
 	Message    string `json:"message"`
 	Data       string `json:"-"`
 	Key        string `json:"dedupe_key"`
+	AckedMS    int64  `json:"acked_ms,omitempty"`
+	AckOrigin  string `json:"ack_origin,omitempty"`
+	AckNote    string `json:"ack_note,omitempty"`
+}
+
+// WatchChange is one logged change to the watch list or its events.
+type WatchChange struct {
+	ID     int64           `json:"id"`
+	TsMS   int64           `json:"ts_ms"`
+	Origin string          `json:"origin"`
+	Action string          `json:"action"`
+	Entry  string          `json:"entry"`
+	Detail json.RawMessage `json:"detail"`
 }
 
 // WatchFilter selects events after a cursor, oldest first.
@@ -53,33 +76,95 @@ type WatchFilter struct {
 	Severity   string
 	Instrument string
 	Kind       string
+	Unacked    bool
 	Limit      int
 }
 
 // ErrWatchExists refuses to replace an entry implicitly.
 var ErrWatchExists = errors.New("a watch entry with this ID exists")
 
-const watchColumns = `id, instrument, detectors, source, note, held, paused, added_ms, expires_ms, updated_ms, last_pass_ms, last_error`
+const watchColumns = `id, instrument, detectors, source, note, tags, held, paused, added_ms, expires_ms, updated_ms, last_pass_ms, last_error`
 
 func scanWatch(row interface{ Scan(...any) error }) (WatchEntry, error) {
 	var e WatchEntry
-	err := row.Scan(&e.ID, &e.Instrument, &e.Detectors, &e.Source, &e.Note, &e.Held, &e.Paused, &e.AddedMS, &e.ExpiresMS, &e.UpdatedMS, &e.LastPassMS, &e.LastError)
+	var tags string
+	err := row.Scan(&e.ID, &e.Instrument, &e.Detectors, &e.Source, &e.Note, &tags, &e.Held, &e.Paused, &e.AddedMS, &e.ExpiresMS, &e.UpdatedMS, &e.LastPassMS, &e.LastError)
+	if err == nil && tags != "" && tags != "[]" {
+		if json.Unmarshal([]byte(tags), &e.Tags) != nil {
+			e.Tags = nil
+		}
+	}
 	return e, err
 }
 
-// AddWatchEntry stores a new entry, or replaces one with the same ID when
-// replace is set. The pass state of a replaced entry restarts.
-func (s *Store) AddWatchEntry(ctx context.Context, e WatchEntry, replace bool) error {
-	verb := "INSERT"
-	if replace {
-		verb = "INSERT OR REPLACE"
+// logChange appends to the change log.
+func logChange(ctx context.Context, x execer, at int64, origin, action, entry string, detail any) error {
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		return err
 	}
-	_, err := s.db.ExecContext(ctx, verb+" INTO watch_entries("+watchColumns+") VALUES(?,?,?,?,?,?,?,?,?,?,0,'')",
-		e.ID, e.Instrument, e.Detectors, e.Source, e.Note, e.Held, e.Paused, e.AddedMS, e.ExpiresMS, e.UpdatedMS)
-	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
-		return ErrWatchExists
-	}
+	_, err = x.ExecContext(ctx, "INSERT INTO watch_changes(ts_ms, origin, action, entry, detail) VALUES(?,?,?,?,?)", at, origin, action, entry, string(raw))
 	return err
+}
+
+func validOrigin(origin string) error {
+	switch origin {
+	case OriginCLI, OriginMCP, OriginScanner, OriginExpiry:
+		return nil
+	}
+	return fmt.Errorf("unknown change origin %q", origin)
+}
+
+// AddWatchEntry stores a new entry, or replaces one with the same ID when
+// replace is set, and logs the change. The pass state of a replaced entry
+// restarts. It reports whether an entry was replaced.
+func (s *Store) AddWatchEntry(ctx context.Context, e WatchEntry, replace bool, origin string) (bool, error) {
+	if err := validOrigin(origin); err != nil {
+		return false, err
+	}
+	tags, err := json.Marshal(e.Tags)
+	if err != nil || e.Tags == nil {
+		tags = []byte("[]")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	var previous string
+	err = tx.QueryRowContext(ctx, "SELECT source FROM watch_entries WHERE id=?", e.ID).Scan(&previous)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return false, err
+	case !replace:
+		return false, ErrWatchExists
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO watch_entries("+watchColumns+") VALUES(?,?,?,?,?,?,?,?,?,?,?,0,'')",
+		e.ID, e.Instrument, e.Detectors, e.Source, e.Note, string(tags), e.Held, e.Paused, e.AddedMS, e.ExpiresMS, e.UpdatedMS); err != nil {
+		return false, err
+	}
+	action := "add"
+	if previous != "" {
+		action = "replace"
+	}
+	detail := map[string]any{"instrument": e.Instrument, "detectors": json.RawMessage(e.Detectors), "source": e.Source, "held": e.Held}
+	if e.ExpiresMS > 0 {
+		detail["expires_ms"] = e.ExpiresMS
+	}
+	if e.Note != "" {
+		detail["note"] = e.Note
+	}
+	if len(e.Tags) > 0 {
+		detail["tags"] = e.Tags
+	}
+	if previous != "" {
+		detail["replaced_source"] = previous
+	}
+	if err = logChange(ctx, tx, e.UpdatedMS, origin, action, e.ID, detail); err != nil {
+		return false, err
+	}
+	return previous != "", tx.Commit()
 }
 
 // WatchEntries lists every entry by ID, expired ones included.
@@ -100,24 +185,130 @@ func (s *Store) WatchEntries(ctx context.Context) ([]WatchEntry, error) {
 	return out, rows.Err()
 }
 
-// RemoveWatchEntry deletes an entry and reports whether it existed.
-func (s *Store) RemoveWatchEntry(ctx context.Context, id string) (bool, error) {
-	r, err := s.db.ExecContext(ctx, "DELETE FROM watch_entries WHERE id=?", id)
-	if err != nil {
-		return false, err
+// WatchEntryByID reads one entry.
+func (s *Store) WatchEntryByID(ctx context.Context, id string) (WatchEntry, bool, error) {
+	e, err := scanWatch(s.db.QueryRowContext(ctx, "SELECT "+watchColumns+" FROM watch_entries WHERE id=?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return e, false, nil
 	}
-	n, err := r.RowsAffected()
-	return n > 0, err
+	return e, err == nil, err
 }
 
-// PauseWatchEntry pauses or resumes an entry and reports whether it exists.
-func (s *Store) PauseWatchEntry(ctx context.Context, id string, paused bool, now time.Time) (bool, error) {
-	r, err := s.db.ExecContext(ctx, "UPDATE watch_entries SET paused=?, updated_ms=? WHERE id=?", paused, now.UnixMilli(), id)
+// RemoveWatchEntry deletes an entry, logs it and reports whether it existed.
+func (s *Store) RemoveWatchEntry(ctx context.Context, id, origin string, now time.Time) (bool, error) {
+	if err := validOrigin(origin); err != nil {
+		return false, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
-	n, err := r.RowsAffected()
-	return n > 0, err
+	defer tx.Rollback()
+	e, err := scanWatch(tx.QueryRowContext(ctx, "SELECT "+watchColumns+" FROM watch_entries WHERE id=?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM watch_entries WHERE id=?", id); err != nil {
+		return false, err
+	}
+	if err = logChange(ctx, tx, now.UnixMilli(), origin, "remove", id, map[string]any{"instrument": e.Instrument, "detectors": json.RawMessage(e.Detectors), "source": e.Source}); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+// PauseWatchEntry pauses or resumes an entry, logs it and reports whether
+// it exists.
+func (s *Store) PauseWatchEntry(ctx context.Context, id string, paused bool, origin string, now time.Time) (bool, error) {
+	if err := validOrigin(origin); err != nil {
+		return false, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	r, err := tx.ExecContext(ctx, "UPDATE watch_entries SET paused=?, updated_ms=? WHERE id=?", paused, now.UnixMilli(), id)
+	if err != nil {
+		return false, err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	action := "resume"
+	if paused {
+		action = "pause"
+	}
+	if err = logChange(ctx, tx, now.UnixMilli(), origin, action, id, map[string]any{}); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+// AckWatchEvents marks events as handled, with a note, and logs it. Events
+// already acknowledged keep their first acknowledgment. It returns the IDs
+// acknowledged now.
+func (s *Store) AckWatchEvents(ctx context.Context, ids []int64, note, origin string, now time.Time) ([]int64, error) {
+	if err := validOrigin(origin); err != nil {
+		return nil, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	at := now.UnixMilli()
+	done := []int64{}
+	for _, id := range ids {
+		r, err := tx.ExecContext(ctx, "UPDATE watch_events SET acked_ms=?, ack_origin=?, ack_note=? WHERE id=? AND acked_ms=0", at, origin, note, id)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := r.RowsAffected(); err != nil {
+			return nil, err
+		} else if n > 0 {
+			done = append(done, id)
+		}
+	}
+	if len(done) > 0 {
+		detail := map[string]any{"events": done}
+		if note != "" {
+			detail["note"] = note
+		}
+		if err = logChange(ctx, tx, at, origin, "ack", "", detail); err != nil {
+			return nil, err
+		}
+	}
+	return done, tx.Commit()
+}
+
+// WatchChanges returns the logged changes from since, newest first.
+func (s *Store) WatchChanges(ctx context.Context, since int64, limit int) ([]WatchChange, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT id, ts_ms, origin, action, entry, detail FROM watch_changes WHERE ts_ms>=? ORDER BY id DESC LIMIT ?", since, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []WatchChange{}
+	for rows.Next() {
+		var c WatchChange
+		var detail string
+		if err := rows.Scan(&c.ID, &c.TsMS, &c.Origin, &c.Action, &c.Entry, &detail); err != nil {
+			return nil, err
+		}
+		c.Detail = json.RawMessage(detail)
+		if !json.Valid(c.Detail) {
+			c.Detail = json.RawMessage("{}")
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 // WatchPassed records an entry's last pass and its error, empty when sound.
@@ -169,8 +360,11 @@ func (s *Store) RecordWatch(ctx context.Context, alerts []WatchAlert, now time.T
 
 // WatchEvents returns the events after f.After, oldest first.
 func (s *Store) WatchEvents(ctx context.Context, f WatchFilter) ([]WatchEvent, error) {
-	q := "SELECT id, ts_ms, entry, instrument, detector, kind, severity, message, data, dedupe FROM watch_events WHERE id>? AND ts_ms>=?"
+	q := "SELECT id, ts_ms, entry, instrument, detector, kind, severity, message, data, dedupe, acked_ms, ack_origin, ack_note FROM watch_events WHERE id>? AND ts_ms>=?"
 	args := []any{f.After, f.Since}
+	if f.Unacked {
+		q += " AND acked_ms=0"
+	}
 	for _, c := range []struct{ col, v string }{{"severity", f.Severity}, {"instrument", f.Instrument}, {"kind", f.Kind}} {
 		if c.v != "" {
 			q += " AND " + c.col + "=?"
@@ -191,7 +385,7 @@ func (s *Store) WatchEvents(ctx context.Context, f WatchFilter) ([]WatchEvent, e
 	var out []WatchEvent
 	for rows.Next() {
 		var e WatchEvent
-		if err := rows.Scan(&e.ID, &e.TsMS, &e.Entry, &e.Instrument, &e.Detector, &e.Kind, &e.Severity, &e.Message, &e.Data, &e.Key); err != nil {
+		if err := rows.Scan(&e.ID, &e.TsMS, &e.Entry, &e.Instrument, &e.Detector, &e.Kind, &e.Severity, &e.Message, &e.Data, &e.Key, &e.AckedMS, &e.AckOrigin, &e.AckNote); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
@@ -241,25 +435,37 @@ func (s *Store) PruneWatch(ctx context.Context, now time.Time, keepEvents, keepK
 	}
 	defer tx.Rollback()
 	at := now.UnixMilli()
-	rows, err := tx.QueryContext(ctx, "SELECT id FROM watch_entries WHERE expires_ms>0 AND expires_ms<=?", at)
+	rows, err := tx.QueryContext(ctx, "SELECT id, instrument, expires_ms FROM watch_entries WHERE expires_ms>0 AND expires_ms<=?", at)
 	if err != nil {
 		return nil, err
 	}
+	type gone struct {
+		id, inst string
+		at       int64
+	}
+	var removed []gone
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var g gone
+		if err := rows.Scan(&g.id, &g.inst, &g.at); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		expired = append(expired, id)
+		removed = append(removed, g)
+		expired = append(expired, g.id)
 	}
 	rows.Close()
+	for _, g := range removed {
+		if err := logChange(ctx, tx, at, OriginExpiry, "expire", g.id, map[string]any{"instrument": g.inst, "expires_ms": g.at}); err != nil {
+			return nil, err
+		}
+	}
 	for _, st := range []struct {
 		q   string
 		arg int64
 	}{
 		{"DELETE FROM watch_entries WHERE expires_ms>0 AND expires_ms<=?", at},
 		{"DELETE FROM watch_events WHERE ts_ms<?", at - keepEvents.Milliseconds()},
+		{"DELETE FROM watch_changes WHERE ts_ms<?", at - keepEvents.Milliseconds()},
 		{"DELETE FROM watch_fired WHERE at_ms<?", at - keepKeys.Milliseconds()},
 		// A pass rewrites the state of every active detector.
 		{"DELETE FROM watch_state WHERE updated_ms<?", at - keepKeys.Milliseconds()},

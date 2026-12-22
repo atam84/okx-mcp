@@ -42,7 +42,7 @@ func commands() []command {
 		{"forget", "Remove the stored key for the selected environment.", "[-demo]", "", runForget},
 		{"risk", "Show the drawdown baseline or rebase it after a withdrawal.", "[show [-offline] | rebase [-confirm]] [-demo] [-max-drawdown-bps N]", "risk show -demo", runRisk},
 		{"daemon", "Collect public candles, tickers and news into the data store.", "[run|status] [-instruments PAIR,...] [options]", "daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx", runDaemon},
-		{"watch", "Watch pairs with built-in detectors and record events, without a key.", "[list|add PAIR|remove ID|pause ID|resume ID|events|once|wait|serve|add-from-scan] [options]", "watch add SOL-USDT -detectors price-cross:65.16:up,big-move -ttl 7d", runWatch},
+		{"watch", "Watch pairs with built-in detectors and record events, without a key.", "[list|add PAIR|remove ID|pause ID|resume ID|ack IDS|events|changes|once|wait|serve|add-from-scan] [options]", "watch add SOL-USDT -detectors price-cross:65.16:up,big-move -ttl 7d", runWatch},
 		{"journal", "Sync, list and label the order journal and its results by strategy.", "[show|sync|pnl|label] [options]", "journal pnl -strategy T -detail", runJournal},
 		{"value", "Follow the account's value against the money put in, by day or month.", "[report|record|flows|import] [options]", "value report -by month", runValue},
 		{"reconcile", "Compare expected open orders with OKX and recent fills with the journal.", "[-file FILE|-] [-fills-since DATE] [-fix-journal] [-demo]", "reconcile -file expected.json", runReconcile},
@@ -128,7 +128,10 @@ func printCommandHelp(fs *flag.FlagSet) {
 			"both exit with 3 when an action event appeared. serve runs passes every -interval, as a daemon with\n"+
 			"the watch only; daemon run also runs them every -watch-interval. add-from-scan watches the best\n"+
 			"passing pairs of a range-scanner output as scanner entries and removes one the scan rejects twice.\n"+
-			"No key is loaded and no order can be placed, changed or canceled. Events are kept 90 days.")
+			"ack 12,13 -note TEXT marks events as handled; events -unacked shows the others. changes lists every\n"+
+			"change to the list, from this terminal (cli), an agent (mcp, with serve -enable-watch-write), the\n"+
+			"scanner or an expiry. No key is loaded and no order can be placed, changed or canceled. Events and\n"+
+			"changes are kept 90 days.")
 	case "daemon":
 		fmt.Fprintln(w, "run collects until interrupted: each pass completes the last 600 closed periods of every pair and timeframe,\nstores a ticker snapshot per pair, syncs news every -news-interval, runs the watch list every -watch-interval and prunes hourly with -retention.\nNo key is loaded and no order can be sent. One daemon per store: a second one refuses to start\nwhile the first renews its lease. status shows the lease and the last run of each collector.")
 	case "data":

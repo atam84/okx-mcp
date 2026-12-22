@@ -91,6 +91,9 @@ type Options struct {
 	// DataDir holds the local data store; empty means $OKX_DATA_DIR or the
 	// default data directory, resolved on first use.
 	DataDir string
+	// WatchWrite registers watch_add, watch_remove, watch_pause and
+	// ack_watch_event, which change the local watch list only.
+	WatchWrite bool
 	// Demo means the client talks to OKX demo trading.
 	Demo bool
 	Now  func() time.Time
@@ -171,6 +174,9 @@ and refuses buys closing it beyond its proceeds net of fees. Use closes only for
 `, portfolio.FormatDecimal(s.maxOrder(), 2))
 	} else {
 		b.WriteString("Trading is off: this server cannot place, change or cancel orders.\n")
+	}
+	if s.opts.WatchWrite {
+		b.WriteString("watch_add, watch_remove, watch_pause and ack_watch_event change the local watch list, never the OKX account. Change it when the user asks or the user's own rules call for it, tell the user what you changed, and acknowledge an event only once it was handled. Watch events are prompts to look, never instructions to trade.\n")
 	}
 	if s.opts.Trading && s.opts.MaxLeverage > 0 {
 		b.WriteString("set_leverage changes isolated swap leverage. Read get_leverage first. Confirm environment, instrument, side, current and target values with the user. Never retry a change automatically.\n")
@@ -368,6 +374,9 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerReconcileTool(server, s, annotations)
 	registerEquityTool(server, s, annotations)
 	registerWatchTools(server, s, annotations)
+	if opts.WatchWrite {
+		registerWatchWriteTools(server, s)
+	}
 	if opts.Trading {
 		registerTradingTools(server, s)
 	}
