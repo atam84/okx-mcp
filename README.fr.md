@@ -291,6 +291,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
 | `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois. Chaque action lit le compte avec la clé API enregistrée (Read suffit), `import` compris ; seul `report -offline` s’en passe |
 | `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
+| `watch [list\|add\|remove\|pause\|resume\|events\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -419,7 +420,7 @@ Pour un client distant compatible avec un jeton Bearer et un réseau privé, con
 <a id="tools"></a>
 ## Outils MCP
 
-Le serveur local enregistre **51 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
+Le serveur local enregistre **53 outils hors trading**, dont certains exigent une clé ou un plugin approuvé. Les **9 outils de trading** et le **réglage du levier** sont optionnels. Le serveur mobile a son propre registre de quatre outils publics.
 
 ### Compte et portefeuille
 
@@ -439,6 +440,7 @@ Le serveur local enregistre **51 outils hors trading**, dont certains exigent un
 | [`get_order_journal`, `get_strategy_pnl`](#journal-dordres-et-résultats-par-stratégie) | Journal d’ordres avec étiquettes, raisons, liens et exécutions, et résultats par stratégie. |
 | [`reconcile_orders`](#rapprochement-des-ordres-ouverts) | Ordres ouverts manquants, inattendus ou différents, et exécutions absentes du journal. |
 | [`get_equity_report`](#valeur-et-argent-mis) | Valeur, argent mis, résultat, part marché et part trading, par jour ou par mois. |
+| [`watch_list`, `get_watch_events`](#liste-de-surveillance-et-événements) | La liste de surveillance et les événements de ses passages, après un curseur. Sans clé. |
 
 Les estimations utilisent les derniers prix Spot, jusqu’à trois conversions et des calculs rationnels. Aucun stablecoin n’est supposé égal à 1 USDT. Les capitaux propres Trading incluent le résultat latent des dérivés concernés. Les dettes diminuent la valeur. Les actifs sans cours figurent dans `unpriced_assets` et sont exclus du total. Vérifier `partial_valuation` et les avertissements, notamment si Simple Earn Flexible est indisponible. Le total exclut les autres produits Earn, le staking, les produits structurés, les robots, le copy trading et les sous-comptes.
 
@@ -565,6 +567,42 @@ Les flux détectés ne comptent pas d’eux-mêmes :
 
 `okx-mcp value import -file FILE` lit une base de départ, des `deposits`, des `withdrawals` et des `snapshots` au format de `state.json` d’okx-trading, en ignorant les autres clés. Il a besoin de la clé API enregistrée, Read suffit, même s’il ne lit qu’un fichier : il demande seulement à OKX la configuration du compte, pour ranger les lignes sous le compte de la clé. Seul `value report -offline` fonctionne sans clé. Un dépôt donne `time`, `amount` (sa valeur en USDT à l’arrivée) et, pour un coin, `asset` et `qty`. Une base importée remplace la précédente ; sans elle, le premier instantané sert de base. `value report` reprend l’outil, `value record` collecte seulement, et `data stats` compte l’historique. Avec `serve -hide-amounts`, le rapport ne garde que les pourcentages.
 
+### Liste de surveillance et événements
+
+`okx-mcp watch` tient une liste locale de paires à surveiller, chacune avec des détecteurs intégrés, et range ce qu’ils trouvent comme événements dans le [magasin de données local](#magasin-de-données-local). Aucune clé n’est nécessaire. Un passage lit les bougies publiques (le magasin d’abord, puis OKX pour les bougies clôturées manquantes), fait une requête de tickers Spot, lit les ordres ouverts du journal et la base d’actualités locale. Il ne passe, ne modifie et n’annule jamais d’ordre. Un agent lit la liste avec `watch_list` et les événements avec `get_watch_events` ; seul le terminal modifie la liste.
+
+```sh
+okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
+okx-mcp watch add '*' -detectors order-touch   # chaque paire Spot USDT avec un ordre ouvert dans le journal
+okx-mcp watch                                  # la liste (watch list)
+okx-mcp watch once                             # un passage ; code de sortie 3 si un événement action est apparu
+okx-mcp watch events -severity action -since 2026-12-21
+okx-mcp watch wait -timeout 1h                 # attend un nouvel événement action ; code de sortie 3
+okx-mcp watch pause SOL-USDT                   # resume, remove
+okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
+```
+
+| Détecteur | Événement | Gravité par défaut |
+|---|---|---|
+| `price-cross:PRIX:up\|down` | Le plus haut ou le plus bas en 5 minutes depuis le dernier passage a franchi le prix | action |
+| `big-move[:PCT_1H:PCT_4H]` | Variation d’au moins 3 % en 1 h ou 4 % en 4 h pour BTC et ETH, 5 % et 8 % pour les autres | action en baisse ou si détenue, sinon info |
+| `rsi[:BAS:BAISSE:HAUT:HAUSSE]` | `oversold-dip` : RSI(14) des bougies d’une heure ≤ 25 et variation sur 24 h ≤ −8 % ; `overbought-spike` : ≥ 78 et ≥ +10 % | creux en action ; pic en info, en action si détenue |
+| `volume-spike[:RATIO:PCT]` | Volume de la dernière heure au moins 4 fois la moyenne horaire sur 24 h, avec un mouvement d’au moins 2 % en 1 h | info |
+| `daily-close-level:PRIX:below\|above:1d\|1d_okx` | La dernière clôture quotidienne a passé le niveau (`1d` clôt à 00:00 UTC, `1d_okx` à 16:00 UTC) | action |
+| `regime:JOURS:1d\|1d_okx` | La clôture quotidienne est passée de l’autre côté de sa moyenne simple sur JOURS (2 à 200) | action |
+| `news-risk` | Actualité de sécurité, de retrait de cotation ou de panne réseau sur l’actif dans les dernières 24 h, d’après la base locale | action |
+| `order-touch` | Le prix, le déclencheur ou une jambe TP/SL d’un ordre ouvert du journal était dans la fourchette depuis le dernier passage : il a peut-être été exécuté | action |
+| `range-swing:PAS:MIN[:HEURES]` | Au moins MIN allers-retours par jour de PAS % sur les clôtures horaires des HEURES dernières (6 à 96, 48 par défaut) | info |
+
+`@info` ou `@action` après un détecteur fixe sa gravité, comme `big-move@info`. `price-cross` et `regime` notent le prix ou le régime au premier passage et signalent à partir du suivant. Les mesures et les seuils reprennent `watch.py` d’okx-trading : rejoués sur le 19 décembre 2026 avec 19 paires, les deux donnent les mêmes 51 alertes. Une différence : une clôture quotidienne est désignée par son heure de clôture (`2026-12-21 16:00 UTC`), là où `watch.py` donne le jour d’ouverture de la bougie.
+
+- **Dédoublonnage.** Chaque événement a une clé ; la même clé n’est enregistrée à nouveau qu’après son délai : 4 heures pour les mouvements, creux, volumes et ordres touchés, 24 heures pour les pics et les ranges, 36 heures pour les clôtures quotidiennes et les régimes, 7 jours pour une actualité. Les événements sont gardés 90 jours et leurs identifiants ne sont jamais réutilisés : `after` sert de curseur.
+- **Entrées.** 200 au plus, chacune avec 10 détecteurs au plus et une note de 200 caractères. L’identifiant est la paire, ou `orders` pour `*` ; `-id` ajoute une seconde entrée sur la même paire et `-replace` en modifie une. `-held` marque une paire détenue. `-ttl` (par exemple `7d` ou `12h`, un an au plus) retire l’entrée à son expiration. `-source` vaut `user` ou `agent`.
+- **Passages.** `watch once` fait un passage tout de suite. `watch serve -interval 5m` en fait jusqu’à interruption, et `daemon run` en fait aussi un toutes les `-watch-interval` (5 minutes par défaut, 0 pour désactiver) quand la liste n’est pas vide : un seul démon par magasin, comme pour le [démon de collecte](#démon-de-collecte). Chaque passage couvre la fourchette en 5 minutes depuis le dernier passage réussi de la paire (15 minutes la première fois). Une paire qu’OKX ne permet pas de compléter est signalée dans `last_error` et reprise au passage suivant. Avec 60 paires, le premier passage, qui remplit le magasin, a pris 58 s, et les suivants 19 s.
+- **Scanner de ranges.** `add-from-scan` lit une sortie du [scanner de ranges](#scanner-de-ranges) et surveille ses meilleures paires retenues comme entrées `scanner`, avec `range-swing` au plus petit pas, `big-move` et `news-risk`. Une entrée `user` ou `agent` sur la même paire est laissée telle quelle. Une entrée `scanner` rejetée par deux analyses de suite est retirée.
+
+`watch_list` indique aussi si un démon tient le magasin et comment s’est passé son dernier passage de surveillance. Sans démon, les événements n’apparaissent que lorsque l’utilisateur lance un passage.
+
 <a id="core-and-trading-buckets"></a>
 ## Poches du portefeuille
 
@@ -619,6 +657,8 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |
 | `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
+| `watch once` ou `watch wait` sort avec le code 3 | Un événement action a été enregistré ; ce n’est pas une erreur. Le lire avec `watch events -severity action`. |
+| Une entrée de surveillance affiche `last_error` | Cette paire n’a pas pu être lue ou évaluée au dernier passage, par exemple un `regime` sans assez de bougies quotidiennes ; les autres paires ont été évaluées. |
 
 ## Stops suiveurs
 
@@ -1466,6 +1506,7 @@ ou `demo.db`, dans `-data-dir`, `OKX_DATA_DIR` ou `~/.local/share/okx-mcp/data`.
 en 0700 et les fichiers en 0600. Aucune clé n’y est enregistrée. Le même fichier contient le
 [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et l’[historique de valeur](#valeur-et-argent-mis) :
 ce sont des données privées du compte, rangées sous une empreinte de compte, jamais purgées ni envoyées ailleurs.
+Il contient aussi la [liste de surveillance et ses événements](#liste-de-surveillance-et-événements).
 
 - **Lecture traversante.** `get_candles`, `get_spot_indicators`, `get_spot_levels` et `analyze_spot_regime`
   lisent le magasin, ne demandent à OKX que les bougies clôturées manquantes et les y écrivent.
@@ -1513,7 +1554,9 @@ okx-mcp daemon status
 À chaque passage, toutes les `-interval` (1 minute par défaut), le démon complète les 600 dernières
 périodes clôturées de chaque paire et période, enregistre un instantané de ticker par paire à partir
 d’une seule requête et, toutes les `-news-interval` (15 minutes, 0 pour désactiver), synchronise les
-actualités publiques dans la base d’actualités. La rétention s’applique toutes les heures. Les requêtes
+actualités publiques dans la base d’actualités. Toutes les `-watch-interval` (5 minutes, 0 pour désactiver),
+il fait un passage de la [liste de surveillance](#liste-de-surveillance-et-événements) et journalise les
+événements enregistrés. La rétention s’applique toutes les heures. Les requêtes
 sont espacées de 220 ms. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
 passage, un second démon refuse donc de démarrer, et un démon arrêté est remplacé dès l’expiration de
 son bail (trois intervalles, deux minutes au moins). `daemon status` et `data stats` affichent le bail

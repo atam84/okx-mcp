@@ -73,7 +73,17 @@
     "news-source": "okx",
     "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
     "tickers": true,
-    "timeframes": "5m,1h,4h,1d,1d_okx"
+    "timeframes": "5m,1h,4h,1d,1d_okx",
+    "watch-interval": "5m"
+  },
+  "watch": {
+    "data-dir": "",
+    "interval": "5m",
+    "limit": 100,
+    "news-db": "",
+    "poll": "15s",
+    "retention": "1m=30d,5m=180d,1h=730d,tickers=7d",
+    "top": 5
   },
   "dashboard": {
     "account": false,

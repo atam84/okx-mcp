@@ -271,7 +271,8 @@ func (s Supplier) candles(ctx context.Context, frames []string, r Request, m *pl
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			series, note, err := s.series(ctx, store, fetcher, row.Instrument, frame, r)
+			count := r.Days * int(24*time.Hour/bars.Steps[frame])
+			series, note, err := s.series(ctx, store, fetcher, row.Instrument, frame, r.AsOf, count, r.Offline)
 			if err != nil {
 				return err
 			}
@@ -287,14 +288,13 @@ func (s Supplier) candles(ctx context.Context, frames []string, r Request, m *pl
 // series reads one window from the store and, unless offline, asks OKX for
 // the missing confirmed candles and stores them. A fetch failure leaves the
 // slots missing and returns a note; only store failures are errors.
-func (s Supplier) series(ctx context.Context, store *datastore.Store, ex bars.Fetcher, inst, frame string, r Request) (plugin.Series, string, error) {
+func (s Supplier) series(ctx context.Context, store *datastore.Store, ex bars.Fetcher, inst, frame string, asOf time.Time, count int, offline bool) (plugin.Series, string, error) {
 	if s.Lock != nil {
 		s.Lock.Lock()
 		defer s.Lock.Unlock()
 	}
 	step := bars.Steps[frame]
-	end := bars.LastClose(r.AsOf, frame)
-	count := r.Days * int(24*time.Hour/step)
+	end := bars.LastClose(asOf, frame)
 	start := end.Add(-time.Duration(count) * step)
 	out := plugin.Series{Start: start, End: end, Bars: []plugin.Bar{}}
 	have, err := store.Candles(ctx, inst, frame, start.UnixMilli(), end.UnixMilli())
@@ -302,7 +302,7 @@ func (s Supplier) series(ctx context.Context, store *datastore.Store, ex bars.Fe
 		return out, "", err
 	}
 	note := ""
-	if !r.Offline {
+	if !offline {
 		pause := func(ctx context.Context) error {
 			select {
 			case <-ctx.Done():
@@ -351,6 +351,20 @@ func (s Supplier) series(ctx context.Context, store *datastore.Store, ex bars.Fe
 		out.Bars = append(out.Bars, plugin.Bar{OpenMS: c.OpenMS, Open: f(c.Open), High: f(c.High), Low: f(c.Low), Close: f(c.Close), VolumeUSDT: f(c.QuoteVolume)})
 	}
 	return out, note, nil
+}
+
+// Window reads the count closed candles of one series that end at the last
+// close at or before asOf, from the store, completed from OKX and stored
+// unless offline. The note reports a failed fetch or a conflict.
+func (s Supplier) Window(ctx context.Context, inst, frame string, count int, asOf time.Time, offline bool) (plugin.Series, string, error) {
+	if _, ok := bars.Steps[frame]; !ok || count < 1 || count > 10000 || !bars.SpotUSDT.MatchString(inst) {
+		return plugin.Series{}, "", errors.New("invalid candle window")
+	}
+	store, err := s.Store(ctx)
+	if err != nil {
+		return plugin.Series{}, "", err
+	}
+	return s.series(ctx, store, patient{s.Exchange}, inst, frame, asOf, count, offline)
 }
 
 // patient waits out OKX's rate-limit pauses instead of failing the scan.

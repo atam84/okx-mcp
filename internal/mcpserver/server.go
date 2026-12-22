@@ -367,6 +367,7 @@ func New(ex Exchange, opts Options) *mcp.Server {
 	registerJournalTools(server, s, annotations)
 	registerReconcileTool(server, s, annotations)
 	registerEquityTool(server, s, annotations)
+	registerWatchTools(server, s, annotations)
 	if opts.Trading {
 		registerTradingTools(server, s)
 	}

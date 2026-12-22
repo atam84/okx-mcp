@@ -108,6 +108,21 @@ CREATE INDEX cash_flows_by_time ON cash_flows(account, ts_ms);`,
 ALTER TABLE journal_orders ADD COLUMN tp_order_price TEXT NOT NULL DEFAULT '';
 ALTER TABLE journal_orders ADD COLUMN sl_trigger_price TEXT NOT NULL DEFAULT '';
 ALTER TABLE journal_orders ADD COLUMN sl_order_price TEXT NOT NULL DEFAULT '';`,
+	// Watch service (PL-03): the watch list, its append-only events, the
+	// deduplication keys and the detectors' state. No account data.
+	`CREATE TABLE watch_entries(
+ id TEXT PRIMARY KEY, instrument TEXT NOT NULL, detectors TEXT NOT NULL,
+ source TEXT NOT NULL CHECK(source IN ('user','agent','scanner')),
+ note TEXT NOT NULL DEFAULT '', held INTEGER NOT NULL DEFAULT 0, paused INTEGER NOT NULL DEFAULT 0,
+ added_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL DEFAULT 0, updated_ms INTEGER NOT NULL,
+ last_pass_ms INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+CREATE TABLE watch_events(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, ts_ms INTEGER NOT NULL, entry TEXT NOT NULL, instrument TEXT NOT NULL,
+ detector TEXT NOT NULL, kind TEXT NOT NULL, severity TEXT NOT NULL CHECK(severity IN ('info','action')),
+ message TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', dedupe TEXT NOT NULL);
+CREATE INDEX watch_events_by_time ON watch_events(ts_ms);
+CREATE TABLE watch_fired(key TEXT PRIMARY KEY, at_ms INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE watch_state(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ms INTEGER NOT NULL) WITHOUT ROWID;`,
 }
 
 // Version is the schema this binary writes.

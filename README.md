@@ -393,6 +393,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `journal [show\|sync\|pnl\|label]` | Read the [order journal](#order-journal-and-results-by-strategy) and its results by strategy, or tag past orders in it |
 | `value [report\|record\|flows\|import]` | Follow the [account's value against the money put in](#value-and-money-in), by day or month. Every action reads the account with the stored API key (Read is enough), `import` included; only `report -offline` runs without it |
 | `reconcile [-file FILE] [-fix-journal]` | [Compare](#reconcile-open-orders) expected open orders with OKX. Exits with an error when anything differs. |
+| `watch [list\|add\|remove\|pause\|resume\|events\|once\|wait\|serve\|add-from-scan]` | Keep a [watch list](#watch-list-and-events) and record events without a key. `once` and `wait` exit with 3 when an action event appeared. |
 | `equity -file FILE` | Read the equity series. Use `-record`, `-input` or `-svg` to append, import or plot. |
 | `dashboard -out FILE` | Create a private HTML report from `-input FILE` or `-account` |
 | `help env`, `version` | Show environment options or the build version |
@@ -400,7 +401,7 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 <a id="tools"></a>
 ## MCP tools
 
-The local server registers **51 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
+The local server registers **53 non-trading tools**. The RW options add nine order tools and optionally one leverage tool. Registration and permission to perform a particular call are separate checks.
 
 ### Account and portfolio
 
@@ -417,6 +418,7 @@ The local server registers **51 non-trading tools**. The RW options add nine ord
 | `get_order_journal`, `get_strategy_pnl` | The [order journal](#order-journal-and-results-by-strategy) with tags, reasons, links and fills, and the results by strategy |
 | `reconcile_orders` | [Missing, unexpected and different open orders](#reconcile-open-orders), and fills the journal lacks |
 | `get_equity_report` | [Value, money in, result, market part and trading part](#value-and-money-in), by day or month |
+| `watch_list`, `get_watch_events` | The [watch list](#watch-list-and-events) and the events of its passes, after a cursor. No key needed. |
 
 The valuation uses last Spot prices and up to three conversion steps. Stablecoins have no assumed USDT parity. Debts reduce value. Check `partial_valuation`, `unpriced_assets` and warnings about unavailable data. Other Earn products, staking, bots, copy trading and subaccounts are outside the total.
 
@@ -533,6 +535,42 @@ Detected flows do not count on their own:
 - Once the comparison is right, `okx-mcp value flows -accept` lets detected flows count from now on, or from `-from DATE`. The option is accepted on the command line only.
 
 `okx-mcp value import -file FILE` reads a baseline, `deposits`, `withdrawals` and `snapshots` in the shape of okx-trading's `state.json`, and ignores other keys. It needs the stored API key, Read is enough, even though it reads a file: it asks OKX for the account configuration only, to file the rows under the key's account. Only `value report -offline` works without a key. A deposit gives `time`, `amount` (its USDT value on arrival) and, for a coin, `asset` and `qty`. An imported baseline replaces the previous one. Without one, the first snapshot is the baseline. `value report` mirrors the tool, `value record` only collects, and `data stats` counts the history. With `serve -hide-amounts`, the report keeps only percentages.
+
+### Watch list and events
+
+`okx-mcp watch` keeps a local list of pairs to watch, each with built-in detectors, and records what they find as events in the [local data store](#local-data-store). It needs no key: a pass reads public candles (the store first, then OKX for the missing closed ones), one Spot tickers request, the journal's open orders and the local news database. It never places, changes or cancels an order. An agent reads the list with `watch_list` and the events with `get_watch_events`; only the terminal changes the list.
+
+```sh
+okx-mcp watch add SOL-USDT -detectors price-cross:65.16:up,big-move,rsi -ttl 7d -note "stop F SOL-12" -held
+okx-mcp watch add '*' -detectors order-touch   # every Spot USDT pair with an open order in the journal
+okx-mcp watch                                  # the list (watch list)
+okx-mcp watch once                             # one pass; exit code 3 when an action event appeared
+okx-mcp watch events -severity action -since 2026-12-21
+okx-mcp watch wait -timeout 1h                 # block until a new action event; exit code 3
+okx-mcp watch pause SOL-USDT                   # resume, remove
+okx-mcp watch add-from-scan -file scan.json -top 5 -ttl 7d
+```
+
+| Detector | Event | Default severity |
+|---|---|---|
+| `price-cross:PRICE:up\|down` | The 5-minute high or low since the last pass crossed the price | action |
+| `big-move[:PCT_1H:PCT_4H]` | A change of at least 3 % in 1 h or 4 % in 4 h for BTC and ETH, 5 % and 8 % for others | action when down or held, else info |
+| `rsi[:LOW:DROP:HIGH:RISE]` | `oversold-dip`: RSI(14) of 1-hour candles ≤ 25 and 24 h change ≤ −8 %; `overbought-spike`: ≥ 78 and ≥ +10 % | dip action; spike info, action when held |
+| `volume-spike[:RATIO:PCT]` | The last hour's volume at least 4× the 24 h hourly average, with a 1 h move of at least 2 % | info |
+| `daily-close-level:PRICE:below\|above:1d\|1d_okx` | The last daily close is past the level (`1d` closes at 00:00 UTC, `1d_okx` at 16:00 UTC) | action |
+| `regime:DAYS:1d\|1d_okx` | The daily close moved to the other side of its simple average over DAYS (2 to 200) | action |
+| `news-risk` | Security, delisting or network outage news on the asset in the last 24 h, from the local news database | action |
+| `order-touch` | An open journal order's price, trigger or TP/SL leg was within the range since the last pass: it may have filled | action |
+| `range-swing:STEP:MIN[:HOURS]` | At least MIN round trips a day of STEP % on hourly closes over HOURS (6 to 96, default 48) | info |
+
+`@info` or `@action` after a detector sets its severity, as in `big-move@info`. `price-cross` and `regime` note the price or the regime at the first pass and report from the next one. The measures and thresholds repeat okx-trading's `watch.py`: replayed on 19 December 2026 with 19 pairs, both report the same 51 alerts. One difference: a daily close is labelled by its closing time (`2026-12-21 16:00 UTC`), where `watch.py` names the candle's opening day.
+
+- **Deduplication.** An event has a key; the same key is recorded again only after its cooldown: 4 hours for moves, dips, volume and touched orders, 24 hours for spikes and ranges, 36 hours for daily closes and regimes, 7 days for a news item. Events are kept 90 days, and their IDs are never reused, so `after` works as a cursor.
+- **Entries.** At most 200, each with up to 10 detectors and a note of 200 characters. The ID is the pair, or `orders` for `*`; `-id` adds a second entry on the same pair, and `-replace` changes one. `-held` marks a held pair. `-ttl` (such as `7d` or `12h`, at most a year) removes the entry when it expires. `-source` is `user` or `agent`.
+- **Passes.** `watch once` runs one pass now. `watch serve -interval 5m` runs them until interrupted, and `daemon run` also runs one every `-watch-interval` (5 minutes by default, 0 to disable) when the list is not empty: one daemon per store, as for the [collector](#collector-daemon). Each pass covers the 5-minute range since the previous successful pass of the pair (15 minutes the first time). A pair OKX cannot complete is reported in `last_error` and tried again at the next pass. With 60 pairs, the first pass, which fills the store, took 58 s, and the next ones 19 s.
+- **Range scanner.** `add-from-scan` reads a [range-scanner](#range-scanner) output and watches its best passing pairs as `scanner` entries with `range-swing` at the smallest step, `big-move` and `news-risk`. A user or agent entry on the same pair is kept as it is. A scanner entry the scan rejects twice in a row is removed.
+
+`watch_list` also says whether a daemon holds the store and how its last watch pass went. Without one, events appear only when the user runs a pass.
 
 <a id="core-and-trading-buckets"></a>
 ## Portfolio buckets and local reports
@@ -941,7 +979,7 @@ Use `get_candles` with a UTC cutoff to fetch complete 1-minute, 5-minute, hourly
 
 ### Local data store
 
-okx-mcp keeps public market data in one SQLite file per environment, `live.db` or `demo.db`, in `-data-dir`, `OKX_DATA_DIR` or `~/.local/share/okx-mcp/data`. The directory is created with mode 0700 and the files with 0600. No key is stored. The same file holds the [order journal](#order-journal-and-results-by-strategy) and the [value history](#value-and-money-in): these are private account data, filed under an account fingerprint, never pruned and never sent anywhere.
+okx-mcp keeps public market data in one SQLite file per environment, `live.db` or `demo.db`, in `-data-dir`, `OKX_DATA_DIR` or `~/.local/share/okx-mcp/data`. The directory is created with mode 0700 and the files with 0600. No key is stored. The same file holds the [order journal](#order-journal-and-results-by-strategy) and the [value history](#value-and-money-in): these are private account data, filed under an account fingerprint, never pruned and never sent anywhere. It also holds the [watch list and its events](#watch-list-and-events).
 
 - **Read-through.** `get_candles`, `get_spot_indicators`, `get_spot_levels` and `analyze_spot_regime` read the store, fetch only the missing closed candles from OKX and write them back. A second identical request makes no request. Several servers can share the store.
 - **Immutable candles.** Only confirmed candles are stored. A candle OKX later reports with other values keeps its stored value; the call fails and the conflict is recorded for review.
@@ -972,7 +1010,7 @@ okx-mcp daemon -instruments BTC-USDT,ETH-USDT,SOL-USDT -timeframes 5m,1h,1d_okx
 okx-mcp daemon status
 ```
 
-Each pass, every `-interval` (1 minute by default), completes the last 600 closed periods of each pair and timeframe, stores one ticker snapshot per pair from a single request and, every `-news-interval` (15 minutes, 0 to disable), syncs public news into the news database. Retention runs hourly. Requests are spaced by 220 ms. One daemon runs per store: it holds a lease renewed at each pass, so a second daemon refuses to start, and a daemon that stopped is replaced once its lease expires (three intervals, at least two minutes). `daemon status` and `data stats` show the lease and the last run of each collector with its errors. `-once` runs a single pass for a scheduler and exits with an error if a collector failed. Servers keep working without the daemon. Holdings, orders and fills are not collected yet.
+Each pass, every `-interval` (1 minute by default), completes the last 600 closed periods of each pair and timeframe, stores one ticker snapshot per pair from a single request and, every `-news-interval` (15 minutes, 0 to disable), syncs public news into the news database. Every `-watch-interval` (5 minutes, 0 to disable) it makes a pass of the [watch list](#watch-list-and-events) and logs the events it records. Retention runs hourly. Requests are spaced by 220 ms. One daemon runs per store: it holds a lease renewed at each pass, so a second daemon refuses to start, and a daemon that stopped is replaced once its lease expires (three intervals, at least two minutes). `daemon status` and `data stats` show the lease and the last run of each collector with its errors. `-once` runs a single pass for a scheduler and exits with an error if a collector failed. Servers keep working without the daemon. Holdings, orders and fills are not collected yet.
 ### Movers and liquidity
 
 For `get_spot_movers`, filter the 24-hour ranking by minimum USDT volume.
@@ -1125,6 +1163,8 @@ These notes describe the RW tools. Review the [mode](#ro-and-rw-modes) and [limi
 | No plugins appear | Compare `config paths` for the server and CLI, run `plugins doctor` and refresh the catalog. |
 | `run_skill` is unavailable | Check the exact ID and approval. Call `refresh_plugins` and check the plugin status in `list_plugins`. |
 | A changed plugin refuses to run | Inspect the new package, validate it and review its approval before refreshing the catalog. |
+| `watch once` or `watch wait` exits with 3 | An action event was recorded; it is not an error. Read it with `watch events -severity action`. |
+| A watch entry shows `last_error` | That pair could not be read or evaluated at the last pass, for example a `regime` without enough daily candles; the other pairs were evaluated. |
 
 <a id="development"></a>
 ## Build and test

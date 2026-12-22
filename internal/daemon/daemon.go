@@ -46,6 +46,10 @@ type Config struct {
 	// SyncNews collects public news into the news database; nil disables it.
 	SyncNews  func(context.Context) (int, error)
 	Retention datastore.Retention
+	// Watch makes one pass of the watch list with the daemon's spaced
+	// market, every WatchInterval; nil disables it.
+	Watch         func(ctx context.Context, m Market, now time.Time) Collector
+	WatchInterval time.Duration
 	// RequestGap spaces every OKX request of the daemon.
 	RequestGap time.Duration
 	Owner      string
@@ -237,6 +241,9 @@ func (r *runner) pass(ctx context.Context) []string {
 	}
 	if len(r.Retention) > 0 && r.due("prune", time.Hour, now) {
 		runs["prune"] = r.prune
+	}
+	if r.Watch != nil && r.due("watch", r.WatchInterval, now) {
+		runs["watch"] = func(ctx context.Context, now time.Time) Collector { return r.Watch(ctx, r.market, now) }
 	}
 	names := make([]string, 0, len(runs))
 	for name := range runs {

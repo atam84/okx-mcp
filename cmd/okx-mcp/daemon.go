@@ -56,6 +56,7 @@ func runDaemon(args []string) error {
 	newsEvery := fs.Duration("news-interval", 15*time.Minute, "public news sync period, 0 to disable, at least 1m")
 	source := fs.String("news-source", "okx", "news source for the sync, see news sources")
 	retention := fs.String("retention", datastore.DefaultRetention.String(), "hourly pruning, TF=DAYSd or tickers=DAYSd; empty disables pruning")
+	watchEvery := fs.Duration("watch-interval", 5*time.Minute, "watch list pass period (see help watch), 0 to disable, at least 1m")
 	once := fs.Bool("once", false, "run one pass and exit, with an error if a collector failed (command line only)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -89,6 +90,9 @@ func runDaemon(args []string) error {
 	if *newsEvery != 0 && *newsEvery < time.Minute {
 		return errors.New("-news-interval must be 0 or at least 1m")
 	}
+	if *watchEvery != 0 && *watchEvery < time.Minute {
+		return errors.New("-watch-interval must be 0 or at least 1m")
+	}
 	keep, err := datastore.ParseRetention(*retention)
 	if err != nil {
 		return err
@@ -119,8 +123,8 @@ func runDaemon(args []string) error {
 		db, src := *newsDB, *source
 		cfg.SyncNews = func(ctx context.Context) (int, error) { return collector.SyncPages(ctx, db, src, 1) }
 	}
-	if len(cfg.Instruments) == 0 && cfg.SyncNews == nil {
-		return errors.New("nothing to collect: give -instruments or a -news-interval")
+	if len(cfg.Instruments) == 0 && cfg.SyncNews == nil && *watchEvery == 0 {
+		return errors.New("nothing to collect: give -instruments, a -news-interval or a -watch-interval")
 	}
 	token := make([]byte, 6)
 	if _, err := rand.Read(token); err != nil {
@@ -135,11 +139,14 @@ func runDaemon(args []string) error {
 		return err
 	}
 	defer cfg.Store.Close()
+	if *watchEvery > 0 {
+		cfg.Watch, cfg.WatchInterval = watchCollector(cfg.Store, *newsDB, cfg.Log), *watchEvery
+	}
 	mode := "live"
 	if *demo {
 		mode = "demo"
 	}
-	cfg.Log.Printf("collecting %d pairs × %v into the %s store %s every %s, no key, no orders", len(cfg.Instruments), cfg.Timeframes, mode, cfg.Store.Path(), cfg.Interval)
+	cfg.Log.Printf("collecting %d pairs × %v into the %s store %s every %s, watch list every %s, no key, no orders", len(cfg.Instruments), cfg.Timeframes, mode, cfg.Store.Path(), cfg.Interval, *watchEvery)
 	return daemon.Run(ctx, cfg, *once)
 }
 

@@ -30,7 +30,7 @@ func TestDaemonOnceAndStatus(t *testing.T) {
 			return rows, nil
 		})}, nil
 	}
-	for _, bad := range [][]string{{"-interval", "5s", "-instruments", "SOL-USDT"}, {"-news-interval", "0"}, {"-instruments", "SOL-USDT", "-news-source", "rumors"},
+	for _, bad := range [][]string{{"-interval", "5s", "-instruments", "SOL-USDT"}, {"-news-interval", "0", "-watch-interval", "0"}, {"-instruments", "SOL-USDT", "-watch-interval", "30s"}, {"-instruments", "SOL-USDT", "-news-source", "rumors"},
 		{"-instruments", "SOL-USDT-SWAP"}, {"-instruments", "SOL-USDT", "-retention", "1w=1d"}, {"stop"}, {"-instruments", "SOL-USDT", "-news-interval", "10s"}} {
 		if code, out := cliOutput(t, append([]string{"daemon"}, bad...)...); code == 0 {
 			t.Errorf("accepted %v: %s", bad, out)

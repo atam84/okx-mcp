@@ -52,6 +52,8 @@
     { "name": "get_strategy_pnl", "description": "Results by strategy tag from the order journal: realized USDT, fees, coins gained, round trips and open exposure" },
     { "name": "reconcile_orders", "description": "Compare expected open orders (journal or a list) with OKX: missing, unexpected, differences and unjournaled fills" },
     { "name": "get_equity_report", "description": "Account value against the money put in, by day or month, split into market and trading parts" },
+    { "name": "watch_list", "description": "Local watch list: pairs, detectors, expiry, last pass and whether a daemon runs the passes" },
+    { "name": "get_watch_events", "description": "Events recorded by the watch passes (moves, RSI, volume, levels, regime, news, touched orders), after a cursor" },
     { "name": "list_plugins", "description": "List local plugin versions, languages, compatibility and approval status" },
     { "name": "refresh_plugins", "description": "Reload the local catalog without executing or approving plugins" },
     { "name": "get_plugin_info", "description": "Inspect one local plugin and its supported versions" },

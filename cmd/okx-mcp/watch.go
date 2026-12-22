@@ -1,0 +1,429 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"math"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"okx-mcp/internal/daemon"
+	"okx-mcp/internal/datastore"
+	"okx-mcp/internal/marketdata"
+	"okx-mcp/internal/news"
+	"okx-mcp/internal/okx"
+	"okx-mcp/internal/watch"
+)
+
+// exitStatus ends a command with a code and no error message: watch once
+// and wait exit with 3 when an action event appeared.
+type exitStatus int
+
+func (e exitStatus) Error() string { return "exit status " + strconv.Itoa(int(e)) }
+
+const actionExit = exitStatus(3)
+
+// parseTTL reads Nd, Nh or a Go duration; 0 never expires.
+func parseTTL(s string) (time.Duration, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "0" {
+		return 0, nil
+	}
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		n, err := strconv.Atoi(days)
+		if err != nil || n < 0 {
+			return 0, errors.New("-ttl: use 7d, 12h or 0")
+		}
+		return time.Duration(n) * 24 * time.Hour, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d < 0 {
+		return 0, errors.New("-ttl: use 7d, 12h or 0")
+	}
+	return d, nil
+}
+
+// noInstruments completes a daemon market for the candle supplier, which
+// never lists instruments for the watch.
+type noInstruments struct{ daemon.Market }
+
+func (noInstruments) Instruments(context.Context, string) ([]okx.Instrument, error) {
+	return nil, errors.New("instrument listing is not available to the watch")
+}
+
+// watchSource reads the store, completed with public data from m.
+func watchSource(store *datastore.Store, m daemon.Market, newsDB string) watch.Live {
+	return watch.Live{
+		Candles: marketdata.Supplier{Exchange: noInstruments{m},
+			Store: func(context.Context) (*datastore.Store, error) { return store, nil }, Now: dataNow, PageGap: pageGap},
+		Tickers:  m.Tickers,
+		Store:    store,
+		OpenNews: func() (*news.Store, error) { return news.Open(newsDB, false) },
+	}
+}
+
+// watchCollector runs a pass for the daemon and logs its events.
+func watchCollector(store *datastore.Store, newsDB string, logger *log.Logger) func(context.Context, daemon.Market, time.Time) daemon.Collector {
+	return func(ctx context.Context, m daemon.Market, now time.Time) daemon.Collector {
+		r, err := watch.Run(ctx, store, watchSource(store, m, newsDB), now)
+		c := daemon.Collector{Added: len(r.Events), Errors: r.Errors}
+		if err != nil {
+			c.Errors = append(c.Errors, err.Error())
+		}
+		for _, e := range r.Events {
+			logger.Printf("watch %s %s %s %s", strings.ToUpper(e.Severity), e.Kind, e.Instrument, e.Message)
+		}
+		return c
+	}
+}
+
+func encodeJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+// runWatch manages the watch list and runs its passes. It needs no key and
+// never places, changes or cancels an order.
+func runWatch(args []string) error {
+	action := "list"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		action, args = args[0], args[1:]
+	}
+	var target string
+	switch action {
+	case "add", "remove", "pause", "resume":
+		if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+			return fmt.Errorf("watch %s needs an %s first", action, map[bool]string{true: "instrument", false: "entry ID"}[action == "add"])
+		}
+		target, args = args[0], args[1:]
+	case "list", "events", "once", "wait", "serve", "add-from-scan":
+	default:
+		return errors.New("unknown watch action, see help watch")
+	}
+	fs := flag.NewFlagSet("watch", flag.ContinueOnError)
+	dir := dataDirFlag(fs)
+	demo := demoFlag(fs)
+	newsDB := newsDBFlag(fs)
+	detectors := fs.String("detectors", "", "add: detectors, NAME[:ARG...][@info|@action] separated by commas")
+	id := fs.String("id", "", "add: entry ID, default the instrument (orders for *)")
+	ttl := fs.String("ttl", "", "add, add-from-scan: lifetime such as 7d or 12h; 0 or empty never expires (add-from-scan: default 7d)")
+	note := fs.String("note", "", "add: free text, at most 200 characters")
+	source := fs.String("source", "user", "add: user or agent")
+	held := fs.Bool("held", false, "add: the instrument is held, which makes rises and spikes action events")
+	replace := fs.Bool("replace", false, "add: replace an entry with the same ID")
+	after := fs.Int64("after", -1, "events, wait: event ID cursor; wait defaults to the latest event")
+	since := fs.String("since", "", "events: first time (YYYY-MM-DD or RFC 3339, UTC)")
+	severity := fs.String("severity", "", "events: info or action; wait: default action, any for every event")
+	instrument := fs.String("instrument", "", "events: one instrument")
+	kind := fs.String("kind", "", "events: one event kind, such as big-move or order-touch")
+	limit := fs.Int("limit", 100, "events: at most this many, 1 to 1000")
+	timeout := fs.Duration("timeout", 0, "wait: give up after this long, 0 waits until an event")
+	poll := fs.Duration("poll", 15*time.Second, "wait: time between reads of the store, 1s to 5m")
+	interval := fs.Duration("interval", 5*time.Minute, "serve: time between passes, 1m to 1h")
+	retention := fs.String("retention", datastore.DefaultRetention.String(), "serve: hourly pruning of stored candles, as daemon -retention")
+	file := fs.String("file", "", "add-from-scan: range-scanner output (JSON), or - for stdin")
+	top := fs.Int("top", 5, "add-from-scan: best passing pairs to watch, 1 to 50")
+	if err := parseActionFlags(fs, args, ""); err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if action == "serve" {
+		return watchServe(ctx, *dir, *newsDB, *demo, *interval, *retention)
+	}
+	store, err := datastore.Open(ctx, *dir, *demo, true)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	now := dataNow()
+	switch action {
+	case "list":
+		list, err := watch.Load(ctx, store)
+		if err != nil {
+			return err
+		}
+		if list == nil {
+			list = []watch.Entry{}
+		}
+		return encodeJSON(os.Stdout, list)
+	case "add":
+		if *source != "user" && *source != "agent" {
+			return errors.New("-source must be user or agent; add-from-scan adds scanner entries")
+		}
+		life, err := parseTTL(*ttl)
+		if err != nil {
+			return err
+		}
+		e, err := watch.NewEntry(*id, target, strings.Split(*detectors, ","), *source, *note, *held, life, now)
+		if err != nil {
+			return err
+		}
+		if err := watch.Add(ctx, store, e, *replace); err != nil {
+			return err
+		}
+		return encodeJSON(os.Stdout, e)
+	case "remove":
+		ok, err := store.RemoveWatchEntry(ctx, target)
+		if err == nil && !ok {
+			err = fmt.Errorf("no watch entry %s", target)
+		}
+		return err
+	case "pause", "resume":
+		ok, err := store.PauseWatchEntry(ctx, target, action == "pause", now)
+		if err == nil && !ok {
+			err = fmt.Errorf("no watch entry %s", target)
+		}
+		return err
+	case "events":
+		f, err := eventFilter(*after, *since, *severity, *instrument, *kind, *limit)
+		if err != nil {
+			return err
+		}
+		list, err := store.WatchEvents(ctx, f)
+		if err != nil {
+			return err
+		}
+		return encodeJSON(os.Stdout, watch.View(list))
+	case "once":
+		m, err := publicFetcher(*demo)
+		if err != nil {
+			return err
+		}
+		r, err := watch.Run(ctx, store, watchSource(store, m, *newsDB), now)
+		if err != nil {
+			return err
+		}
+		if err := encodeJSON(os.Stdout, r); err != nil {
+			return err
+		}
+		if r.Actions > 0 {
+			return actionExit
+		}
+		return nil
+	case "wait":
+		return watchWait(ctx, store, *after, *severity, *timeout, *poll)
+	case "add-from-scan":
+		life := 7 * 24 * time.Hour
+		if *ttl != "" {
+			if life, err = parseTTL(*ttl); err != nil {
+				return err
+			}
+		}
+		return addFromScan(ctx, store, *file, *top, life, now)
+	}
+	return nil
+}
+
+func eventFilter(after int64, since, severity, instrument, kind string, limit int) (datastore.WatchFilter, error) {
+	f := datastore.WatchFilter{After: max(after, 0), Severity: severity, Instrument: strings.ToUpper(instrument), Kind: kind, Limit: limit}
+	if severity != "" && severity != watch.Info && severity != watch.Action {
+		return f, errors.New("-severity must be info or action")
+	}
+	if limit < 1 || limit > 1000 {
+		return f, errors.New("-limit must be 1 to 1000")
+	}
+	if since != "" {
+		ms, _, err := cliWindow(since, "")
+		if err != nil {
+			return f, errors.New("-since: use YYYY-MM-DD or an RFC 3339 time")
+		}
+		f.Since = ms
+	}
+	return f, nil
+}
+
+// watchWait blocks until a new event at the wanted severity is stored,
+// prints the new events and exits 3 when one is an action.
+func watchWait(ctx context.Context, store *datastore.Store, after int64, severity string, timeout, poll time.Duration) error {
+	if poll < time.Second || poll > 5*time.Minute {
+		return errors.New("-poll must be 1s to 5m")
+	}
+	switch severity {
+	case "":
+		severity = watch.Action
+	case "any":
+		severity = ""
+	case watch.Info, watch.Action:
+	default:
+		return errors.New("-severity must be action, info or any")
+	}
+	if after < 0 {
+		last, err := store.LastWatchEvent(ctx)
+		if err != nil {
+			return err
+		}
+		after = last
+	}
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	for {
+		list, err := store.WatchEvents(ctx, datastore.WatchFilter{After: after, Severity: severity, Limit: 1000})
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		if len(list) > 0 {
+			if err := encodeJSON(os.Stdout, watch.View(list)); err != nil {
+				return err
+			}
+			for _, e := range list {
+				if e.Severity == watch.Action {
+					return actionExit
+				}
+			}
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(poll):
+		}
+	}
+}
+
+// watchServe runs the watch passes alone, as a daemon without other
+// collectors: one daemon per store.
+func watchServe(ctx context.Context, dir, newsDB string, demo bool, interval time.Duration, retention string) error {
+	if interval < time.Minute || interval > time.Hour {
+		return errors.New("-interval must be 1m to 1h")
+	}
+	keep, err := datastore.ParseRetention(retention)
+	if err != nil {
+		return err
+	}
+	token := make([]byte, 6)
+	if _, err := rand.Read(token); err != nil {
+		return err
+	}
+	host, _ := os.Hostname()
+	logger := log.New(os.Stderr, "okx-mcp watch: ", log.LstdFlags)
+	cfg := daemon.Config{Interval: interval, WatchInterval: interval, Retention: keep, RequestGap: pageGap, PID: os.Getpid(), Now: dataNow, Log: logger,
+		Owner: fmt.Sprintf("%s/%d/%s", host, os.Getpid(), hex.EncodeToString(token))}
+	if cfg.Market, err = publicFetcher(demo); err != nil {
+		return err
+	}
+	if cfg.Store, err = datastore.Open(ctx, dir, demo, true); err != nil {
+		return err
+	}
+	defer cfg.Store.Close()
+	cfg.Watch = watchCollector(cfg.Store, newsDB, logger)
+	logger.Printf("watching the list of %s every %s, no key, no orders", cfg.Store.Path(), interval)
+	return daemon.Run(ctx, cfg, false)
+}
+
+// scanOutput is the part of a range-scanner result the watch reads.
+type scanOutput struct {
+	Steps   []float64 `json:"steps"`
+	Results []struct {
+		Instrument string  `json:"instrument"`
+		Passed     bool    `json:"passed"`
+		Score      float64 `json:"score"`
+	} `json:"results"`
+}
+
+// addFromScan watches the best passing pairs of a range-scanner run, as
+// scanner entries. A scanner entry the scan rejects twice in a row is
+// removed; user and agent entries are never touched.
+func addFromScan(ctx context.Context, store *datastore.Store, path string, top int, ttl time.Duration, now time.Time) error {
+	if path == "" {
+		return errors.New("add-from-scan needs -file")
+	}
+	if top < 1 || top > 50 {
+		return errors.New("-top must be 1 to 50")
+	}
+	in := io.Reader(os.Stdin)
+	if path != "-" {
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		in = f
+	}
+	var scan scanOutput
+	if err := json.NewDecoder(io.LimitReader(in, 8<<20)).Decode(&scan); err != nil {
+		return fmt.Errorf("not a range-scanner output: %w", err)
+	}
+	if len(scan.Steps) == 0 {
+		return errors.New("not a range-scanner output: no steps")
+	}
+	step := scan.Steps[0]
+	for _, s := range scan.Steps {
+		step = min(step, s)
+	}
+	existing, err := watch.Load(ctx, store)
+	if err != nil {
+		return err
+	}
+	byID := map[string]watch.Entry{}
+	for _, e := range existing {
+		byID[e.ID] = e
+	}
+	report := struct {
+		Added   []string `json:"added"`
+		Kept    []string `json:"kept_user_entries,omitempty"`
+		Missed  []string `json:"rejected_once,omitempty"`
+		Removed []string `json:"removed"`
+	}{Added: []string{}, Removed: []string{}}
+	state := map[string]string{}
+	added := 0
+	for _, r := range scan.Results {
+		e, known := byID[r.Instrument]
+		missKey := "scan-miss:" + r.Instrument
+		if !r.Passed {
+			if known && e.Source == "scanner" {
+				if prev, _, _ := store.WatchState(ctx, missKey); prev == "1" {
+					if _, err := store.RemoveWatchEntry(ctx, e.ID); err != nil {
+						return err
+					}
+					report.Removed = append(report.Removed, e.ID)
+					state[missKey] = "0"
+				} else {
+					report.Missed = append(report.Missed, e.ID)
+					state[missKey] = "1"
+				}
+			}
+			continue
+		}
+		state[missKey] = "0"
+		if added >= top {
+			continue
+		}
+		added++
+		if known && e.Source != "scanner" {
+			report.Kept = append(report.Kept, e.ID)
+			continue
+		}
+		specs := []string{fmt.Sprintf("range-swing:%s:1", strconv.FormatFloat(math.Round(step*10000)/100, 'f', -1, 64)), "big-move", "news-risk"}
+		entry, err := watch.NewEntry(r.Instrument, r.Instrument, specs, "scanner", fmt.Sprintf("range-scanner score %.4g", r.Score), false, ttl, now)
+		if err != nil {
+			return err
+		}
+		if err := watch.Add(ctx, store, entry, true); err != nil {
+			return err
+		}
+		report.Added = append(report.Added, entry.ID)
+	}
+	if err := store.SetWatchState(ctx, state, now); err != nil {
+		return err
+	}
+	return encodeJSON(os.Stdout, report)
+}

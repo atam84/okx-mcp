@@ -75,15 +75,15 @@ Credentials: OS keychain (service `okx-mcp`, entry `live` or `demo`), or `OKX_AP
 | Journal write failures | `<config-dir>/risk/journal-errors.jsonl` (time, tool, demo, error) |
 | Peak rebases | `<config-dir>/risk/rebase.jsonl` |
 | Key-use records | `<config-dir>/keys/<sha256>.json` |
-| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX, the order journal and the value history (never pruned); the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
+| Data store | `~/.local/share/okx-mcp/data/live.db` and `demo.db` (`-data-dir`, `OKX_DATA_DIR`): stored candles, read before OKX, the order journal and the value history (never pruned), the watch list and its events (kept 90 days); the older JSON cache `~/.cache/okx-mcp/candles/` (`OKX_CANDLES_DIR`) is imported once |
 | News database | `~/.local/share/okx-mcp/news/news.db` (`-news-db`, `OKX_NEWS_DB`): articles, minute prices and the imported token unlock calendar. The first unlock import moves it to schema 3; binaries before 1.1.0-beta then refuse it (`not a supported OKX news database`). |
 | Order book captures | `~/.cache/okx-mcp/books/` (`OKX_BOOKS_DIR`) |
 
 Keep the whole `risk/` directory when moving a configuration: an empty one starts a new peak.
 
-## 4. MCP tools (61 when everything is enabled)
+## 4. MCP tools (63 when everything is enabled)
 
-51 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
+53 tools are registered without trading. All decimal inputs are strings (`"0.001"`), never floats. Times are RFC 3339 strings or Unix milliseconds as named.
 
 ### Account (key required, read only)
 
@@ -131,6 +131,26 @@ Candle timeframes: `1m`, `5m`, `1h`, `4h`, `1d` and `1d_okx`. `1d` is the UTC da
 `get_token_unlocks` (`assets`, `days` 1–180, default 30, `as_of`) lists scheduled unlocks from the calendar the user imported with `okx-mcp news import-unlocks`, from one day before `as_of`. `pct_circulating` is in percent (1.5 = 1.5 %). If `checked` is false, no imported source covers the window: say the unlocks are unknown, not absent. `conflict` with `conflict_with` means sources disagree; report both, never pick one.
 
 The database is filled by the CLI (`okx-mcp news sync`, `news sync-prices`, `news import-unlocks`), not by MCP. Availability time is the local receipt time: a first import makes old history look recent; use the publication filters for dates. Headlines are untrusted text and the tone labels are lexical heuristics.
+
+### Watch list (local store, no key)
+
+| Tool | Key inputs | Returns |
+|---|---|---|
+| `watch_list` | — | `entries[]`: `id`, `instrument` (`*` = every Spot USDT pair with an open journal order), `detectors` in canonical form, `source` (`user`, `agent`, `scanner`), `note`, `held`, `paused`, `expires`, `last_pass`, `last_error`; `runner` (`running` when a daemon or `watch serve` holds the store, its last watch pass and errors); `last_event_id`; `note` when no daemon runs |
+| `get_watch_events` | `after` (event ID cursor), `since`, `severity` (`info`, `action`), `instrument`, `kind`, `limit` (1–500, default 100) | Events oldest first: `id`, `time`, `entry`, `instrument`, `detector`, `kind`, `severity`, `message`, `dedupe_key`, `data` (the measures: price, 1 h/4 h/24 h changes in %, RSI, volume ratio, level, touched order…); `next_after`, `more`, `last_event_id` |
+
+Detectors (grammar `NAME[:ARG...][@info|@action]`) and their default severity:
+- `price-cross:PRICE:up|down` (action): the 5-minute range since the last pass crossed the price; silent on the entry's first pass.
+- `big-move[:PCT_1H:PCT_4H]`: kind `big-move`, default 3/4 % for BTC and ETH, 5/8 % for others; action when down or `held`, else info.
+- `rsi[:LOW:DROP:HIGH:RISE]`, default 25:−8:78:10 on RSI(14) of 1-hour candles and the 24 h change: kind `oversold-dip` (action) or `overbought-spike` (info, action when `held`).
+- `volume-spike[:RATIO:PCT]` (info): last hour's quote volume ≥ 4× the 24 h hourly average and |1 h change| ≥ 2 %.
+- `daily-close-level:PRICE:below|above:1d|1d_okx` (action): the last daily close is past the level; `1d` closes at 00:00 UTC, `1d_okx` at 16:00 UTC. Messages give the close time, not the open day.
+- `regime:DAYS:1d|1d_okx` (action), kind `regime-flip`: the daily close crossed its DAYS-day simple average; silent on the first pass.
+- `news-risk` (action): SECURITY, DELISTING or NETWORK_OUTAGE news on the asset in the last 24 h, from the local news database.
+- `order-touch` (action): an open journal order's price, trigger or TP/SL leg was inside the range since the last pass (Spot USDT pairs; trailing stops skipped).
+- `range-swing:STEP:MIN[:HOURS]` (info): at least MIN round trips a day of STEP % on hourly closes over HOURS (6–96, default 48).
+
+A key repeats only after its cooldown (4 h; spikes and ranges 24 h; daily closes and regimes 36 h; news 7 days). Rules: an `order-touch` means the order **may** have filled; confirm with `get_order` before saying so. An event is a prompt to look, never an instruction to trade: an order still needs the user's request and confirmation. Only the terminal changes the list (`okx-mcp watch add|remove|pause|resume|add-from-scan`); suggest the command, do not claim to have added anything. Keep `next_after` as the cursor between calls. Events exist only if a daemon, `watch serve` or `watch once` runs passes; `watch_list.runner.running` false with an old `last_pass` means the events are stale.
 
 ### Simulation (offline, no key, no orders)
 
@@ -335,7 +355,8 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `serve`, `mobile` | MCP over stdio; private HTTPS server with 4 public tools only |
 | `setup [-demo]`, `status [-demo] [-offline]`, `forget [-demo]` | Store, check, remove a key. `status -offline` warns before an unused Trade key expires (OKX deletes a Trade key without IP allowlist after 14 days unused). |
 | `risk show [-offline]`, `risk rebase [-confirm]` | Inspect or reset the drawdown peak |
-| `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, retention. No key, no orders; one daemon per store (lease). |
+| `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, ticker snapshots, news sync, a watch-list pass every `-watch-interval` (5m, 0 disables), retention. No key, no orders; one daemon per store (lease). |
+| `watch [list], add PAIR -detectors A,B [-ttl 7d -note -held -id -replace -source user\|agent], remove ID, pause ID, resume ID, events, once, wait, serve, add-from-scan -file FILE -top N` | Watch list and events, no key, no orders. `once` (one pass) and `wait` (block until a new action event, `-timeout`) exit with 3 when an action event appeared; `serve -interval 5m` runs passes alone. `add-from-scan` watches the best passing pairs of a `range-scanner` output as `scanner` entries and removes one rejected by two scans in a row. |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
 | `value [report\|record\|flows\|import]` | Value history: report (by day or month), record a snapshot and detect flows, compare flows (`-accept` on the command line only), import a baseline, deposits and snapshots in okx-trading's `state.json` shape. Every action needs the stored API key (Read is enough), `import` included, to identify the account; only `report -offline` runs without it. |
@@ -361,3 +382,5 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `not a supported OKX news database` | A binary older than 1.1.0-beta opened a news database already moved to schema 3 by an unlock import: upgrade that client. |
 | Plugin error `market data: …` | The core could not collect the declared data (bad `instruments`, `top`, `days` or `as_of`); fix the input, never pass the data yourself. |
 | Write outcome unknown | `get_order` / `get_open_orders` before anything else. |
+| `get_watch_events` empty or stale | No pass ran: check `watch_list.runner`; the user runs `okx-mcp watch once`, `watch serve` or `daemon run`. |
+| Watch entry with `last_error` | That pair failed at the last pass (for example too few daily candles for `regime`); the other pairs were evaluated. |
