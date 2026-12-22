@@ -197,6 +197,7 @@
     "size-usdt": "500"
   },
   "serve": {
+    "budgets": "",
     "enable-trading": false,
     "enable-watch-write": false,
     "hide-amounts": true,

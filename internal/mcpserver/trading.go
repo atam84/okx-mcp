@@ -517,6 +517,13 @@ func (s *service) placeOrder(ctx context.Context, _ *mcp.CallToolRequest, in pla
 	} else if _, err = s.orderRisk(order, in.Plan); err != nil {
 		return nil, zero, err
 	}
+	if order.spotBuy() {
+		release, err := s.checkBudgets(ctx, order.cfg.UID, []budgetBuy{{tag: order.tag, closes: ticket != nil, value: order.value}})
+		if err != nil {
+			return nil, zero, err
+		}
+		defer release()
+	}
 	req, result := order.request, order.result
 	instID := req.InstID
 	if err := s.checkDrawdown(ctx, order.cfg.UID, order.increasesRisk()); err != nil {
@@ -629,6 +636,19 @@ func (s *service) amendOrder(ctx context.Context, _ *mcp.CallToolRequest, in ame
 		stops := append([]okx.AttachedAlgo{{SlTriggerPx: current.SlTriggerPx, SlOrdPx: current.SlOrdPx}}, current.AttachAlgoOrds...)
 		if _, err := s.planRisk(in.Plan, inst, current.Side, size, price, notionalUSDT(m.graph, inst, size, price, unit), stops...); err != nil {
 			return nil, zero, err
+		}
+		// The budget sees what the amendment adds to an open Spot buy;
+		// one that adds nothing is not checked.
+		added := new(big.Rat)
+		if after, before := notionalUSDT(m.graph, inst, size, price, unit), notionalUSDT(m.graph, inst, decimal(current.Sz), decimal(current.Px), unit); after != nil && before != nil {
+			added.Sub(after, before)
+		}
+		if inst.InstType == okx.InstSpot && current.Side == "buy" && added.Sign() > 0 {
+			release, err := s.checkBudgets(ctx, cfg.UID, []budgetBuy{{tag: string(current.Tag), value: added, orderID: current.OrdID}})
+			if err != nil {
+				return nil, zero, err
+			}
+			defer release()
 		}
 	}
 	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {

@@ -1,0 +1,6 @@
+{
+  "T-": {"allow_new_buys": false, "allow_follow_up_buys": true},
+  "G-": {"max_open_usdt": "100"},
+  "F-": {"max_open_usdt": "60", "max_new_usdt_per_day": "60"},
+  "default": {"max_open_usdt": "50"}
+}

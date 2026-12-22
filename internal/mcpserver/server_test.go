@@ -73,8 +73,11 @@ func TestInstructionsDescribeTheMode(t *testing.T) {
 	if !strings.Contains(readOnly, "cannot place, change or cancel orders") {
 		t.Errorf("read-only instructions: %s", readOnly)
 	}
-	trading := (&service{opts: Options{Trading: true, Demo: true}}).instructions()
-	for _, want := range []string{"Trading is enabled", "confirmation", "1000 USDT", "demo trading", "do not split"} {
+	if strings.Contains((&service{opts: Options{Trading: true}}).instructions(), "budgets by strategy") {
+		t.Error("budgets mentioned without a budgets file")
+	}
+	trading := (&service{opts: Options{Trading: true, Demo: true, BudgetsFile: "/b.json"}}).instructions()
+	for _, want := range []string{"Trading is enabled", "confirmation", "1000 USDT", "demo trading", "do not split", "budgets by strategy", "Never change a tag"} {
 		if !strings.Contains(trading, want) {
 			t.Errorf("trading instructions miss %q: %s", want, trading)
 		}

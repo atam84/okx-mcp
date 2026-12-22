@@ -84,3 +84,21 @@ func TestRejectRelativeConfigDir(t *testing.T) {
 		}
 	}
 }
+
+// serve checks the budgets file before starting, so a mistake shows at once.
+func TestServeChecksBudgets(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "budgets.json")
+	if err := os.WriteFile(bad, []byte(`{"T-ARB": {}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for want, args := range map[string][]string{
+		"-budgets must be an absolute path": {"serve", "-config-dir", dir, "-budgets", "budgets.json"},
+		"budgets file":                      {"serve", "-config-dir", dir, "-budgets", filepath.Join(dir, "missing.json")},
+		"tag prefix before its first '-'":   {"serve", "-config-dir", dir, "-budgets", bad},
+	} {
+		if code, out := cliOutput(t, args...); code == 0 || !strings.Contains(out, want) {
+			t.Error(args, code, out)
+		}
+	}
+}

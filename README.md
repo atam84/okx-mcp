@@ -475,6 +475,7 @@ Confirm the environment, instrument, side, size, price and estimated value with 
 | `-max-risk-usdt` | 5 USDT | Estimated loss per entry or aggregate batch |
 | `-max-drawdown-bps` | 500 bps | Suspend additional exposure at a 5% decline from the observed Trading equity peak |
 | `-max-leverage` | 0 | Leverage changes disabled |
+| `-budgets FILE` | none | [Budgets by strategy](#budgets-by-strategy) for Spot buys |
 
 New entries, conditional entries, each entry in a batch and amendments that may increase risk require an approved `plan`. Supply `reason`, `max_size`, `invalidation_price`, `cost_bps` and `budget_usdt`. The estimated loss combines the distance to invalidation and round-trip costs. The plan does not create a stop or guarantee a maximum realized loss. The server checks the total estimated risk of a batch. Never split orders to bypass a limit.
 
@@ -505,6 +506,27 @@ Before sending an order, the server writes its intent to the journal: client ID,
 - The result gives the realized USDT, the fees, the coins gained, the round trips and what is still open: inventory at cost, sales awaiting a buy-back, and open orders with the value of open buys. Gains are dated by their closing fill.
 
 OKX does not let a tag be added to an existing order. `okx-mcp journal label -file labels.jsonl` tags past orders in the journal only, never on OKX. The file has one JSON object per line: `{"order_id":"…","tag":"T-ARB-4","closes":"<sale order ID>","note":"…"}`. A later label replaces an earlier one, and empty `tag` and `closes` remove it. A label applies as soon as a sync reads the order. `journal sync` only syncs. `journal show` and `journal pnl` mirror the two tools, and `-offline` reads the journal without a key. With `serve -hide-amounts`, the journal tools and `reconcile_orders` remove quantities, values, fees and results, and keep prices, states and tags. `data stats` counts the journal's orders, fills and labels.
+
+### Budgets by strategy
+
+`serve -budgets FILE` applies the user's budgets to Spot buys. Without the option nothing changes. The file is JSON, keyed by strategy, the tag prefix before its first `-` ([example](examples/budgets/budgets.json)):
+
+```json
+{
+  "T-": {"allow_new_buys": false, "allow_follow_up_buys": true},
+  "G-": {"max_open_usdt": "100"},
+  "F-": {"max_open_usdt": "60", "max_new_usdt_per_day": "60"},
+  "default": {"max_open_usdt": "50"}
+}
+```
+
+- **New and follow-up buys.** A buy that names a sale in `closes` is a follow-up buy: only `allow_follow_up_buys` applies to it, because the `closes` rule already bounds it by the sale's proceeds. Every other Spot buy is a new buy: `allow_new_buys`, `max_open_usdt` and `max_new_usdt_per_day` apply. Both flags default to `true`.
+- **Open exposure.** `max_open_usdt` bounds what the strategy has in use on USDT pairs, as the journal stores it: the inventory at average cost (as `get_strategy_pnl` reports it), the unfilled part of open new buys and the pending new stop-buys, plus the buy being placed.
+- **Daily new buys.** `max_new_usdt_per_day` bounds the new buys placed in the last 24 hours: open ones at their full size, the others at what filled.
+- **Default.** `default` covers untagged buys and the strategies without a budget of their own; `untagged` can have its own. Without `default`, those buys have no budget.
+- **Where.** `place_order`, `place_trigger_order`, each buy of `place_batch_orders` (checked together) and an `amend_order` that adds to a Spot buy (by what it adds, as a new buy even on a buy-back, since enlarging it needs a plan). Sales, reductions, cancellations and swaps are not affected, and the reduce-only and closing exemptions of the per-order limit are unchanged.
+
+The file is read before every Spot buy, so an edit applies at once. `serve` refuses to start with an invalid file, and a file that becomes unreadable refuses Spot buys until it is fixed. A check and its buy hold a lock, so two buys never use the same room. A refusal sends nothing, starts with `strategy budget` and is logged in `risk/refusals.jsonl` with the reason `strategy budget`. `get_strategy_pnl` lists each budget with its strategies and its use. The journal is read as stored: fills since the last sync count as the open orders they came from, and an order placed outside this server counts once a sync has read it.
 
 ### Reconcile open orders
 

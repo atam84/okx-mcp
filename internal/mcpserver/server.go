@@ -88,6 +88,9 @@ type Options struct {
 	MaxRiskUSDT    *big.Rat
 	MaxDrawdownBps int
 	RiskDir        string
+	// BudgetsFile, when set, holds the user's budgets by strategy (PL-14).
+	// It is read before every Spot buy; an unreadable file refuses buys.
+	BudgetsFile string
 	// DataDir holds the local data store; empty means $OKX_DATA_DIR or the
 	// default data directory, resolved on first use.
 	DataDir string
@@ -121,6 +124,7 @@ type service struct {
 	storeMu     sync.Mutex // guards opening the data store
 	store       *datastore.Store
 	journalMu   sync.Mutex // one journal sync at a time
+	budgetMu    sync.Mutex // a budget check holds it until the buy is sent
 	legacyDone  map[string]bool
 	marketMu    sync.Mutex
 	instruments map[string]*instrumentSet // by instrument type
@@ -172,6 +176,9 @@ get around the limit. New exposure requires a user-approved plan with reason, ma
 A Spot buy that closes an executed Spot sell of the same pair may name that sell's order ID in closes instead of a plan; the server reads the sale on OKX
 and refuses buys closing it beyond its proceeds net of fees. Use closes only for the sale the user named. Check the aggregate batch risk. Use get_instrument for lot size, tick size and contract value before sizing an order.
 `, portfolio.FormatDecimal(s.maxOrder(), 2))
+		if s.opts.BudgetsFile != "" {
+			b.WriteString("The user's budgets by strategy apply to Spot buys: the server refuses a new buy, or a buy that closes a sale, that the strategy's budget does not allow. get_strategy_pnl lists each budget and its use; read it before proposing a buy. Never change a tag to get around a budget.\n")
+		}
 	} else {
 		b.WriteString("Trading is off: this server cannot place, change or cancel orders.\n")
 	}

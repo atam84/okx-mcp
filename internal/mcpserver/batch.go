@@ -52,6 +52,7 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 	increasing := false
 	totals := map[string]*big.Rat{}
 	rows := make([]datastore.JournalOrder, len(in.Orders))
+	var buys []budgetBuy
 	at := s.opts.Now().UnixMilli()
 	for i, item := range in.Orders {
 		if strings.TrimSpace(item.Closes) != "" {
@@ -62,6 +63,9 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 			return nil, zero, fmt.Errorf("orders[%d], batch not submitted: %w", i, err)
 		}
 		increasing = increasing || order.increasesRisk()
+		if order.spotBuy() {
+			buys = append(buys, budgetBuy{tag: order.tag, value: order.value})
+		}
 		req[i] = order.request
 		rows[i] = order.journalRow("place_batch_orders", item.Plan, "", at)
 		id := order.request.InstID
@@ -82,6 +86,11 @@ func (s *service) placeBatchOrders(ctx context.Context, _ *mcp.CallToolRequest, 
 		}
 		out.Results[i] = BatchItem{Instrument: id, ClientID: req[i].ClOrdID, Estimate: order.result.EstimatedValueUSDT}
 	}
+	release, err := s.checkBudgets(ctx, cfg.UID, buys)
+	if err != nil {
+		return nil, zero, err
+	}
+	defer release()
 	if err := s.checkDrawdown(ctx, cfg.UID, increasing); err != nil {
 		return nil, zero, err
 	}

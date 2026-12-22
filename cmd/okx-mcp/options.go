@@ -24,7 +24,7 @@ const envFile = "OKX_CONFIG_FILE"
 // supply to that specific command. Never accept credentials or inline keys.
 var optionTypes = map[string]map[string]string{
 	"common":          fields("config-dir plugins-dir news-db data-dir", "demo", "", ""),
-	"serve":           fields("config-dir plugins-dir news-db data-dir max-risk-usdt max-order-usdt", "demo hide-amounts enable-trading enable-watch-write", "max-leverage max-drawdown-bps", ""),
+	"serve":           fields("config-dir plugins-dir news-db data-dir max-risk-usdt max-order-usdt budgets", "demo hide-amounts enable-trading enable-watch-write", "max-leverage max-drawdown-bps", ""),
 	"config":          fields("config-dir plugins-dir news-db data-dir", "demo json", "", ""),
 	"news":            fields("news-db source asset query input pair out file", "", "pages count limit days since-ms published-since-ms published-before-ms as-of-ms", "watch"),
 	"mobile":          fields("listen cert key token-file", "", "", ""),

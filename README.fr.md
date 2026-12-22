@@ -540,6 +540,27 @@ Les autres sous-commandes :
 - `journal show` et `journal pnl` reprennent les deux outils, et `-offline` lit le journal sans clé. Avec `serve -hide-amounts`, ces outils et `reconcile_orders` retirent quantités, valeurs, frais et résultats, et gardent prix, états et étiquettes ;
 - `data stats` compte les ordres, exécutions et étiquettes du journal.
 
+### Budgets par stratégie
+
+`serve -budgets FILE` applique aux achats Spot les budgets de l’utilisateur. Sans l’option, rien ne change. Le fichier est en JSON, une entrée par stratégie, c’est-à-dire le préfixe de l’étiquette avant son premier `-` ([exemple](examples/budgets/budgets.json)) :
+
+```json
+{
+  "T-": {"allow_new_buys": false, "allow_follow_up_buys": true},
+  "G-": {"max_open_usdt": "100"},
+  "F-": {"max_open_usdt": "60", "max_new_usdt_per_day": "60"},
+  "default": {"max_open_usdt": "50"}
+}
+```
+
+- **Achats nouveaux et achats de suite.** Un achat qui cite une vente dans `closes` est un achat de suite : seul `allow_follow_up_buys` s’y applique, car la règle de `closes` le borne déjà au produit de la vente. Tout autre achat Spot est un nouvel achat : `allow_new_buys`, `max_open_usdt` et `max_new_usdt_per_day` s’appliquent. Les deux interrupteurs valent `true` par défaut.
+- **Exposition ouverte.** `max_open_usdt` borne ce que la stratégie engage sur les paires en USDT, tel que le journal l’enregistre : le stock au coût moyen (celui de `get_strategy_pnl`), la partie non exécutée des nouveaux achats ouverts et les nouveaux stop-achats en attente, plus l’achat demandé.
+- **Nouveaux achats du jour.** `max_new_usdt_per_day` borne les nouveaux achats passés dans les 24 dernières heures : ceux encore ouverts pour toute leur taille, les autres pour ce qui a été exécuté.
+- **Budget par défaut.** `default` couvre les achats sans étiquette et les stratégies sans budget propre ; `untagged` peut avoir le sien. Sans `default`, ces achats n’ont pas de budget.
+- **Outils concernés.** `place_order`, `place_trigger_order`, chaque achat de `place_batch_orders` (contrôlés ensemble) et un `amend_order` qui agrandit un achat Spot (pour ce qu’il ajoute, compté comme nouvel achat même sur un rachat, puisque l’agrandir exige un plan). Les ventes, réductions, annulations et swaps ne sont pas concernés, et les exemptions reduce-only et clôture du plafond par ordre restent les mêmes.
+
+Le fichier est relu avant chaque achat Spot : une modification s’applique tout de suite. `serve` refuse de démarrer avec un fichier invalide, et un fichier devenu illisible refuse les achats Spot jusqu’à sa correction. Un contrôle et son achat tiennent un verrou, si bien que deux achats ne consomment jamais la même marge. Un refus n’envoie rien, commence par `strategy budget` et est consigné dans `risk/refusals.jsonl` avec le motif `strategy budget`. `get_strategy_pnl` liste chaque budget avec ses stratégies et son utilisation. Le journal est lu tel qu’enregistré : les exécutions depuis la dernière synchronisation comptent comme les ordres ouverts dont elles viennent, et un ordre passé hors de ce serveur compte dès qu’une synchronisation l’a lu.
+
 ### Rapprochement des ordres ouverts
 
 `reconcile_orders` et `okx-mcp reconcile` comparent les ordres censés être ouverts avec les ordres ouverts sur OKX, ordinaires et algorithmiques. Par défaut, les ordres attendus sont les ordres ouverts du journal, tel qu’il est enregistré, sans synchronisation préalable. L’option `-file` de la CLI (tableau JSON ou un objet par ligne) et la liste `expected` de l’outil les remplacent, par exemple par les ordres que connaît le fichier d’état d’une stratégie. Chaque entrée donne `order_id` ou `client_order_id` et `instrument`, et peut ajouter `kind` (`order` ou `algo`), `side`, `price`, `trigger_price`, `take_profit_trigger` et `stop_loss_trigger` (ordres algorithmiques), `size`, `filled`, `state` et `tag`. Seuls les champs fournis sont comparés.

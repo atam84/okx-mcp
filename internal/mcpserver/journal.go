@@ -214,6 +214,8 @@ type StrategyPnLResult struct {
 	Sync       *journal.SyncReport      `json:"sync,omitempty"`
 	SyncError  string                   `json:"sync_error,omitempty" jsonschema:"the sync with OKX failed: results come from the journal as stored"`
 	Strategies []journal.StrategyResult `json:"strategies"`
+	Budgets    []journal.BudgetView     `json:"budgets,omitempty" jsonschema:"the user's budgets by strategy, applied by the server to Spot buys"`
+	BudgetNote string                   `json:"budget_note,omitempty"`
 	Method     []string                 `json:"method"`
 	Hidden     bool                     `json:"amounts_hidden,omitempty" jsonschema:"true when quantities and values were removed by the server's privacy setting"`
 }
@@ -359,6 +361,12 @@ func (s *service) getStrategyPnL(ctx context.Context, _ *mcp.CallToolRequest, in
 	}
 	out := StrategyPnLResult{Demo: s.opts.Demo, AsOf: s.opts.Now().UTC().Format(time.RFC3339), Sync: report, SyncError: syncErr,
 		Strategies: results, Method: pnlMethod, Hidden: s.opts.HideAmounts}
+	if s.opts.BudgetsFile != "" {
+		out.Budgets, err = s.budgetViews(ctx, store, uid)
+		if err != nil {
+			out.BudgetNote = err.Error()
+		}
+	}
 	if out.Hidden {
 		for i := range out.Strategies {
 			out.Strategies[i].HideAmounts()

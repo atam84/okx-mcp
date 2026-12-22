@@ -99,6 +99,13 @@ func (s *service) placeTriggerOrder(ctx context.Context, _ *mcp.CallToolRequest,
 		} else if _, err = s.orderRisk(prepared, in.Plan); err != nil {
 			return nil, zero, err
 		}
+		if prepared.spotBuy() {
+			release, err := s.checkBudgets(ctx, prepared.cfg.UID, []budgetBuy{{tag: prepared.tag, closes: ticket != nil, value: prepared.value}})
+			if err != nil {
+				return nil, zero, err
+			}
+			defer release()
+		}
 	} else if strings.TrimSpace(in.Closes) != "" {
 		return nil, zero, fmt.Errorf("closes applies only to Spot buys")
 	}

@@ -21,6 +21,7 @@ import (
 
 	"okx-mcp/internal/credentials"
 	"okx-mcp/internal/export"
+	"okx-mcp/internal/journal"
 	"okx-mcp/internal/keyuse"
 	"okx-mcp/internal/localdata"
 	"okx-mcp/internal/mcpserver"
@@ -136,6 +137,7 @@ func runServe(args []string) error {
 		maxOrderDefault = mcpserver.DefaultMaxOrderUSDT
 	}
 	maxOrder := fs.String("max-order-usdt", maxOrderDefault, "largest estimated value of one order that can open or add to a position, in USDT")
+	budgetsFile := fs.String("budgets", "", "absolute path of a JSON file of budgets by strategy, applied to Spot buys and read before each one (off when empty)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -149,6 +151,14 @@ func runServe(args []string) error {
 	}
 	if *dataDir != "" && !filepath.IsAbs(*dataDir) {
 		return errors.New("-data-dir must be absolute")
+	}
+	if *budgetsFile != "" {
+		if !filepath.IsAbs(*budgetsFile) {
+			return errors.New("-budgets must be an absolute path")
+		}
+		if _, err := journal.LoadBudgets(*budgetsFile); err != nil {
+			return err
+		}
 	}
 	if !regexp.MustCompile(`^[0-9]{1,20}(\.[0-9]{1,20})?$`).MatchString(*risk) {
 		return fmt.Errorf("-max-risk-usdt must be a positive decimal")
@@ -188,6 +198,9 @@ func runServe(args []string) error {
 	if *watchWrite {
 		mode += ", watch list writes"
 	}
+	if *budgetsFile != "" {
+		mode += ", strategy budgets"
+	}
 	if credErr != nil {
 		logger.Printf("account tools disabled: %v", credErr)
 	} else {
@@ -207,7 +220,7 @@ func runServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := mcpserver.New(client, mcpserver.Options{NewsDB: *newsDB, Version: version, BucketsFile: paths.Buckets, RiskDir: paths.Risk, HideAmounts: *hide, CredentialsErr: credErr,
-		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo, KeyUse: keyUse, DataDir: *dataDir, WatchWrite: *watchWrite})
+		Trading: *trading, MaxLeverage: *leverage, Plugins: plugins, MaxRiskUSDT: capRisk, MaxDrawdownBps: *drawdown, MaxOrderUSDT: limit, Demo: *demo, KeyUse: keyUse, DataDir: *dataDir, WatchWrite: *watchWrite, BudgetsFile: *budgetsFile})
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		return err
 	}

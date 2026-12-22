@@ -45,6 +45,7 @@ A key with Withdraw permission or an unknown permission is always refused. Permi
 | `-max-risk-usdt` | | 5 | Max planned loss per entry, or per batch in total |
 | `-max-drawdown-bps` | | 500 | Block new exposure at this decline from the stored Trading-equity peak |
 | `-max-leverage` | | 0 | 0 disables `set_leverage` |
+| `-budgets` | | none | Absolute path of the user's JSON budgets by strategy for Spot buys, read before each buy; `serve` refuses an invalid file |
 | `-hide-amounts` | `OKX_HIDE_AMOUNTS` | false | Hide quantities and values, keep prices and percentages |
 | `-config` | `OKX_CONFIG_FILE` | none | JSON options file |
 | `-config-dir` | `OKX_CONFIG_DIR` | OS config dir `/okx-mcp` | Buckets, risk state, key-use records, plugin approvals |
@@ -241,6 +242,7 @@ On `place_order` and `place_trigger_order`, a Spot buy may pass `closes` (the OK
 - Orders placed without a tag (before P3 or elsewhere) can be tagged in the journal only, never on OKX, by the user with `okx-mcp journal label -file FILE` (JSON lines `order_id`, `tag`, `closes`, `note`). Suggest it when `get_order_journal` returns `labels_hint`.
 - `reconcile_orders` at a check-in: report `missing` (filled or canceled since the last look), `unexpected` and `differences` to the user before any action. It never changes the account; `fix_journal` only updates the local journal. Pass `expected` from the caller's own state when that state, not the journal, is the reference.
 - `get_equity_report` mirrors okx-trading `track.py`: money in = baseline at its prices + deposits − withdrawals at their value on arrival; hold = baseline and deposits kept as they came at current prices; trading = value − hold. Detected deposits count only after the user runs `okx-mcp value flows -accept`; until then report `flows.detected_only` and tell the user rather than adding them yourself. P2P and card purchases must be declared with `okx-mcp value import`.
+- Budgets by strategy (`serve -budgets FILE`, written by the user): before proposing a Spot buy, read `get_strategy_pnl` `budgets`. A buy naming a sale in `closes` is a follow-up buy and only needs `allow_follow_up_buys`; any other Spot buy is new and needs `allow_new_buys` and room under `max_open_usdt` (inventory at cost + unfilled new buys + pending new stop-buys, USDT pairs) and `max_new_usdt_per_day` (new buys of the last 24 h). Untagged buys and strategies without a budget fall under `default` when it exists. A batch is checked as a whole, an amendment by what it adds, always as a new buy. Never change a tag to get around a budget; tell the user what is refused.
 - `get_strategy_pnl`: a buy whose `closes` names a sale makes a sell-first round trip, realized = (received after coin fee − sold) × buy-back price + quote left from the sale's net proceeds (okx-trading `tiers.py`). Other Spot fills use average cost with fees; swaps use OKX closing P&L less fees. Report `notes` and `open.awaiting_buy_back` instead of guessing.
 
 ### Drawdown guard
@@ -258,6 +260,7 @@ A local refusal sends nothing and is logged by category in `risk/refusals.jsonl`
 | `combined risk` | Batch losses above the cap | Reduce entries |
 | `drawdown` | Entries suspended | Tell the user; only reductions are possible |
 | `closes:` | Sale or capacity check failed | Read the reason; do not guess another ID |
+| `strategy budget` | The user's budget for the strategy refuses the buy, or the budgets file is unreadable (`strategy budget unavailable`) | Tell the user the budget and its use (`get_strategy_pnl`); never retag or split. Only the user edits the file |
 | `order journal unavailable` | The local journal cannot record the intent | Tell the user. Every Spot buy waits, `closes` buy-backs and stop-buys included; reductions, cash Spot sells, `close_position` and cancels still work. `okx-mcp data verify` checks the store |
 | `tag must be` | Invalid tag | Use letters, digits, `-`, `_` or `.` |
 | `tick size`, `lot size`, `minimum` | Not aligned with the instrument | Re-read `get_instrument` |
