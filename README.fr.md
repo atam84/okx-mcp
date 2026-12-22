@@ -44,38 +44,72 @@ Les [contrôles de clé](internal/okx/permissions.go) refusent Withdraw et toute
 
 ## Architecture de l’application
 
+Un seul binaire, quatre façons de le lancer. Toutes partagent les mêmes fichiers locaux.
+
 ```mermaid
 flowchart TD
-    Client["Client MCP"] -->|stdio| Serve["okx-mcp serve"]
-    Terminal["Terminal"] --> CLI["Commandes locales"]
-    Phone["Client privé"] -->|HTTPS| Mobile["okx-mcp mobile"]
-    Mobile --> Public["4 outils publics"]
-    Serve --> PublicAPI["Outils de marché"]
-    CLI --> PublicAPI
-    Public --> API["Client OKX REST / WebSocket"]
-    PublicAPI --> API
-    Serve --> Account["Lectures privées et permissions"]
-    CLI --> Account
-    Account --> API
-    Serve -->|RW| Risk["Contrôles des écritures et du risque"]
-    Risk --> API
-    CLI --> Sim["Simulation et rapports locaux"]
-    Serve --> Sim
-    CLI --> Manager["Gestionnaire de plugins"]
-    Serve --> Manager
-    Manager -->|JSON stdio| Plugin["Exécutable approuvé"]
-    Daemon["okx-mcp daemon"] -->|données publiques| API
-    Daemon --> Store["Magasin de données local"]
-    Daemon -->|liste de surveillance| Manager
-    Serve --> Store
-    CLI --> Store
+    Client["Client MCP"] -->|stdio| Serve
+    Terminal["Terminal"] --> CLI
+    Keys["Trousseau du système"] -.->|clé API| Serve
+    Keys -.->|clé API| CLI
+    Phone["Client privé"] -->|HTTPS| Mobile["okx-mcp mobile<br/>4 outils publics"]
+
+    subgraph Run["okx-mcp"]
+        Serve["serve<br/>outils MCP"]
+        CLI["commandes"]
+        Daemon["daemon<br/>collecte et veille, sans clé"]
+    end
+    subgraph DB["SQLite"]
+        Store[("live.db / demo.db<br/>bougies, indicateurs, veille, journal, valeur")]
+        News[("news.db<br/>titres, prix, déblocages")]
+    end
+
+    Run <--> DB
+    Run --> API["Client OKX<br/>contrôles des permissions, des écritures et du risque"]
+    Mobile -->|données publiques| API
+    API <--> OKX(("OKX"))
+    Run --> Manager["Gestionnaire de plugins"]
+    DB -.->|données publiques seulement| Manager
+    Manager <-->|JSON stdio| Plugin["Plugin approuvé"]
 ```
 
-- [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi.
-- [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées.
-- [Le magasin de données](internal/datastore/) garde les bougies, leurs [indicateurs](internal/indicators/), le journal d’ordres, l’historique de valeur et la liste de surveillance, dans un fichier SQLite par environnement. Le [démon](internal/daemon/), facultatif, l’alimente en données publiques et lance la [veille](internal/watch/), sans clé.
-- [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole.
+- [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi. Le [démon](internal/daemon/), facultatif, tient à jour les données publiques et lance la [veille](internal/watch/) ; il ne charge aucune clé et ne peut envoyer aucun ordre.
+- [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées, sans connexion.
+- [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole. Un plugin ne reçoit ni clé, ni base de données, ni donnée du compte.
 - [Le catalogue intégré](internal/mcpserver/skills.json) conserve 13 noms pour `run_skill`. Les autres plugins sont accessibles via `run_plugin`. Les répertoires [skills/](skills/README.fr.md) et [strategies/](strategies/README.fr.md) contiennent les guides pour agents et les références. Le serveur analyse uniquement le répertoire configuré pour les plugins.
+
+### Où sont les données
+
+Deux bases SQLite contiennent les données. Les identifiants restent dans le trousseau du système ; les approbations, les poches et l’état du risque sont de petits fichiers du dossier de configuration.
+
+| Fichier | Contenu | Écrit par |
+|---|---|---|
+| `data/live.db`, `data/demo.db` | Un [magasin de données](#magasin-de-données-local) par environnement : bougies, [indicateurs](#indicateurs-conservés), tickers, [liste de surveillance](#liste-de-surveillance-et-événements), et données privées du [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et de l’[historique de valeur](#valeur-et-argent-mis) | `serve`, `daemon`, CLI |
+| `news/news.db` | [Titres d’actualité](#analyse-des-actualités), prix par minute et [calendrier des déblocages](#calendrier-des-déblocages-de-tokens) | commandes `news`, `daemon` |
+
+```mermaid
+flowchart LR
+    subgraph W["Qui écrit"]
+        D["daemon"]
+        S["serve"]
+        C["CLI"]
+    end
+    subgraph DB["live.db"]
+        P["Données publiques de marché<br/>candles, indicators, tickers"]
+        L["Liste de surveillance<br/>watch_entries, watch_events, watch_state…"]
+        A["Données privées du compte<br/>journal_*, equity_*, cash_flows"]
+    end
+    D --> P
+    D --> L
+    S --> P
+    S --> A
+    S -->|"-enable-watch-write"| L
+    C --> P & L & A
+    P -->|market.json ou passage de veille| X["Plugins"]
+    L -->|leur propre état seulement| X
+```
+
+Les tables du compte sont remplies par les requêtes signées de `serve` et de la CLI, jamais par le démon, et n’atteignent jamais un plugin. Pour interroger ces fichiers soi-même, voir [lire SQLite directement](#lire-sqlite-directement).
 
 ## Premier essai sans clé
 
@@ -1157,6 +1191,24 @@ echo '{"top":40,"days":60}' | okx-mcp plugins run range-scanner -input -
 
 ## Créer un plugin Go
 
+### Choisir d’où viennent les données
+
+| Le plugin a besoin | À déclarer dans le manifeste | Fonction du SDK | Partir de | Le lancer avec |
+|---|---|---|---|---|
+| Seulement de ce que l’appelant envoie | rien | `plugin.Main` | [count-samples](plugins/count-samples/README.fr.md) | `run_plugin`, `plugins run` |
+| De bougies, tickers, actualités ou déblocages publics | [`data_requests`](#données-de-marché-pour-les-plugins) | `plugin.MainMarket` | [count-candles](plugins/count-candles/README.fr.md) | `run_plugin`, `plugins run` |
+| De suivre une paire dans la durée et de signaler des événements | `"capabilities": ["watch-detector"]`, et `"watch-indicators"` pour les indicateurs | `plugin.MainDetector` | [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) | la [veille](#détecteurs-en-plugin) |
+
+**Un plugin n’ouvre jamais les fichiers SQLite.** Le cœur les lit et transmet ce que déclare le manifeste : en l’approuvant, l’utilisateur sait donc exactement ce que voit le plugin. Le processus ne reçoit ni le chemin ni l’environnement pour les trouver. Il tourne avec les droits de l’utilisateur, donc rien de technique ne l’empêche de chercher : un plugin qui le fait rompt cette promesse, peut lire le journal d’ordres privé et tombe en panne au prochain changement de schéma. À la place :
+
+- Bougies passées : `data_requests.candles`. Le cœur lit d’abord le magasin et le complète depuis OKX.
+- Indicateurs : `watch-indicators` dans un détecteur. Ailleurs, les calculer à partir des bougies fournies.
+- Mémoire entre deux appels : un détecteur rend un `state` de 16 Kio au plus, que le cœur conserve. Les autres plugins sont sans mémoire ; l’appelant leur passe ce qu’il faut.
+- Données du compte, comme les ordres ou les exécutions : l’appelant les passe dans `data`, à partir d’un outil MCP ou d’un export.
+- Autre chose dans le magasin : écrire un script qui [lit SQLite](#lire-sqlite-directement), ou ajouter la source à `data_requests` dans le [cœur](internal/marketdata/supply.go).
+
+### Créer le module
+
 Depuis la racine du dépôt, copier le [compteur fonctionnel](plugins/count-samples/README.fr.md) dans un nouveau module. L’exemple utilise Go 1.26, Bash, sed et sha256sum. Si `plugins/count-records` existe déjà, arrêter et choisir un autre identifiant.
 
 ```sh
@@ -1204,6 +1256,79 @@ Examiner les fichiers avant cet essai. Le bloc compile un cœur temporaire et ap
 ```
 
 Les deux requêtes renvoient `{"count":3}`. Seul le nouveau dossier source subsiste. Pour une installation durable, compiler le paquet dans le répertoire des plugins affiché par `config paths`, l’y valider et l’approuver, puis appeler `refresh_plugins` ou redémarrer le serveur. Le nouvel identifiant apparaît dans `list_plugins` sans recompilation du cœur.
+
+### Créer un détecteur
+
+Copier un détecteur de la même façon, puis remplacer ses règles dans `main.go`.
+
+```sh
+(
+  set -eu
+  dst=plugins/my-detector
+  mkdir "$dst"
+  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md LICENSE
+  do
+    sed -e 's/tier-ladder-detector/my-detector/g' -e 's/Tier Ladder Detector/My Detector/g' \
+      "plugins/tier-ladder-detector/$file" > "$dst/$file"
+  done
+)
+```
+
+Ce détecteur signale chaque clôture de 5 minutes au-dessus d’un prix. Il montre les trois éléments : des paramètres typés, les bougies pas encore lues, et l’état.
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/atam84/okx-mcp/sdk/go"
+)
+
+type params struct {
+	Above float64 `json:"above"`
+}
+
+type state struct {
+	LastMS int64 `json:"last_ms"`
+}
+
+func detect(w plugin.Watch, p params) (plugin.DetectorOutput, error) {
+	var out plugin.DetectorOutput
+	if p.Above <= 0 {
+		return out, plugin.Invalid("must_be_positive", "watch.params.above")
+	}
+	s := state{LastMS: w.SinceMS} // first pass: nothing before the previous one
+	_ = json.Unmarshal(w.State, &s)
+	for _, b := range w.M5[:len(w.M5)-1] { // the last candle is in progress
+		if b.OpenMS <= s.LastMS {
+			continue
+		}
+		s.LastMS = b.OpenMS
+		if b.Close > p.Above {
+			out.Events = append(out.Events, plugin.DetectorEvent{Kind: "close-above", Severity: plugin.Action,
+				Message: fmt.Sprintf("%s closed at %g, above %g", w.Instrument, b.Close, p.Above), Key: fmt.Sprintf("close:%d", b.OpenMS)})
+		}
+	}
+	if len(out.Events) > 10 { // the core refuses more
+		out.Events = out.Events[len(out.Events)-10:]
+	}
+	raw, err := json.Marshal(s)
+	msg := json.RawMessage(raw)
+	out.State = &msg
+	return out, err
+}
+
+func main() { plugin.MainDetector("my-detector", detect) }
+```
+
+Décrire les paramètres sous `watch.params` dans le schéma d’entrée : le cœur les vérifie à l’ajout de l’entrée. Adapter le schéma de sortie, l’`example` et les tests, compiler et approuver le paquet comme ci-dessus, puis l’ajouter à la veille :
+
+```sh
+okx-mcp watch add SOL-USDT -id my-test -detectors plugin:my-detector -params '{"my-detector":{"above":60}}'
+okx-mcp watch once
+```
 
 ## Créer un skill
 
@@ -1612,6 +1737,48 @@ manquants. `export` n’écrase jamais un fichier et le crée en 0600. `prune` n
 nomme `-retention` ; les bougies 4h et quotidiennes sont gardées par défaut. Les fichiers de l’ancien
 cache ignorés à l’import sont listés par `stats` et `verify` sans faire échouer la vérification : leurs
 bougies peuvent être redemandées.
+
+### Lire SQLite directement
+
+Pour un rapport ou un script personnel, préférer `okx-mcp data export`, `indicators export`, `journal show` ou les outils MCP : ils continuent de marcher quand le schéma change. S’ils ne suffisent pas, ouvrir le fichier **en lecture seule**.
+
+```sh
+db="$HOME/.local/share/okx-mcp/data/live.db"
+sqlite3 -readonly "$db" "PRAGMA user_version"
+sqlite3 -readonly -header -column "$db" "
+  SELECT datetime(c.open_ms/1000, 'unixepoch') AS open_utc, c.close, round(i.rsi_14, 1) AS rsi, round(i.volume_ratio_20, 2) AS volume
+  FROM candles c JOIN indicators i USING (inst, tf, open_ms)
+  WHERE c.inst = 'SOL-USDT' AND c.tf = '1h'
+  ORDER BY c.open_ms DESC LIMIT 5"
+```
+
+```python
+import os, sqlite3
+path = os.path.expanduser("~/.local/share/okx-mcp/data/live.db")
+db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+if db.execute("PRAGMA user_version").fetchone()[0] != 7:
+    raise SystemExit("unexpected schema: check this script against CHANGELOG.md")
+rows = db.execute("""SELECT open_ms, CAST(close AS REAL) FROM candles
+                     WHERE inst = ? AND tf = ? ORDER BY open_ms DESC LIMIT 200""", ("SOL-USDT", "1h")).fetchall()
+db.close()
+print(len(rows), rows[0])
+```
+
+| Tables | Contenu | Privé |
+|---|---|---|
+| `candles`, `indicators`, `tickers` | Bougies clôturées, leurs indicateurs, instantanés de prix. Clé : `inst`, `tf`, `open_ms` | non |
+| `candle_conflicts`, `legacy_imports`, `meta` | Contrôle du magasin, bail et état du démon | non |
+| `watch_entries`, `watch_events`, `watch_changes`, `watch_fired`, `watch_state` | Liste de surveillance, événements, journal des modifications, dédoublonnage, états des détecteurs | votre liste et vos notes |
+| `journal_orders`, `journal_events`, `journal_fills`, `journal_labels` | Journal d’ordres | **oui** |
+| `equity_snapshots`, `equity_baselines`, `cash_flows` | Valeur du compte et argent mis | **oui** |
+
+- **Ne jamais écrire.** okx-mcp s’appuie sur des règles que le fichier n’impose pas, comme des bougies qui ne changent jamais ou une ligne de journal écrite avant l’ordre. Passer par les commandes pour toute modification.
+- **Unités.** Les heures sont en millisecondes UTC et désignent l’ouverture de la bougie. Les prix et les quantités sont du texte, pour rester exacts : utiliser `CAST(... AS REAL)` pour calculer. Les indicateurs sont des nombres.
+- **Versions.** Les tables ne sont pas une interface stable : vérifier `PRAGMA user_version` (7 depuis la 1.4.0-beta) et lire `CHANGELOG.md` avant une mise à niveau. Dans `indicators`, `version` désigne les formules.
+- **Fichier en service.** Lire pendant que le serveur et le démon écrivent est sans danger. Garder des requêtes courtes et ne pas utiliser `immutable=1`. Les dernières écritures sont dans `live.db-wal` : pour copier le magasin, utiliser `sqlite3 -readonly "$db" ".backup copie.db"`, pas `cp`.
+- **Confidentialité.** Le fichier contient vos ordres et la valeur du compte. Ne pas le partager, ni aucune copie.
+
+La base d’actualités suit les mêmes règles : `revisions` contient les titres, qui sont du texte non fiable et peuvent avoir plusieurs révisions par `source` et `url` (la plus récente en `available_ms` compte), `prices` les clôtures par minute, et `unlocks` le calendrier une fois importé.
 
 ### Démon de collecte
 

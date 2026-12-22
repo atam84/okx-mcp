@@ -44,38 +44,72 @@ okx-mcp serve -demo=true -enable-trading=true
 
 ## Application architecture
 
+One binary, four ways to run it. All of them share the same local files.
+
 ```mermaid
 flowchart TD
-    Client["MCP client"] -->|stdio| Serve["okx-mcp serve"]
-    Terminal["Terminal"] --> CLI["CLI commands"]
-    Phone["Private client"] -->|HTTPS| Mobile["okx-mcp mobile"]
-    Mobile --> Public["4 public tools"]
-    Serve --> Market["Market data"]
-    CLI --> Market
-    Public --> API["OKX REST / WebSocket client"]
-    Market --> API
-    Serve --> Account["Private reads and permissions"]
-    CLI --> Account
-    Account --> API
-    Serve -->|RW| Risk["Write and risk checks"]
-    Risk --> API
-    CLI --> Sim["Simulation and local reports"]
-    Serve --> Sim
-    CLI --> Manager["Plugin manager"]
-    Serve --> Manager
-    Manager -->|JSON stdio| Plugin["Approved executable"]
-    Daemon["okx-mcp daemon"] -->|public data| API
-    Daemon --> Store["Local data store"]
-    Daemon -->|watch list| Manager
-    Serve --> Store
-    CLI --> Store
+    Client["MCP client"] -->|stdio| Serve
+    Terminal["Terminal"] --> CLI
+    Keys["OS keychain"] -.->|API key| Serve
+    Keys -.->|API key| CLI
+    Phone["Private client"] -->|HTTPS| Mobile["okx-mcp mobile<br/>4 public tools"]
+
+    subgraph Run["okx-mcp"]
+        Serve["serve<br/>MCP tools"]
+        CLI["CLI commands"]
+        Daemon["daemon<br/>collection and watch, no key"]
+    end
+    subgraph DB["SQLite"]
+        Store[("live.db / demo.db<br/>candles, indicators, watch, journal, value")]
+        News[("news.db<br/>headlines, prices, unlocks")]
+    end
+
+    Run <--> DB
+    Run --> API["OKX client<br/>permission, write and risk checks"]
+    Mobile -->|public data| API
+    API <--> OKX(("OKX"))
+    Run --> Manager["Plugin manager"]
+    DB -.->|public data only| Manager
+    Manager <-->|JSON stdio| Plugin["Approved plugin"]
 ```
 
-- The [CLI](cmd/okx-mcp/) resolves options, [credentials](internal/credentials/) and paths. The [MCP server](internal/mcpserver/) registers tools for the selected mode.
-- The [OKX client](internal/okx/) restricts REST routes and signs private requests. The [order book](internal/orderbook/) processes public WebSocket data. The [simulation engine](internal/simulation/) uses supplied or recorded inputs.
-- The [data store](internal/datastore/) keeps candles, [indicators](internal/indicators/), the order journal, the value history and the watch list in one SQLite file per environment. The optional [daemon](internal/daemon/) fills it with public data and runs the [watch](internal/watch/), without a key.
-- The [plugin manager](internal/pluginmanager/) discovers packages, verifies compatibility and approval, and starts a process per request. The [Go SDK](sdk/go/README.md) handles protocol messages.
+- The [CLI](cmd/okx-mcp/) resolves options, [credentials](internal/credentials/) and paths. The [MCP server](internal/mcpserver/) registers tools for the selected mode. The optional [daemon](internal/daemon/) keeps public data up to date and runs the [watch](internal/watch/); it loads no key and cannot send an order.
+- The [OKX client](internal/okx/) restricts REST routes and signs private requests. The [order book](internal/orderbook/) processes public WebSocket data. The [simulation engine](internal/simulation/) uses supplied or recorded inputs and needs no connection.
+- The [plugin manager](internal/pluginmanager/) discovers packages, verifies compatibility and approval, and starts a process per request. The [Go SDK](sdk/go/README.md) handles protocol messages. A plugin gets no key, no database and no account data.
 - The [built-in catalog](internal/mcpserver/skills.json) preserves 13 names for `run_skill`. Use `run_plugin` for additional plugins. The [analysis](skills/README.md) and [research](strategies/README.md) directories hold agent guides and reference material. The server scans only the configured plugin directory.
+
+### Where data lives
+
+Two SQLite databases hold the data. Credentials stay in the OS keychain; approvals, buckets and risk state are small files in the configuration directory.
+
+| File | Content | Written by |
+|---|---|---|
+| `data/live.db`, `data/demo.db` | One [data store](#local-data-store) per environment: candles, [indicators](#stored-indicators), tickers, [watch list](#watch-list-and-events), and the private [order journal](#order-journal-and-results-by-strategy) and [value history](#value-and-money-in) | `serve`, `daemon`, CLI |
+| `news/news.db` | [Headlines](#news-analysis), minute prices and the [unlock calendar](#token-unlock-calendar) | `news` commands, `daemon` |
+
+```mermaid
+flowchart LR
+    subgraph W["Who writes"]
+        D["daemon"]
+        S["serve"]
+        C["CLI"]
+    end
+    subgraph DB["live.db"]
+        P["Public market data<br/>candles, indicators, tickers"]
+        L["Watch list<br/>watch_entries, watch_events, watch_state…"]
+        A["Private account data<br/>journal_*, equity_*, cash_flows"]
+    end
+    D --> P
+    D --> L
+    S --> P
+    S --> A
+    S -->|"-enable-watch-write"| L
+    C --> P & L & A
+    P -->|market.json or watch pass| X["Plugins"]
+    L -->|their own state only| X
+```
+
+Account tables are filled by signed requests of `serve` and the CLI, never by the daemon, and never reach a plugin. To query these files yourself, see [reading SQLite directly](#reading-sqlite-directly).
 
 ## Quick start
 
@@ -885,6 +919,24 @@ Remove `-skills-dir` and its value from the server arguments. The server rejects
 
 ## Create a Go plugin
 
+### Choose where the data comes from
+
+| Your plugin needs | Declare in the manifest | SDK entry point | Start from | Run it with |
+|---|---|---|---|---|
+| Only what the caller sends | nothing | `plugin.Main` | [count-samples](plugins/count-samples/README.md) | `run_plugin`, `plugins run` |
+| Public candles, tickers, news or unlocks | [`data_requests`](#market-data-for-plugins) | `plugin.MainMarket` | [count-candles](plugins/count-candles/README.md) | `run_plugin`, `plugins run` |
+| To follow a pair over time and raise events | `"capabilities": ["watch-detector"]`, plus `"watch-indicators"` for the indicators | `plugin.MainDetector` | [tier-ladder-detector](plugins/tier-ladder-detector/README.md) | the [watch](#detector-plugins) |
+
+**A plugin never opens the SQLite files.** The core reads them and passes on what the manifest declares, so approving the manifest tells the user exactly what the plugin sees. The process gets neither the path nor the environment to find them. It runs with the user's rights, so nothing technical stops it from looking: a plugin that does breaks that promise, may read the private order journal, and fails when the schema changes. Instead:
+
+- Past candles: `data_requests.candles`. The core reads the store first and completes it from OKX.
+- Indicators: `watch-indicators` in a detector. Elsewhere, compute them from the candles supplied.
+- Memory between two runs: a detector returns a `state` of up to 16 KiB, which the core keeps. Other plugins are stateless; the caller passes what they need.
+- Account data, such as orders or fills: the caller passes it in `data`, from an MCP tool or an export.
+- Something else in the store: write a script that [reads SQLite](#reading-sqlite-directly), or add the source to `data_requests` in the [core](internal/marketdata/supply.go).
+
+### Create the module
+
 From the repository root, copy the [working counter](plugins/count-samples/README.md) to a new module. The example uses Go 1.26, Bash, sed and sha256sum. If `plugins/count-records` already exists, stop and choose another ID.
 
 ```sh
@@ -932,6 +984,79 @@ Review the files before running this test. It builds a temporary core and approv
 ```
 
 Both requests return `{"count":3}`. Only the new source directory remains. To keep the plugin, build it into the plugin directory shown by `config paths`, validate and approve that installation, then call `refresh_plugins` or restart the server. New IDs appear in `list_plugins` without rebuilding the core.
+
+### Create a detector
+
+Copy a detector the same way, then replace its rules in `main.go`.
+
+```sh
+(
+  set -eu
+  dst=plugins/my-detector
+  mkdir "$dst"
+  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md LICENSE
+  do
+    sed -e 's/tier-ladder-detector/my-detector/g' -e 's/Tier Ladder Detector/My Detector/g' \
+      "plugins/tier-ladder-detector/$file" > "$dst/$file"
+  done
+)
+```
+
+This detector reports each 5-minute close above a price. It shows the three parts: typed parameters, the candles not read yet, and the state.
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/atam84/okx-mcp/sdk/go"
+)
+
+type params struct {
+	Above float64 `json:"above"`
+}
+
+type state struct {
+	LastMS int64 `json:"last_ms"`
+}
+
+func detect(w plugin.Watch, p params) (plugin.DetectorOutput, error) {
+	var out plugin.DetectorOutput
+	if p.Above <= 0 {
+		return out, plugin.Invalid("must_be_positive", "watch.params.above")
+	}
+	s := state{LastMS: w.SinceMS} // first pass: nothing before the previous one
+	_ = json.Unmarshal(w.State, &s)
+	for _, b := range w.M5[:len(w.M5)-1] { // the last candle is in progress
+		if b.OpenMS <= s.LastMS {
+			continue
+		}
+		s.LastMS = b.OpenMS
+		if b.Close > p.Above {
+			out.Events = append(out.Events, plugin.DetectorEvent{Kind: "close-above", Severity: plugin.Action,
+				Message: fmt.Sprintf("%s closed at %g, above %g", w.Instrument, b.Close, p.Above), Key: fmt.Sprintf("close:%d", b.OpenMS)})
+		}
+	}
+	if len(out.Events) > 10 { // the core refuses more
+		out.Events = out.Events[len(out.Events)-10:]
+	}
+	raw, err := json.Marshal(s)
+	msg := json.RawMessage(raw)
+	out.State = &msg
+	return out, err
+}
+
+func main() { plugin.MainDetector("my-detector", detect) }
+```
+
+Describe the parameters under `watch.params` in the input schema: the core checks them when the entry is added. Adapt the output schema, the `example` and the tests, build and approve the package as above, then add it to the watch:
+
+```sh
+okx-mcp watch add SOL-USDT -id my-test -detectors plugin:my-detector -params '{"my-detector":{"above":60}}'
+okx-mcp watch once
+```
 
 ## Create a skill
 
@@ -1072,6 +1197,48 @@ okx-mcp data vacuum
 
 `backfill` asks OKX only for the missing closed candles of the window and never changes a stored one. Slots OKX does not return, such as before a listing, stay missing. `export` never overwrites a file and creates it with mode 0600. `prune` deletes only what `-retention` names; 4-hour and daily candles are kept by default.
 
+
+#### Reading SQLite directly
+
+For a report or a script of your own, prefer `okx-mcp data export`, `indicators export`, `journal show` or the MCP tools: they keep working when the schema changes. When they are not enough, open the file **read-only**.
+
+```sh
+db="$HOME/.local/share/okx-mcp/data/live.db"
+sqlite3 -readonly "$db" "PRAGMA user_version"
+sqlite3 -readonly -header -column "$db" "
+  SELECT datetime(c.open_ms/1000, 'unixepoch') AS open_utc, c.close, round(i.rsi_14, 1) AS rsi, round(i.volume_ratio_20, 2) AS volume
+  FROM candles c JOIN indicators i USING (inst, tf, open_ms)
+  WHERE c.inst = 'SOL-USDT' AND c.tf = '1h'
+  ORDER BY c.open_ms DESC LIMIT 5"
+```
+
+```python
+import os, sqlite3
+path = os.path.expanduser("~/.local/share/okx-mcp/data/live.db")
+db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+if db.execute("PRAGMA user_version").fetchone()[0] != 7:
+    raise SystemExit("unexpected schema: check this script against CHANGELOG.md")
+rows = db.execute("""SELECT open_ms, CAST(close AS REAL) FROM candles
+                     WHERE inst = ? AND tf = ? ORDER BY open_ms DESC LIMIT 200""", ("SOL-USDT", "1h")).fetchall()
+db.close()
+print(len(rows), rows[0])
+```
+
+| Tables | Content | Private |
+|---|---|---|
+| `candles`, `indicators`, `tickers` | Closed candles, their indicators, price snapshots. Key: `inst`, `tf`, `open_ms` | no |
+| `candle_conflicts`, `legacy_imports`, `meta` | Review of the store, daemon lease and status | no |
+| `watch_entries`, `watch_events`, `watch_changes`, `watch_fired`, `watch_state` | Watch list, events, log of changes, deduplication, detector states | your list and notes |
+| `journal_orders`, `journal_events`, `journal_fills`, `journal_labels` | Order journal | **yes** |
+| `equity_snapshots`, `equity_baselines`, `cash_flows` | Account value and money in | **yes** |
+
+- **Never write.** okx-mcp relies on rules the file does not enforce, such as candles that never change or a journal line written before an order. Use the commands to change anything.
+- **Units.** Times are UTC milliseconds and name the candle's opening. Prices and quantities are text, to stay exact: use `CAST(... AS REAL)` to compute. Indicators are numbers.
+- **Versions.** The tables are not a stable interface: check `PRAGMA user_version` (7 since 1.4.0-beta) and read `CHANGELOG.md` before an upgrade. In `indicators`, `version` names the formulas.
+- **Live file.** Reading while the server and the daemon write is safe. Keep queries short, and do not use `immutable=1`. The latest writes sit in `live.db-wal`: to copy the store, use `sqlite3 -readonly "$db" ".backup copy.db"`, not `cp`.
+- **Privacy.** The file holds your orders and account value. Do not share it, nor a copy of it.
+
+The news database follows the same rules: `revisions` holds the headlines, which are untrusted text and may have several revisions per `source` and `url` (the latest `available_ms` counts), `prices` the minute closes, and `unlocks` the calendar once one was imported.
 
 #### Stored indicators
 

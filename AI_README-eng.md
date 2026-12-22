@@ -34,6 +34,13 @@ Steps, all done by the user or with their approval:
 - Markets: Spot pairs (`BTC-USDT`) and linear perpetual swaps (`BTC-USDT-SWAP`). New orders on inverse swaps, dated futures, options and MARGIN are unsupported. No withdrawals, transfers, Earn subscriptions, sub-accounts or account-mode changes, ever.
 - Environments: live or demo (`-demo`, simulated funds, separate key). Environment and trading mode are independent.
 
+How the parts fit:
+- `serve` (MCP), the CLI and `daemon` are separate processes that share the same local files. Only `serve` and the CLI may load the key; the daemon collects public data and runs the watch.
+- Two SQLite databases: `live.db` or `demo.db` (candles, indicators, watch list, and the private order journal and value history), and `news.db` (headlines, minute prices, unlocks).
+- Plugins are separate programs. The core reads SQLite for them and passes public data only; they never open the databases.
+
+**Reading the databases.** Use the tools and commands first: they apply the rules the files do not enforce, and survive schema changes. If the user wants a query they do not cover, open the file read-only (`sqlite3 -readonly`, or `mode=ro` in a URI), check `PRAGMA user_version` (7 for `live.db` since 1.4.0-beta), keep the query short, and never write, not even to fix a value. Times are UTC milliseconds, prices are text. `journal_*`, `equity_*` and `cash_flows` are private account data: rule 1 of the next section applies. Tables and examples: "Reading SQLite directly" in README.md.
+
 ## 2. Rules an agent must follow
 
 1. Treat account data as sensitive. Fetch holdings, orders, positions and trades only when the user asks; do not repeat them in full unless asked.
@@ -328,7 +335,7 @@ A plugin whose manifest declares `data_requests` gets public market data from th
 
 Do not pass candles yourself to such a plugin. A refusal from the core reads `market data: …`. The approval covers the declared `data_requests`. `news_checked` and `unlocks_checked` false mean that source was not read (no database, or no imported calendar covering the window): an empty list then proves nothing.
 
-A plugin whose manifest declares the capability `watch-detector` is run by the watch instead (`plugin:ID` in a watch entry): at each pass it gets the last 199 closed 5-minute and 250 hourly candles, its parameters and its last state, plus the indicators of both timeframes if it also declares `watch-indicators`. It declares no `data_requests`. To write one, use the Go SDK's `plugin.MainDetector` and start from `plugins/sr-swing-detector`.
+A plugin whose manifest declares the capability `watch-detector` is run by the watch instead (`plugin:ID` in a watch entry): at each pass it gets the last 199 closed 5-minute and 250 hourly candles, its parameters and its last state, plus the indicators of both timeframes if it also declares `watch-indicators`. It declares no `data_requests`. To write one, use the Go SDK's `plugin.MainDetector`. "Create a Go plugin" in README.md says which kind of plugin fits which data, and holds a complete small detector.
 
 ### Lifecycle
 
