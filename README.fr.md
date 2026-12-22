@@ -64,10 +64,16 @@ flowchart TD
     CLI --> Manager["Gestionnaire de plugins"]
     Serve --> Manager
     Manager -->|JSON stdio| Plugin["Exécutable approuvé"]
+    Daemon["okx-mcp daemon"] -->|données publiques| API
+    Daemon --> Store["Magasin de données local"]
+    Daemon -->|liste de surveillance| Manager
+    Serve --> Store
+    CLI --> Store
 ```
 
 - [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi.
 - [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées.
+- [Le magasin de données](internal/datastore/) garde les bougies, leurs [indicateurs](internal/indicators/), le journal d’ordres, l’historique de valeur et la liste de surveillance, dans un fichier SQLite par environnement. Le [démon](internal/daemon/), facultatif, l’alimente en données publiques et lance la [veille](internal/watch/), sans clé.
 - [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole.
 - [Le catalogue intégré](internal/mcpserver/skills.json) conserve 13 noms pour `run_skill`. Les autres plugins sont accessibles via `run_plugin`. Les répertoires [skills/](skills/README.fr.md) et [strategies/](strategies/README.fr.md) contiennent les guides pour agents et les références. Le serveur analyse uniquement le répertoire configuré pour les plugins.
 
@@ -205,7 +211,7 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
-Le fichier généré contient `common` et les 23 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
+Le fichier généré contient `common` et les 31 sections de commandes et d’actions. Les valeurs vides de `config-dir`, `plugins-dir` et `news-db` gardent les emplacements par défaut du système. Pour les personnaliser, indiquer des chemins absolus. Dans `plugins install.from` uniquement, le préfixe littéral `${PWD}/` désigne le répertoire de lancement. `setup`, `status` et `forget` ciblent explicitement la démo. Adapter séparément ces trois valeurs si nécessaire.
 
 Pour générer un tableau de bord hors ligne depuis la racine du dépôt, utiliser le modèle ci-dessus dans un espace de travail neuf. Les fichiers produits dans `state/` peuvent déjà exister lors d’un second essai. Choisir alors de nouveaux chemins de sortie. Le mode mobile nécessite ses propres fichiers TLS et un jeton privé.
 
@@ -292,6 +298,9 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `journal [show\|sync\|pnl\|label]` | Lire le [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et les résultats par stratégie, ou y étiqueter des ordres passés |
 | `value [report\|record\|flows\|import]` | Suivre la [valeur du compte face à l’argent mis](#valeur-et-argent-mis), par jour ou par mois. Chaque action lit le compte avec la clé API enregistrée (Read suffit), `import` compris ; seul `report -offline` s’en passe |
 | `reconcile [-file FILE] [-fix-journal]` | [Comparer](#rapprochement-des-ordres-ouverts) les ordres ouverts attendus avec OKX ; se termine en erreur au moindre écart |
+| `daemon [run\|status]` | Tenir à jour les bougies publiques, leurs indicateurs, les tickers et les actualités, et lancer la liste de surveillance. Voir [démon de collecte](#démon-de-collecte). |
+| `data [stats\|verify\|import\|backfill\|export\|prune\|vacuum]` | Entretenir le [magasin de données local](#magasin-de-données-local) |
+| `indicators [show\|update\|rebuild\|export]` | Lire ou calculer les [indicateurs](#indicateurs-conservés) des bougies du magasin |
 | `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
@@ -645,7 +654,7 @@ okx-mcp watch once
 
 - **Entrée.** À chaque passage de l’entrée, le cœur lance le plugin une fois par paire, avec l’approbation, l’empreinte et la limite de temps de tout plugin (10 s au plus), et 50 lancements de plugin au plus par passage. Le plugin reçoit `{"watch":{...}}` : l’entrée, la paire, ses paramètres, l’état qu’il a rendu la fois précédente (`null` au début), le dernier prix, l’heure du passage précédent, et les dernières bougies clôturées, 199 de 5 minutes et 250 d’une heure, suivies de la période en cours (99 de chaque pour une paire sans cet historique). Un plugin qui déclare aussi la capacité `watch-indicators` reçoit les [indicateurs](#indicateurs-conservés) de ces deux périodes, pour la dernière bougie clôturée et pour celle en cours. Un détecteur en plugin ne déclare pas de `data_requests` et n’a besoin ni de réseau ni de clé.
 - **Sortie.** Il renvoie `{"events":[...],"state":{...}}`. Chaque événement a un `kind` (lettres minuscules, chiffres et tirets), une `severity`, un message de 300 caractères au plus, une `key` de dédoublonnage, des données facultatives de 4 Kio au plus et un délai de 7 jours au plus (4 heures par défaut). Un passage prend 10 événements au plus. Si l’un enfreint une règle, le cœur rejette tout le résultat et le `last_error` de l’entrée dit pourquoi. Les événements portent le détecteur `plugin:ID` et sont enregistrés, dédoublonnés et acquittés comme les autres.
-- **État.** Un objet de 16 Kio au plus, gardé dans le magasin pour le passage suivant de cette entrée et de cette paire. Un état `null` garde le précédent ; un état inutilisé pendant 8 jours est supprimé.
+- **État.** Un objet de 16 Kio au plus, gardé dans le magasin pour le passage suivant de cette entrée et de cette paire, même si l’entrée est remplacée ou si seule la gravité change. Un état `null` garde le précédent ; un état inutilisé pendant 8 jours est supprimé.
 - **Où il tourne.** `watch once`, `watch serve` et `daemon run` trouvent les plugins avec `-plugins-dir` et leurs approbations avec `-config-dir`, comme `plugins`. Sans dossier de plugins, ces détecteurs échouent sur leur seule entrée.
 
 En Go, `plugin.MainDetector` lit le passage et décode les paramètres dans votre propre type, et `plugintest.RunDetector` le teste. L’exemple [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) suit une échelle de paliers virtuelle comme `tier_grid.py` la trade, et signale `tier-sell`, `tier-buyback` et `tier-stop` (action), et `ref-trail` (info). Rejoué heure par heure sur 1 200 bougies synthétiques avec trois réglages, il donne les mêmes allers-retours, stops de hausse et paliers en attente que [`backtest_ladder`](#échelle-de-paliers-stratégie-t).
@@ -707,7 +716,8 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
 | `watch once` ou `watch wait` sort avec le code 3 | Un événement action a été enregistré ; ce n’est pas une erreur. Le lire avec `watch events -severity action`. |
-| Une entrée de surveillance affiche `last_error` | Cette paire n’a pas pu être lue ou évaluée au dernier passage, par exemple un `regime` sans assez de bougies quotidiennes ; les autres paires ont été évaluées. |
+| Une entrée de surveillance affiche `last_error` | Cette paire n’a pas pu être lue ou évaluée au dernier passage, par exemple un `regime` sans assez de bougies quotidiennes ; les autres paires ont été évaluées. Pour un détecteur en plugin, vérifier qu’il est activé et que le démon utilise les mêmes `-plugins-dir` et `-config-dir`. |
+| `data store schema N is newer than this okx-mcp` | Un binaire plus récent a mis le magasin à niveau. Mettre celui-ci à jour, puis relancer tous les processus okx-mcp qui partagent le magasin. |
 
 ## Stops suiveurs
 
@@ -999,6 +1009,19 @@ Les [13 audits Python](docs/AUDITS_PYTHON.md) et les tests de portage couvrent 1
 | [residual-edge-analyzer](plugins/residual-edge-analyzer/README.fr.md) | 1.0.0 | Régression à 1–10 facteurs et diagnostics des résidus, 13 références |
 | [strategy-pivot-designer](plugins/strategy-pivot-designer/README.fr.md) | 1.0.0 | Stagnation et alertes de coût ou de risque, 11 références |
 | [trade-hypothesis-ideator](plugins/trade-hypothesis-ideator/README.fr.md) | 1.0.1 | Extraction et classement stable des hypothèses, 12 références |
+
+Neuf autres plugins s’appellent avec `run_plugin`, ou par la [liste de surveillance](#détecteurs-en-plugin) pour les deux détecteurs.
+
+| Plugin | Version | Rôle |
+|---|---|---|
+| [plan-builder](plugins/plan-builder/README.fr.md) | 1.0.0-beta | Construire le `plan` d’une entrée Spot avec la formule de perte du serveur, réduit au plafond de risque |
+| [range-scanner](plugins/range-scanner/README.fr.md) | 1.0.0-beta | Classer les paires Spot USDT pour le trading en range, sur des données fournies par le cœur |
+| [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) | 1.0.0-beta | Détecteur de veille : suivre une échelle de paliers virtuelle et signaler les niveaux touchés |
+| [sr-swing-detector](plugins/sr-swing-detector/README.fr.md) | 1.0.0-beta | Détecteur de veille : suivre un swing entre support et résistance du côté de la tendance |
+| [news-impact-analyzer](plugins/news-impact-analyzer/README.fr.md) | 1.0.1-beta | Classer un titre daté et la réaction des prix qui le précède |
+| [news-event-backtester](plugins/news-event-backtester/README.fr.md) | 1.0.0-beta | Rejouer un événement à la clôture de la minute suivante, avec les coûts |
+| [news-market-strategy](plugins/news-market-strategy/README.fr.md) | 1.0.0-beta | Comparer la conservation à une vente, à un prix hypothétique |
+| [count-samples](plugins/count-samples/README.fr.md) et [count-candles](plugins/count-candles/README.fr.md) | 1.0.0 et 1.0.0-beta | Exemples du protocole, sans et avec données de marché du cœur |
 
 Pour comparer les paquets Go aux références sans Python, lancer `go test -count=1 ./internal/mcpserver -run '^TestSkillReferenceGo$' -v` depuis la racine. Le test utilise Bash, sed et sha256sum. Il compile les plugins portés dans des répertoires temporaires et vérifie leurs manifestes et réponses via le gestionnaire local. Les tests propres à chaque plugin sont décrits dans son README.
 
@@ -2429,6 +2452,6 @@ La publication attend les contrôles de qualité, de sécurité et de distributi
 
 ## Licence
 
-Le cœur, le SDK Go, les exemples et les 20 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
+Le cœur, le SDK Go, les exemples et les 22 projets de plugins du dépôt suivent la [licence MIT](LICENSE). Chaque compilation pour une plateforme inclut `LICENSE` à côté du binaire. Les extensions de bureau et les archives ZIP des plugins contiennent aussi une copie.
 
 Les neuf plugins d’analyse et les quatre plugins de recherche adaptent des travaux de [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills). Tous les fichiers `LICENSE` sont identiques à la licence MIT de la racine au nom d’Amine Tamdy. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) conserve la mention de TraderMonty et les conditions MIT d’origine pour les contenus adaptés, guides compris. Les paquets des 13 portages contiennent les deux fichiers. Les conserver ensemble lors de la redistribution.

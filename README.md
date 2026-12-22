@@ -64,10 +64,16 @@ flowchart TD
     CLI --> Manager["Plugin manager"]
     Serve --> Manager
     Manager -->|JSON stdio| Plugin["Approved executable"]
+    Daemon["okx-mcp daemon"] -->|public data| API
+    Daemon --> Store["Local data store"]
+    Daemon -->|watch list| Manager
+    Serve --> Store
+    CLI --> Store
 ```
 
 - The [CLI](cmd/okx-mcp/) resolves options, [credentials](internal/credentials/) and paths. The [MCP server](internal/mcpserver/) registers tools for the selected mode.
 - The [OKX client](internal/okx/) restricts REST routes and signs private requests. The [order book](internal/orderbook/) processes public WebSocket data. The [simulation engine](internal/simulation/) uses supplied or recorded inputs.
+- The [data store](internal/datastore/) keeps candles, [indicators](internal/indicators/), the order journal, the value history and the watch list in one SQLite file per environment. The optional [daemon](internal/daemon/) fills it with public data and runs the [watch](internal/watch/), without a key.
 - The [plugin manager](internal/pluginmanager/) discovers packages, verifies compatibility and approval, and starts a process per request. The [Go SDK](sdk/go/README.md) handles protocol messages.
 - The [built-in catalog](internal/mcpserver/skills.json) preserves 13 names for `run_skill`. Use `run_plugin` for additional plugins. The [analysis](skills/README.md) and [research](strategies/README.md) directories hold agent guides and reference material. The server scans only the configured plugin directory.
 
@@ -197,7 +203,7 @@ okx-mcp config validate -config my-okx.json
 okx-mcp config paths -config my-okx.json -json
 ```
 
-The generated file covers `common` and 23 command and action sections. Empty `config-dir`, `plugins-dir` and `news-db` values keep the OS defaults. Use absolute paths to override them. Only `plugins install.from` supports the literal `${PWD}/` prefix for the current working directory. `setup`, `status` and `forget` explicitly target demo accounts. Adjust these three settings separately if needed.
+The generated file covers `common` and 31 command and action sections. Empty `config-dir`, `plugins-dir` and `news-db` values keep the OS defaults. Use absolute paths to override them. Only `plugins install.from` supports the literal `${PWD}/` prefix for the current working directory. `setup`, `status` and `forget` explicitly target demo accounts. Adjust these three settings separately if needed.
 
 To create an offline dashboard, use the template above from the repository root in a fresh workspace. Choose new output paths if files under `state/` already exist. Mobile mode requires your own TLS files and private token.
 
@@ -394,6 +400,9 @@ Run `okx-mcp help` for an overview, `okx-mcp help serve` for server flags, or `o
 | `journal [show\|sync\|pnl\|label]` | Read the [order journal](#order-journal-and-results-by-strategy) and its results by strategy, or tag past orders in it |
 | `value [report\|record\|flows\|import]` | Follow the [account's value against the money put in](#value-and-money-in), by day or month. Every action reads the account with the stored API key (Read is enough), `import` included; only `report -offline` runs without it |
 | `reconcile [-file FILE] [-fix-journal]` | [Compare](#reconcile-open-orders) expected open orders with OKX. Exits with an error when anything differs. |
+| `daemon [run\|status]` | Keep public candles, their indicators, tickers and news up to date, and run the watch list. See [collector daemon](#collector-daemon). |
+| `data [stats\|verify\|import\|backfill\|export\|prune\|vacuum]` | Maintain the [local data store](#local-data-store) |
+| `indicators [show\|update\|rebuild\|export]` | Read or compute the [indicators](#stored-indicators) of the stored candles |
 | `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Keep a [watch list](#watch-list-and-events) and record events without a key. `once` and `wait` exit with 3 when an action event appeared. |
 | `equity -file FILE` | Read the equity series. Use `-record`, `-input` or `-svg` to append, import or plot. |
 | `dashboard -out FILE` | Create a private HTML report from `-input FILE` or `-account` |
@@ -615,7 +624,7 @@ okx-mcp watch once
 
 - **Input.** At each pass of the entry, the core runs the plugin once per pair, with the approval, digest and time limit of any plugin (10 s at most), and at most 50 plugin runs a pass. The plugin receives `{"watch":{...}}`: the entry, the pair, its parameters, the state it returned last time (`null` at first), the last price, the time of the previous pass, and the last 199 closed 5-minute and 250 closed hourly candles followed by the period in progress (99 of each for a pair without that history). A plugin that also declares the capability `watch-indicators` gets the [indicators](#stored-indicators) of both timeframes, for the last closed candle and for the one in progress. A detector plugin declares no `data_requests` and needs no network or key.
 - **Output.** It returns `{"events":[...],"state":{...}}`. Each event has a `kind` (lowercase letters, digits and dashes), a `severity`, a message of up to 300 characters, a `key` for deduplication, optional data up to 4 KiB and a cooldown of up to 7 days (4 hours by default). A pass takes at most 10 events. When one breaks a rule, the core rejects the whole result and the entry's `last_error` says why. Events carry the detector `plugin:ID`, and are recorded, deduplicated and acknowledged like the others.
-- **State.** An object of up to 16 KiB, kept in the store for the next pass of that entry and pair. A `null` state keeps the previous one; a state unused for 8 days is dropped.
+- **State.** An object of up to 16 KiB, kept in the store for the next pass of that entry and pair, even when the entry is replaced or only its severity changes. A `null` state keeps the previous one; a state unused for 8 days is dropped.
 - **Where it runs.** `watch once`, `watch serve` and `daemon run` find the plugins with `-plugins-dir` and their approvals with `-config-dir`, as `plugins` does. Without a plugin directory, these detectors fail on their entry only.
 
 In Go, `plugin.MainDetector` reads the pass and decodes the parameters into your own type, and `plugintest.RunDetector` tests it. The [tier-ladder-detector](plugins/tier-ladder-detector/README.md) example follows a virtual tier ladder as `tier_grid.py` trades it, and reports `tier-sell`, `tier-buyback` and `tier-stop` (action), and `ref-trail` (info). Replayed an hour at a time over 1,200 synthetic candles with three settings, it reports the same round trips, rally stops and waiting tiers as [`backtest_ladder`](#ladder-backtest).
@@ -832,6 +841,19 @@ The following independent Go plugins are version 1.0.0, except backtest-expert, 
 | [residual-edge-analyzer](plugins/residual-edge-analyzer/README.md) | Estimate factor exposures, residuals and Newey–West standard errors using least squares. |
 | [strategy-pivot-designer](plugins/strategy-pivot-designer/README.md) | Detect plateaus, weak cost resilience and risk signals across consecutive backtests. |
 | [trade-hypothesis-ideator](plugins/trade-hypothesis-ideator/README.md) | Extract evidence from a crypto strategy context and rank supplied hypotheses. |
+
+Nine more plugins are called with `run_plugin`, or by the [watch list](#detector-plugins) for the two detectors.
+
+| Plugin | What it does |
+|---|---|
+| [plan-builder](plugins/plan-builder/README.md) | Build the `plan` of a Spot entry with the server's loss formula, reduced to fit the risk cap. |
+| [range-scanner](plugins/range-scanner/README.md) | Rank Spot USDT pairs for range trading on data supplied by the core. |
+| [tier-ladder-detector](plugins/tier-ladder-detector/README.md) | Watch detector: follow a virtual tier ladder and report the levels touched. |
+| [sr-swing-detector](plugins/sr-swing-detector/README.md) | Watch detector: follow a swing between support and resistance on the side of the trend. |
+| [news-impact-analyzer](plugins/news-impact-analyzer/README.md) | Classify a dated headline and the price reaction before it. |
+| [news-event-backtester](plugins/news-event-backtester/README.md) | Replay one event at the next minute close, with costs. |
+| [news-market-strategy](plugins/news-market-strategy/README.md) | Compare holding with selling at a hypothetical price. |
+| [count-samples](plugins/count-samples/README.md), [count-candles](plugins/count-candles/README.md) | Examples of the protocol, without and with market data from the core. |
 
 For example, after installing and inspecting the weekly digest package, approve it locally and run its example.
 
@@ -1252,7 +1274,8 @@ These notes describe the RW tools. Review the [mode](#ro-and-rw-modes) and [limi
 | `run_skill` is unavailable | Check the exact ID and approval. Call `refresh_plugins` and check the plugin status in `list_plugins`. |
 | A changed plugin refuses to run | Inspect the new package, validate it and review its approval before refreshing the catalog. |
 | `watch once` or `watch wait` exits with 3 | An action event was recorded; it is not an error. Read it with `watch events -severity action`. |
-| A watch entry shows `last_error` | That pair could not be read or evaluated at the last pass, for example a `regime` without enough daily candles; the other pairs were evaluated. |
+| A watch entry shows `last_error` | That pair could not be read or evaluated at the last pass, for example a `regime` without enough daily candles; the other pairs were evaluated. For a detector plugin, check that it is enabled and that the daemon uses the same `-plugins-dir` and `-config-dir`. |
+| `data store schema N is newer than this okx-mcp` | A newer binary upgraded the store. Upgrade this one, and restart every okx-mcp process that shares it. |
 
 <a id="development"></a>
 ## Build and test
