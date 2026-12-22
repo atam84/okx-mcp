@@ -13,6 +13,19 @@ This file describes the source tree. The running server may be older: `okx-mcp v
 | 1.3.0-beta | `watch_add`, `watch_remove`, `watch_pause`, `ack_watch_event` (`-enable-watch-write`); `backtest_ladder`; budgets by strategy (`-budgets`); detector plugins, `tier-ladder-detector` |
 | 1.4.0-beta | Stored indicators: `get_indicator_history`, `okx-mcp indicators`; `get_spot_indicators` reads 250 candles by default instead of 120; `sr-swing-detector` |
 
+### Moving from 1.3.0-beta to 1.4.0-beta
+
+What changes for a caller:
+- `get_spot_indicators` without `limit` reads 250 candles instead of 120, so RSI, EMA, MACD and ATR can move slightly in the last digits. With `offline`, a pair with fewer stored candles now needs an explicit `limit` or a backfill.
+- New: `get_indicator_history` and the `indicators` command. No tool was removed, and no order tool, limit, plan or `closes` rule changed.
+- Fixed: up to 1.3.0-beta, changing only `@info`/`@action` of a `plugin:ID` detector, or moving an entry to another pair under the same ID, can hide its next events for up to 4 hours. On 1.3.0-beta, add a new entry ID instead.
+
+Steps, all done by the user or with their approval:
+1. Install the binary, then the `sr-swing-detector` package if wanted. It starts disabled: `okx-mcp plugins enable sr-swing-detector`.
+2. Stop the daemon, reconnect the MCP client, then start the daemon again with the same options. The first writer upgrades the store to schema 7. The journal, value history, candles, watch list, events and plugin approvals are kept.
+3. Check: `get_indicator_history` is listed, `watch_list.runner.running` is true with a recent `last_pass`, and `okx-mcp daemon status` shows an `indicators` run without errors. The daemon's first pass computes the whole history of its pairs, in a few seconds.
+4. Do not start a 1.3.0-beta binary on that store again: it refuses it.
+
 ## 1. What okx-mcp is
 
 - A local Go binary. `okx-mcp serve` is an MCP server over stdio; the other commands form a CLI.
@@ -139,11 +152,11 @@ Keep the whole `risk/` directory when moving a configuration: an empty one start
 
 Candle timeframes: `1m`, `5m`, `1h`, `4h`, `1d` and `1d_okx`. `1d` is the UTC day (closes 00:00 UTC). `1d_okx` is the OKX default daily candle (closes 16:00 UTC). They are cached separately and never mixed; each daily series reports `daily_close_utc`. Use the one the user's rules are defined on. `as_of` is a cutoff: only periods closed at or before it are returned, so results are reproducible.
 
-**Indicators.** All come from one engine: RSI and ATR with Wilder's smoothing over 14, EMA seeded with the mean of its first values, MACD 12-26-9, Bollinger bands at two population standard deviations from SMA 20, and `volume_ratio_20`, the candle's USDT volume over the mean of the 20 before it.
+**Indicators.** `get_spot_indicators`, `get_indicator_history`, the daemon and the detector plugins share one engine (`analyze_spot_regime` keeps its own exact EMA over its own window): RSI and ATR with Wilder's smoothing over 14, EMA seeded with the mean of its first values, MACD 12-26-9, Bollinger bands at two population standard deviations from SMA 20, and `volume_ratio_20`, the candle's USDT volume over the mean of the 20 before it.
 - A stored value uses exactly 250 consecutive closed candles. It never changes, and `get_spot_indicators` with its default `limit` gives the same one. Another `limit` starts the averages elsewhere and can move RSI, EMA, MACD and ATR: by several RSI points with 50 candles, by almost nothing from 120.
 - `missing` counts the candles without 250 consecutive ones behind them (new listing, hole). Never fill them in.
 - No indicators for `1m` in the store; `get_spot_indicators` computes them for the last candle.
-- RSI, MACD, EMA and Bollinger bands all restate the same prices: several of them agreeing is not independent confirmation. Volume is the only other input.
+- RSI, MACD, moving averages and Bollinger bands all restate the same closes: several of them agreeing is not independent confirmation. Only ATR (highs and lows) and the volume ratio use anything else.
 - A crossing in `signals` is a fact about closed candles, not a buy or sell signal. Do not propose a new filter on indicators without evidence from history.
 
 ### News (local SQLite, no key)
