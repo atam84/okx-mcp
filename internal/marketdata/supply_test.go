@@ -316,7 +316,7 @@ func TestCountCandlesFromWarmStore(t *testing.T) {
 	if err != nil || json.Unmarshal(out, &got) != nil || got.Instruments != 50 || got.Candles != 50*1440 || got.Series[0].Missing != 0 {
 		t.Fatal(string(out), err)
 	}
-	if took > 5*time.Second {
+	if took > warmLimit {
 		t.Fatalf("took %s", took)
 	}
 	t.Logf("50 x 1440 candles supplied and counted in %s", took)
