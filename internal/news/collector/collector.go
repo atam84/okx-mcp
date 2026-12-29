@@ -23,6 +23,15 @@ var sources = map[string]feed{
 	"solana": {"https://status.solana.com/history.rss", rss("solana")},
 	"fed":    {"https://www.federalreserve.gov/feeds/press_all.xml", rss("fed")}, "okx": {"https://www.okx.com/api/v5/support/announcements", announcements}}
 
+// transport is shared by every sync of the process. It pings a silent HTTP/2
+// connection, so that one lost to a network change is replaced within
+// seconds instead of failing every sync for about 15 minutes.
+var transport = func() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 5 * time.Second, PingTimeout: 5 * time.Second}
+	return t
+}()
+
 func Sources() []string {
 	out := []string{}
 	for id := range sources {
@@ -64,7 +73,7 @@ func SyncPages(ctx context.Context, path, id string, pages int) (int, error) {
 	if !ok {
 		return 0, errors.New("unknown news source")
 	}
-	client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Timeout: 15 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	var items []model.Article
 	for page := 1; page <= pages; page++ {
 		if page > 1 {

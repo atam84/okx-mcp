@@ -6,7 +6,7 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/atam84/okx-mcp?logo=go)](go.mod)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[English](README.md) · **Français** · [Version des sources 1.4.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
+[English](README.md) · **Français** · [Version des sources 1.5.0-beta](cmd/okx-mcp/VERSION) · Linux, macOS et Windows · [MIT](#licence)
 
 **okx-mcp** est un serveur [MCP](https://modelcontextprotocol.io) local et un outil en ligne de commande écrits en Go. Il donne accès aux données de marché OKX, aux soldes et aux positions du compte. Il permet aussi de rejouer des stratégies Spot, de produire des rapports locaux et d’exécuter des analyses fournies par des plugins indépendants.
 
@@ -44,38 +44,72 @@ Les [contrôles de clé](internal/okx/permissions.go) refusent Withdraw et toute
 
 ## Architecture de l’application
 
+Un seul binaire, quatre façons de le lancer. Toutes partagent les mêmes fichiers locaux.
+
 ```mermaid
 flowchart TD
-    Client["Client MCP"] -->|stdio| Serve["okx-mcp serve"]
-    Terminal["Terminal"] --> CLI["Commandes locales"]
-    Phone["Client privé"] -->|HTTPS| Mobile["okx-mcp mobile"]
-    Mobile --> Public["4 outils publics"]
-    Serve --> PublicAPI["Outils de marché"]
-    CLI --> PublicAPI
-    Public --> API["Client OKX REST / WebSocket"]
-    PublicAPI --> API
-    Serve --> Account["Lectures privées et permissions"]
-    CLI --> Account
-    Account --> API
-    Serve -->|RW| Risk["Contrôles des écritures et du risque"]
-    Risk --> API
-    CLI --> Sim["Simulation et rapports locaux"]
-    Serve --> Sim
-    CLI --> Manager["Gestionnaire de plugins"]
-    Serve --> Manager
-    Manager -->|JSON stdio| Plugin["Exécutable approuvé"]
-    Daemon["okx-mcp daemon"] -->|données publiques| API
-    Daemon --> Store["Magasin de données local"]
-    Daemon -->|liste de surveillance| Manager
-    Serve --> Store
-    CLI --> Store
+    Client["Client MCP"] -->|stdio| Serve
+    Terminal["Terminal"] --> CLI
+    Keys["Trousseau du système"] -.->|clé API| Serve
+    Keys -.->|clé API| CLI
+    Phone["Client privé"] -->|HTTPS| Mobile["okx-mcp mobile<br/>4 outils publics"]
+
+    subgraph Run["okx-mcp"]
+        Serve["serve<br/>outils MCP"]
+        CLI["commandes"]
+        Daemon["daemon<br/>collecte et veille, sans clé"]
+    end
+    subgraph DB["SQLite"]
+        Store[("live.db / demo.db<br/>bougies, indicateurs, veille, journal, valeur")]
+        News[("news.db<br/>titres, prix, déblocages")]
+    end
+
+    Run <--> DB
+    Run --> API["Client OKX<br/>contrôles des permissions, des écritures et du risque"]
+    Mobile -->|données publiques| API
+    API <--> OKX(("OKX"))
+    Run --> Manager["Gestionnaire de plugins"]
+    DB -.->|données publiques seulement| Manager
+    Manager <-->|JSON stdio| Plugin["Plugin approuvé"]
 ```
 
-- [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi.
-- [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées.
-- [Le magasin de données](internal/datastore/) garde les bougies, leurs [indicateurs](internal/indicators/), le journal d’ordres, l’historique de valeur et la liste de surveillance, dans un fichier SQLite par environnement. Le [démon](internal/daemon/), facultatif, l’alimente en données publiques et lance la [veille](internal/watch/), sans clé.
-- [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole.
+- [La CLI](cmd/okx-mcp/) lit les options, les [identifiants](internal/credentials/) et les chemins locaux. Le [serveur MCP](internal/mcpserver/) enregistre les outils selon le mode choisi. Le [démon](internal/daemon/), facultatif, tient à jour les données publiques et lance la [veille](internal/watch/) ; il ne charge aucune clé et ne peut envoyer aucun ordre.
+- [Le client OKX](internal/okx/) limite les routes REST et signe les requêtes privées. [Le carnet](internal/orderbook/) traite les données publiques WebSocket. Les [simulations](internal/simulation/) utilisent des données fournies ou enregistrées, sans connexion.
+- [Le gestionnaire](internal/pluginmanager/) découvre les paquets, vérifie leur compatibilité et les approbations, puis lance un processus par appel. Le [SDK Go](sdk/go/README.fr.md) gère les messages du protocole. Un plugin ne reçoit ni clé, ni base de données, ni donnée du compte.
 - [Le catalogue intégré](internal/mcpserver/skills.json) conserve 13 noms pour `run_skill`. Les autres plugins sont accessibles via `run_plugin`. Les répertoires [skills/](skills/README.fr.md) et [strategies/](strategies/README.fr.md) contiennent les guides pour agents et les références. Le serveur analyse uniquement le répertoire configuré pour les plugins.
+
+### Où sont les données
+
+Deux bases SQLite contiennent les données. Les identifiants restent dans le trousseau du système ; les approbations, les poches et l’état du risque sont de petits fichiers du dossier de configuration.
+
+| Fichier | Contenu | Écrit par |
+|---|---|---|
+| `data/live.db`, `data/demo.db` | Un [magasin de données](#magasin-de-données-local) par environnement : bougies, [indicateurs](#indicateurs-conservés), tickers, [liste de surveillance](#liste-de-surveillance-et-événements), et données privées du [journal d’ordres](#journal-dordres-et-résultats-par-stratégie) et de l’[historique de valeur](#valeur-et-argent-mis) | `serve`, `daemon`, CLI |
+| `news/news.db` | [Titres d’actualité](#analyse-des-actualités), prix par minute et [calendrier des déblocages](#calendrier-des-déblocages-de-tokens) | commandes `news`, `daemon` |
+
+```mermaid
+flowchart LR
+    subgraph W["Qui écrit"]
+        D["daemon"]
+        S["serve"]
+        C["CLI"]
+    end
+    subgraph DB["live.db"]
+        P["Données publiques de marché<br/>candles, indicators, tickers"]
+        L["Liste de surveillance<br/>watch_entries, watch_events, watch_state…"]
+        A["Données privées du compte<br/>journal_*, equity_*, cash_flows"]
+    end
+    D --> P
+    D --> L
+    S --> P
+    S --> A
+    S -->|"-enable-watch-write"| L
+    C --> P & L & A
+    P -->|market.json ou passage de veille| X["Plugins"]
+    L -->|leur propre état seulement| X
+```
+
+Les tables du compte sont remplies par les requêtes signées de `serve` et de la CLI, jamais par le démon, et n’atteignent jamais un plugin. Pour interroger ces fichiers soi-même, voir [lire SQLite directement](#lire-sqlite-directement).
 
 ## Premier essai sans clé
 
@@ -247,7 +281,7 @@ scripts/deploy.sh
 
 Indiquer le chemin absolu du binaire dans chaque client MCP puis redémarrer les clients concernés. Pour restaurer la sauvegarde, lancer `scripts/deploy.sh --rollback`. Les plugins s’installent [séparément](#plugins-locaux).
 
-Le résultat attendu est `1.4.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
+Le résultat attendu est `1.5.0-beta`. Les chemins `examples/…` de ce guide sont relatifs à la racine du dépôt. Le binaire autonome n’embarque pas ces fichiers.
 
 Le plugin Claude Code reste en `1.0.0-beta`. Sa version et celles des plugins Go évoluent indépendamment du cœur.
 
@@ -259,7 +293,7 @@ Sous Linux ou macOS, lancer `./install.sh --all --dry-run` dans le dossier extra
 
 Après vérification de l’archive téléchargée, extraire son contenu puis vérifier `SHA256SUMS` dans `okx-mcp/` avec `sha256sum -c SHA256SUMS` ou `shasum -a 256 -c SHA256SUMS`. Le fichier `manifest.json` décrit le cœur, la plateforme, les versions, protocoles et empreintes des plugins. `docs/okx.json` est une configuration de démonstration.
 
-La [liste de distribution](scripts/ci/release-files.sh) de la version 1.4.0-beta prévoit 16 fichiers. Six archives portables couvrent Linux, macOS et Windows sur amd64 et arm64. Quatre paquets Linux et quatre extensions MCPB installent le cœur. Les deux fichiers restants sont `SHA256SUMS` et `sbom.cdx.json`. La version 1.0.0-beta.1 conserve ses ZIP de plugins séparés.
+La [liste de distribution](scripts/ci/release-files.sh) de la version 1.5.0-beta prévoit 16 fichiers. Six archives portables couvrent Linux, macOS et Windows sur amd64 et arm64. Quatre paquets Linux et quatre extensions MCPB installent le cœur. Les deux fichiers restants sont `SHA256SUMS` et `sbom.cdx.json`. La version 1.0.0-beta.1 conserve ses ZIP de plugins séparés.
 
 Lorsqu’une version est disponible, choisir la [version GitHub](https://github.com/atam84/okx-mcp/releases) et le script d’installation de la même révision. Utiliser une archive `tar.gz` pour Linux ou macOS, un ZIP pour Windows ou un paquet Linux DEB ou RPM. Télécharger `SHA256SUMS` à côté du fichier et vérifier sa provenance. Les paquets natifs installent le binaire dans `/usr/bin`. Une copie dans `~/.local/bin` peut être prioritaire dans le `PATH`. Vérifier `command -v okx-mcp` avant de changer de méthode.
 
@@ -301,7 +335,7 @@ Dans une archive portable, `okx-mcp/bin/` contient le serveur et `okx-mcp/plugin
 | `daemon [run\|status]` | Tenir à jour les bougies publiques, leurs indicateurs, les tickers et les actualités, et lancer la liste de surveillance. Voir [démon de collecte](#démon-de-collecte). |
 | `data [stats\|verify\|import\|backfill\|export\|prune\|vacuum]` | Entretenir le [magasin de données local](#magasin-de-données-local) |
 | `indicators [show\|update\|rebuild\|export]` | Lire ou calculer les [indicateurs](#indicateurs-conservés) des bougies du magasin |
-| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu. |
+| `watch [list\|add\|remove\|pause\|resume\|ack\|events\|changes\|once\|wait\|serve\|add-from-scan]` | Tenir une [liste de surveillance](#liste-de-surveillance-et-événements) et enregistrer des événements sans clé. `once` et `wait` sortent avec le code 3 si un événement action est apparu, `wait` avec le code 4 si la veille est aveugle. |
 | `equity -file FILE` | Lire la série de capital. `-record` ajoute un relevé, `-input` importe des données et `-svg` trace la courbe. |
 | `dashboard -out FILE` | Générer un rapport HTML depuis `-input FILE` ou `-account`. |
 | `help env`, `version` | Afficher les variables reconnues ou la version du binaire. |
@@ -386,7 +420,7 @@ claude plugin install okx@okx-mcp-marketplace
 
 ### Claude Desktop
 
-Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.4.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
+Ouvrir le fichier `.mcpb` de son système et de son architecture, par exemple `dist/okx-mcp-1.5.0-beta-windows-amd64.mcpb`. Les quatre extensions Windows et macOS incluent le serveur. Le formulaire de l’extension demande les trois identifiants OKX et propose le mode démo, le trading optionnel, le plafond par ordre et le masquage des montants. Les extensions contiennent le cœur seul. Les plugins doivent être installés et approuvés séparément sur la machine. La configuration fournie ne lance pas de serveur mobile.
 
 ### Codex CLI
 
@@ -636,6 +670,9 @@ okx-mcp watch changes                          # qui a modifié la liste, et qua
 - **Entrées.** 200 au plus, chacune avec 10 détecteurs au plus et une note de 200 caractères. L’identifiant est la paire, ou `orders` pour `*` ; `-id` ajoute une seconde entrée sur la même paire et `-replace` en modifie une. `-held` marque une paire détenue. `-ttl` (par exemple `7d` ou `12h`, un an au plus) retire l’entrée à son expiration. `-source` vaut `user` ou `agent`.
 - **Passages.** `watch once` fait un passage tout de suite. `watch serve -interval 5m` en fait jusqu’à interruption, et `daemon run` en fait aussi un toutes les `-watch-interval` (5 minutes par défaut, 0 pour désactiver) quand la liste n’est pas vide : un seul démon par magasin, comme pour le [démon de collecte](#démon-de-collecte). Chaque passage couvre la fourchette en 5 minutes depuis le dernier passage réussi de la paire (15 minutes la première fois). Une paire qu’OKX ne permet pas de compléter est signalée dans `last_error` et reprise au passage suivant. Avec 60 paires, le premier passage, qui remplit le magasin, a pris 58 s, et les suivants 19 s.
 - **Modifications par un agent.** `serve -enable-watch-write` ajoute quatre outils : `watch_add`, `watch_remove`, `watch_pause` et `ack_watch_event`. Ils ne modifient que la liste locale, jamais le compte. Une entrée ajoutée ainsi a la source `agent` et expire toujours, au bout de 7 jours sauf `ttl` contraire. Chaque modification de la liste est journalisée avec son origine : `cli` pour ce terminal, `mcp` pour un agent, `scanner` ou `expiry`. `watch changes` les liste. `-tags` (ou `tags`) rattache une entrée à cinq étiquettes d’ordre au plus, comme `F-SOL-12`.
+- **Une veille aveugle le dit.** L’absence d’événement peut vouloir dire que rien ne s’est passé, ou que personne ne regardait.
+  - Quand une paire n’a plus de données de marché depuis 10 minutes, sur deux passages au moins, la veille enregistre un seul événement `watch-blind` (action) pour les paires concernées, puis `watch-restored` (info) au retour des données, avec la durée du trou.
+  - Quand aucun passage n’a lieu, parce que le démon est arrêté ou bloqué, rien ne peut enregistrer d’événement. `watch_list` (`runner.blind`, `runner.warning`) et `get_watch_events` (`warning`) le disent alors, `watch list` et `watch events` avertissent sur la sortie d’erreur, et `watch wait` se termine avec le code 4 après `-blind-after` (15 minutes par défaut, 0 pour jamais). Un passage est en retard après 15 minutes, ou deux fois et demie l’écart habituel entre passages.
 - **Acquittement.** `watch ack` ou `ack_watch_event` marque des événements comme traités, avec une note ; un événement garde son premier acquittement. `watch events -unacked` et `unacked` montrent les autres.
 - **Scanner de ranges.** `add-from-scan` lit une sortie du [scanner de ranges](#scanner-de-ranges) et surveille ses meilleures paires retenues comme entrées `scanner`, avec `range-swing` au plus petit pas, `big-move` et `news-risk`. Une entrée `user` ou `agent` sur la même paire est laissée telle quelle. Une entrée `scanner` rejetée par deux analyses de suite est retirée.
 
@@ -710,11 +747,13 @@ Les trois identifiants se fournissent ensemble et ont priorité sur le trousseau
 | `50105`, `50111`, `50119`, `50113` | Phrase secrète, clé, secret ou signature |
 | `50110` | Liste des adresses IP autorisées |
 | `50120` ou refus de permissions | Vérifier `okx-mcp status` et le mode du serveur |
+| Tous les appels expirent après un changement de réseau | Avant la 1.4.1-beta, un processus pouvait garder une connexion morte une quinzaine de minutes. Le relancer, puis vérifier avec `get_order` tout ordre envoyé entre-temps. |
 | `50011` ou HTTP 429 | Limitation de débit, attendre la fin de la pause |
 | `51008`, `51131` | Solde disponible |
 | `51121` | Taille minimale et multiple du lot avec `get_instrument` |
 | `run_skill` indisponible | Vérifier `configured`, puis `refresh_plugins` et le statut de ce nom. |
 | Ancienne version dans le terminal | Comparer `okx-mcp version` et `./okx-mcp version`, puis vérifier le chemin du client MCP |
+| `watch wait` sort avec le code 4, ou un événement `watch-blind` | La veille ne voit plus le marché. Vérifier `daemon status`, relancer le démon au besoin, puis contrôler sur OKX les ordres ouverts et les stops pour la durée du trou. |
 | `watch once` ou `watch wait` sort avec le code 3 | Un événement action a été enregistré ; ce n’est pas une erreur. Le lire avec `watch events -severity action`. |
 | Une entrée de surveillance affiche `last_error` | Cette paire n’a pas pu être lue ou évaluée au dernier passage, par exemple un `regime` sans assez de bougies quotidiennes ; les autres paires ont été évaluées. Pour un détecteur en plugin, vérifier qu’il est activé et que le démon utilise les mêmes `-plugins-dir` et `-config-dir`. |
 | `data store schema N is newer than this okx-mcp` | Un binaire plus récent a mis le magasin à niveau. Mettre celui-ci à jour, puis relancer tous les processus okx-mcp qui partagent le magasin. |
@@ -1156,6 +1195,24 @@ echo '{"top":40,"days":60}' | okx-mcp plugins run range-scanner -input -
 
 ## Créer un plugin Go
 
+### Choisir d’où viennent les données
+
+| Le plugin a besoin | À déclarer dans le manifeste | Fonction du SDK | Partir de | Le lancer avec |
+|---|---|---|---|---|
+| Seulement de ce que l’appelant envoie | rien | `plugin.Main` | [count-samples](plugins/count-samples/README.fr.md) | `run_plugin`, `plugins run` |
+| De bougies, tickers, actualités ou déblocages publics | [`data_requests`](#données-de-marché-pour-les-plugins) | `plugin.MainMarket` | [count-candles](plugins/count-candles/README.fr.md) | `run_plugin`, `plugins run` |
+| De suivre une paire dans la durée et de signaler des événements | `"capabilities": ["watch-detector"]`, et `"watch-indicators"` pour les indicateurs | `plugin.MainDetector` | [tier-ladder-detector](plugins/tier-ladder-detector/README.fr.md) | la [veille](#détecteurs-en-plugin) |
+
+**Un plugin n’ouvre jamais les fichiers SQLite.** Le cœur les lit et transmet ce que déclare le manifeste : en l’approuvant, l’utilisateur sait donc exactement ce que voit le plugin. Le processus ne reçoit ni le chemin ni l’environnement pour les trouver. Il tourne avec les droits de l’utilisateur, donc rien de technique ne l’empêche de chercher : un plugin qui le fait rompt cette promesse, peut lire le journal d’ordres privé et tombe en panne au prochain changement de schéma. À la place :
+
+- Bougies passées : `data_requests.candles`. Le cœur lit d’abord le magasin et le complète depuis OKX.
+- Indicateurs : `watch-indicators` dans un détecteur. Ailleurs, les calculer à partir des bougies fournies.
+- Mémoire entre deux appels : un détecteur rend un `state` de 16 Kio au plus, que le cœur conserve. Les autres plugins sont sans mémoire ; l’appelant leur passe ce qu’il faut.
+- Données du compte, comme les ordres ou les exécutions : l’appelant les passe dans `data`, à partir d’un outil MCP ou d’un export.
+- Autre chose dans le magasin : écrire un script qui [lit SQLite](#lire-sqlite-directement), ou ajouter la source à `data_requests` dans le [cœur](internal/marketdata/supply.go).
+
+### Créer le module
+
 Depuis la racine du dépôt, copier le [compteur fonctionnel](plugins/count-samples/README.fr.md) dans un nouveau module. L’exemple utilise Go 1.26, Bash, sed et sha256sum. Si `plugins/count-records` existe déjà, arrêter et choisir un autre identifiant.
 
 ```sh
@@ -1203,6 +1260,79 @@ Examiner les fichiers avant cet essai. Le bloc compile un cœur temporaire et ap
 ```
 
 Les deux requêtes renvoient `{"count":3}`. Seul le nouveau dossier source subsiste. Pour une installation durable, compiler le paquet dans le répertoire des plugins affiché par `config paths`, l’y valider et l’approuver, puis appeler `refresh_plugins` ou redémarrer le serveur. Le nouvel identifiant apparaît dans `list_plugins` sans recompilation du cœur.
+
+### Créer un détecteur
+
+Copier un détecteur de la même façon, puis remplacer ses règles dans `main.go`.
+
+```sh
+(
+  set -eu
+  dst=plugins/my-detector
+  mkdir "$dst"
+  for file in go.mod main.go main_test.go manifest.template.json VERSION README.md README.fr.md SKILL.md LICENSE
+  do
+    sed -e 's/tier-ladder-detector/my-detector/g' -e 's/Tier Ladder Detector/My Detector/g' \
+      "plugins/tier-ladder-detector/$file" > "$dst/$file"
+  done
+)
+```
+
+Ce détecteur signale chaque clôture de 5 minutes au-dessus d’un prix. Il montre les trois éléments : des paramètres typés, les bougies pas encore lues, et l’état.
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/atam84/okx-mcp/sdk/go"
+)
+
+type params struct {
+	Above float64 `json:"above"`
+}
+
+type state struct {
+	LastMS int64 `json:"last_ms"`
+}
+
+func detect(w plugin.Watch, p params) (plugin.DetectorOutput, error) {
+	var out plugin.DetectorOutput
+	if p.Above <= 0 {
+		return out, plugin.Invalid("must_be_positive", "watch.params.above")
+	}
+	s := state{LastMS: w.SinceMS} // first pass: nothing before the previous one
+	_ = json.Unmarshal(w.State, &s)
+	for _, b := range w.M5[:len(w.M5)-1] { // the last candle is in progress
+		if b.OpenMS <= s.LastMS {
+			continue
+		}
+		s.LastMS = b.OpenMS
+		if b.Close > p.Above {
+			out.Events = append(out.Events, plugin.DetectorEvent{Kind: "close-above", Severity: plugin.Action,
+				Message: fmt.Sprintf("%s closed at %g, above %g", w.Instrument, b.Close, p.Above), Key: fmt.Sprintf("close:%d", b.OpenMS)})
+		}
+	}
+	if len(out.Events) > 10 { // the core refuses more
+		out.Events = out.Events[len(out.Events)-10:]
+	}
+	raw, err := json.Marshal(s)
+	msg := json.RawMessage(raw)
+	out.State = &msg
+	return out, err
+}
+
+func main() { plugin.MainDetector("my-detector", detect) }
+```
+
+Décrire les paramètres sous `watch.params` dans le schéma d’entrée : le cœur les vérifie à l’ajout de l’entrée. Adapter le schéma de sortie, l’`example` et les tests, compiler et approuver le paquet comme ci-dessus, puis l’ajouter à la veille :
+
+```sh
+okx-mcp watch add SOL-USDT -id my-test -detectors plugin:my-detector -params '{"my-detector":{"above":60}}'
+okx-mcp watch once
+```
 
 ## Créer un skill
 
@@ -1612,6 +1742,48 @@ nomme `-retention` ; les bougies 4h et quotidiennes sont gardées par défaut. L
 cache ignorés à l’import sont listés par `stats` et `verify` sans faire échouer la vérification : leurs
 bougies peuvent être redemandées.
 
+### Lire SQLite directement
+
+Pour un rapport ou un script personnel, préférer `okx-mcp data export`, `indicators export`, `journal show` ou les outils MCP : ils continuent de marcher quand le schéma change. S’ils ne suffisent pas, ouvrir le fichier **en lecture seule**.
+
+```sh
+db="$HOME/.local/share/okx-mcp/data/live.db"
+sqlite3 -readonly "$db" "PRAGMA user_version"
+sqlite3 -readonly -header -column "$db" "
+  SELECT datetime(c.open_ms/1000, 'unixepoch') AS open_utc, c.close, round(i.rsi_14, 1) AS rsi, round(i.volume_ratio_20, 2) AS volume
+  FROM candles c JOIN indicators i USING (inst, tf, open_ms)
+  WHERE c.inst = 'SOL-USDT' AND c.tf = '1h'
+  ORDER BY c.open_ms DESC LIMIT 5"
+```
+
+```python
+import os, sqlite3
+path = os.path.expanduser("~/.local/share/okx-mcp/data/live.db")
+db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+if db.execute("PRAGMA user_version").fetchone()[0] != 7:
+    raise SystemExit("unexpected schema: check this script against CHANGELOG.md")
+rows = db.execute("""SELECT open_ms, CAST(close AS REAL) FROM candles
+                     WHERE inst = ? AND tf = ? ORDER BY open_ms DESC LIMIT 200""", ("SOL-USDT", "1h")).fetchall()
+db.close()
+print(len(rows), rows[0])
+```
+
+| Tables | Contenu | Privé |
+|---|---|---|
+| `candles`, `indicators`, `tickers` | Bougies clôturées, leurs indicateurs, instantanés de prix. Clé : `inst`, `tf`, `open_ms` | non |
+| `candle_conflicts`, `legacy_imports`, `meta` | Contrôle du magasin, bail et état du démon | non |
+| `watch_entries`, `watch_events`, `watch_changes`, `watch_fired`, `watch_state` | Liste de surveillance, événements, journal des modifications, dédoublonnage, états des détecteurs | votre liste et vos notes |
+| `journal_orders`, `journal_events`, `journal_fills`, `journal_labels` | Journal d’ordres | **oui** |
+| `equity_snapshots`, `equity_baselines`, `cash_flows` | Valeur du compte et argent mis | **oui** |
+
+- **Ne jamais écrire.** okx-mcp s’appuie sur des règles que le fichier n’impose pas, comme des bougies qui ne changent jamais ou une ligne de journal écrite avant l’ordre. Passer par les commandes pour toute modification.
+- **Unités.** Les heures sont en millisecondes UTC et désignent l’ouverture de la bougie. Les prix et les quantités sont du texte, pour rester exacts : utiliser `CAST(... AS REAL)` pour calculer. Les indicateurs sont des nombres.
+- **Versions.** Les tables ne sont pas une interface stable : vérifier `PRAGMA user_version` (7 depuis la 1.4.0-beta) et lire `CHANGELOG.md` avant une mise à niveau. Dans `indicators`, `version` désigne les formules.
+- **Fichier en service.** Lire pendant que le serveur et le démon écrivent est sans danger. Garder des requêtes courtes et ne pas utiliser `immutable=1`. Les dernières écritures sont dans `live.db-wal` : pour copier le magasin, utiliser `sqlite3 -readonly "$db" ".backup copie.db"`, pas `cp`.
+- **Confidentialité.** Le fichier contient vos ordres et la valeur du compte. Ne pas le partager, ni aucune copie.
+
+La base d’actualités suit les mêmes règles : `revisions` contient les titres, qui sont du texte non fiable et peuvent avoir plusieurs révisions par `source` et `url` (la plus récente en `available_ms` compte), `prices` les clôtures par minute, et `unlocks` le calendrier une fois importé.
+
 ### Démon de collecte
 
 `okx-mcp daemon` alimente le magasin pour que les outils répondent avec les données locales. Il ne
@@ -1629,7 +1801,7 @@ d’une seule requête et, toutes les `-news-interval` (15 minutes, 0 pour désa
 actualités publiques dans la base d’actualités. Toutes les `-watch-interval` (5 minutes, 0 pour désactiver),
 il fait un passage de la [liste de surveillance](#liste-de-surveillance-et-événements) et journalise les
 événements enregistrés. La rétention s’applique toutes les heures. Les requêtes
-sont espacées de 220 ms. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
+sont espacées de 220 ms. Après trois requêtes de suite sans aucune réponse d’OKX, le reste du passage est sauté et le passage suivant réessaie. Un seul démon tourne par magasin : il détient un bail renouvelé à chaque
 passage, un second démon refuse donc de démarrer, et un démon arrêté est remplacé dès l’expiration de
 son bail (trois intervalles, deux minutes au moins). `daemon status` et `data stats` affichent le bail
 et le dernier passage de chaque collecteur avec ses erreurs. `-once` fait un seul passage pour un
@@ -2377,8 +2549,8 @@ Le [suivi du développement](SUIVI_DEV.md) indique les étapes et les tests pré
 La version par défaut est définie dans [VERSION](cmd/okx-mcp/VERSION). Les deux scripts acceptent également une version explicite. Utiliser la même valeur pour les binaires et les extensions. La compilation nécessite Bash, Go et `sha256sum`. La création des extensions utilise également Node.js et `npx`.
 
 ```sh
-scripts/build.sh 1.4.0-beta
-scripts/package-mcpb.sh 1.4.0-beta
+scripts/build.sh 1.5.0-beta
+scripts/package-mcpb.sh 1.5.0-beta
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 

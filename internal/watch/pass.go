@@ -194,7 +194,9 @@ func Run(ctx context.Context, store *datastore.Store, src Source, now time.Time)
 	r.Instruments = len(insts)
 
 	last, err := src.Last(ctx, insts)
+	reason := ""
 	if err != nil {
+		reason = err.Error()
 		r.Errors = append(r.Errors, "tickers: "+err.Error())
 		last = map[string]float64{}
 	}
@@ -305,6 +307,19 @@ func Run(ctx context.Context, store *datastore.Store, src Source, now time.Time)
 		if err := store.WatchPassed(ctx, e.ID, now, clip(strings.Join(problems, "; "), 500)); err != nil {
 			return r, err
 		}
+	}
+	blind, err := loadBlind(ctx, store)
+	if err != nil {
+		return r, err
+	}
+	told, blind := blind.track(insts, failed, last, reason, now)
+	alerts = append(alerts, told...)
+	state[blindKey] = data(blind)
+	var pace [2]int64
+	if raw, _, err := store.WatchState(ctx, passesKey); err != nil {
+		return r, err
+	} else if json.Unmarshal([]byte(raw), &pace) != nil || pace[1] != now.UnixMilli() {
+		state[passesKey] = data([2]int64{pace[1], now.UnixMilli()})
 	}
 	events, err := store.RecordWatch(ctx, alerts, now)
 	if err != nil {

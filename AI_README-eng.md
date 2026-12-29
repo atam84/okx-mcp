@@ -1,6 +1,6 @@
 # okx-mcp — reference for AI agents
 
-Compact, factual reference of what okx-mcp and its plugins do and how to use them. Written for an AI agent that calls the MCP tools or runs the CLI. Human documentation: [README.md](README.md) (English) and [README.fr.md](README.fr.md) (French). Core version 1.4.0-beta.
+Compact, factual reference of what okx-mcp and its plugins do and how to use them. Written for an AI agent that calls the MCP tools or runs the CLI. Human documentation: [README.md](README.md) (English) and [README.fr.md](README.fr.md) (French). Core version 1.5.0-beta.
 
 Sources of truth, in order: the live tool schemas (`tools/list`), `get_plugin_schema`, `okx-mcp help <command>`, then this file. If they disagree, trust the live schema and report the difference.
 
@@ -12,6 +12,8 @@ This file describes the source tree. The running server may be older: `okx-mcp v
 | 1.2.0-beta | Watch list: `watch_list`, `get_watch_events`, nine built-in detectors; both legs of a TP/SL in the journal |
 | 1.3.0-beta | `watch_add`, `watch_remove`, `watch_pause`, `ack_watch_event` (`-enable-watch-write`); `backtest_ladder`; budgets by strategy (`-budgets`); detector plugins, `tier-ladder-detector` |
 | 1.4.0-beta | Stored indicators: `get_indicator_history`, `okx-mcp indicators`; `get_spot_indicators` reads 250 candles by default instead of 120; `sr-swing-detector` |
+| 1.4.1-beta | Fix only: a connection lost to a network change is replaced in about 10 seconds instead of 15 minutes. Same tools, same store |
+| 1.5.0-beta | The watch says when it is blind: `watch-blind` and `watch-restored` events, `warning` in `get_watch_events`, `runner.blind` in `watch_list`, exit code 4 of `watch wait`. Same store |
 
 ### Moving from 1.3.0-beta to 1.4.0-beta
 
@@ -32,6 +34,13 @@ Steps, all done by the user or with their approval:
 - Scope: OKX public market data, the user's own OKX account (read), optional order management (opt-in), local news, offline simulations, and approved local analysis plugins.
 - Markets: Spot pairs (`BTC-USDT`) and linear perpetual swaps (`BTC-USDT-SWAP`). New orders on inverse swaps, dated futures, options and MARGIN are unsupported. No withdrawals, transfers, Earn subscriptions, sub-accounts or account-mode changes, ever.
 - Environments: live or demo (`-demo`, simulated funds, separate key). Environment and trading mode are independent.
+
+How the parts fit:
+- `serve` (MCP), the CLI and `daemon` are separate processes that share the same local files. Only `serve` and the CLI may load the key; the daemon collects public data and runs the watch.
+- Two SQLite databases: `live.db` or `demo.db` (candles, indicators, watch list, and the private order journal and value history), and `news.db` (headlines, minute prices, unlocks).
+- Plugins are separate programs. The core reads SQLite for them and passes public data only; they never open the databases.
+
+**Reading the databases.** Use the tools and commands first: they apply the rules the files do not enforce, and survive schema changes. If the user wants a query they do not cover, open the file read-only (`sqlite3 -readonly`, or `mode=ro` in a URI), check `PRAGMA user_version` (7 for `live.db` since 1.4.0-beta), keep the query short, and never write, not even to fix a value. Times are UTC milliseconds, prices are text. `journal_*`, `equity_*` and `cash_flows` are private account data: rule 1 of the next section applies. Tables and examples: "Reading SQLite directly" in README.md.
 
 ## 2. Rules an agent must follow
 
@@ -202,7 +211,9 @@ Detectors (grammar `NAME[:ARG...][@info|@action]`) and their default severity:
 - `sr-swing-detector` needs 7 days of hourly candles, otherwise `last_error` says `not_enough_history`.
 - A plugin detector that fails shows in the entry's `last_error`; the other detectors of the entry still ran. Do not call these two through `run_plugin`: the watch supplies their input.
 
-A key repeats only after its cooldown (4 h; spikes and ranges 24 h; daily closes and regimes 36 h; news 7 days; plugins choose, the two above never repeat a key). Rules: an `order-touch` means the order **may** have filled; confirm with `get_order` before saying so. An event is a prompt to look, never an instruction to trade: an order still needs the user's request and confirmation. Without the write tools (`watch_list.can_change` false), only the terminal changes the list (`okx-mcp watch add|remove|pause|resume|ack|add-from-scan`): suggest the command, do not claim to have changed anything. Keep `next_after` as the cursor between calls. Events exist only if a daemon, `watch serve` or `watch once` runs passes; `watch_list.runner.running` false with an old `last_pass` means the events are stale.
+A key repeats only after its cooldown (4 h; spikes and ranges 24 h; daily closes and regimes 36 h; news 7 days; plugins choose, the two above never repeat a key). Rules: an `order-touch` means the order **may** have filled; confirm with `get_order` before saying so. An event is a prompt to look, never an instruction to trade: an order still needs the user's request and confirmation. Without the write tools (`watch_list.can_change` false), only the terminal changes the list (`okx-mcp watch add|remove|pause|resume|ack|add-from-scan`): suggest the command, do not claim to have changed anything. Keep `next_after` as the cursor between calls. Events exist only if a daemon, `watch serve` or `watch once` runs passes.
+
+**A blind watch.** No event proves nothing when the watch does not see the market. Read `warning` in every `get_watch_events` answer, or `runner.blind` in `watch_list`: set means no pass runs, or passes get no data, since `runner.seen_until`. A `watch-blind` action event (entry `*watch`) says the same for the pairs in its data; `watch-restored` (info) ends it with the length of the gap. In both cases tell the user at once, check open orders and stops with `get_open_orders` and `get_order` rather than relying on `order-touch`, and suggest `okx-mcp daemon status`. After `watch-restored`, look at what the gap may have hidden, more so when it says that only the last 8 hours were read.
 
 Writes (`watch_list.can_change` true): add or change an entry when the user asks or the user's own rules call for it (for example a `price-cross` on a stop level after placing an order), then say what you changed. Agent entries always expire (default 7 days); renew with `replace`. Removing or replacing a user's entry is allowed but tell the user. Acknowledge an event only after it was handled, with a note saying what was done (`get_order` checked, user told…). Every change, with its origin (`cli`, `mcp`, `scanner`, `expiry`), is logged and shown by `okx-mcp watch changes`.
 
@@ -327,7 +338,7 @@ A plugin whose manifest declares `data_requests` gets public market data from th
 
 Do not pass candles yourself to such a plugin. A refusal from the core reads `market data: …`. The approval covers the declared `data_requests`. `news_checked` and `unlocks_checked` false mean that source was not read (no database, or no imported calendar covering the window): an empty list then proves nothing.
 
-A plugin whose manifest declares the capability `watch-detector` is run by the watch instead (`plugin:ID` in a watch entry): at each pass it gets the last 199 closed 5-minute and 250 hourly candles, its parameters and its last state, plus the indicators of both timeframes if it also declares `watch-indicators`. It declares no `data_requests`. To write one, use the Go SDK's `plugin.MainDetector` and start from `plugins/sr-swing-detector`.
+A plugin whose manifest declares the capability `watch-detector` is run by the watch instead (`plugin:ID` in a watch entry): at each pass it gets the last 199 closed 5-minute and 250 hourly candles, its parameters and its last state, plus the indicators of both timeframes if it also declares `watch-indicators`. It declares no `data_requests`. To write one, use the Go SDK's `plugin.MainDetector`. "Create a Go plugin" in README.md says which kind of plugin fits which data, and holds a complete small detector.
 
 ### Lifecycle
 
@@ -394,7 +405,7 @@ Use `closes` with the sale's order ID the user gave (check it with `get_order`),
    ```
    Use `direction: "down"` when the user's rules allow sell-first entries only. Strategy T: `plugin:tier-ladder-detector` with `{"step_pct":2,"tiers":4,"held_tiers":N,"ref":REF}` taken from the user's current state.
 3. To follow a real order or position instead of a virtual one, pass `trade` with its `mode`, `status`, `entry` and exits. When the real order changes, replace the entry with the new values.
-4. Read events with `get_watch_events` from the last `next_after`, or block in a terminal with `okx-mcp watch wait -after ID -timeout 1h` (exit 3: an action event; exit 0 without output: nothing). `wait` only reads: a daemon, `watch serve` or `watch once` must run the passes.
+4. Read events with `get_watch_events` from the last `next_after`, or block in a terminal with `okx-mcp watch wait -after ID -timeout 1h` (exit 3: an action event; exit 4: the watch is blind, see its warning; exit 0 without output: nothing). `wait` only reads: a daemon, `watch serve` or `watch once` must run the passes.
 5. For each action event: check the order with `get_order`, tell the user, do only what their rules and approval allow, then `ack_watch_event` with a note.
 
 `order-touch` reads the order journal, so it only knows the orders the journal holds. Keep the user's own watcher running for what the detectors cannot see, such as pauses, lock sells or sizes.
@@ -446,7 +457,7 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `setup [-demo]`, `status [-demo] [-offline]`, `forget [-demo]` | Store, check, remove a key. `status -offline` warns before an unused Trade key expires (OKX deletes a Trade key without IP allowlist after 14 days unused). |
 | `risk show [-offline]`, `risk rebase [-confirm]` | Inspect or reset the drawdown peak |
 | `daemon [run], status` | Optional collector: keeps the last 600 closed candles of `-instruments` × `-timeframes` complete, their indicators (`-indicators=false` to skip), ticker snapshots, news sync, a watch-list pass every `-watch-interval` (5m, 0 disables, detector plugins from `-plugins-dir` with the approvals of `-config-dir`), retention (`-retention`). `-once` makes a single pass. No key, no orders; one daemon per store (lease). |
-| `watch [list], add PAIR -detectors A,B [-params JSON -ttl 7d -note -tags -held -id -replace -source user\|agent], remove ID, pause ID, resume ID, ack IDS [-note], events [-unacked], changes, once, wait, serve, add-from-scan -file FILE -top N` | Watch list and events, no key, no orders. `changes` lists every change to the list with its origin. `once` (one pass) and `wait` (block until a new action event; `-after ID`, `-severity`, `-timeout`) exit with 3 when an action event appeared; `serve -interval 5m` runs passes alone. `add-from-scan` watches the best passing pairs of a `range-scanner` output as `scanner` entries and removes one rejected by two scans in a row. |
+| `watch [list], add PAIR -detectors A,B [-params JSON -ttl 7d -note -tags -held -id -replace -source user\|agent], remove ID, pause ID, resume ID, ack IDS [-note], events [-unacked], changes, once, wait, serve, add-from-scan -file FILE -top N` | Watch list and events, no key, no orders. `changes` lists every change to the list with its origin. `once` (one pass) and `wait` (block until a new action event; `-after ID`, `-severity`, `-timeout`) exit with 3 when an action event appeared, `wait` with 4 when the watch saw nothing for `-blind-after` (15m); `serve -interval 5m` runs passes alone. `add-from-scan` watches the best passing pairs of a `range-scanner` output as `scanner` entries and removes one rejected by two scans in a row. |
 | `data stats`, `verify`, `import`, `backfill`, `export`, `prune`, `vacuum` | Local data store: counts, gaps and conflicts (`verify` exits 1 on a problem), import of the old JSON cache, public candle backfill (`-instrument A,B -timeframe 1h,1d_okx -days N`), JSONL or CSV export, retention, compaction. No key. |
 | `journal show`, `sync`, `pnl`, `label -file FILE` | Order journal: list, sync with OKX (read-only key requests), results by strategy, tag past orders in the journal only. `-offline` reads without a key. |
 | `value [report\|record\|flows\|import]` | Value history: report (by day or month), record a snapshot and detect flows, compare flows (`-accept` on the command line only), import a baseline, deposits and snapshots in okx-trading's `state.json` shape. Every action needs the stored API key (Read is enough), `import` included, to identify the account; only `report -offline` runs without it. |
@@ -473,8 +484,9 @@ CLI `news sync` and `news sync-prices` → `get_asset_news` / `get_news_history`
 | `get_token_unlocks` empty or `checked: false` | No imported calendar covers the window: the user runs `okx-mcp news import-unlocks -file FILE -source NAME`. Never read it as "no unlock". |
 | `not a supported OKX news database` | A binary older than 1.1.0-beta opened a news database already moved to schema 3 by an unlock import: upgrade that client. |
 | Plugin error `market data: …` | The core could not collect the declared data (bad `instruments`, `top`, `days` or `as_of`); fix the input, never pass the data yourself. |
+| Every OKX call fails with `request failed (check network/TLS)` | A network failure. Before 1.4.1-beta, a change of network or address could also leave a server or daemon on a dead connection for about 15 minutes: restart it, or wait. For an order, treat the outcome as unknown. |
 | Write outcome unknown | `get_order` / `get_open_orders` before anything else. |
-| `get_watch_events` empty or stale | No pass ran: check `watch_list.runner`; the user runs `okx-mcp watch once`, `watch serve` or `daemon run`. |
+| `get_watch_events` empty with a `warning`, a `watch-blind` event, or `watch wait` exit 4 | The watch does not see the market: check `watch_list.runner`; the user runs `okx-mcp watch once`, `watch serve` or `daemon run`. |
 | Watch entry with `last_error` | That pair or detector failed at the last pass; the others were evaluated. `not_enough_history`, or too few daily candles for `regime`: wait or `data backfill`. `plugin … is not enabled` or `unknown plugin`: the user installs and enables it, and the daemon needs the same `-plugins-dir` and `-config-dir`. `plugin runner busy`: another plugin was running, the next pass tries again. |
 | `watch_add` refuses a `plugin:ID` | The plugin is missing, not approved, without the `watch-detector` capability, or a parameter breaks its schema (the message names it). |
 | `get_indicator_history` returns fewer rows, `missing` > 0 | Not enough consecutive candles in the store: `okx-mcp data backfill -instrument PAIR -timeframe TF -days N`. |

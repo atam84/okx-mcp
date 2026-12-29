@@ -132,6 +132,23 @@ type Client struct {
 	pausedUntil  time.Time
 }
 
+const (
+	pingAfter   = 5 * time.Second
+	pingTimeout = 5 * time.Second
+)
+
+// newTransport shares one HTTP/2 connection between requests. When the
+// machine changes network or address, that connection dies without being
+// closed, and Go would keep sending requests into it until the system gives
+// up, about 15 minutes later. A ping after a silence tells: without an
+// answer the connection is dropped and the next request opens another.
+func newTransport(after, timeout time.Duration) *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.HTTP2 = &http.HTTP2Config{SendPingTimeout: after, PingTimeout: timeout}
+	return transport
+}
+
 // NewProductionClient talks to OKX's REST host over HTTPS. HTTPS_PROXY is
 // intentionally ignored so credentials are never sent through a proxy set up
 // unintentionally, and redirects are not followed.
@@ -139,9 +156,7 @@ func NewProductionClient(opts Options) (*Client, error) {
 	if a := opts.Auth; a != nil && (strings.TrimSpace(a.APIKey) == "" || a.Secret == "" || a.Passphrase == "") {
 		return nil, errors.New("API key, secret key and passphrase must all be set")
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	httpClient := &http.Client{Timeout: 15 * time.Second, Transport: transport,
+	httpClient := &http.Client{Timeout: 15 * time.Second, Transport: newTransport(pingAfter, pingTimeout),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return newClient(ProductionURL, httpClient, opts), nil
 }

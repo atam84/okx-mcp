@@ -36,6 +36,18 @@ func (e exitStatus) Error() string { return "exit status " + strconv.Itoa(int(e)
 
 const actionExit = exitStatus(3)
 
+// blindExit ends watch wait when the watch no longer sees the market.
+const blindExit = exitStatus(4)
+
+// warnBlind says on stderr that the absence of events proves nothing.
+func warnBlind(ctx context.Context, store *datastore.Store) (watch.Health, error) {
+	h, err := watch.Check(ctx, store, dataNow())
+	if err == nil && h.Blind {
+		fmt.Fprintln(os.Stderr, "warning: "+h.Warning)
+	}
+	return h, err
+}
+
 // noInstruments completes a daemon market for the candle supplier, which
 // never lists instruments for the watch.
 type noInstruments struct{ daemon.Market }
@@ -167,6 +179,7 @@ func runWatch(args []string) error {
 	kind := fs.String("kind", "", "events: one event kind, such as big-move or order-touch")
 	limit := fs.Int("limit", 100, "events, changes: at most this many, 1 to 1000")
 	timeout := fs.Duration("timeout", 0, "wait: give up after this long, 0 waits until an event")
+	blindAfter := fs.Duration("blind-after", 15*time.Minute, "wait: exit with 4 once the watch has seen nothing for this long during the wait, 0 never does")
 	poll := fs.Duration("poll", 15*time.Second, "wait: time between reads of the store, 1s to 5m")
 	interval := fs.Duration("interval", 5*time.Minute, "serve: time between passes, 1m to 1h")
 	retention := fs.String("retention", datastore.DefaultRetention.String(), "serve: hourly pruning of stored candles, as daemon -retention")
@@ -201,6 +214,9 @@ func runWatch(args []string) error {
 		}
 		if list == nil {
 			list = []watch.Entry{}
+		}
+		if _, err := warnBlind(ctx, store); err != nil {
+			return err
 		}
 		return encodeJSON(os.Stdout, list)
 	case "add":
@@ -282,6 +298,9 @@ func runWatch(args []string) error {
 		if err != nil {
 			return err
 		}
+		if _, err := warnBlind(ctx, store); err != nil {
+			return err
+		}
 		return encodeJSON(os.Stdout, watch.View(list))
 	case "once":
 		m, err := publicFetcher(*demo)
@@ -300,7 +319,7 @@ func runWatch(args []string) error {
 		}
 		return nil
 	case "wait":
-		return watchWait(ctx, store, *after, *severity, *timeout, *poll)
+		return watchWait(ctx, store, *after, *severity, *timeout, *poll, *blindAfter)
 	case "add-from-scan":
 		life := 7 * 24 * time.Hour
 		if *ttl != "" {
@@ -383,7 +402,10 @@ func eventFilter(after int64, since, severity, instrument, kind string, limit in
 
 // watchWait blocks until a new event at the wanted severity is stored,
 // prints the new events and exits 3 when one is an action.
-func watchWait(ctx context.Context, store *datastore.Store, after int64, severity string, timeout, poll time.Duration) error {
+func watchWait(ctx context.Context, store *datastore.Store, after int64, severity string, timeout, poll, blindAfter time.Duration) error {
+	if blindAfter < 0 {
+		return errors.New("-blind-after must be 0 or more")
+	}
 	if poll < time.Second || poll > 5*time.Minute {
 		return errors.New("-poll must be 1s to 5m")
 	}
@@ -403,6 +425,7 @@ func watchWait(ctx context.Context, store *datastore.Store, after int64, severit
 		}
 		after = last
 	}
+	began := time.Now()
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -426,6 +449,18 @@ func watchWait(ctx context.Context, store *datastore.Store, after int64, severit
 				}
 			}
 			return nil
+		}
+		// Counted from the start of the wait: called in a loop on a dead
+		// watch, each call still waits before it says so again.
+		if blindAfter > 0 && time.Since(began) >= blindAfter {
+			h, err := watch.Check(ctx, store, dataNow())
+			if err != nil && ctx.Err() == nil {
+				return err
+			}
+			if h.Blind {
+				fmt.Fprintln(os.Stderr, "warning: "+h.Warning)
+				return blindExit
+			}
 		}
 		select {
 		case <-ctx.Done():

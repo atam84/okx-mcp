@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"okx-mcp/internal/bars"
 	"okx-mcp/internal/datastore"
 	"okx-mcp/internal/journal"
 	"okx-mcp/internal/marketdata"
@@ -39,9 +40,13 @@ func (l Live) Detect(ctx context.Context, id string, input []byte) (json.RawMess
 
 // Window implements Source.
 func (l Live) Window(ctx context.Context, inst, frame string, count int, asOf time.Time) ([]Bar, error) {
-	series, _, err := l.Candles.Window(ctx, inst, frame, count, asOf, false)
+	series, note, err := l.Candles.Window(ctx, inst, frame, count, asOf, false)
 	if err != nil {
 		return nil, err
+	}
+	// Without the last candle, the note says why better than its absence.
+	if n := len(series.Bars); note != "" && (n == 0 || series.Bars[n-1].OpenMS != series.End.Add(-bars.Steps[frame]).UnixMilli()) {
+		return nil, errors.New(note)
 	}
 	out := make([]Bar, len(series.Bars))
 	for i, b := range series.Bars {

@@ -111,6 +111,7 @@
     "watch-interval": "5m"
   },
   "watch": {
+    "blind-after": "15m",
     "config-dir": "",
     "data-dir": "",
     "interval": "5m",

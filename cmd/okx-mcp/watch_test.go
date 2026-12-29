@@ -153,3 +153,32 @@ func TestWatchCommands(t *testing.T) {
 		}
 	}
 }
+
+// watch wait ends by itself on a dead watch instead of waiting for an event
+// that nothing can record; list and events warn.
+func TestWatchWaitOnADeadWatch(t *testing.T) {
+	isolateStore(t)
+	publicFetcher = func(bool) (daemon.Market, error) { return steadyMarket(), nil }
+	if code, out := cliOutput(t, "watch", "add", "SOL-USDT", "-detectors", "volume-spike"); code != 0 {
+		t.Fatal(out)
+	}
+	if code, out := cliOutput(t, "watch", "once"); code != 0 {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "watch", "wait", "-poll", "1s", "-timeout", "3s", "-blind-after", "1s"); code != 0 || out != "" {
+		t.Fatal("a fresh pass is not blind", code, out)
+	}
+	old := dataNow
+	dataNow = func() time.Time { return old().Add(40 * time.Minute) }
+	if code, out := cliOutput(t, "watch", "wait", "-poll", "1s", "-timeout", "20s", "-blind-after", "1s"); code != 4 || !strings.Contains(out, "the watch is blind: no pass for 40 min") {
+		t.Fatal(code, out)
+	}
+	if code, out := cliOutput(t, "watch", "wait", "-poll", "1s", "-timeout", "2s", "-blind-after", "0"); code != 0 || out != "" {
+		t.Fatal("0 turns it off", code, out)
+	}
+	for _, action := range []string{"list", "events"} {
+		if code, out := cliOutput(t, "watch", action); code != 0 || !strings.Contains(out, "warning: the watch is blind") {
+			t.Fatal(action, code, out)
+		}
+	}
+}

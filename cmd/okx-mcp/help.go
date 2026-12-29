@@ -133,7 +133,9 @@ func printCommandHelp(fs *flag.FlagSet) {
 			"A pass reads public candles (store first, then OKX), one tickers request, the journal's open orders and\n"+
 			"local news, and records new events; the same event repeats only after its cooldown (4h; spikes and\n"+
 			"ranges 24h; daily closes 36h; news 7 days). once runs one pass, wait blocks until a new action event:\n"+
-			"both exit with 3 when an action event appeared. serve runs passes every -interval, as a daemon with\n"+
+			"both exit with 3 when an action event appeared. wait exits with 4 when the watch itself sees nothing for\n"+
+			"-blind-after: no pass runs, or OKX gives no data. A pass without data for 10 minutes records watch-blind,\n"+
+			"then watch-restored. list and events warn on stderr when the watch is blind. serve runs passes every -interval, as a daemon with\n"+
 			"the watch only; daemon run also runs them every -watch-interval. add-from-scan watches the best\n"+
 			"passing pairs of a range-scanner output as scanner entries and removes one the scan rejects twice.\n"+
 			"ack 12,13 -note TEXT marks events as handled; events -unacked shows the others. changes lists every\n"+
